@@ -1,15 +1,15 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Diagnostics.Contracts;
-using System.Linq;
-using Composable.CQRS.Command;
-using Composable.GenericAbstractions.Time;
-using Composable.System;
-using Composable.System.Reactive;
-
-namespace Composable.ServiceBus
+﻿namespace Composable.Messaging.Bus
 {
-    public class TestingOnlyServiceBus : InProcessServiceBus, IServiceBus, IMessageSpy
+  using Composable.GenericAbstractions.Time;
+  using Composable.Messaging.Commands;
+  using Composable.System;
+  using Composable.System.Reactive;
+
+  using global::System;
+  using global::System.Collections.Generic;
+  using global::System.Linq;
+
+  public class TestingOnlyServiceBus : InProcessServiceBus, IServiceBus, IMessageSpy
     {
         readonly DummyTimeSource _timeSource;
         readonly List<ScheduledMessage> _scheduledMessages = new List<ScheduledMessage>(); 
