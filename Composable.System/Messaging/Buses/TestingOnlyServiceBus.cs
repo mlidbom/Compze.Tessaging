@@ -1,19 +1,17 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Diagnostics.Contracts;
 using System.Linq;
-using Castle.Windsor;
 using Composable.GenericAbstractions.Time;
 using Composable.System;
 using Composable.System.Reactive;
 
-namespace Composable.ServiceBus
+namespace Composable.Messaging.Buses
 {
-    public class TestingOnlyServiceBus : SynchronousBus
+    public class TestingOnlyServiceBus : InProcessServiceBus, IServiceBus, IMessageSpy
     {
         readonly DummyTimeSource _timeSource;
-        readonly List<ScheduledMessage> _scheduledMessages = new List<ScheduledMessage>(); 
-        public TestingOnlyServiceBus(IWindsorContainer container, DummyTimeSource timeSource) : base(container)
+        readonly List<ScheduledMessage> _scheduledMessages = new List<ScheduledMessage>();
+        public TestingOnlyServiceBus(DummyTimeSource timeSource, IMessageHandlerRegistry registry) : base(registry)
         {
             _timeSource = timeSource;
             timeSource.UtcNowChanged.Subscribe(SendDueMessages);
@@ -21,17 +19,19 @@ namespace Composable.ServiceBus
 
         void SendDueMessages(DateTime currentTime)
         {
-            var dueMessages = _scheduledMessages.Where(message => message.SendAt <= currentTime).ToList();
-            dueMessages.ForEach(scheduledMessage => Send(scheduledMessage.Message));
+            var dueMessages = _scheduledMessages.Where(message => message.SendAt <= currentTime)
+                                                .ToList();
+            dueMessages.ForEach(scheduledMessage => ((IInProcessServiceBus)this).Send(scheduledMessage.Message));
             dueMessages.ForEach(message => _scheduledMessages.Remove(message));
         }
 
-        public override void SendAtTime(DateTime sendAt, object message)
+        public void SendAtTime(DateTime sendAt, ICommand message)
         {
             if(_timeSource.UtcNow > sendAt.ToUniversalTime())
             {
                 throw new InvalidOperationException("You cannot schedule a message to be sent in the past.");
             }
+
             _scheduledMessages.Add(new ScheduledMessage(sendAt, message));
         }
 
@@ -39,14 +39,19 @@ namespace Composable.ServiceBus
         {
             public Guid Id { get; }
             public DateTime SendAt { get; }
-            public object Message { get; }
+            public ICommand Message { get; }
 
-            public ScheduledMessage(DateTime sendAt, object message)
+            public ScheduledMessage(DateTime sendAt, ICommand message)
             {
                 Id = Guid.NewGuid();
                 SendAt = sendAt.SafeToUniversalTime();
                 Message = message;
             }
         }
-    }    
+
+        readonly List<IMessage> _dispatchedMessages = new List<IMessage>();
+        public IEnumerable<IMessage> DispatchedMessages => _dispatchedMessages;
+
+        protected override void AfterDispatchingMessage(IMessage message) { _dispatchedMessages.Add(message); }
+    }
 }
