@@ -1,7 +1,8 @@
 ﻿using System;
 using Composable.DependencyInjection;
+using Composable.Messaging.Buses;
 
-namespace Composable.Messaging.Buses
+namespace Composable.Persistence.SqlServer.Messaging.Buses
 {
     public class SqlServerTestingEndpointHost : TestingEndpointHost
     {

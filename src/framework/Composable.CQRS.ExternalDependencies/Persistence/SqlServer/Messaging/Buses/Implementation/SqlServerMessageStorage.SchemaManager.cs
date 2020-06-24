@@ -1,7 +1,8 @@
 ﻿using System.Threading.Tasks;
-using Composable.System.Data.SqlClient;
+using Composable.Messaging.Buses.Implementation;
+using Composable.Persistence.SqlServer.SystemExtensions;
 
-namespace Composable.Messaging.Buses.Implementation
+namespace Composable.Persistence.SqlServer.Messaging.Buses.Implementation
 {
     partial class SqlServerMessageStorage
     {
