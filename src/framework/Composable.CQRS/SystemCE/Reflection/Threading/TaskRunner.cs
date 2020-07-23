@@ -3,10 +3,10 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Composable.Logging;
-using Composable.System.Linq;
+using Composable.SystemCE.Linq;
 using JetBrains.Annotations;
 
-namespace Composable.System.Threading
+namespace Composable.SystemCE.Reflection.Threading
 {
     interface ITaskRunner
     {

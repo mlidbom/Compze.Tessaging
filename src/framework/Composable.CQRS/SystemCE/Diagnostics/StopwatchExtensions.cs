@@ -6,12 +6,12 @@ using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Composable.System.Linq;
-using Composable.System.Threading;
+using Composable.SystemCE.Linq;
+using Composable.SystemCE.Reflection.Threading;
 using JetBrains.Annotations;
-using TaskExtensions = Composable.System.Threading.TaskExtensions;
+using TaskExtensions = Composable.SystemCE.Reflection.Threading.TaskExtensions;
 
-namespace Composable.System.Diagnostics
+namespace Composable.SystemCE.Diagnostics
 {
     ///<summary>Extensions to the Stopwatch class and related functionality.</summary>
     public static class StopwatchExtensions
