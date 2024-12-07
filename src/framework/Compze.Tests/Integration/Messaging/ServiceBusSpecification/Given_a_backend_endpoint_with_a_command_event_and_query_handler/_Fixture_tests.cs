@@ -4,12 +4,13 @@ using System.Threading.Tasks;
 using Compze.Messaging.Buses;
 using Compze.Messaging.Buses.Implementation;
 using Compze.Testing.Threading;
+using Compze.Tests.Messaging.ServiceBusSpecification.Given_a_backend_endpoint_with_a_command_event_and_query_handler;
 using FluentAssertions;
 using NUnit.Framework;
 
 // ReSharper disable InconsistentNaming
 
-namespace Compze.Tests.Messaging.ServiceBusSpecification.Given_a_backend_endpoint_with_a_command_event_and_query_handler;
+namespace Compze.Tests.Integration.Messaging.ServiceBusSpecification.Given_a_backend_endpoint_with_a_command_event_and_query_handler;
 
 public class Fixture_tests(string pluggableComponentsCombination) : Fixture(pluggableComponentsCombination)
 {

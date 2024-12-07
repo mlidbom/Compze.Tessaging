@@ -14,7 +14,7 @@ using NUnit.Framework;
 
 // ReSharper disable MemberCanBeMadeStatic.Local
 
-namespace Compze.Tests.Messaging.ServiceBusSpecification;
+namespace Compze.Tests.Integration.Messaging.ServiceBusSpecification;
 
 public class Navigator_specification(string pluggableComponentsCombination) : DuplicateByPluggableComponentTest(pluggableComponentsCombination)
 {

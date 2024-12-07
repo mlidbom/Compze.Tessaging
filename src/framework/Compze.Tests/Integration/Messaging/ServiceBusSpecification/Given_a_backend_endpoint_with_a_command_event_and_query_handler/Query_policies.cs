@@ -3,9 +3,10 @@ using System.Threading.Tasks;
 using Compze.Messaging.Buses;
 using Compze.SystemCE.LinqCE;
 using Compze.Testing.Threading;
+using Compze.Tests.Messaging.ServiceBusSpecification.Given_a_backend_endpoint_with_a_command_event_and_query_handler;
 using NUnit.Framework;
 
-namespace Compze.Tests.Messaging.ServiceBusSpecification.Given_a_backend_endpoint_with_a_command_event_and_query_handler;
+namespace Compze.Tests.Integration.Messaging.ServiceBusSpecification.Given_a_backend_endpoint_with_a_command_event_and_query_handler;
 
 public class Query_policies(string pluggableComponentsCombination) : Fixture(pluggableComponentsCombination)
 {
