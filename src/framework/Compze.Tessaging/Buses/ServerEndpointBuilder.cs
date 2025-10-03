@@ -1,22 +1,24 @@
-﻿using Compze.Configuration;
+﻿using Compze.Abstractions.GenericAbstractions.Time;
+using Compze.Abstractions.Internal.GenericAbstractions.Time;
+using Compze.Abstractions.Internal.Persistence.EventStore;
+using Compze.Abstractions.Internal.Refactoring.Naming;
+using Compze.Common.Refactoring.Naming;
+using Compze.Configuration;
 using Compze.Configuration.Abstractions;
 using Compze.DependencyInjection;
-using Compze.GenericAbstractions.Time;
-using Compze.Persistence.EventStore;
-using Compze.Refactoring.Naming;
 using Compze.Serialization;
 using Compze.Serialization.Abstractions;
-using Compze.SystemCE;
-using Compze.SystemCE.ThreadingCE;
-using Compze.Tessaging.Buses.Http;
-using Compze.Tessaging.Buses.Implementation;
-using Compze.Tessaging.Buses.Implementation.Http;
-using Compze.Tessaging.Typermedia;
+using Compze.Tessaging.Persistence.EventStore;
+using Compze.Tessaging.SystemCE.ThreadingCE;
+using Compze.Tessaging.Tessaging.Buses.Http;
+using Compze.Tessaging.Tessaging.Buses.Implementation;
+using Compze.Tessaging.Tessaging.Buses.Implementation.Http;
+using Compze.Tessaging.Tessaging.Typermedia;
 using Compze.Utilities.SystemCE;
 
 // ReSharper disable ImplicitlyCapturedClosure it is very much intentional :)
 
-namespace Compze.Tessaging.Buses;
+namespace Compze.Tessaging.Tessaging.Buses;
 
 class ServerEndpointBuilder : IEndpointBuilder
 {

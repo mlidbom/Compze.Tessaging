@@ -1,7 +1,7 @@
-using Compze.Tessaging.Abstractions;
 using System;
+using Compze.Tessaging.Abstractions;
 
-namespace Compze.Tessaging.Buses;
+namespace Compze.Tessaging.Tessaging.Buses;
 
 public static partial class MessageHandlerRegistrarWithDependencyInjectionSupportExtensions
 {

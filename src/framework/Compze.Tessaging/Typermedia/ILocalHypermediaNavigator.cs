@@ -1,6 +1,6 @@
 ﻿using Compze.Tessaging.Abstractions;
 
-namespace Compze.Tessaging.Typermedia;
+namespace Compze.Tessaging.Tessaging.Typermedia;
 
 ///<summary>Dispatches messages within a process.</summary>
 public interface ILocalHypermediaNavigator

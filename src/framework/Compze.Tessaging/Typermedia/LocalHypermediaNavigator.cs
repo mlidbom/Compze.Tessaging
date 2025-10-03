@@ -1,10 +1,9 @@
-﻿using Compze.SystemCE.ThreadingCE;
-using Compze.Tessaging.Abstractions;
-using Compze.Tessaging.Buses.Implementation;
+﻿using Compze.Tessaging.Abstractions;
 using Compze.Tessaging.Common;
+using Compze.Tessaging.Tessaging.Buses.Implementation;
 using Compze.Utilities.SystemCE.ThreadingCE;
 
-namespace Compze.Tessaging.Typermedia;
+namespace Compze.Tessaging.Tessaging.Typermedia;
 
 class LocalHypermediaNavigator(IMessageHandlerRegistry handlerRegistry) : ILocalHypermediaNavigator
 {

@@ -1,7 +1,7 @@
-﻿using Compze.Tessaging.Abstractions;
-using System.Threading.Tasks;
+﻿using System.Threading.Tasks;
+using Compze.Tessaging.Abstractions;
 
-namespace Compze.Tessaging.Typermedia;
+namespace Compze.Tessaging.Tessaging.Typermedia;
 
 public interface IRemoteHypermediaNavigator
 {
