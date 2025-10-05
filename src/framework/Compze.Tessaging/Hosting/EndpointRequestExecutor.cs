@@ -4,7 +4,7 @@ using Compze.DependencyInjection;
 using Compze.Tessaging.Typermedia;
 using Compze.Utilities.SystemCE.ThreadingCE.TasksCE;
 
-namespace Compze.Tessaging.Buses;
+namespace Compze.Tessaging.Hosting;
 
 public static class EndpointRequestExecutor
 {

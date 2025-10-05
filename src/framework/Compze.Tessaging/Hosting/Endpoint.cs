@@ -2,11 +2,11 @@
 using System.Linq;
 using System.Threading.Tasks;
 using Compze.DependencyInjection;
-using Compze.Tessaging.Buses.Implementation;
+using Compze.Tessaging.Hosting.Implementation;
 using Compze.Utilities.SystemCE.ThreadingCE.TasksCE;
 using static Compze.Utilities.Contracts.Assert;
 
-namespace Compze.Tessaging.Buses;
+namespace Compze.Tessaging.Hosting;
 
 class Endpoint : IEndpoint
 {

@@ -8,9 +8,9 @@ using Compze.Configuration.Abstractions;
 using Compze.DependencyInjection;
 using Compze.Serialization;
 using Compze.Serialization.Abstractions;
-using Compze.Tessaging.Buses.Http;
-using Compze.Tessaging.Buses.Implementation;
-using Compze.Tessaging.Buses.Implementation.Http;
+using Compze.Tessaging.Hosting.Http;
+using Compze.Tessaging.Hosting.Implementation;
+using Compze.Tessaging.Hosting.Implementation.Http;
 using Compze.Tessaging.Persistence.EventStore;
 using Compze.Tessaging.SystemCE.ThreadingCE;
 using Compze.Tessaging.Typermedia;
@@ -18,7 +18,7 @@ using Compze.Utilities.SystemCE;
 
 // ReSharper disable ImplicitlyCapturedClosure it is very much intentional :)
 
-namespace Compze.Tessaging.Buses;
+namespace Compze.Tessaging.Hosting;
 
 class ServerEndpointBuilder : IEndpointBuilder
 {

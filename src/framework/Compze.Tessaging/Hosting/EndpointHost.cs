@@ -4,12 +4,12 @@ using System.Linq;
 using System.Threading.Tasks;
 using Compze.DependencyInjection;
 using Compze.Logging;
-using Compze.Tessaging.Buses.Implementation;
+using Compze.Tessaging.Hosting.Implementation;
 using Compze.Utilities.Contracts;
 using Compze.Utilities.SystemCE.LinqCE;
 using Compze.Utilities.SystemCE.ThreadingCE.TasksCE;
 
-namespace Compze.Tessaging.Buses;
+namespace Compze.Tessaging.Hosting;
 
 public class EndpointHost : IEndpointHost
 {

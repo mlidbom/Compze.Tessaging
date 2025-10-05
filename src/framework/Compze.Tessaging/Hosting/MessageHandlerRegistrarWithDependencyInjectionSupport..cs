@@ -1,7 +1,7 @@
 using Compze.DependencyInjection;
 using Compze.Utilities.SystemCE;
 
-namespace Compze.Tessaging.Buses;
+namespace Compze.Tessaging.Hosting;
 
 public class MessageHandlerRegistrarWithDependencyInjectionSupport
 {
