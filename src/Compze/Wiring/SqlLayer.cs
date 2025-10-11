@@ -1,6 +1,6 @@
 namespace Compze.Wiring;
 
-public enum PersistenceLayer
+public enum SqlLayer
 {
    MicrosoftSqlServer,
    MySql,

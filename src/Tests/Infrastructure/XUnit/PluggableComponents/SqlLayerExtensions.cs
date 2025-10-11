@@ -5,17 +5,17 @@ using static Compze.Utilities.Contracts.Assert;
 namespace Compze.Tests.Infrastructure.XUnit.PluggableComponents;
 
 /// <summary>
-/// Extension methods for PersistenceLayer to provide convenient access to layer-specific values in tests.
+/// Extension methods for SqlLayer to provide convenient access to layer-specific values in tests.
 /// </summary>
-public static class PersistenceLayerExtensions
+public static class SqlLayerExtensions
 {
    /// <summary>
-   /// Returns a persistence-layer-specific value.
-   /// Only provide values for the persistence layers you support.
+   /// Returns a sql-layer-specific value.
+   /// Only provide values for the sql layers you support.
    /// This is aliased as <see cref="PluggableComponentTestContext.ValueForDb{TValue}"/> for convenience.
    /// </summary>
    public static TValue ValueFor<TValue>(
-      this PersistenceLayer persistenceLayer,
+      this SqlLayer sqlLayer,
       TValue? db2 = default,
       TValue? memory = default,
       TValue? msSql = default,
@@ -23,12 +23,12 @@ public static class PersistenceLayerExtensions
       TValue? orcl = default,
       TValue? pgSql = default) where TValue : notnull
    {
-      return persistenceLayer switch
+      return sqlLayer switch
       {
-         PersistenceLayer.MicrosoftSqlServer => SelectValue(msSql, nameof(msSql)),
-         PersistenceLayer.MySql => SelectValue(mySql, nameof(mySql)),
-         PersistenceLayer.PostgreSql => SelectValue(pgSql, nameof(pgSql)),
-         _ => throw new ArgumentOutOfRangeException(nameof(persistenceLayer), persistenceLayer, $"Unsupported persistence layer: {persistenceLayer}")
+         SqlLayer.MicrosoftSqlServer => SelectValue(msSql, nameof(msSql)),
+         SqlLayer.MySql => SelectValue(mySql, nameof(mySql)),
+         SqlLayer.PostgreSql => SelectValue(pgSql, nameof(pgSql)),
+         _ => throw new ArgumentOutOfRangeException(nameof(sqlLayer), sqlLayer, $"Unsupported sql layer: {sqlLayer}")
       };
    }
 

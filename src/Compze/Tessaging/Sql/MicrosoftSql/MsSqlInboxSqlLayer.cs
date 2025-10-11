@@ -1,15 +1,15 @@
-using Compze.Persistence.Common;
-using Compze.Persistence.PostgreSql.Infrastructure;
+using Compze.Sql.Common;
+using Compze.Sql.MicrosoftSql.Infrastructure;
 using Compze.Tessaging.Hosting.Implementation;
 using Compze.Utilities.Contracts;
 using Compze.Utilities.Threading.TasksCE;
-using Schema =  Compze.Tessaging.Hosting.Implementation.IServiceBusPersistenceLayer.InboxMessageDatabaseSchemaStrings;
+using Schema =  Compze.Tessaging.Hosting.Implementation.IServiceBusSqlLayer.InboxMessageDatabaseSchemaStrings;
 
-namespace Compze.Tessaging.Persistence.PostgreSql;
+namespace Compze.Tessaging.Sql.MicrosoftSql;
 
-partial class PgSqlInboxPersistenceLayer(IPgSqlConnectionPool connectionFactory) : IServiceBusPersistenceLayer.IInboxPersistenceLayer
+partial class MsSqlInboxSqlLayer(IMsSqlConnectionPool connectionFactory) : IServiceBusSqlLayer.IInboxSqlLayer
 {
-   readonly IPgSqlConnectionPool _connectionFactory = connectionFactory;
+   readonly IMsSqlConnectionPool _connectionFactory = connectionFactory;
 
    public void SaveMessage(Guid messageId, Guid typeId, string serializedMessage)
    {
@@ -20,16 +20,15 @@ partial class PgSqlInboxPersistenceLayer(IPgSqlConnectionPool connectionFactory)
               .SetCommandText(
                   $"""
 
-                   INSERT INTO {Schema.TableName} 
+                   INSERT {Schema.TableName} 
                                ({Schema.MessageId},  {Schema.TypeId},  {Schema.Body}, {Schema.Status}) 
-                       VALUES (@{Schema.MessageId}, @{Schema.TypeId}, @{Schema.Body}, {(int)Inbox.MessageStatus.UnHandled});
+                       VALUES (@{Schema.MessageId}, @{Schema.TypeId}, @{Schema.Body}, {(int)Inbox.MessageStatus.UnHandled})
 
                    """)
               .AddParameter(Schema.MessageId, messageId)
               .AddParameter(Schema.TypeId, typeId)
                //performance: Like with the event store, keep all framework properties out of the JSON and put it into separate columns instead. For events. Reuse a pre-serialized instance from the persisting to the event store.
-              .AddMediumTextParameter(Schema.Body, serializedMessage)
-              .PrepareStatement()
+              .AddNVarcharMaxParameter(Schema.Body, serializedMessage)
               .ExecuteNonQuery();
          });
    }
@@ -46,11 +45,10 @@ partial class PgSqlInboxPersistenceLayer(IPgSqlConnectionPool connectionFactory)
                                    UPDATE {Schema.TableName} 
                                        SET {Schema.Status} = {(int)Inbox.MessageStatus.Succeeded}
                                    WHERE {Schema.MessageId} = @{Schema.MessageId}
-                                       AND {Schema.Status} = {(int)Inbox.MessageStatus.UnHandled};
+                                       AND {Schema.Status} = {(int)Inbox.MessageStatus.UnHandled}
 
                                    """)
                               .AddParameter(Schema.MessageId, messageId)
-                              .PrepareStatement()
                               .ExecuteNonQuery();
 
             Assert.Result.Is(affectedRows == 1);
@@ -71,14 +69,13 @@ partial class PgSqlInboxPersistenceLayer(IPgSqlConnectionPool connectionFactory)
                                 {Schema.ExceptionStackTrace} = @{Schema.ExceptionStackTrace},
                                 {Schema.ExceptionMessage} = @{Schema.ExceptionMessage}
                                 
-                        WHERE {Schema.MessageId} = @{Schema.MessageId};
+                        WHERE {Schema.MessageId} = @{Schema.MessageId}
 
                         """)
                    .AddParameter(Schema.MessageId, messageId)
-                   .AddMediumTextParameter(Schema.ExceptionStackTrace, exceptionStackTrace)
-                   .AddMediumTextParameter(Schema.ExceptionMessage, exceptionMessage)
-                   .AddVarcharParameter(Schema.ExceptionType, 500, exceptionType)
-                   .PrepareStatement()
+                   .AddNVarcharMaxParameter(Schema.ExceptionStackTrace, exceptionStackTrace)
+                   .AddNVarcharMaxParameter(Schema.ExceptionMessage, exceptionMessage)
+                   .AddNVarcharParameter(Schema.ExceptionType, 500, exceptionType)
                    .ExecuteNonQuery());
    }
 
@@ -92,10 +89,9 @@ partial class PgSqlInboxPersistenceLayer(IPgSqlConnectionPool connectionFactory)
                         UPDATE {Schema.TableName} 
                             SET {Schema.Status} = {(int)Inbox.MessageStatus.Failed}
                         WHERE {Schema.MessageId} = @{Schema.MessageId}
-                            AND {Schema.Status} = {(int)Inbox.MessageStatus.UnHandled};
+                            AND {Schema.Status} = {(int)Inbox.MessageStatus.UnHandled}
                         """)
                    .AddParameter(Schema.MessageId, messageId)
-                   .PrepareStatement()
                    .ExecuteNonQuery());
    }
 

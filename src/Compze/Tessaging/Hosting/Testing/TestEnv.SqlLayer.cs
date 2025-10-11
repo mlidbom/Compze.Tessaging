@@ -10,25 +10,25 @@ namespace Compze.Tessaging.Hosting.Testing;
 ///<summary>TestEnvironment class. Shortened name since it is referenced statically and has nested types</summary>
 static partial class TestEnv
 {
-   ///<summary>Persistence layer members</summary>
-   public static class PersistenceLayer
+   ///<summary>Sql layer members</summary>
+   public static class SqlLayer
    {
-      public static Compze.Wiring.PersistenceLayer Current
+      public static Compze.Wiring.SqlLayer Current
       {
          get
          {
             // Check if we're running in XUnit context first (via thread-local storage)
             if(CurrentTestContext.PluggableComponentsCombination != null)
             {
-               return XUnit.PersistenceLayer.Current;
+               return XUnit.SqlLayer.Current;
             }
 
             // Fall back to NUnit
             var storageProviderName = FindDimensions.Match(GetTestName()).Groups[1].Value;
-            if(Enum.TryParse(storageProviderName, out Compze.Wiring.PersistenceLayer provider)) return provider;
+            if(Enum.TryParse(storageProviderName, out Compze.Wiring.SqlLayer provider)) return provider;
 
 #pragma warning disable CA1065 // Do not raise exceptions in unexpected locations
-            throw new Exception($"Failed to parse PersistenceLayerProvider from test environment. Value was: {storageProviderName}");
+            throw new Exception($"Failed to parse SqlLayerProvider from test environment. Value was: {storageProviderName}");
 #pragma warning restore CA1065 // Do not raise exceptions in unexpected locations
          }
       }
@@ -38,15 +38,15 @@ static partial class TestEnv
          // Check if we're running in XUnit context first
          if(CurrentTestContext.PluggableComponentsCombination != null)
          {
-            return XUnit.PersistenceLayer.ValueFor(msSql: msSql, mySql: mySql, pgSql: pgSql);
+            return XUnit.SqlLayer.ValueFor(msSql: msSql, mySql: mySql, pgSql: pgSql);
          }
 
          // Fall back to NUnit
          return Current switch
          {
-            Compze.Wiring.PersistenceLayer.MicrosoftSqlServer => SelectValue(msSql, nameof(msSql)),
-            Compze.Wiring.PersistenceLayer.MySql              => SelectValue(mySql, nameof(mySql)),
-            Compze.Wiring.PersistenceLayer.PostgreSql         => SelectValue(pgSql, nameof(pgSql)),
+            Compze.Wiring.SqlLayer.MicrosoftSqlServer => SelectValue(msSql, nameof(msSql)),
+            Compze.Wiring.SqlLayer.MySql              => SelectValue(mySql, nameof(mySql)),
+            Compze.Wiring.SqlLayer.PostgreSql         => SelectValue(pgSql, nameof(pgSql)),
             _                                                 => throw new ArgumentOutOfRangeException()
          };
       }
@@ -126,7 +126,7 @@ static partial class TestEnv
 
    /// <summary>
    /// Call this at the beginning of XUnit test methods that use pluggable components.
-   /// This sets up the context so that TestEnv.PersistenceLayer.Current and TestEnv.DIContainer.Current work correctly.
+   /// This sets up the context so that TestEnv.SqlLayer.Current and TestEnv.DIContainer.Current work correctly.
    /// </summary>
    public static void SetTestContext(string pluggableComponentsCombination)
    {

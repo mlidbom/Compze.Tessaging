@@ -5,17 +5,17 @@ using System.Threading.Tasks;
 
 namespace Compze.Tessaging.Hosting.Implementation;
 
-interface IServiceBusPersistenceLayer
+interface IServiceBusSqlLayer
 {
 
-   interface IOutboxPersistenceLayer
+   interface IOutboxSqlLayer
    {
       void SaveMessage(OutboxMessageWithReceivers messageWithReceivers);
       int MarkAsReceived(Guid messageId, Guid endpointId);
       Task InitAsync();
    }
 
-   interface IInboxPersistenceLayer
+   interface IInboxSqlLayer
    {
       void SaveMessage(Guid messageId, Guid typeId, string serializedMessage);
       void MarkAsSucceeded(Guid messageId);

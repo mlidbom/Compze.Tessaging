@@ -1,10 +1,10 @@
-using Compze.Persistence.MicrosoftSql.Infrastructure;
+using Compze.Sql.MicrosoftSql.Infrastructure;
 using Compze.Utilities.Threading.TasksCE;
-using Message =  Compze.Tessaging.Hosting.Implementation.IServiceBusPersistenceLayer.InboxMessageDatabaseSchemaStrings;
+using Message =  Compze.Tessaging.Hosting.Implementation.IServiceBusSqlLayer.InboxMessageDatabaseSchemaStrings;
 
-namespace Compze.Tessaging.Persistence.MicrosoftSql;
+namespace Compze.Tessaging.Sql.MicrosoftSql;
 
-partial class MsSqlInboxPersistenceLayer
+partial class MsSqlInboxSqlLayer
 {
    static class SchemaManager
    {

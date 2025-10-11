@@ -1,11 +1,11 @@
-using Compze.Persistence.MicrosoftSql.Infrastructure;
+using Compze.Sql.MicrosoftSql.Infrastructure;
 using Compze.Utilities.Threading.TasksCE;
-using Message = Compze.Tessaging.Hosting.Implementation.IServiceBusPersistenceLayer.OutboxMessagesDatabaseSchemaStrings;
-using D = Compze.Tessaging.Hosting.Implementation.IServiceBusPersistenceLayer.OutboxMessageDispatchingTableSchemaStrings;
+using Message = Compze.Tessaging.Hosting.Implementation.IServiceBusSqlLayer.OutboxMessagesDatabaseSchemaStrings;
+using D = Compze.Tessaging.Hosting.Implementation.IServiceBusSqlLayer.OutboxMessageDispatchingTableSchemaStrings;
 
-namespace Compze.Tessaging.Persistence.MicrosoftSql;
+namespace Compze.Tessaging.Sql.MicrosoftSql;
 
-partial class MsSqlOutboxPersistenceLayer
+partial class MsSqlOutboxSqlLayer
 {
    static class SchemaManager
    {
