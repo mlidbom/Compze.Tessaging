@@ -1,17 +1,16 @@
 using System.Linq;
 using System.Threading.Tasks;
 using Compze.Tessaging.Hosting;
-using Compze.Utilities.Threading.Testing;
-using Compze.Tests.Common.NUnit.Tessaging.ServiceBusSpecification.Given_a_backend_endpoint_with_a_command_event_and_query_handler;
 using Compze.Tests.Common.Tessaging.ServiceBusSpecification.Given_a_backend_endpoint_with_a_command_event_and_query_handler;
+using Compze.Tests.Infrastructure.XUnit.PluggableComponents;
 using Compze.Utilities.SystemCE.LinqCE;
-using NUnit.Framework;
+using Compze.Utilities.Threading.Testing;
 
-namespace Compze.Tests.Integration.Tessaging.ServiceBusSpecification.Given_a_backend_endpoint_with_a_command_event_and_query_handler;
+namespace Compze.Tests.Integration.XUnit.Tessaging.ServiceBusSpecification.Given_a_backend_endpoint_with_a_command_event_and_query_handler;
 
-public class Query_policies(string pluggableComponentsCombination) : NUnitFixtureBase(pluggableComponentsCombination)
+public class Query_policies : XUnitEndpointHostTestBase
 {
-   [Test] public async Task The_same_query_can_be_reused_in_parallel_without_issues()
+   [PCT] public async Task The_same_query_can_be_reused_in_parallel_without_issues()
    {
       var myQuery = new MyQuery();
 
