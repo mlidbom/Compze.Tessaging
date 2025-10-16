@@ -5,7 +5,7 @@ using Compze.Tests.Infrastructure.XUnit.PluggableComponents;
 using Compze.Utilities.DependencyInjection;
 using Compze.Utilities.SystemCE;
 
-namespace Compze.Tests.Performance.Internals.XUnit.Tessaging.Hypermedia;
+namespace Compze.Tests.Performance.Internals.Tessaging.Hypermedia;
 
 public class Local_Query_performance_tests : PerformanceTestBase
 {

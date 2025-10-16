@@ -6,7 +6,7 @@ using Compze.Tests.Infrastructure.XUnit.TestFrameworkExtensions;
 using FluentAssertions;
 using static FluentAssertions.FluentActions;
 
-namespace Compze.Tests.Unit.Internals.XUnit.Tessaging;
+namespace Compze.Tests.Unit.Internals.Tessaging;
 
 interface INonGenericWrapperEvent : IWrapperEvent<IEvent>;
 interface INonCovariantTypeParameterWrapperEvent : IWrapperEvent<IEvent>;

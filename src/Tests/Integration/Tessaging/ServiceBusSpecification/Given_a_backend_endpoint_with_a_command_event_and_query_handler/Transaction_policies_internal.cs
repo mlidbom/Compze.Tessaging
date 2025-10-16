@@ -7,7 +7,7 @@ using Compze.Utilities.SystemCE.TransactionsCE;
 using FluentAssertions;
 using static FluentAssertions.FluentActions;
 
-namespace Compze.Tests.Integration.XUnit.Tessaging.ServiceBusSpecification.Given_a_backend_endpoint_with_a_command_event_and_query_handler;
+namespace Compze.Tests.Integration.Tessaging.ServiceBusSpecification.Given_a_backend_endpoint_with_a_command_event_and_query_handler;
 
 public class Transaction_policies_internal : XUnitEndpointHostTestBase
 {

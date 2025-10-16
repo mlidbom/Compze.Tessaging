@@ -17,7 +17,7 @@ using Xunit;
 
 // ReSharper disable MemberCanBeMadeStatic.Local
 
-namespace Compze.Tests.Integration.XUnit.Tessaging.ServiceBusSpecification;
+namespace Compze.Tests.Integration.Tessaging.ServiceBusSpecification;
 
 public class Navigator_specification : UniversalTestBase, IAsyncLifetime
 {

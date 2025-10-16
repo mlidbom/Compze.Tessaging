@@ -11,7 +11,7 @@ using Xunit;
 
 //ncrunch: no coverage start
 
-namespace Compze.Tests.Performance.Internals.XUnit.Tessaging.Hypermedia;
+namespace Compze.Tests.Performance.Internals.Tessaging.Hypermedia;
 
 public abstract class PerformanceTestBase : IAsyncLifetime
 {

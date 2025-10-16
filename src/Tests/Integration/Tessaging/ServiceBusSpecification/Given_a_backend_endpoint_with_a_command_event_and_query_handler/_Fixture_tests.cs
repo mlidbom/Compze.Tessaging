@@ -9,7 +9,7 @@ using FluentAssertions;
 
 // ReSharper disable InconsistentNaming
 
-namespace Compze.Tests.Integration.XUnit.Tessaging.ServiceBusSpecification.Given_a_backend_endpoint_with_a_command_event_and_query_handler;
+namespace Compze.Tests.Integration.Tessaging.ServiceBusSpecification.Given_a_backend_endpoint_with_a_command_event_and_query_handler;
 
 public class EndpointHostTest_Tests : XUnitEndpointHostTestBase
 {
