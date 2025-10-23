@@ -24,7 +24,7 @@ partial class PgSqlInboxSqlLayer(IPgSqlConnectionPool connectionFactory) : IServ
 
                    INSERT INTO {MessageTable.TableName} 
                                ({MessageTable.MessageId},  {MessageTable.TypeId},  {MessageTable.Body}, {MessageTable.Status}) 
-                       VALUES (@{MessageTable.MessageId}, @{MessageTable.TypeId}, @{MessageTable.Body}, {(int)Inbox.MessageStatus.UnHandled})
+                       VALUES (@{MessageTable.MessageId}, @{MessageTable.TypeId}, @{MessageTable.Body}, {(int)InboxMessageStatus.UnHandled})
                    ON CONFLICT ({MessageTable.MessageId}) DO NOTHING;
 
                    """)
@@ -51,9 +51,9 @@ partial class PgSqlInboxSqlLayer(IPgSqlConnectionPool connectionFactory) : IServ
                                   $"""
 
                                    UPDATE {MessageTable.TableName} 
-                                       SET {MessageTable.Status} = {(int)Inbox.MessageStatus.Succeeded}
+                                       SET {MessageTable.Status} = {(int)InboxMessageStatus.Succeeded}
                                    WHERE {MessageTable.MessageId} = @{MessageTable.MessageId}
-                                       AND {MessageTable.Status} = {(int)Inbox.MessageStatus.UnHandled};
+                                       AND {MessageTable.Status} = {(int)InboxMessageStatus.UnHandled};
 
                                    """)
                               .AddParameter(MessageTable.MessageId, messageId)
@@ -97,9 +97,9 @@ partial class PgSqlInboxSqlLayer(IPgSqlConnectionPool connectionFactory) : IServ
                        $"""
 
                         UPDATE {MessageTable.TableName} 
-                            SET {MessageTable.Status} = {(int)Inbox.MessageStatus.Failed}
+                            SET {MessageTable.Status} = {(int)InboxMessageStatus.Failed}
                         WHERE {MessageTable.MessageId} = @{MessageTable.MessageId}
-                            AND {MessageTable.Status} = {(int)Inbox.MessageStatus.UnHandled};
+                            AND {MessageTable.Status} = {(int)InboxMessageStatus.UnHandled};
                         """)
                    .AddParameter(MessageTable.MessageId, messageId)
                    .PrepareStatement()
