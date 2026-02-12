@@ -6,9 +6,9 @@
       <Description>Messaging infrastructure for the Compze framework including command, query, and event handling.</Description>
    </PropertyGroup>
    <ItemGroup>
-      <ProjectReference Include="..\Sql\Common\Compze.Sql.Common.csproj" />
-      <ProjectReference Include="..\Utilities\Compze.Utilities.csproj" />
-      <ProjectReference Include="..\Abstractions\Compze.Core.csproj" />
+      <ProjectReference Include="..\Compze.Sql.Common\Compze.Sql.Common.csproj" />
+      <ProjectReference Include="..\Compze.Utilities\Compze.Utilities.csproj" />
+      <ProjectReference Include="..\Compze.Core\Compze.Core.csproj" />
    </ItemGroup>
    <ItemGroup>
       <PackageReference Include="JetBrains.Annotations" Version="2025.2.2" />
@@ -25,21 +25,5 @@
     <Compile Remove="Typermedia\_docs\**\*.cs" />
     <None Include="Typermedia\_docs\**\*.cs" />
     <Content Include="Typermedia\_docs\**\*.md" />
-  </ItemGroup>
-  <!-- Exclude subdirectories that have their own .csproj files to prevent compilation errors.
-       This section is automatically maintained by DevScripts\C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolders.ps1 -->
-  <ItemGroup>
-    <Compile Remove="Hosting\AspNetCore\**" />
-    <EmbeddedResource Remove="Hosting\AspNetCore\**" />
-    <None Remove="Hosting\AspNetCore\**" />
-    <Content Remove="Hosting\AspNetCore\**" />
-    <Compile Remove="Hosting\Testing\**" />
-    <EmbeddedResource Remove="Hosting\Testing\**" />
-    <None Remove="Hosting\Testing\**" />
-    <Content Remove="Hosting\Testing\**" />
-    <Compile Remove="Teventive\TeventStore\**" />
-    <EmbeddedResource Remove="Teventive\TeventStore\**" />
-    <None Remove="Teventive\TeventStore\**" />
-    <Content Remove="Teventive\TeventStore\**" />
   </ItemGroup>
 </Project>
