@@ -1,10 +1,10 @@
 using Compze.Core.Tessaging.Internal.SqlLayer;
-using Compze.Sql.MicrosoftSql.Private;
-using Compze.Sql.MicrosoftSql.Private.Tessaging;
+using Compze.Internals.Sql.MicrosoftSql.Private;
+using Compze.Internals.Sql.MicrosoftSql.Private.Tessaging;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 
-namespace Compze.Sql.MicrosoftSql.Wiring;
+namespace Compze.Internals.Sql.MicrosoftSql.Wiring;
 
 static class MsSqlTessagingRegistrar
 {

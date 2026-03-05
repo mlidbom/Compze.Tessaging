@@ -1,6 +1,6 @@
 using Tessage = Compze.Core.Tessaging.Internal.SqlLayer.IServiceBusSqlLayer.InboxTessageDatabaseSchemaStrings;
 
-namespace Compze.Sql.MicrosoftSql.Private.Tessaging;
+namespace Compze.Internals.Sql.MicrosoftSql.Private.Tessaging;
 
 partial class MsSqlInboxSqlLayer
 {

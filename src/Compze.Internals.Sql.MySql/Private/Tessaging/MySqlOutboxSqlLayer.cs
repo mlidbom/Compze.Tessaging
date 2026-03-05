@@ -1,20 +1,19 @@
 using Compze.Core.Public;
 using Compze.Core.Tessaging.Hosting.Public;
 using Compze.Core.Tessaging.Internal.SqlLayer;
-using Compze.Sql.Common;
-using Compze.Utilities.SystemCE.LinqCE;
-using NpgsqlTypes;
+using Compze.Internals.Sql.Common;
+using Compze.Internals.SystemCE.LinqCE;
 using Compze.Core.Refactoring.Naming.Internal;
-using Compze.SystemCE.ThreadingCE.TasksCE;
+using Compze.Internals.SystemCE.Core.ThreadingCE.TasksCE;
 using DispatchingTable = Compze.Core.Tessaging.Internal.SqlLayer.IServiceBusSqlLayer.OutboxTessageDispatchingTableSchemaStrings;
 using TessageTable = Compze.Core.Tessaging.Internal.SqlLayer.IServiceBusSqlLayer.OutboxTessagesDatabaseSchemaStrings;
 
-namespace Compze.Sql.PostgreSql.Private.Tessaging;
+namespace Compze.Internals.Sql.MySql.Private.Tessaging;
 
-partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSqlLayerSchemaManager schemaManager) : IServiceBusSqlLayer.IOutboxSqlLayer
+partial class MySqlOutboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlSqlLayerSchemaManager schemaManager) : IServiceBusSqlLayer.IOutboxSqlLayer
 {
-   readonly IPgSqlConnectionPool _connectionFactory = connectionFactory;
-   readonly PgSqlSqlLayerSchemaManager _schemaManager = schemaManager;
+   readonly IMySqlConnectionPool _connectionFactory = connectionFactory;
+   readonly MySqlSqlLayerSchemaManager _schemaManager = schemaManager;
 
    public void SaveTessage(IServiceBusSqlLayer.OutboxTessageWithReceivers tessageWithReceivers)
    {
@@ -25,7 +24,7 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
               .SetCommandText(
                   $"""
 
-                   INSERT INTO {TessageTable.TableName} 
+                   INSERT {TessageTable.TableName} 
                                ({TessageTable.TessageId},  {TessageTable.TypeIdGuidValue}, {TessageTable.SerializedTessage}) 
                        VALUES (@{TessageTable.TessageId}, @{TessageTable.TypeIdGuidValue}, @{TessageTable.SerializedTessage});
 
@@ -34,21 +33,19 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
               .AddParameter(TessageTable.TypeIdGuidValue, tessageWithReceivers.TypeId.Value)
                //performance: Like with the tevent store, keep all framework properties out of the JSON and put it into separate columns instead. For tevents. Reuse a pre-serialized instance from the persisting to the tevent store.
               .AddMediumTextParameter(TessageTable.SerializedTessage, tessageWithReceivers.SerializedTessage)
-              .AddParameter(DispatchingTable.IsReceived, NpgsqlDbType.Boolean, false);
+              .AddParameter(DispatchingTable.IsReceived, 0);
 
             tessageWithReceivers.ReceiverEndpointIds.ForEach(
                (endpointId, index)
                   => command.AppendCommandText($"""
 
-                                                INSERT INTO {DispatchingTable.TableName} 
+                                                INSERT {DispatchingTable.TableName} 
                                                             ({DispatchingTable.TessageId},  {DispatchingTable.EndpointId},          {DispatchingTable.IsReceived}) 
                                                     VALUES (@{DispatchingTable.TessageId}, @{DispatchingTable.EndpointId}_{index}, @{DispatchingTable.IsReceived});
 
                                                 """).AddParameter($"{DispatchingTable.EndpointId}_{index}", endpointId.Value));
 
-            command
-              .PrepareStatement() //Even though the count above will differ it will probably not have too many variations for preparing the statement to be quite beneficial.
-              .ExecuteNonQuery();
+            command.ExecuteNonQuery();
          });
    }
 
@@ -60,15 +57,14 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
                        $"""
 
                         UPDATE {DispatchingTable.TableName} 
-                            SET {DispatchingTable.IsReceived} = true
+                            SET {DispatchingTable.IsReceived} = 1
                         WHERE {DispatchingTable.TessageId} = @{DispatchingTable.TessageId}
                             AND {DispatchingTable.EndpointId} = @{DispatchingTable.EndpointId}
-                            AND {DispatchingTable.IsReceived} = false;
+                            AND {DispatchingTable.IsReceived} = 0
 
                         """)
                    .AddParameter(DispatchingTable.TessageId, tessageId.Value)
                    .AddParameter(DispatchingTable.EndpointId, endpointId.Value)
-                   .PrepareStatement()
                    .ExecuteNonQuery());
 
       return affectedRows == 1
@@ -88,14 +84,13 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
                                 {DispatchingTable.LastAttemptTime} = @{DispatchingTable.LastAttemptTime},
                                 {DispatchingTable.FailureReason} = @{DispatchingTable.FailureReason}
                         WHERE {DispatchingTable.TessageId} = @{DispatchingTable.TessageId}
-                            AND {DispatchingTable.EndpointId} = @{DispatchingTable.EndpointId};
+                            AND {DispatchingTable.EndpointId} = @{DispatchingTable.EndpointId}
 
                         """)
                    .AddParameter(DispatchingTable.TessageId, tessageId.Value)
                    .AddParameter(DispatchingTable.EndpointId, endpointId.Value)
-                   .AddTimestampWithTimeZone(DispatchingTable.LastAttemptTime, DateTime.UtcNow)
+                   .AddDateTime2Parameter(DispatchingTable.LastAttemptTime, DateTime.UtcNow)
                    .AddMediumTextParameter(DispatchingTable.FailureReason, failureReason)
-                   .PrepareStatement()
                    .ExecuteNonQuery());
    }
 
@@ -118,13 +113,12 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
                            d.{DispatchingTable.LastAttemptTime}
                     FROM {TessageTable.TableName} m
                     INNER JOIN {DispatchingTable.TableName} d ON m.{TessageTable.TessageId} = d.{DispatchingTable.TessageId}
-                    WHERE d.{DispatchingTable.IsReceived} = false
+                    WHERE d.{DispatchingTable.IsReceived} = 0
                       AND d.{DispatchingTable.EndpointId} = @endpointId
-                    ORDER BY d.{DispatchingTable.RetryCount}, d.{DispatchingTable.LastAttemptTime} NULLS FIRST;
+                    ORDER BY d.{DispatchingTable.RetryCount}, d.{DispatchingTable.LastAttemptTime}
 
                     """)
-               .AddParameter("endpointId", endpointId.Value)
-               .PrepareStatement();
+               .AddParameter("endpointId", endpointId.Value);
 
             using var reader = command.ExecuteReader();
             while(reader.Read())
