@@ -2,10 +2,9 @@ using Compze.DependencyInjection.Abstractions;
 
 namespace Compze.Tessaging.Abstractions.Tessaging.Hosting.TessageHandling.Registration.Public;
 
-public class TessageHandlerRegistrarWithDependencyInjectionSupport(ITessageHandlerRegistrar tessagingRegistrar, ITypermediaHandlerRegistrar typermediaRegistrar, LazyCE<IServiceLocator> serviceLocator)
+public class TessageHandlerRegistrarWithDependencyInjectionSupport(ITessageHandlerRegistrar registrar, LazyCE<IServiceLocator> serviceLocator)
 {
-   internal ITessageHandlerRegistrar TessagingRegistrar { get; } = tessagingRegistrar;
-   internal ITypermediaHandlerRegistrar TypermediaRegistrar { get; } = typermediaRegistrar;
+   internal ITessageHandlerRegistrar Registrar { get; } = registrar;
 
    LazyCE<IServiceLocator> ServiceLocator { get; } = serviceLocator;
 
