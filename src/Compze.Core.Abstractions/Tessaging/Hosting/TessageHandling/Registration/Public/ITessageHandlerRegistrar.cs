@@ -1,6 +1,6 @@
 using Compze.Abstractions.Tessaging.Public;
 
-namespace Compze.Core.Tessaging.Hosting.TessageHandling.Registration.Public;
+namespace Compze.Core.Abstractions.Tessaging.Hosting.TessageHandling.Registration.Public;
 
 public interface ITessageHandlerRegistrar
 {
