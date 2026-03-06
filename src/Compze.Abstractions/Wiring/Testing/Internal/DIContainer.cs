@@ -1,4 +1,4 @@
-namespace Compze.Core.Wiring.Testing.Internal;
+namespace Compze.Abstractions.Wiring.Testing.Internal;
 
 public enum DIContainer
 {

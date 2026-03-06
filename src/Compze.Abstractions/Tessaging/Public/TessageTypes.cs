@@ -1,11 +1,11 @@
-using Compze.Core.Public;
+using Compze.Abstractions.Public;
 
 // ReSharper disable RedundantNameQualifier
 // ReSharper disable UnusedTypeParameter
 // ReSharper disable MemberHidesStaticFromOuterClass
 // ReSharper disable once PropertyCanBeMadeInitOnly.Global serializers need setters.
 
-namespace Compze.Core.Tessaging.Public;
+namespace Compze.Abstractions.Tessaging.Public;
 
 public static class TessageTypes
 {

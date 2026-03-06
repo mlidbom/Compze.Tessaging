@@ -1,10 +1,10 @@
-using Compze.Core.Public;
+using Compze.Abstractions.Public;
 // ReSharper disable MemberCanBeInternal
 
 #pragma warning disable CA1040 //We define a number of empty marker interfaces here that are vital for framework functionality
 // ReSharper disable UnusedTypeParameter
 
-namespace Compze.Core.Tessaging.Public;
+namespace Compze.Abstractions.Tessaging.Public;
 
 //Note that we do not handle messages that don't encode meaning and routing through types, that is: IMessage.
 //That's why ITessage is the ultimate root of our hierarchy of meaning, not IMessage
