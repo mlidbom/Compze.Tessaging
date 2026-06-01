@@ -2,21 +2,28 @@ using Compze.Abstractions.Public;
 using Compze.Abstractions.Tessaging.Hosting.Public;
 using Compze.Core.Tessaging.Internal.SqlLayer;
 using Compze.Internals.Sql.Common;
+using Compze.Internals.Sql.Common.Abstractions;
+using Compze.Internals.Sql.MySql;
+using Compze.Internals.Sql.MySql.Private;
 using Compze.Internals.SystemCE.LinqCE;
-using Compze.Abstractions.Refactoring.Naming.Internal;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.TypeIdentifiers.Interning;
 using DispatchingTable = Compze.Core.Tessaging.Internal.SqlLayer.IServiceBusSqlLayer.OutboxTessageDispatchingTableSchemaStrings;
 using TessageTable = Compze.Core.Tessaging.Internal.SqlLayer.IServiceBusSqlLayer.OutboxTessagesDatabaseSchemaStrings;
 
-namespace Compze.Internals.Sql.MicrosoftSql.Private.Tessaging;
+namespace Compze.Tessaging.MySql;
 
-partial class MsSqlOutboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlSqlLayerSchemaManager schemaManager) : IServiceBusSqlLayer.IOutboxSqlLayer
+partial class MySqlOutboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlSqlLayerSchemaManager schemaManager, ITypeIdInterner typeIdInterner) : IServiceBusSqlLayer.IOutboxSqlLayer
 {
-   readonly IMsSqlConnectionPool _connectionFactory = connectionFactory;
-   readonly MsSqlSqlLayerSchemaManager _schemaManager = schemaManager;
+   readonly IMySqlConnectionPool _connectionFactory = connectionFactory;
+   readonly MySqlSqlLayerSchemaManager _schemaManager = schemaManager;
+   readonly ITypeIdInterner _typeIdInterner = typeIdInterner;
 
    public void SaveTessage(IServiceBusSqlLayer.OutboxTessageWithReceivers tessageWithReceivers)
    {
+      // Intern before opening a connection: interning may hit the database, and nesting a second connection
+      // inside a held one deadlocks the pool.
+      var internedTypeId = _typeIdInterner.GetOrInternId(tessageWithReceivers.TypeId);
       _connectionFactory.UseCommand(
          command =>
          {
@@ -25,14 +32,14 @@ partial class MsSqlOutboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlS
                   $"""
 
                    INSERT {TessageTable.TableName} 
-                               ({TessageTable.TessageId},  {TessageTable.TypeIdGuidValue}, {TessageTable.SerializedTessage}) 
-                       VALUES (@{TessageTable.TessageId}, @{TessageTable.TypeIdGuidValue}, @{TessageTable.SerializedTessage})
+                               ({TessageTable.TessageId},  {TessageTable.TypeId}, {TessageTable.SerializedTessage}) 
+                       VALUES (@{TessageTable.TessageId}, @{TessageTable.TypeId}, @{TessageTable.SerializedTessage});
 
                    """)
               .AddParameter(TessageTable.TessageId, tessageWithReceivers.TessageId.Value)
-              .AddParameter(TessageTable.TypeIdGuidValue, tessageWithReceivers.TypeId.GuidValue)
+              .AddParameter(TessageTable.TypeId, internedTypeId)
                //performance: Like with the tevent store, keep all framework properties out of the JSON and put it into separate columns instead. For tevents. Reuse a pre-serialized instance from the persisting to the tevent store.
-              .AddNVarcharMaxParameter(TessageTable.SerializedTessage, tessageWithReceivers.SerializedTessage)
+              .AddMediumTextParameter(TessageTable.SerializedTessage, tessageWithReceivers.SerializedTessage)
               .AddParameter(DispatchingTable.IsReceived, 0);
 
             tessageWithReceivers.ReceiverEndpointIds.ForEach(
@@ -41,7 +48,7 @@ partial class MsSqlOutboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlS
 
                                                 INSERT {DispatchingTable.TableName} 
                                                             ({DispatchingTable.TessageId},  {DispatchingTable.EndpointId},          {DispatchingTable.IsReceived}) 
-                                                    VALUES (@{DispatchingTable.TessageId}, @{DispatchingTable.EndpointId}_{index}, @{DispatchingTable.IsReceived})
+                                                    VALUES (@{DispatchingTable.TessageId}, @{DispatchingTable.EndpointId}_{index}, @{DispatchingTable.IsReceived});
 
                                                 """).AddParameter($"{DispatchingTable.EndpointId}_{index}", endpointId.Value));
 
@@ -90,23 +97,25 @@ partial class MsSqlOutboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlS
                    .AddParameter(DispatchingTable.TessageId, tessageId.Value)
                    .AddParameter(DispatchingTable.EndpointId, endpointId.Value)
                    .AddDateTime2Parameter(DispatchingTable.LastAttemptTime, DateTime.UtcNow)
-                   .AddNVarcharMaxParameter(DispatchingTable.FailureReason, failureReason)
+                   .AddMediumTextParameter(DispatchingTable.FailureReason, failureReason)
                    .ExecuteNonQuery());
    }
 
    public IReadOnlyList<IServiceBusSqlLayer.UndeliveredTessage> GetUndeliveredTessagesForEndpoint(EndpointId endpointId)
    {
-      return _connectionFactory.UseCommand(
+      // The TypeId column holds an interned int. Resolve it to the canonical type string AFTER the reader has
+      // closed — resolving during the read could open a second connection on a cache miss while the reader is held.
+      var raw = _connectionFactory.UseCommand(
          command =>
          {
-            var tessages = new List<IServiceBusSqlLayer.UndeliveredTessage>();
+            var rows = new List<(TessageId TessageId, int TypeId, string Body, EndpointId Endpoint, int RetryCount, DateTime? LastAttempt)>();
 
             command
                .SetCommandText(
                    $"""
 
-                    SELECT m.{TessageTable.TessageId}, 
-                           m.{TessageTable.TypeIdGuidValue}, 
+                    SELECT m.{TessageTable.TessageId},
+                           m.{TessageTable.TypeId},
                            m.{TessageTable.SerializedTessage},
                            d.{DispatchingTable.EndpointId},
                            d.{DispatchingTable.RetryCount},
@@ -123,17 +132,24 @@ partial class MsSqlOutboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlS
             using var reader = command.ExecuteReader();
             while(reader.Read())
             {
-               tessages.Add(new IServiceBusSqlLayer.UndeliveredTessage(
-                  tessageId: new TessageId(reader.GetGuid(0)),
-                  typeId: new MappedTypeId(reader.GetGuid(1)),
-                  serializedTessage: reader.GetString(2),
-                  targetEndpointId: new EndpointId(reader.GetGuid(3)),
-                  retryCount: reader.GetInt32(4),
-                  lastAttemptTime: reader.IsDBNull(5) ? null : reader.GetDateTime(5)));
+               rows.Add((new TessageId(reader.GetGuid(0)),
+                         reader.GetInt32(1),
+                         reader.GetString(2),
+                         new EndpointId(reader.GetGuid(3)),
+                         reader.GetInt32(4),
+                         reader.IsDBNull(5) ? null : reader.GetDateTime(5)));
             }
 
-            return tessages;
+            return rows;
          });
+
+      return raw.Select(row => new IServiceBusSqlLayer.UndeliveredTessage(
+                           tessageId: row.TessageId,
+                           typeId: _typeIdInterner.GetTypeId(row.TypeId),
+                           serializedTessage: row.Body,
+                           targetEndpointId: row.Endpoint,
+                           retryCount: row.RetryCount,
+                           lastAttemptTime: row.LastAttempt)).ToList();
    }
 
    public async Task InitAsync() => await _schemaManager.EnsureSchemaInitializedAsync().caf();

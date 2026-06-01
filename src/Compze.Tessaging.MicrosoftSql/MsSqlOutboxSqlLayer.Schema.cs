@@ -1,7 +1,7 @@
 using Outbox = Compze.Core.Tessaging.Internal.SqlLayer.IServiceBusSqlLayer.OutboxTessagesDatabaseSchemaStrings;
 using Dispatching = Compze.Core.Tessaging.Internal.SqlLayer.IServiceBusSqlLayer.OutboxTessageDispatchingTableSchemaStrings;
 
-namespace Compze.Internals.Sql.MicrosoftSql.Private.Tessaging;
+namespace Compze.Tessaging.MicrosoftSql;
 
 partial class MsSqlOutboxSqlLayer
 {
@@ -13,7 +13,7 @@ partial class MsSqlOutboxSqlLayer
            CREATE TABLE {Outbox.TableName}
            (
                {Outbox.GeneratedId}       bigint IDENTITY(1,1) NOT NULL,
-               {Outbox.TypeIdGuidValue}   uniqueidentifier     NOT NULL,
+               {Outbox.TypeId}            int                  NOT NULL,
                {Outbox.TessageId}         uniqueidentifier     NOT NULL,
                {Outbox.SerializedTessage} nvarchar(MAX)        NOT NULL,
 

@@ -1,19 +1,27 @@
 using Compze.Abstractions.Public;
-using Compze.Abstractions.Refactoring.Naming.Internal;
 using Compze.Core.Tessaging.Internal.SqlLayer;
 using Compze.Internals.Sql.Common;
+using Compze.Internals.Sql.Common.Abstractions;
+using Compze.Internals.Sql.MySql;
+using Compze.Internals.Sql.MySql.Private;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.TypeIdentifiers;
+using Compze.TypeIdentifiers.Interning;
 using TessageTable =  Compze.Core.Tessaging.Internal.SqlLayer.IServiceBusSqlLayer.InboxTessageDatabaseSchemaStrings;
 
-namespace Compze.Internals.Sql.PostgreSql.Private.Tessaging;
+namespace Compze.Tessaging.MySql;
 
-partial class PgSqlInboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSqlLayerSchemaManager schemaManager) : IServiceBusSqlLayer.IInboxSqlLayer
+partial class MySqlInboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlSqlLayerSchemaManager schemaManager, ITypeIdInterner typeIdInterner) : IServiceBusSqlLayer.IInboxSqlLayer
 {
-   readonly IPgSqlConnectionPool _connectionFactory = connectionFactory;
-   readonly PgSqlSqlLayerSchemaManager _schemaManager = schemaManager;
+   readonly IMySqlConnectionPool _connectionFactory = connectionFactory;
+   readonly MySqlSqlLayerSchemaManager _schemaManager = schemaManager;
+   readonly ITypeIdInterner _typeIdInterner = typeIdInterner;
 
-   public IServiceBusSqlLayer.SaveTessageResult SaveTessage(TessageId tessageId, MappedTypeId typeId, string serializedTessage)
+   public IServiceBusSqlLayer.SaveTessageResult SaveTessage(TessageId tessageId, TypeId typeId, string serializedTessage)
    {
+      // Intern before opening a connection: interning may hit the database, and nesting a second connection
+      // inside a held one deadlocks the pool.
+      var internedTypeId = _typeIdInterner.GetOrInternId(typeId);
       return _connectionFactory.UseCommand(
          command =>
          {
@@ -21,17 +29,15 @@ partial class PgSqlInboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSq
               .SetCommandText(
                   $"""
 
-                   INSERT INTO {TessageTable.TableName} 
+                   INSERT IGNORE INTO {TessageTable.TableName} 
                                ({TessageTable.TessageId},  {TessageTable.TypeId},  {TessageTable.Body}, {TessageTable.Status}) 
                        VALUES (@{TessageTable.TessageId}, @{TessageTable.TypeId}, @{TessageTable.Body}, {(int)InboxTessageStatus.UnHandled})
-                   ON CONFLICT ({TessageTable.TessageId}) DO NOTHING;
 
                    """)
               .AddParameter(TessageTable.TessageId, tessageId.Value)
-              .AddParameter(TessageTable.TypeId, typeId.GuidValue)
+              .AddParameter(TessageTable.TypeId, internedTypeId)
                //performance: Like with the tevent store, keep all framework properties out of the JSON and put it into separate columns instead. For tevents. Reuse a pre-serialized instance from the persisting to the tevent store.
               .AddMediumTextParameter(TessageTable.Body, serializedTessage)
-              .PrepareStatement()
               .ExecuteNonQuery();
 
             return affectedRows == 0
@@ -51,11 +57,10 @@ partial class PgSqlInboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSq
                    UPDATE {TessageTable.TableName} 
                        SET {TessageTable.Status} = {(int)InboxTessageStatus.Succeeded}
                    WHERE {TessageTable.TessageId} = @{TessageTable.TessageId}
-                       AND {TessageTable.Status} = {(int)InboxTessageStatus.UnHandled};
+                       AND {TessageTable.Status} = {(int)InboxTessageStatus.UnHandled}
 
                    """)
               .AddParameter(TessageTable.TessageId, tessageId.Value)
-              .PrepareStatement()
               .ExecuteNonQuery());
    }
 
@@ -72,14 +77,13 @@ partial class PgSqlInboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSq
                                 {TessageTable.ExceptionStackTrace} = @{TessageTable.ExceptionStackTrace},
                                 {TessageTable.ExceptionTessage} = @{TessageTable.ExceptionTessage}
                                 
-                        WHERE {TessageTable.TessageId} = @{TessageTable.TessageId};
+                        WHERE {TessageTable.TessageId} = @{TessageTable.TessageId}
 
                         """)
                    .AddParameter(TessageTable.TessageId, tessageId.Value)
                    .AddMediumTextParameter(TessageTable.ExceptionStackTrace, exceptionStackTrace)
                    .AddMediumTextParameter(TessageTable.ExceptionTessage, exceptionTessage)
                    .AddVarcharParameter(TessageTable.ExceptionType, 500, exceptionType)
-                   .PrepareStatement()
                    .ExecuteNonQuery());
    }
 
@@ -93,10 +97,9 @@ partial class PgSqlInboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSq
                         UPDATE {TessageTable.TableName} 
                             SET {TessageTable.Status} = {(int)InboxTessageStatus.Failed}
                         WHERE {TessageTable.TessageId} = @{TessageTable.TessageId}
-                            AND {TessageTable.Status} = {(int)InboxTessageStatus.UnHandled};
+                            AND {TessageTable.Status} = {(int)InboxTessageStatus.UnHandled}
                         """)
                    .AddParameter(TessageTable.TessageId, tessageId.Value)
-                   .PrepareStatement()
                    .ExecuteNonQuery());
    }
 
