@@ -1,6 +1,6 @@
 using T = Compze.Core.Tessaging.Internal.SqlLayer.IServiceBusSqlLayer.InboxTessageDatabaseSchemaStrings;
 
-namespace Compze.Internals.Sql.MySql.Private.Tessaging;
+namespace Compze.Tessaging.MySql;
 
 partial class MySqlInboxSqlLayer
 {

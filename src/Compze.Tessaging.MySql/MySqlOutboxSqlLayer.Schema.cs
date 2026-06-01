@@ -1,7 +1,7 @@
 using M = Compze.Core.Tessaging.Internal.SqlLayer.IServiceBusSqlLayer.OutboxTessagesDatabaseSchemaStrings;
 using D = Compze.Core.Tessaging.Internal.SqlLayer.IServiceBusSqlLayer.OutboxTessageDispatchingTableSchemaStrings;
 
-namespace Compze.Internals.Sql.MySql.Private.Tessaging;
+namespace Compze.Tessaging.MySql;
 
 partial class MySqlOutboxSqlLayer
 {

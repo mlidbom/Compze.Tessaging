@@ -2,11 +2,14 @@ using Compze.Abstractions.Public;
 using Compze.Core.Tessaging.Internal.SqlLayer;
 using Compze.Internals.Sql.Common;
 using Compze.Internals.Sql.Common.Abstractions;
+using Compze.Internals.Sql.MicrosoftSql;
+using Compze.Internals.Sql.MicrosoftSql.Private;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.TypeIdentifiers;
+using Compze.TypeIdentifiers.Interning;
 using TessageTable = Compze.Core.Tessaging.Internal.SqlLayer.IServiceBusSqlLayer.InboxTessageDatabaseSchemaStrings;
 
-namespace Compze.Internals.Sql.MicrosoftSql.Private.Tessaging;
+namespace Compze.Tessaging.MicrosoftSql;
 
 partial class MsSqlInboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlSqlLayerSchemaManager schemaManager, ITypeIdInterner typeIdInterner) : IServiceBusSqlLayer.IInboxSqlLayer
 {
