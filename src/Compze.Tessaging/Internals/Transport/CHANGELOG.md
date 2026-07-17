@@ -4,6 +4,9 @@ All notable changes to Compze.Internals.Transport will be documented in this fil
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+> **The `Compze.Internals.Transport` package folded into `Compze.Tessaging` (the paradigm's wire) on
+> 2026-07-17 - see the paradigm project's changelog from there on. The package's own history is preserved below.**
+
 ## 0.2.0-alpha
 
 - The discovery payload types are gone from this assembly: `EndpointInformationQuery`/`EndpointInformation` were Tessaging's discovery payload under a style-neutral name and moved to Compze.Tessaging as `TessagingEndpointInformationQuery`/`TessagingEndpointInformation`; the unused `NetworkTopologyQuery`/`NetworkTopology` are deleted. This assembly keeps only the style-neutral discovery mechanism (executor, registrar, transport, fixed wire format) — each communication style defines its own discovery query in its own assembly, exactly as Typermedia already did.

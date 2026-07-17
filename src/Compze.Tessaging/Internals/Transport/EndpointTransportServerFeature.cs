@@ -2,7 +2,7 @@ using Compze.Abstractions.Hosting.Public;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 
-namespace Compze.Internals.Transport;
+namespace Compze.Tessaging.Internals.Transport;
 
 ///<summary>The endpoint's one transport server, as a feature: whichever distributed communication style is added to an endpoint<br/>
 /// first brings this feature with it (idempotently, via <see cref="IEndpointBuilder.GetOrAddFeature{TFeature}"/>), further styles<br/>

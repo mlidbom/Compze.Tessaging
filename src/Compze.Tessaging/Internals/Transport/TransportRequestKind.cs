@@ -1,4 +1,4 @@
-namespace Compze.Internals.Transport;
+namespace Compze.Tessaging.Internals.Transport;
 
 ///<summary>Which kind of conversation a <see cref="TransportRequest"/> opens — carried by the named pipes as the request's kind field,<br/>
 /// and by HTTP as the per-kind route. The receiving server dispatches to the handler registered for the kind.</summary>

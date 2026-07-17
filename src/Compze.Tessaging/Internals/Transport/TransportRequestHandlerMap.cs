@@ -4,7 +4,7 @@ using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 
-namespace Compze.Internals.Transport;
+namespace Compze.Tessaging.Internals.Transport;
 
 ///<summary>Everything the endpoint's transport server serves: the union of every communication style's contributed request<br/>
 /// handlers (<see cref="ITransportRequestHandlerContribution"/>), plus the <see cref="TransportRequestKind.EndpointDiscoveryQuery"/><br/>

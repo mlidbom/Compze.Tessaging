@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 using Compze.Abstractions.Hosting.Public;
 using Compze.Abstractions.Tessaging.Public;
 
-namespace Compze.Internals.Transport;
+namespace Compze.Tessaging.Internals.Transport;
 
 ///<summary>The fixed wire format of the endpoint-discovery conversation. Deliberately not pluggable: discovery is the handshake<br/>
 /// that must work between any two Compze endpoints before anything is known about how they are composed — so the framework owns<br/>

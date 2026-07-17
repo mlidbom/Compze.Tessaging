@@ -2,7 +2,7 @@ using System.IO.Pipes;
 using Compze.Abstractions.Hosting.Public;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 
-namespace Compze.Internals.Transport.NamedPipes;
+namespace Compze.Tessaging.Internals.Transport.NamedPipes;
 
 ///<summary>The client side of the named-pipe transport: sends one <see cref="TransportRequest"/> to the<br/>
 /// <see cref="NamedPipeTransportServer"/> at an <see cref="EndpointAddress"/> and returns the response payload —<br/>

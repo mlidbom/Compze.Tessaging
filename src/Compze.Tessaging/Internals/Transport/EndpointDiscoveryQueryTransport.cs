@@ -6,7 +6,7 @@ using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 
-namespace Compze.Internals.Transport;
+namespace Compze.Tessaging.Internals.Transport;
 
 public static class EndpointDiscoveryQueryTransportRegistrar
 {

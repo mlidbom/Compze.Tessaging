@@ -3,7 +3,7 @@ using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 
-namespace Compze.Internals.Transport.NamedPipes;
+namespace Compze.Tessaging.Internals.Transport.NamedPipes;
 
 public static class NamedPipeEndpointTransportServerRegistrar
 {

@@ -2,7 +2,7 @@ using Compze.Abstractions.Hosting.Public;
 using Compze.Internals.SystemCE.LinqCE;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 
-namespace Compze.Internals.Transport;
+namespace Compze.Tessaging.Internals.Transport;
 
 ///<summary>Where the endpoint's transport server is listening; null until it listens. The narrow view<br/>
 /// <see cref="EndpointTransportServerFeature"/> holds of its running <see cref="EndpointTransportServerComponent"/>: the feature<br/>

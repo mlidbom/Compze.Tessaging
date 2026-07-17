@@ -1,4 +1,4 @@
-namespace Compze.Internals.Transport;
+namespace Compze.Tessaging.Internals.Transport;
 
 #pragma warning disable CA1724 // Nested type names intentionally match namespace concepts
 public static class HttpConstants

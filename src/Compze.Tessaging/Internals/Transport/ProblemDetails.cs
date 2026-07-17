@@ -3,7 +3,7 @@ using Compze.Contracts;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using JetBrains.Annotations;
 
-namespace Compze.Internals.Transport;
+namespace Compze.Tessaging.Internals.Transport;
 
 #pragma warning disable CA1812 // Instantiated via JSON deserialization
 [UsedImplicitly] public class ProblemDetails

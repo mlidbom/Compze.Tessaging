@@ -1,6 +1,6 @@
 using Compze.Abstractions.Hosting.Public;
 
-namespace Compze.Internals.Transport;
+namespace Compze.Tessaging.Internals.Transport;
 
 ///<summary>The one transport server through which an endpoint listens: whatever the endpoint speaks — Tessaging, Typermedia, or<br/>
 /// both — is served through this single server, at the endpoint's single <see cref="Address"/>. Each communication style contributes<br/>

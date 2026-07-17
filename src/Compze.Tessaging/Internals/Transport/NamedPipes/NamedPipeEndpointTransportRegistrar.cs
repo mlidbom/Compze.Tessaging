@@ -1,7 +1,7 @@
 using Compze.Abstractions.Hosting.Public;
 using Compze.DependencyInjection.Abstractions;
 
-namespace Compze.Internals.Transport.NamedPipes;
+namespace Compze.Tessaging.Internals.Transport.NamedPipes;
 
 public static class NamedPipeEndpointTransportRegistrar
 {

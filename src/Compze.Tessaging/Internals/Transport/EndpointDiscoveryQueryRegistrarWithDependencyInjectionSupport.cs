@@ -2,7 +2,7 @@ using Compze.Abstractions.Tessaging.Public;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 
-namespace Compze.Internals.Transport;
+namespace Compze.Tessaging.Internals.Transport;
 
 public class EndpointDiscoveryQueryRegistrarWithDependencyInjectionSupport(EndpointDiscoveryQueryExecutor executor)
 {
