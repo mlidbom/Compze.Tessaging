@@ -2,7 +2,7 @@ using Compze.Tessaging.Internal.SqlLayer;
 using PeersSchema = Compze.Tessaging.Internal.SqlLayer.ITessagingSqlLayer.PeersDatabaseSchemaStrings;
 using Types = Compze.Tessaging.Internal.SqlLayer.ITessagingSqlLayer.PeerHandledTessageTypesDatabaseSchemaStrings;
 
-namespace Compze.Tessaging.PostgreSql;
+namespace Compze.Tessaging.PostgreSql.Private;
 
 partial class PgSqlPeerRegistrySqlLayer
 {

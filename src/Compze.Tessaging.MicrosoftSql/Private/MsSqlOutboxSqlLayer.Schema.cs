@@ -2,7 +2,7 @@ using Compze.Tessaging.Internal.SqlLayer;
 using Outbox = Compze.Tessaging.Internal.SqlLayer.ITessagingSqlLayer.OutboxTessagesDatabaseSchemaStrings;
 using Dispatching = Compze.Tessaging.Internal.SqlLayer.ITessagingSqlLayer.OutboxTessageDispatchingTableSchemaStrings;
 
-namespace Compze.Tessaging.MicrosoftSql;
+namespace Compze.Tessaging.MicrosoftSql.Private;
 
 partial class MsSqlOutboxSqlLayer
 {

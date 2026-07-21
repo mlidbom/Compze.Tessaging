@@ -1,6 +1,6 @@
 using Catalog = Compze.Tessaging.Internal.SqlLayer.ITessagingSqlLayer.EndpointCatalogDatabaseSchemaStrings;
 
-namespace Compze.Tessaging.MicrosoftSql;
+namespace Compze.Tessaging.MicrosoftSql.Private;
 
 partial class MsSqlEndpointCatalogSqlLayer
 {

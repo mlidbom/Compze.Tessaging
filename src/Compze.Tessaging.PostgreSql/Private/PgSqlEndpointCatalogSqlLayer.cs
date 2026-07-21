@@ -7,7 +7,7 @@ using Compze.Tessaging.Internal.SqlLayer;
 using Npgsql;
 using Catalog = Compze.Tessaging.Internal.SqlLayer.ITessagingSqlLayer.EndpointCatalogDatabaseSchemaStrings;
 
-namespace Compze.Tessaging.PostgreSql;
+namespace Compze.Tessaging.PostgreSql.Private;
 
 partial class PgSqlEndpointCatalogSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSqlLayerSchemaManager schemaManager) : ITessagingSqlLayer.IEndpointCatalogSqlLayer
 {

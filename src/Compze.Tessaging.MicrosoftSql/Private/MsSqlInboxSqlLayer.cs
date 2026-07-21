@@ -7,7 +7,7 @@ using Compze.TypeIdentifiers;
 using Compze.TypeIdentifiers.Interning;
 using TessageTable = Compze.Tessaging.Internal.SqlLayer.ITessagingSqlLayer.InboxTessageDatabaseSchemaStrings;
 
-namespace Compze.Tessaging.MicrosoftSql;
+namespace Compze.Tessaging.MicrosoftSql.Private;
 
 partial class MsSqlInboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlSqlLayerSchemaManager schemaManager, ITypeIdInterner typeIdInterner, EndpointTableSet tables) : ITessagingSqlLayer.IInboxSqlLayer
 {

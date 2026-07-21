@@ -2,7 +2,7 @@ using Compze.Tessaging.Internal.SqlLayer;
 using Tessage = Compze.Tessaging.Internal.SqlLayer.ITessagingSqlLayer.OutboxTessagesDatabaseSchemaStrings;
 using Dispatch = Compze.Tessaging.Internal.SqlLayer.ITessagingSqlLayer.OutboxTessageDispatchingTableSchemaStrings;
 
-namespace Compze.Tessaging.PostgreSql;
+namespace Compze.Tessaging.PostgreSql.Private;
 
 partial class PgSqlOutboxSqlLayer
 {

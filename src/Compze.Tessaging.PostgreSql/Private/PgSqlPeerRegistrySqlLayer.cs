@@ -1,19 +1,19 @@
 using Compze.Tessaging.Endpoints;
 using Compze.Internals.Sql.Common;
-using Compze.Internals.Sql.MicrosoftSql;
-using Compze.Internals.Sql.MicrosoftSql.Private;
+using Compze.Internals.Sql.PostgreSql;
+using Compze.Internals.Sql.PostgreSql.Private;
 using Compze.Internals.SystemCE.LinqCE;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Tessaging.Internal.SqlLayer;
 using PeersSchema = Compze.Tessaging.Internal.SqlLayer.ITessagingSqlLayer.PeersDatabaseSchemaStrings;
 using Types = Compze.Tessaging.Internal.SqlLayer.ITessagingSqlLayer.PeerHandledTessageTypesDatabaseSchemaStrings;
 
-namespace Compze.Tessaging.MicrosoftSql;
+namespace Compze.Tessaging.PostgreSql.Private;
 
-partial class MsSqlPeerRegistrySqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlSqlLayerSchemaManager schemaManager, EndpointTableSet tables) : ITessagingSqlLayer.IPeerRegistrySqlLayer
+partial class PgSqlPeerRegistrySqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSqlLayerSchemaManager schemaManager, EndpointTableSet tables) : ITessagingSqlLayer.IPeerRegistrySqlLayer
 {
-   readonly IMsSqlConnectionPool _connectionFactory = connectionFactory;
-   readonly MsSqlSqlLayerSchemaManager _schemaManager = schemaManager;
+   readonly IPgSqlConnectionPool _connectionFactory = connectionFactory;
+   readonly PgSqlSqlLayerSchemaManager _schemaManager = schemaManager;
    readonly EndpointTableSet _tables = tables;
 
    public async Task SaveAdvertisementAsync(EndpointId peerId, IReadOnlySet<string> handledTessageTypes)
@@ -25,8 +25,8 @@ partial class MsSqlPeerRegistrySqlLayer(IMsSqlConnectionPool connectionFactory, 
               .SetCommandText(
                   $"""
 
-                   IF NOT EXISTS (SELECT 1 FROM {_tables.Peers} WHERE {PeersSchema.EndpointId} = @{PeersSchema.EndpointId})
-                       INSERT INTO {_tables.Peers} ({PeersSchema.EndpointId}) VALUES (@{PeersSchema.EndpointId});
+                   INSERT INTO {_tables.Peers} ({PeersSchema.EndpointId}) VALUES (@{PeersSchema.EndpointId})
+                       ON CONFLICT ({PeersSchema.EndpointId}) DO NOTHING;
 
                    DELETE FROM {_tables.PeerHandledTessageTypes} WHERE {Types.EndpointId} = @{Types.EndpointId};
 
@@ -41,7 +41,7 @@ partial class MsSqlPeerRegistrySqlLayer(IMsSqlConnectionPool connectionFactory, 
                                                             ({Types.EndpointId},  {Types.HandledTessageType})
                                                     VALUES (@{Types.EndpointId}, @{Types.HandledTessageType}_{index});
 
-                                                """).AddNVarcharMaxParameter($"{Types.HandledTessageType}_{index}", handledTessageType));
+                                                """).AddMediumTextParameter($"{Types.HandledTessageType}_{index}", handledTessageType));
 
             return await command.ExecuteNonQueryAsync().caf();
          }).caf();

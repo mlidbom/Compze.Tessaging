@@ -1,7 +1,7 @@
 using Compze.Tessaging.Internal.SqlLayer;
 using Tessage = Compze.Tessaging.Internal.SqlLayer.ITessagingSqlLayer.InboxTessageDatabaseSchemaStrings;
 
-namespace Compze.Tessaging.MicrosoftSql;
+namespace Compze.Tessaging.MicrosoftSql.Private;
 
 partial class MsSqlInboxSqlLayer
 {

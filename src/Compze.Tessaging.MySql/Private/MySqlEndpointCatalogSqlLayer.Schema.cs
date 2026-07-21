@@ -1,6 +1,6 @@
 using Catalog = Compze.Tessaging.Internal.SqlLayer.ITessagingSqlLayer.EndpointCatalogDatabaseSchemaStrings;
 
-namespace Compze.Tessaging.MySql;
+namespace Compze.Tessaging.MySql.Private;
 
 partial class MySqlEndpointCatalogSqlLayer
 {

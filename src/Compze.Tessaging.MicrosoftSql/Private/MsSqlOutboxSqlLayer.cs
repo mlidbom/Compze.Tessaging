@@ -1,7 +1,7 @@
 using Compze.Tessaging.Endpoints;
 using Compze.Internals.Sql.Common;
-using Compze.Internals.Sql.MySql;
-using Compze.Internals.Sql.MySql.Private;
+using Compze.Internals.Sql.MicrosoftSql;
+using Compze.Internals.Sql.MicrosoftSql.Private;
 using Compze.Internals.SystemCE.LinqCE;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Tessaging.Internal.SqlLayer;
@@ -9,12 +9,12 @@ using Compze.TypeIdentifiers.Interning;
 using DispatchingTable = Compze.Tessaging.Internal.SqlLayer.ITessagingSqlLayer.OutboxTessageDispatchingTableSchemaStrings;
 using TessageTable = Compze.Tessaging.Internal.SqlLayer.ITessagingSqlLayer.OutboxTessagesDatabaseSchemaStrings;
 
-namespace Compze.Tessaging.MySql;
+namespace Compze.Tessaging.MicrosoftSql.Private;
 
-partial class MySqlOutboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlSqlLayerSchemaManager schemaManager, ITypeIdInterner typeIdInterner, EndpointTableSet tables) : ITessagingSqlLayer.IOutboxSqlLayer
+partial class MsSqlOutboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlSqlLayerSchemaManager schemaManager, ITypeIdInterner typeIdInterner, EndpointTableSet tables) : ITessagingSqlLayer.IOutboxSqlLayer
 {
-   readonly IMySqlConnectionPool _connectionFactory = connectionFactory;
-   readonly MySqlSqlLayerSchemaManager _schemaManager = schemaManager;
+   readonly IMsSqlConnectionPool _connectionFactory = connectionFactory;
+   readonly MsSqlSqlLayerSchemaManager _schemaManager = schemaManager;
    readonly ITypeIdInterner _typeIdInterner = typeIdInterner;
    readonly EndpointTableSet _tables = tables;
 
@@ -30,24 +30,24 @@ partial class MySqlOutboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlS
               .SetCommandText(
                   $"""
 
-                   INSERT {_tables.OutboxTessages} 
-                               ({TessageTable.TessageId},  {TessageTable.TypeId}, {TessageTable.SerializedTessage}) 
-                       VALUES (@{TessageTable.TessageId}, @{TessageTable.TypeId}, @{TessageTable.SerializedTessage});
+                   INSERT {_tables.OutboxTessages}
+                               ({TessageTable.TessageId},  {TessageTable.TypeId}, {TessageTable.SerializedTessage})
+                       VALUES (@{TessageTable.TessageId}, @{TessageTable.TypeId}, @{TessageTable.SerializedTessage})
 
                    """)
               .AddParameter(TessageTable.TessageId, tessageWithReceivers.TessageId.Value)
               .AddParameter(TessageTable.TypeId, internedTypeId)
                //performance: Like with the tevent store, keep all framework properties out of the JSON and put it into separate columns instead. For tevents. Reuse a pre-serialized instance from the persisting to the tevent store.
-              .AddMediumTextParameter(TessageTable.SerializedTessage, tessageWithReceivers.SerializedTessage)
+              .AddNVarcharMaxParameter(TessageTable.SerializedTessage, tessageWithReceivers.SerializedTessage)
               .AddParameter(DispatchingTable.IsReceived, 0);
 
             tessageWithReceivers.ReceiverEndpointIds.ForEach(
                (endpointId, index)
                   => command.AppendCommandText($"""
 
-                                                INSERT {_tables.OutboxTessageDispatching} 
-                                                            ({DispatchingTable.TessageId},  {DispatchingTable.EndpointId},          {DispatchingTable.IsReceived}) 
-                                                    VALUES (@{DispatchingTable.TessageId}, @{DispatchingTable.EndpointId}_{index}, @{DispatchingTable.IsReceived});
+                                                INSERT {_tables.OutboxTessageDispatching}
+                                                            ({DispatchingTable.TessageId},  {DispatchingTable.EndpointId},          {DispatchingTable.IsReceived})
+                                                    VALUES (@{DispatchingTable.TessageId}, @{DispatchingTable.EndpointId}_{index}, @{DispatchingTable.IsReceived})
 
                                                 """).AddParameter($"{DispatchingTable.EndpointId}_{index}", endpointId.Value));
 
@@ -85,7 +85,7 @@ partial class MySqlOutboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlS
                    .SetCommandText(
                        $"""
 
-                        UPDATE {_tables.OutboxTessageDispatching} 
+                        UPDATE {_tables.OutboxTessageDispatching}
                             SET {DispatchingTable.RetryCount} = {DispatchingTable.RetryCount} + 1,
                                 {DispatchingTable.LastAttemptTime} = @{DispatchingTable.LastAttemptTime},
                                 {DispatchingTable.FailureReason} = @{DispatchingTable.FailureReason}
@@ -96,7 +96,7 @@ partial class MySqlOutboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlS
                    .AddParameter(DispatchingTable.TessageId, tessageId.Value)
                    .AddParameter(DispatchingTable.EndpointId, endpointId.Value)
                    .AddDateTime2Parameter(DispatchingTable.LastAttemptTime, DateTime.UtcNow)
-                   .AddMediumTextParameter(DispatchingTable.FailureReason, failureReason)
+                   .AddNVarcharMaxParameter(DispatchingTable.FailureReason, failureReason)
                    .ExecuteNonQueryAsync().caf()).caf();
    }
 

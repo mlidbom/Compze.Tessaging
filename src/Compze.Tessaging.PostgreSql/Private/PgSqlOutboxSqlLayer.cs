@@ -1,20 +1,21 @@
 using Compze.Tessaging.Endpoints;
 using Compze.Internals.Sql.Common;
-using Compze.Internals.Sql.MicrosoftSql;
-using Compze.Internals.Sql.MicrosoftSql.Private;
+using Compze.Internals.Sql.PostgreSql;
+using Compze.Internals.Sql.PostgreSql.Private;
 using Compze.Internals.SystemCE.LinqCE;
+using NpgsqlTypes;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Tessaging.Internal.SqlLayer;
 using Compze.TypeIdentifiers.Interning;
 using DispatchingTable = Compze.Tessaging.Internal.SqlLayer.ITessagingSqlLayer.OutboxTessageDispatchingTableSchemaStrings;
 using TessageTable = Compze.Tessaging.Internal.SqlLayer.ITessagingSqlLayer.OutboxTessagesDatabaseSchemaStrings;
 
-namespace Compze.Tessaging.MicrosoftSql;
+namespace Compze.Tessaging.PostgreSql.Private;
 
-partial class MsSqlOutboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlSqlLayerSchemaManager schemaManager, ITypeIdInterner typeIdInterner, EndpointTableSet tables) : ITessagingSqlLayer.IOutboxSqlLayer
+partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSqlLayerSchemaManager schemaManager, ITypeIdInterner typeIdInterner, EndpointTableSet tables) : ITessagingSqlLayer.IOutboxSqlLayer
 {
-   readonly IMsSqlConnectionPool _connectionFactory = connectionFactory;
-   readonly MsSqlSqlLayerSchemaManager _schemaManager = schemaManager;
+   readonly IPgSqlConnectionPool _connectionFactory = connectionFactory;
+   readonly PgSqlSqlLayerSchemaManager _schemaManager = schemaManager;
    readonly ITypeIdInterner _typeIdInterner = typeIdInterner;
    readonly EndpointTableSet _tables = tables;
 
@@ -30,28 +31,30 @@ partial class MsSqlOutboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlS
               .SetCommandText(
                   $"""
 
-                   INSERT {_tables.OutboxTessages}
-                               ({TessageTable.TessageId},  {TessageTable.TypeId}, {TessageTable.SerializedTessage})
-                       VALUES (@{TessageTable.TessageId}, @{TessageTable.TypeId}, @{TessageTable.SerializedTessage})
+                   INSERT INTO {_tables.OutboxTessages} 
+                               ({TessageTable.TessageId},  {TessageTable.TypeId}, {TessageTable.SerializedTessage}) 
+                       VALUES (@{TessageTable.TessageId}, @{TessageTable.TypeId}, @{TessageTable.SerializedTessage});
 
                    """)
               .AddParameter(TessageTable.TessageId, tessageWithReceivers.TessageId.Value)
               .AddParameter(TessageTable.TypeId, internedTypeId)
                //performance: Like with the tevent store, keep all framework properties out of the JSON and put it into separate columns instead. For tevents. Reuse a pre-serialized instance from the persisting to the tevent store.
-              .AddNVarcharMaxParameter(TessageTable.SerializedTessage, tessageWithReceivers.SerializedTessage)
-              .AddParameter(DispatchingTable.IsReceived, 0);
+              .AddMediumTextParameter(TessageTable.SerializedTessage, tessageWithReceivers.SerializedTessage)
+              .AddParameter(DispatchingTable.IsReceived, NpgsqlDbType.Boolean, false);
 
             tessageWithReceivers.ReceiverEndpointIds.ForEach(
                (endpointId, index)
                   => command.AppendCommandText($"""
 
-                                                INSERT {_tables.OutboxTessageDispatching}
-                                                            ({DispatchingTable.TessageId},  {DispatchingTable.EndpointId},          {DispatchingTable.IsReceived})
-                                                    VALUES (@{DispatchingTable.TessageId}, @{DispatchingTable.EndpointId}_{index}, @{DispatchingTable.IsReceived})
+                                                INSERT INTO {_tables.OutboxTessageDispatching} 
+                                                            ({DispatchingTable.TessageId},  {DispatchingTable.EndpointId},          {DispatchingTable.IsReceived}) 
+                                                    VALUES (@{DispatchingTable.TessageId}, @{DispatchingTable.EndpointId}_{index}, @{DispatchingTable.IsReceived});
 
                                                 """).AddParameter($"{DispatchingTable.EndpointId}_{index}", endpointId.Value));
 
-            return await command.ExecuteNonQueryAsync().caf();
+            return await command
+              .PrepareStatement() //Even though the count above will differ it will probably not have too many variations for preparing the statement to be quite beneficial.
+              .ExecuteNonQueryAsync().caf();
          }).caf();
    }
 
@@ -63,14 +66,15 @@ partial class MsSqlOutboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlS
                        $"""
 
                         UPDATE {_tables.OutboxTessageDispatching}
-                            SET {DispatchingTable.IsReceived} = 1
+                            SET {DispatchingTable.IsReceived} = true
                         WHERE {DispatchingTable.TessageId} = @{DispatchingTable.TessageId}
                             AND {DispatchingTable.EndpointId} = @{DispatchingTable.EndpointId}
-                            AND {DispatchingTable.IsReceived} = 0
+                            AND {DispatchingTable.IsReceived} = false;
 
                         """)
                    .AddParameter(DispatchingTable.TessageId, tessageId.Value)
                    .AddParameter(DispatchingTable.EndpointId, endpointId.Value)
+                   .PrepareStatement()
                    .ExecuteNonQueryAsync().caf()).caf();
 
       return affectedRows == 1
@@ -85,18 +89,19 @@ partial class MsSqlOutboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlS
                    .SetCommandText(
                        $"""
 
-                        UPDATE {_tables.OutboxTessageDispatching}
+                        UPDATE {_tables.OutboxTessageDispatching} 
                             SET {DispatchingTable.RetryCount} = {DispatchingTable.RetryCount} + 1,
                                 {DispatchingTable.LastAttemptTime} = @{DispatchingTable.LastAttemptTime},
                                 {DispatchingTable.FailureReason} = @{DispatchingTable.FailureReason}
                         WHERE {DispatchingTable.TessageId} = @{DispatchingTable.TessageId}
-                            AND {DispatchingTable.EndpointId} = @{DispatchingTable.EndpointId}
+                            AND {DispatchingTable.EndpointId} = @{DispatchingTable.EndpointId};
 
                         """)
                    .AddParameter(DispatchingTable.TessageId, tessageId.Value)
                    .AddParameter(DispatchingTable.EndpointId, endpointId.Value)
-                   .AddDateTime2Parameter(DispatchingTable.LastAttemptTime, DateTime.UtcNow)
-                   .AddNVarcharMaxParameter(DispatchingTable.FailureReason, failureReason)
+                   .AddTimestampWithTimeZone(DispatchingTable.LastAttemptTime, DateTime.UtcNow)
+                   .AddMediumTextParameter(DispatchingTable.FailureReason, failureReason)
+                   .PrepareStatement()
                    .ExecuteNonQueryAsync().caf()).caf();
    }
 
@@ -118,13 +123,14 @@ partial class MsSqlOutboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlS
                            m.{TessageTable.SerializedTessage}
                     FROM {_tables.OutboxTessages} m
                     INNER JOIN {_tables.OutboxTessageDispatching} d ON m.{TessageTable.TessageId} = d.{DispatchingTable.TessageId}
-                    WHERE d.{DispatchingTable.IsReceived} = 0
-                      AND d.{DispatchingTable.IsStranded} = 0 -- A stranded tessage waits for explicit resolution on the decommission surface, never for delivery.
+                    WHERE d.{DispatchingTable.IsReceived} = false
+                      AND d.{DispatchingTable.IsStranded} = false -- A stranded tessage waits for explicit resolution on the decommission surface, never for delivery.
                       AND d.{DispatchingTable.EndpointId} = @endpointId
-                    ORDER BY m.{TessageTable.GeneratedId} -- Send order: recovery re-establishes in-order delivery, oldest undelivered first.
+                    ORDER BY m.{TessageTable.GeneratedId}; -- Send order: recovery re-establishes in-order delivery, oldest undelivered first.
 
                     """)
-               .AddParameter("endpointId", endpointId.Value);
+               .AddParameter("endpointId", endpointId.Value)
+               .PrepareStatement();
 
             var reader = await command.ExecuteReaderAsync().caf();
             await using var _ = reader.caf();
@@ -156,7 +162,7 @@ partial class MsSqlOutboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlS
 
                    DELETE FROM {_tables.OutboxTessageDispatching}
                    WHERE {DispatchingTable.EndpointId} = @{DispatchingTable.EndpointId}
-                     AND {DispatchingTable.TessageId} IN ( {TessageIdParameterList(tessageIds.Count)} )
+                     AND {DispatchingTable.TessageId} IN ( {TessageIdParameterList(tessageIds.Count)} );
 
                    """)
               .AddParameter(DispatchingTable.EndpointId, endpointId.Value);
@@ -176,9 +182,9 @@ partial class MsSqlOutboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlS
                   $"""
 
                    UPDATE {_tables.OutboxTessageDispatching}
-                       SET {DispatchingTable.IsStranded} = 1
+                       SET {DispatchingTable.IsStranded} = true
                    WHERE {DispatchingTable.EndpointId} = @{DispatchingTable.EndpointId}
-                     AND {DispatchingTable.TessageId} IN ( {TessageIdParameterList(tessageIds.Count)} )
+                     AND {DispatchingTable.TessageId} IN ( {TessageIdParameterList(tessageIds.Count)} );
 
                    """)
               .AddParameter(DispatchingTable.EndpointId, endpointId.Value);
@@ -205,11 +211,12 @@ partial class MsSqlOutboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlS
                            d.{DispatchingTable.IsStranded}
                     FROM {_tables.OutboxTessageDispatching} d
                     INNER JOIN {_tables.OutboxTessages} m ON m.{TessageTable.TessageId} = d.{DispatchingTable.TessageId}
-                    WHERE d.{DispatchingTable.IsReceived} = 0
-                      AND d.{DispatchingTable.EndpointId} = @endpointId
+                    WHERE d.{DispatchingTable.IsReceived} = false
+                      AND d.{DispatchingTable.EndpointId} = @endpointId;
 
                     """)
-               .AddParameter("endpointId", endpointId.Value);
+               .AddParameter("endpointId", endpointId.Value)
+               .PrepareStatement();
 
             var reader = await command.ExecuteReaderAsync().caf();
             await using var _ = reader.caf();
