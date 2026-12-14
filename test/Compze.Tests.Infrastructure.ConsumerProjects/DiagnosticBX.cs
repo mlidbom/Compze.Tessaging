@@ -3,7 +3,7 @@ using Microsoft.CodeAnalysis;
 namespace Compze.Tests.Infrastructure.ConsumerProjects;
 
 /// <summary>What the <see cref="Diagnostic"/>s a compiler gives say of a consumer's code, as the specifications read it.</summary>
-public static class DiagnosticCE
+public static class DiagnosticBX
 {
    extension(IEnumerable<Diagnostic> @this)
    {

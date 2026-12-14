@@ -1,6 +1,6 @@
 namespace Compze.Tests.Integration.Tessaging.EndpointLifecycle;
 
-static class AsyncDisposableCE
+static class AsyncDisposableBX
 {
    extension(IAsyncDisposable @this)
    {

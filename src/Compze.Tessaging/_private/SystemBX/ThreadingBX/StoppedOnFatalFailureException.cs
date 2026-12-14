@@ -1,6 +1,6 @@
 using Compze.Tessaging.Endpoints;
 
-namespace Compze.Tessaging._private.SystemCE.ThreadingCE;
+namespace Compze.Tessaging._private.SystemBX.ThreadingBX;
 
 ///<summary>The fatal failures a stop on a fatal failure reports through <see cref="IEndpoint.Stopped"/>, or a plain container's<br/>
 /// <see cref="Engine.ILocalTessagingEngine.Stopped"/>, or after cleanup. A report while work is still running includes the final-join<br/>

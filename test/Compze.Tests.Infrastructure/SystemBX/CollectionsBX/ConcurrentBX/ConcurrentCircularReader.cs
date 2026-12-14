@@ -1,6 +1,6 @@
 using Compze.Threading;
 
-namespace Compze.Tests.Infrastructure.SystemCE.CollectionsCE.ConcurrentCE;
+namespace Compze.Tests.Infrastructure.SystemBX.CollectionsBX.ConcurrentBX;
 
 public static class ConcurrentCircularReader
 {

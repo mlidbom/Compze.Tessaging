@@ -5,7 +5,7 @@ namespace Compze.Tests.Infrastructure.Diagnostics;
 
 ///<summary>Awaiting a task with a timeout that, when it runs out, leaves the evidence of why: a <see cref="TestProcessDump"/><br/>
 /// taken while the task is still stuck, and the thread pool's state in the exception's message.</summary>
-public static class TaskTimeoutDiagnosticsCE
+public static class TaskTimeoutDiagnosticsBX
 {
    extension(Task @this)
    {

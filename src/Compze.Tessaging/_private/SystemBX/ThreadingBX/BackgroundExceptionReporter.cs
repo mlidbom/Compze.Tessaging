@@ -3,7 +3,7 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
 using Compze.Threading.ResourceAccess;
 
-namespace Compze.Tessaging._private.SystemCE.ThreadingCE;
+namespace Compze.Tessaging._private.SystemBX.ThreadingBX;
 
 static class BackgroundExceptionReporterRegistrar
 {

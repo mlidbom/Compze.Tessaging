@@ -1,4 +1,4 @@
-namespace Compze.Tessaging._private.SystemCE.ThreadingCE;
+namespace Compze.Tessaging._private.SystemBX.ThreadingBX;
 
 ///<summary>Where the failure of an application's code that runs in the background is reported: an observer's, or a<br/>
 /// best-effort tevent handler's. Such a failure has a policy of its own, the next tevent goes on, so it is logged and kept,<br/>
