@@ -4,7 +4,7 @@ using Compze.Internals.Logging;
 using Compze.Tessaging.Endpoints;
 using Compze.Threading.ResourceAccess;
 
-namespace Compze.Tessaging._private.SystemCE.ThreadingCE;
+namespace Compze.Tessaging._private.SystemBX.ThreadingBX;
 
 ///<summary>Where Compze's own background machinery reports a failure it can't go on from: a dispatch loop, a delivery loop<br/>
 /// or a background task that ended on an exception nothing in it expects, a reconciliation pass that failed for a reason<br/>

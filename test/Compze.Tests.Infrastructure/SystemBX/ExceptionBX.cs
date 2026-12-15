@@ -1,6 +1,6 @@
-namespace Compze.Tests.Infrastructure.SystemCE;
+namespace Compze.Tests.Infrastructure.SystemBX;
 
-public static class ExceptionCE
+public static class ExceptionBX
 {
    public static Exception? TryCatch(Action action)
    {

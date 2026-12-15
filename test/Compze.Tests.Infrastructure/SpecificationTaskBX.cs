@@ -3,7 +3,7 @@ using Compze.Threading.Tasks;
 namespace Compze.Tests.Infrastructure;
 
 ///<summary>Observing, in an async specification, whether a task completes in time, without the observation itself failing the specification.</summary>
-public static class SpecificationTaskCE
+public static class SpecificationTaskBX
 {
    extension(Task @this)
    {

@@ -1,12 +1,12 @@
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Internals.SystemBX.ThreadingBX.TasksBX;
 using Compze.Tessaging._internal.Transport;
 using Compze.Threading.ResourceAccess;
 using Compze.Threading.Tasks;
 
-namespace Compze.Tessaging._private.SystemCE.ThreadingCE;
+namespace Compze.Tessaging._private.SystemBX.ThreadingBX;
 
 //todo: whether this belongs in this project is an open question
 interface ITaskRunner
