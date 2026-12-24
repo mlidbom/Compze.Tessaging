@@ -26,10 +26,6 @@
       <PackageReference Include="Compze.xUnitMatrix" Version="$(CompzeXUnitVersion)" />
    </ItemGroup>
    <ItemGroup>
-      <!-- Interprocess is here only for its version. Compze.Internals.Testing brings it in at the version it was released with, which
-           requires exactly the Threading of its own release: with another Threading, that gives NU1608 [Detected package version outside of
-           dependency constraint]. -->
-      <PackageReference Include="Compze.Threading.Interprocess" Version="$(CompzeThreadingInterprocessVersion)" />
       <PackageReference Include="Compze.Threading.Testing" Version="$(CompzeThreadingTestingVersion)" />
       <PackageReference Include="Compze.Threading" Version="$(CompzeThreadingVersion)" />
    </ItemGroup>
