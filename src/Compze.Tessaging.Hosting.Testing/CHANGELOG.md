@@ -6,11 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## Unreleased
 
-- **Requires Compze.Threading 0.33.0 (was 0.32.1) and Compze.Threading.Interprocess 0.34.0-alpha (was 0.33.2-alpha). If your
-  application references them itself, raise both together:** each version of Compze.Threading.Interprocess works with exactly one version of
-  Compze.Threading.
-- **Compze.Threading no longer brings in Compze.Contracts, nor does Compze.Threading.Interprocess.** If your code uses Compze.Contracts
-  and got it only through them, it no longer compiles: reference Compze.Contracts 0.8.0 yourself.
+- **No longer brings in Compze.Contracts,** which came with Compze.Threading, Compze.DependencyInjection and
+  Compze.TypeIdentifiers. If your code uses Compze.Contracts and got it only through this package, it no longer compiles:
+  reference Compze.Contracts 0.8.0 yourself.
+- **The assertion exceptions that Compze.Threading and Compze.DependencyInjection throw change type.**
+  `StateAssertionFailedException` and `ArgumentAssertionFailedException` are those of `Compze.Internals.Contracts.Exceptions`
+  now, and were those of `Compze.Contracts.Exceptions`. They report a bug in the calling code, such as registering a
+  component after the container was built. A specification that names an old type fails, and a `catch` that names one catches
+  nothing, and both still compile while something else brings in Compze.Contracts. Name the .NET exception that it derives
+  from instead, which works before and after the upgrade: `InvalidOperationException` for the first, and `ArgumentException`
+  for the second.
+- **Requires newer versions of the packages it is built on. Raise those that you reference yourself together with it:**
+  - Compze.Threading 0.33.0 (was 0.32.1) and Compze.Threading.Interprocess 0.34.0-alpha (was 0.33.2-alpha). Always raise
+    these two together: each version of Compze.Threading.Interprocess requires one exact version of Compze.Threading.
+  - Compze.DependencyInjection 0.75.0-alpha (was 0.74.0-alpha). Raise Compze.DependencyInjection.Microsoft or
+    Compze.DependencyInjection.Autofac, whichever you use, to that version too: each requires exactly its own version of
+    Compze.DependencyInjection.
+  - Compze.Internals.SystemBX 0.112.0-alpha (was 0.111.0-alpha).
 
 ## 0.116.1-alpha
 

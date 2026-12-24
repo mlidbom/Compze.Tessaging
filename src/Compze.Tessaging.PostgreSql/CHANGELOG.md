@@ -4,6 +4,30 @@ All notable changes to Compze.Tessaging.PostgreSql will be documented in this fi
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+- **No longer brings in Compze.Contracts,** which came with Compze.Threading, Compze.DependencyInjection and
+  Compze.TypeIdentifiers. If your code uses Compze.Contracts and got it only through this package, it no longer compiles:
+  reference Compze.Contracts 0.8.0 yourself.
+- **The assertion exceptions that Compze.Threading and Compze.DependencyInjection throw change type.**
+  `StateAssertionFailedException` and `ArgumentAssertionFailedException` are those of `Compze.Internals.Contracts.Exceptions`
+  now, and were those of `Compze.Contracts.Exceptions`. They report a bug in the calling code, such as registering a
+  component after the container was built. A specification that names an old type fails, and a `catch` that names one catches
+  nothing, and both still compile while something else brings in Compze.Contracts. Name the .NET exception that it derives
+  from instead, which works before and after the upgrade: `InvalidOperationException` for the first, and `ArgumentException`
+  for the second.
+- **Requires newer versions of the packages it is built on. Raise those that you reference yourself together with it:**
+  - Compze.Tessaging, at exactly this package's version, which requires Compze.Threading 0.33.0 (was 0.32.1),
+    Compze.Threading.Interprocess 0.34.0-alpha (was 0.33.2-alpha) and Compze.DependencyInjection 0.75.0-alpha (was
+    0.74.0-alpha), among others. Its changelog lists them all, and says which to raise together.
+  - Compze.Internals.Sql.Common, Compze.Internals.Sql.PostgreSql and Compze.Internals.Sql.SerializedData 0.86.0-alpha (was
+    0.85.0-alpha). Raise the Compze.Sql packages that you use, such as Compze.Sql.PostgreSql and
+    Compze.Sql.PostgreSql.Testing, to that version too: each requires exactly its own version of the Compze.Internals.Sql
+    packages.
+  - Compze.Internals.TypeIdentifiers.Interning 0.76.0-alpha (was 0.75.0-alpha).
+  - Compze.Internals.TypeIdentifiers.Interning.PostgreSql 0.74.0-alpha (was 0.73.1-alpha).
+  - Compze.Internals.TransactionsBX 0.81.0-alpha (was 0.80.0-alpha).
+
 ## 0.116.1-alpha
 
 **Compze.Tessaging.PostgreSql is now released from [mlidbom/Compze.Tessaging](https://github.com/mlidbom/Compze.Tessaging), with a version that it shares
