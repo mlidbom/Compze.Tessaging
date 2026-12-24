@@ -1,0 +1,149 @@
+# Builds Compze.Tessaging.slnx and runs every specification, in each job on one combination of database, DI container and
+# transport. Runs on pushes to main, except those that change only .aigents, the raigents' roles and memories, and by hand on any
+# branch: gh workflow run ci.yml --ref <branch>. A push to another branch starts nothing.
+#
+# Together the combinations have every pair of database, container and transport on each operating system, not every combination:
+# in Compze's CI, where these specifications were until December 2026, failures followed the database, the transport or the
+# operating system, and those that followed a container came whatever the other two were. So a new value of one of them needs
+# only the combinations that pair it with each value of the others.
+#
+# Windows runs what differs there: named pipes, SqlClient's networking and Windows logins, paths and file locking. No MySQL on
+# Windows, as in Compze's CI.
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['.aigents/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new run of a branch cancels the branch's earlier one. Those of main all finish: each commit there gets its result.
+concurrency:
+  group: ci-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "true"
+  # The specifications multiply their time limits by it: GitHub's runners are slow, and at times very slow.
+  COMPZE_MACHINE_SLOWNESS: "5.0"
+
+jobs:
+  test:
+    name: ${{ matrix.combination }} on ${{ matrix.os }}, ${{ matrix.configuration }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: Linux, combination: 'MySql:Microsoft:Tcp', configuration: Release }
+          - { os: Linux, combination: 'MySql:Autofac:NamedPipes', configuration: Debug }
+          - { os: Linux, combination: 'PgSql:Microsoft:NamedPipes', configuration: Debug }
+          - { os: Linux, combination: 'PgSql:Autofac:Tcp', configuration: Debug }
+          - { os: Linux, combination: 'MsSql:Microsoft:NamedPipes', configuration: Debug }
+          - { os: Linux, combination: 'MsSql:Autofac:Tcp', configuration: Debug }
+          - { os: Windows, combination: 'PgSql:Microsoft:NamedPipes', configuration: Debug }
+          - { os: Windows, combination: 'PgSql:Autofac:Tcp', configuration: Debug }
+          - { os: Windows, combination: 'MsSql:Autofac:NamedPipes', configuration: Debug }
+          - { os: Windows, combination: 'MsSql:Microsoft:Tcp', configuration: Debug }
+
+    runs-on: ${{ matrix.os == 'Linux' && 'ubuntu-latest' || 'windows-latest' }}
+    # The backstop for a hang outside the tests: a hung test is ended after 10 minutes, below.
+    timeout-minutes: 30
+
+    # GitHub's images have the other servers installed, which start-dbpool-service starts. With an empty image, there is no service.
+    services:
+      mssql:
+        image: ${{ matrix.os == 'Linux' && startsWith(matrix.combination, 'MsSql:') && 'mcr.microsoft.com/mssql/server:2022-latest' || '' }}
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: "Development!1"
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'Development!1' -C -Q 'SELECT 1' || /opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P 'Development!1' -Q 'SELECT 1'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+
+    # Through the C-* commands, as a build and a test run on a developer's machine go: CI checks what they check.
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Build
+        run: |
+          ./load-development-commands.ps1
+          C-Build -Configuration ${{ matrix.configuration }}
+
+      # A test whose own time limit runs out writes a dump of its process into the diagnostics directory, among the results
+      # that a failed job uploads.
+      - name: Configure the tests
+        id: configure
+        run: |
+          "server=$(('${{ matrix.combination }}' -split ':')[0])" >> $env:GITHUB_OUTPUT
+          "results-artifact=test-results-${{ matrix.os }}-$('${{ matrix.combination }}' -replace ':', '-')" >> $env:GITHUB_OUTPUT
+          "COMPZE_TEST_DIAGNOSTICS_DIRECTORY=$(Join-Path $env:GITHUB_WORKSPACE TestResults diagnostics)" >> $env:GITHUB_ENV
+
+      # The tests' databases come from it. The tag is the service's version, which may be newer than the packages'
+      # (CompzeDbPoolVersion in CompzePackagesFromOtherRepositories.props).
+      - name: Start the DbPool service
+        id: dbpool-service
+        uses: mlidbom/Compze.DbPool/.github/actions/start-dbpool-service@v0.45.0-alpha
+        with:
+          servers: ${{ steps.configure.outputs.server }}
+
+      # One test assembly at a time, as they share the runner's few processors with the database server. A test hung for 10
+      # minutes is dumped and ended, so that the run fails with a dump of where it hung. On Linux, the next step runs the
+      # specifications left out here.
+      - name: Test
+        run: |
+          ./load-development-commands.ps1
+          $filter = $IsLinux ? 'FullyQualifiedName!~.WithEveryThreadPoolThreadHeld.' : ''
+          C-Test -NoBuild -Configuration ${{ matrix.configuration }} -Combinations '${{ matrix.combination }}' -Filter $filter -MaxParallelAssemblies 1 -DumpHungTestsAfterMinutes 10 -KeepResultsIn TestResults
+
+      # On Linux, a synchronous call to a database server can need a thread-pool thread to receive its reply, unless .NET completes
+      # socket operations inline. These specifications hold every such thread, so they run with that setting, in a run of their own.
+      - name: Test with every thread-pool thread held
+        if: ${{ !cancelled() && runner.os == 'Linux' && steps.dbpool-service.outcome == 'success' }}
+        env:
+          DOTNET_SYSTEM_NET_SOCKETS_INLINE_COMPLETIONS: "1"
+        run: |
+          ./load-development-commands.ps1
+          C-Test -NoBuild -Configuration ${{ matrix.configuration }} -Combinations '${{ matrix.combination }}' -Filter 'FullyQualifiedName~.WithEveryThreadPoolThreadHeld.' -MaxParallelAssemblies 1 -DumpHungTestsAfterMinutes 10 -KeepResultsIn TestResults
+
+      - name: The DbPool service's log
+        if: always() && steps.dbpool-service.outputs.service-script != ''
+        shell: bash
+        run: bash "${{ steps.dbpool-service.outputs.service-script }}" log | tail -n 200
+
+      # Says in the log where each dumped process was, without downloading the dump: the thread pool, and every thread's stack.
+      - name: Analyze the dumps
+        if: failure()
+        shell: bash
+        run: |
+          dumps=$(find TestResults -name '*.dmp' 2> /dev/null || true)
+          if [ -z "$dumps" ]; then echo "No dumps."; exit 0; fi
+          dotnet tool install dotnet-dump --version 10.0.750501 --tool-path "$RUNNER_TEMP/dotnet-dump"
+          while read -r dump; do
+            echo "===== $dump ====="
+            "$RUNNER_TEMP/dotnet-dump/dotnet-dump" analyze "$dump" -c "threadpool -wi" -c "clrthreads" -c "clrstack -all" -c "exit"
+          done <<< "$dumps"
+
+      - name: Upload the test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.configure.outputs.results-artifact }}
+          path: TestResults/**
+          if-no-files-found: ignore
+          retention-days: 7

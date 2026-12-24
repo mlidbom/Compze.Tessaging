@@ -63,3 +63,6 @@ BenchmarkDotNet.Artifacts
 
 # What Python writes beside the scripts it runs, such as the measurement tools in dev_docs
 __pycache__/
+
+# What C-Pack packs
+/artifacts/
