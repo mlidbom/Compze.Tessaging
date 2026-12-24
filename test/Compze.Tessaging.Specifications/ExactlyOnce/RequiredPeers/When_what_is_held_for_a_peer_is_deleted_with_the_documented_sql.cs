@@ -39,7 +39,7 @@ public abstract class When_what_is_held_for_a_peer_is_deleted_with_the_documente
       }
    }
 
-   ///<summary>The SQL of "Tevents held for a required endpoint" in <c>src/Compze.Tessaging/_docs/administration.md</c>.</summary>
+   ///<summary>The SQL of "Tevents held for a required endpoint" on <see href="https://compze.net/docs/tessaging/administration.html"/>.</summary>
    public class for_one_of_two_peers : When_what_is_held_for_a_peer_is_deleted_with_the_documented_sql
    {
       protected override IReadOnlyList<string> DocumentedSql =>

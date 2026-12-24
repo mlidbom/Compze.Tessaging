@@ -10,6 +10,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 with the other packages released there.** Its package id, namespaces and code are those of 0.116.0-alpha. Raise it together with
 Compze's packages: those up to 0.116.0-alpha require it at exactly their own version.
 
+- The help link of the analyzer that checks how tevent interfaces are nested leads to the page's new address,
+  [compze.net/docs/tessaging/tessage-types.html](https://compze.net/docs/tessaging/tessage-types.html). The old one redirects there.
+
 ## 0.116.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.
