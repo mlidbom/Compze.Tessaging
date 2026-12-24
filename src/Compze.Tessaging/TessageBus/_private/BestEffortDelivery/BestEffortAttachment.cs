@@ -49,7 +49,7 @@ sealed class BestEffortAttachment
 
    internal bool ConfirmSubscriber(Guid instance)
    {
-      if(instance == _peer.SubscriptionNotifications?.InstanceId) return _notices != null;
+      if(instance == _peer.SubscriptionNotifications.InstanceId) return _notices != null;
       Interlocked.Exchange(ref _requiresRediscovery, 1);
       return false;
    }
@@ -58,7 +58,7 @@ sealed class BestEffortAttachment
 
    internal void Start(ITaskRunner tasks)
    {
-      if(_peer.SubscriptionNotifications is not {} support) return;
+      var support = _peer.SubscriptionNotifications;
       var sending = Task.CompletedTask;
       var confirming = Task.CompletedTask;
       if(_notices != null)

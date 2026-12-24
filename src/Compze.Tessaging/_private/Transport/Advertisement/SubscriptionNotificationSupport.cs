@@ -3,8 +3,8 @@ using Compze.Tessaging.Endpoints;
 
 namespace Compze.Tessaging._private.Transport.Advertisement;
 
-///<summary>The optional part of <see cref="EndpointInformation"/> that indicates to peers this instance understands
-/// subscription notifications. An empty set advertises support for sending them with no handlers of its own.</summary>
+///<summary>The part of <see cref="EndpointInformation"/> that says which instance of the endpoint this is, and from which publishers it wants subscription<br/>
+/// notifications: none when it has no handlers for them.</summary>
 sealed class SubscriptionNotificationSupport
 {
    public SubscriptionNotificationSupport(Guid instanceId, HashSet<EndpointId> publishersOfInterest)
