@@ -4,7 +4,7 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 0.120.0-alpha
 
 - **Async work passed to a synchronous unit of work, or to a synchronous scope, no longer compiles,** as this version requires newer versions of the packages
   that have those methods. The unit of work could commit, and the scope end, while the work was still running, and nothing rolled back when the work then

@@ -4,7 +4,7 @@ All notable changes to Compze.Hosting.Testing will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 0.120.0-alpha
 
 - **Async work passed to `IScopeFactoryMI.ExecuteInIsolatedScope` no longer compiles,** as this version requires a newer
   Compze.DependencyInjection. Such a call could dispose the scope while the work was still using it. The compile error, CS0619, names the async form
