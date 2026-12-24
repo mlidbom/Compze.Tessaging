@@ -112,7 +112,10 @@ public class Given_two_best_effort_endpoints_conversing_in_typermedia : Universa
 
    protected internal class UnhandledTuery : Remotable.NonTransactional.Tueries.Tuery<ResponderIdentityResource>;
 
-   protected internal sealed record ResponderIdentityResource([property: JsonPropertyName("endpoint")] string AnsweredBy);
+   protected internal sealed class ResponderIdentityResource(string answeredBy)
+   {
+      [JsonPropertyName("endpoint")] public string AnsweredBy { get; } = answeredBy;
+   }
 
    protected internal class RegisterGreetingTypermediaTommand : Remotable.AtMostOnce.AtMostOnceTypermediaTommand<GreetingRegisteredConfirmationResource>
    {

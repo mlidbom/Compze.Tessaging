@@ -4,12 +4,26 @@ All notable changes to Compze.Tessaging.Abstractions will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 0.117.0-alpha
 
-- **Requires Compze.Threading 0.33.0 (was 0.32.1). If your application uses Compze.Threading.Interprocess too, raise it to 0.34.0-alpha
-  together with it:** each version of Compze.Threading.Interprocess works with exactly one version of Compze.Threading.
-- **Compze.Threading no longer brings in Compze.Contracts, nor does Compze.Threading.Interprocess.** If your code uses Compze.Contracts
-  and got it only through them, it no longer compiles: reference Compze.Contracts 0.8.0 yourself.
+- **No longer brings in Compze.Contracts,** which came with Compze.Threading and Compze.TypeIdentifiers. If your code uses
+  Compze.Contracts and got it only through this package, it no longer compiles: reference Compze.Contracts 0.8.0 yourself.
+- **The assertion exceptions that Compze.Threading throws change type.** `StateAssertionFailedException` and
+  `ArgumentAssertionFailedException` are those of `Compze.Internals.Contracts.Exceptions` now, and were those of
+  `Compze.Contracts.Exceptions`. They report a bug in the calling code, such as waiting asynchronously for a condition on a
+  monitor that the thread holds. A specification that names an old type fails, and a `catch` that names one catches nothing,
+  and both still compile while something else brings in Compze.Contracts. Name the .NET exception that it derives from
+  instead, which works before and after the upgrade: `InvalidOperationException` for the first, and `ArgumentException` for
+  the second.
+- **Requires newer versions of the packages it is built on. Raise those that you reference yourself together with it:**
+  - Compze.Threading 0.33.0 (was 0.32.1). If you use Compze.Threading.Interprocess, raise it to 0.34.0-alpha at the same
+    time: each version of Compze.Threading.Interprocess requires one exact version of Compze.Threading.
+  - Compze.TypeIdentifiers 0.74.0-alpha (was 0.73.0-alpha). If the restore then warns NU1608 [Detected package version
+    outside of dependency constraint] of Compze.Internals.TypeIdentifiers.Interning, which Compze.DocumentDb and Compze's
+    tevent stores up to 0.117.0-alpha bring in, reference its version 0.76.0-alpha yourself: each version of it requires one
+    exact version of Compze.TypeIdentifiers.
+  - Compze.Abstractions 0.112.0-alpha (was 0.111.0-alpha).
+  - Compze.Internals.SystemBX 0.112.0-alpha (was 0.111.0-alpha).
 
 ## 0.116.1-alpha
 
