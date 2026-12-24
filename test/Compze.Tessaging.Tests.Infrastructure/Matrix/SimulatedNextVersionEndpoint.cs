@@ -105,7 +105,9 @@ public abstract class SimulatedNextVersionEndpoint : IAsyncDisposable
                await RespondAsync(connection, _disposing.Token).caf();
                await ReadUntilDisconnectAsync(connection, _disposing.Token).caf();
             }
-            catch(OperationCanceledException) when(_disposing.IsCancellationRequested) { return; }
+#pragma warning disable CA1031 // Disposal ends the read or the write, whatever the socket throws: on Windows now and then an IOException, not a cancellation.
+            catch(Exception) when(_disposing.IsCancellationRequested) { return; }
+#pragma warning restore CA1031
          }
       }
 
