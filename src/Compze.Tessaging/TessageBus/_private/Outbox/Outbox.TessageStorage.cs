@@ -99,8 +99,17 @@ partial class Outbox
       public async Task<IReadOnlyList<ITessagingSqlLayer.UndeliveredTessage>> GetUndeliveredTessagesForEndpointAsync(EndpointId endpointId, CancellationToken cancellationToken) =>
          await _sqlLayer.GetUndeliveredTessagesForEndpointAsync(endpointId, cancellationToken).caf();
 
-      public async Task StrandUndeliveredTessagesAsync(EndpointId endpointId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken) =>
-         await _sqlLayer.StrandUndeliveredTessagesAsync(endpointId, tessageIds, cancellationToken).caf();
+      ///<summary>Maximum tessages that one statement strands. Each is a parameter, of which SQL Server allows 2,100 in a statement, and<br/>
+      /// PostgreSQL 65,535.</summary>
+      const int MaxStrandedTessagesPerStatement = 500;
+
+      public Task StrandUndeliveredTessagesAsync(EndpointId endpointId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken) =>
+         TransactionScopeBX.ExecuteAsync(async () =>
+         {
+            foreach(var ofStatement in tessageIds.Chunk(MaxStrandedTessagesPerStatement))
+               await _sqlLayer.StrandUndeliveredTessagesAsync(endpointId, ofStatement, cancellationToken).caf();
+            cancellationToken.ThrowIfCancellationRequested();
+         });
 
       ///<summary>Reserved counter row locked first to serialize numbering rounds across endpoint processes.<br/>
       /// No receiver uses this identifier.</summary>

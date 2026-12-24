@@ -49,6 +49,7 @@ partial class Outbox
       ///<summary>Marks these undelivered tessages bound to <paramref name="endpointId"/> stranded, stored and visible, but<br/>
       /// excluded from the recovery backlog until explicitly resolved — the fate of every undelivered tessage whose bound<br/>
       /// receiver's shrunk advertisement no longer serves its type.</summary>
+      ///<remarks>One transaction strands them all, or none. It leaves alone those that have been received.</remarks>
       Task StrandUndeliveredTessagesAsync(EndpointId endpointId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken);
 
       ///<summary>Assigns sequence numbers to at most <paramref name="maxCount"/> committed dispatching rows in write order, and always to<br/>

@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## Unreleased
 
+- **Fixed: on SQL Server, an exactly-once endpoint stopped on a fatal failure when a peer came back without its subscription to a type of
+  which more than about 2,100 tevents waited for it.** The same went for a peer that no longer handled a type of tommand. The failure was a
+  `SqlException` which says "The incoming request has too many parameters". The endpoint stranded none of the tessages, so it stopped again
+  each time that it started and discovered the peer. Now it strands them all, as it already did with fewer. PostgreSQL has a
+  limit of the same kind, at 65,535, which no longer matters either.
 - **Fixed: an exactly-once endpoint that was stopped or disposed normally could stop on a fatal failure instead, if the database picked its
   transaction as a deadlock victim at that moment.** It could happen on every database, to an endpoint that declares required peers, when it
   was stopped just as it had discovered one of them and was deciding which of the tevents that it held for that peer to deliver. The stop or

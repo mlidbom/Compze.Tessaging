@@ -2,7 +2,6 @@ using Compze.Internals.Contracts;
 using Compze.Internals.Logging;
 using Compze.Internals.SystemBX.ReflectionBX;
 using Compze.Threading.Tasks;
-using Compze.Internals.TransactionsBX;
 using Compze.Tessaging.Peers;
 using Compze.Tessaging.Peers._internal;
 using Compze.Tessaging._internal.SqlLayer;
@@ -83,27 +82,22 @@ partial class Outbox
 
          if(renouncedTevents.Count == 0 && unsupportedTommands.Count == 0) return false;
 
-         //One transaction for both kinds: the stranding commits or rolls back whole. A row received between
-         //the unenlisted read above and this transaction is left alone - the strand statements skip received rows.
-         await TransactionScopeBX.ExecuteAsync(async () =>
-         {
-            await StrandRenouncedTeventsAsync().caf();
-            await StrandUnsupportedTommandsAsync().caf();
-            cancellationToken.ThrowIfCancellationRequested();
-         }).caf();
+         //Both kinds together: the stranding commits or rolls back whole. A row received between the unenlisted read above and the
+         //stranding is left alone.
+         await _storage.StrandUndeliveredTessagesAsync(current.Id, [..renouncedTevents.Concat(unsupportedTommands).Select(it => it.TessageId)], cancellationToken).caf();
+         LogRenouncedTevents();
+         LogUnsupportedTommands();
          return true;
 
-         async Task StrandRenouncedTeventsAsync()
+         void LogRenouncedTevents()
          {
             if(renouncedTevents.Count == 0) return;
-            await _storage.StrandUndeliveredTessagesAsync(current.Id, [..renouncedTevents.Select(it => it.TessageId)], cancellationToken).caf();
             this.Log().Warning($"Peer {current.Id}'s replaced advertisement no longer subscribes to the type(s) of {renouncedTevents.Count} undelivered tevent(s) bound to it. They lost their audience by that audience's own choice and are stranded: stored, visible, and not delivered, awaiting explicit resolution. Types: {FormatDistinctTypeNames(renouncedTevents.Select(it => it.TypeId))}.");
          }
 
-         async Task StrandUnsupportedTommandsAsync()
+         void LogUnsupportedTommands()
          {
             if(unsupportedTommands.Count == 0) return;
-            await _storage.StrandUndeliveredTessagesAsync(current.Id, [..unsupportedTommands.Select(it => it.TessageId)], cancellationToken).caf();
             this.Log().Warning($"Peer {current.Id}'s replaced advertisement no longer handles the type(s) of {unsupportedTommands.Count} undelivered tommand(s) bound to it - someone commanded an action that now has no handler there, almost certainly a deployment error. They are stranded: stored, visible, and not delivered, awaiting explicit resolution. Types: {FormatDistinctTypeNames(unsupportedTommands.Select(it => it.TypeId))}.");
          }
       }
