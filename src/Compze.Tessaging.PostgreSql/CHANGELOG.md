@@ -4,7 +4,7 @@ All notable changes to Compze.Tessaging.PostgreSql will be documented in this fi
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 0.116.1-alpha
 
 **Compze.Tessaging.PostgreSql is now released from [mlidbom/Compze.Tessaging](https://github.com/mlidbom/Compze.Tessaging), with a version that it shares
 with the other packages released there.** Its package id, namespaces and code are those of 0.116.0-alpha. Raise it together with

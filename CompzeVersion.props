@@ -3,6 +3,6 @@
        version last released. C-Prepare-Release raises it for the next release. Imported by src/Directory.Build.props, so every
        project under src has it. -->
   <PropertyGroup>
-    <Version>0.116.0-alpha</Version>
+    <Version>0.116.1-alpha</Version>
   </PropertyGroup>
 </Project>
