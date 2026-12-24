@@ -9,7 +9,7 @@ function C-Verify-ReleaseCommit {
 
     Waits quietly for the run, then reports it, each job that didn't succeed, and the warnings in every project, from the
     last line of each job's C-Build, of which a release has none. Throws unless the run passed with no warnings. Its pass is
-    what publish.yml requires of the tagged commit.
+    what publish.yml requires of the commit, or of one that differs from it only under .aigents.
 
     A failure of GitHub's API while waiting, such as an HTTP 502, doesn't end the wait.
 

@@ -1,4 +1,4 @@
-# Releases every package, at the version in CompzeVersion.props, from the approved commit on main, whose CI run passed. Run by
+# Releases every package, at the version in CompzeVersion.props, from the approved commit on main, which has passed CI. Run by
 # hand through C-Release. A version that a release has tagged already stops the run before upload. Once the shared feed serves
 # the release, each package gets a GitHub release with its own tag and notes.
 #
@@ -27,11 +27,12 @@ env:
   DOTNET_NOLOGO: "true"
 
 jobs:
-  # The go is given on a commit whose CI run passed: this checks that one did, rather than running every specification again.
+  # The go is given on a commit that has passed CI: this checks that it has, rather than running every specification again.
   approved-commit:
     runs-on: ubuntu-latest
     permissions:
       actions: read
+      contents: read
     steps:
       - name: Require main at the approved commit
         env:
@@ -42,16 +43,28 @@ jobs:
             exit 1
           fi
 
-      - name: Require a passed CI run of the commit
+      # With every branch's history: the run may have been of a commit on a branch.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # Nothing under .aigents, the raigents' roles and memories, is built, tested or packed. So a run of a commit that differs from
+      # this one only there says the same of this one: a memory pushed while CI runs on a release commit costs no new run.
+      - name: Require a passed CI run of the commit, or of one that differs from it only under .aigents
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # All of the commit's runs, filtered here: GitHub's status filter can leave out a passed workflow_dispatch run.
-          passed=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$GITHUB_SHA" --json conclusion --jq '[.[] | select(.conclusion == "success")] | length')
-          if [ "$passed" -eq 0 ]; then
-            echo "::error::No CI run of $GITHUB_SHA has passed: run ci.yml on it, then start the release again."
-            exit 1
-          fi
+          # The latest runs, filtered here: GitHub's status filter can leave out a passed workflow_dispatch run.
+          runs=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --limit 100 --json conclusion,headSha --jq '.[] | select(.conclusion == "success") | .headSha')
+          for passed in $runs; do
+            git cat-file -e "$passed^{commit}" 2> /dev/null || continue # A commit of a branch deleted since.
+            if git diff --quiet "$passed" "$GITHUB_SHA" -- . ':(exclude).aigents'; then
+              echo "CI has passed on $passed, which is $GITHUB_SHA or differs from it only under .aigents."
+              exit 0
+            fi
+          done
+          echo "::error::CI has passed neither on $GITHUB_SHA nor on a commit that differs from it only under .aigents: run ci.yml on it, then start the release again."
+          exit 1
 
   pack:
     needs: approved-commit

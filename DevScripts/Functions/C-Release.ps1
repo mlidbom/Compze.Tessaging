@@ -5,8 +5,9 @@ function C-Release {
 
     .DESCRIPTION
     Run it on tessaging-head's go, once main on GitHub is at the approved commit. It starts the Publish workflow on
-    main, which requires main at the commit and a passed CI run of it. It publishes every package, at the version in
-    CompzeVersion.props. A version that a release has tagged already stops it before upload.
+    main, which requires main at the commit, and a passed CI run of it or of a commit that differs from it only under
+    .aigents. It publishes every package, at the version in CompzeVersion.props. A version that a release has tagged
+    already stops it before upload.
     C-Wait-ForReleaseToFinishPublishing follows the run until the shared feed serves the release and its GitHub releases and
     tags exist.
 
