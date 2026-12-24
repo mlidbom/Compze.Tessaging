@@ -4,7 +4,7 @@ All notable changes to Compze.Hosting.Testing will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 0.117.0-alpha
 
 - **No longer brings in Compze.Contracts,** which came with Compze.DependencyInjection and Compze.Threading. If your code
   uses Compze.Contracts and got it only through this package, it no longer compiles: reference Compze.Contracts 0.8.0

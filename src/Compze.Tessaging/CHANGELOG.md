@@ -4,7 +4,7 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 0.117.0-alpha
 
 - **No longer brings in Compze.Contracts,** which came with Compze.Threading, Compze.DependencyInjection and
   Compze.TypeIdentifiers. If your code uses Compze.Contracts and got it only through this package, it no longer compiles:
@@ -26,7 +26,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   - Compze.DependencyInjection 0.75.0-alpha (was 0.74.0-alpha). Raise Compze.DependencyInjection.Microsoft or
     Compze.DependencyInjection.Autofac, whichever you use, to that version too: each requires exactly its own version of
     Compze.DependencyInjection.
-  - Compze.TypeIdentifiers 0.74.0-alpha (was 0.73.0-alpha).
+  - Compze.TypeIdentifiers 0.74.0-alpha (was 0.73.0-alpha). If the restore then warns NU1608 [Detected package version
+    outside of dependency constraint] of Compze.Internals.TypeIdentifiers.Interning, which Compze.DocumentDb and Compze's
+    tevent stores up to 0.117.0-alpha bring in, reference its version 0.76.0-alpha yourself: each version of it requires one
+    exact version of Compze.TypeIdentifiers.
   - Compze.TypeIdentifiers.DependencyInjection 0.71.0-alpha (was 0.70.1-alpha).
   - Compze.Abstractions 0.112.0-alpha (was 0.111.0-alpha).
   - Compze.Internals.Serialization 0.117.0-alpha (was 0.116.0-alpha). If you use Compze.Serialization.Testing, raise it to

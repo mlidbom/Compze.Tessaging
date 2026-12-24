@@ -4,7 +4,7 @@ All notable changes to Compze.Tessaging.Abstractions will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 0.117.0-alpha
 
 - **No longer brings in Compze.Contracts,** which came with Compze.Threading and Compze.TypeIdentifiers. If your code uses
   Compze.Contracts and got it only through this package, it no longer compiles: reference Compze.Contracts 0.8.0 yourself.
@@ -18,7 +18,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **Requires newer versions of the packages it is built on. Raise those that you reference yourself together with it:**
   - Compze.Threading 0.33.0 (was 0.32.1). If you use Compze.Threading.Interprocess, raise it to 0.34.0-alpha at the same
     time: each version of Compze.Threading.Interprocess requires one exact version of Compze.Threading.
-  - Compze.TypeIdentifiers 0.74.0-alpha (was 0.73.0-alpha).
+  - Compze.TypeIdentifiers 0.74.0-alpha (was 0.73.0-alpha). If the restore then warns NU1608 [Detected package version
+    outside of dependency constraint] of Compze.Internals.TypeIdentifiers.Interning, which Compze.DocumentDb and Compze's
+    tevent stores up to 0.117.0-alpha bring in, reference its version 0.76.0-alpha yourself: each version of it requires one
+    exact version of Compze.TypeIdentifiers.
   - Compze.Abstractions 0.112.0-alpha (was 0.111.0-alpha).
   - Compze.Internals.SystemBX 0.112.0-alpha (was 0.111.0-alpha).
 
