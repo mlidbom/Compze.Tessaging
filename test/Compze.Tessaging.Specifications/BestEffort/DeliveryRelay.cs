@@ -13,9 +13,10 @@ abstract class DeliveryRelay : IAsyncDisposable
    readonly CancellationTokenSource _stopping = new();
    protected CancellationToken Stopping => _stopping.Token;
    readonly ConcurrentDictionary<(Exchange, At), Interruption> _interruptions = [];
-   internal bool ServeLegacyAdvertisement { get; init; }
-   int _legacyAdvertisements;
-   internal int LegacyAdvertisements => Volatile.Read(ref _legacyAdvertisements);
+
+   ///<summary>The part that the relay leaves out of each answer to discovery that it passes on, such as <c>HandledTessageTypes</c>. Null for none.</summary>
+   internal string? PartMissingFromAnswers { get => _partMissingFromAnswers; set => _partMissingFromAnswers = value; }
+   volatile string? _partMissingFromAnswers;
    int _discoveryQuestions;
    ///<summary>How many times the relay has been asked which endpoint listens at its address.</summary>
    internal int DiscoveryQuestions => Volatile.Read(ref _discoveryQuestions);
@@ -68,8 +69,7 @@ abstract class DeliveryRelay : IAsyncDisposable
 
    protected void Forwarding(ExactlyOnceDelivery delivery) => _exactlyOnceDeliveries.Enqueue(delivery);
    internal abstract EndpointAddress Address { get; }
-   internal static Task<DeliveryRelay> StartAsync(EndpointAddress destination, bool serveLegacyAdvertisement = false) =>
-      Task.FromResult<DeliveryRelay>(new FramedDeliveryRelay(destination) { ServeLegacyAdvertisement = serveLegacyAdvertisement });
+   internal static Task<DeliveryRelay> StartAsync(EndpointAddress destination) => Task.FromResult<DeliveryRelay>(new FramedDeliveryRelay(destination));
 
    ///<summary>Starts a relay that holds the connections to it until <see cref="Destination"/> is set: for an endpoint that isn't listening yet.</summary>
    internal static DeliveryRelay StartWithoutDestination() => new FramedDeliveryRelay(destination: null);
@@ -80,18 +80,11 @@ abstract class DeliveryRelay : IAsyncDisposable
       : wireType.Contains("d50306ec-267e-4af3-bb13-579fab51bfc9", StringComparison.OrdinalIgnoreCase) ? Exchange.SubscriberConfirmation
       : Exchange.Other;
 
-   protected string LegacyAdvertisement(string json)
+   protected static string RemovePart(string answer, string part)
    {
-      var advertisement = JsonNode.Parse(json)!.AsObject();
-      Xunit.Assert.NotNull(advertisement["SubscriptionNotifications"]);
-      var legacy = new JsonObject
-      {
-         ["Name"] = advertisement["Name"]!.DeepClone(),
-         ["Id"] = advertisement["Id"]!.DeepClone(),
-         ["HandledTessageTypes"] = advertisement["HandledTessageTypes"]!.DeepClone()
-      };
-      Interlocked.Increment(ref _legacyAdvertisements);
-      return legacy.ToJsonString();
+      var incomplete = JsonNode.Parse(answer)!.AsObject();
+      Xunit.Assert.True(incomplete.Remove(part), $"The answer has no part {part}.");
+      return incomplete.ToJsonString();
    }
 
    internal Interruption Interrupt(Exchange exchange, At at)

@@ -8,6 +8,7 @@ using Compze.Tessaging.Endpoints.Discovery._internal;
 using Compze.Tessaging.Typermedia;
 using Compze.Threading;
 using Compze.Threading.Tasks;
+using Compze.TypeIdentifiers;
 
 namespace Compze.Tessaging._private.Routing;
 
@@ -30,6 +31,7 @@ sealed partial class EndpointDiscovery : IAsyncDisposable
    readonly IEndpointRegistry _registry;
    readonly IReadOnlySet<EndpointAddress> _ignoredAddresses;
    readonly IEndpointInformationQueryTransport _transport;
+   readonly ITypeMap _typeMap;
    readonly IDiscoveredEndpoints _endpoints;
    readonly TimeProvider _clock;
    readonly CancellationTokenSource _stopping = new();
@@ -60,14 +62,16 @@ sealed partial class EndpointDiscovery : IAsyncDisposable
    ///<param name="registry">The registry to read.</param>
    ///<param name="ignoredAddresses">Registered addresses that discovery leaves out: an endpoint's own.</param>
    ///<param name="transport">Asks the process at an address which endpoint it is.</param>
+   ///<param name="typeMap">Resolves the types that an endpoint advertises.</param>
    ///<param name="endpoints">What discovery tells of the endpoints that it finds.</param>
    ///<param name="clock">Measures how long a process takes to answer.</param>
    ///<param name="log">Logs the addresses that can't be connected to.</param>
-   internal EndpointDiscovery(IEndpointRegistry registry, IReadOnlySet<EndpointAddress> ignoredAddresses, IEndpointInformationQueryTransport transport, IDiscoveredEndpoints endpoints, TimeProvider clock, ConnectionLog log)
+   internal EndpointDiscovery(IEndpointRegistry registry, IReadOnlySet<EndpointAddress> ignoredAddresses, IEndpointInformationQueryTransport transport, ITypeMap typeMap, IDiscoveredEndpoints endpoints, TimeProvider clock, ConnectionLog log)
    {
       _registry = registry;
       _ignoredAddresses = ignoredAddresses;
       _transport = transport;
+      _typeMap = typeMap;
       _endpoints = endpoints;
       _clock = clock;
       _failureReporter = IDeduplicatingFailureReporter.New<EndpointAddress>(
@@ -210,7 +214,7 @@ sealed partial class EndpointDiscovery : IAsyncDisposable
    {
       var number = _lastQuestionNumber + 1;
       Volatile.Write(ref _lastQuestionNumber, number);
-      return Question.Ask(address, number, _transport, new RemoteCallBudget(new RemoteCallDeadline(AnswerTimeout, _clock), _clock), _stopping.Token);
+      return Question.Ask(address, number, _transport, _typeMap, new RemoteCallBudget(new RemoteCallDeadline(AnswerTimeout, _clock), _clock), _stopping.Token);
    }
 
    ///<summary>Has <see cref="_endpoints"/> connect to the endpoint that answered <paramref name="question"/>, or records the failure to get an answer.</summary>

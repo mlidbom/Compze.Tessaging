@@ -24,7 +24,12 @@ the topic [Design: a TypermediaClient finds and waits for its servers as an endp
 - **One loop reads the registry,** and it alone drops and installs connections, one at a time, awaiting each. So however many
   questions are open, no two connections are ever installed or dropped at the same time.
 - **Each question has a thread of its own,** so the loop never waits for a process. A question does nothing but get the
-  answer. A process has 15 seconds to answer, on the container's clock, and the question then fails.
+  answer. A process has 15 seconds to answer, on the container's clock, and the question then fails. It fails too if the answer isn't valid: that's the failure
+  of the process that gave it, and concerns no other.
+- **An answer is valid as a whole or not at all.** It's not when a part is missing, a type id can't be read, or it advertises a type that no route can serve
+  (`Question.AssertRoutable`). That is judged before the answer is used, so nothing of an invalid one is ever recorded. Were an answer without its
+  `HandledTessageTypes` taken for one that handles nothing, every tessage that is still to be delivered to the endpoint would be stranded for good. What fails once
+  a valid answer is used, such as recording it, is this endpoint's own failure, and fatal.
 - **The loop wakes** when the registry signals a change, when a question is answered, and at the latest after a second. The second
   is for what no signal tells: a process that has crashed, and an address to try again.
 
@@ -176,6 +181,8 @@ tueries and typermedia tommands alone. The streams don't stop when calls do.
 - **A process listed at two addresses:** `ExactlyOnce.When_a_receiver_is_listed_at_two_addresses`,
   `UnavailableEndpoints.When_an_endpoint_is_listed_at_two_addresses`, and
   `When_best_effort_delivery_is_interrupted.delivery_goes_on_at_the_subscribers_other_address_once_it_cannot_be_reached_where_it_is_connected`.
+- **Invalid answers:** `UnavailableEndpoints.When_a_registered_process_gives_an_invalid_answer`, and
+  `ExactlyOnce.When_a_receivers_answer_to_discovery_lacks_what_the_receiver_handles`.
 - **An application's own registry:** `Typermedia.Given_an_applications_registry_that_throws_when_its_wait_is_cancelled`.
 - **Calls that wait, for both an endpoint and a client:** the facts with `PCTForEachCallerAttribute` in
   `test/Compze.Tessaging.Specifications/Typermedia/UnavailableEndpoints`.

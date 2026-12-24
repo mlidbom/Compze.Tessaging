@@ -13,7 +13,7 @@ namespace Compze.Tessaging.InternalSpecifications.Routing;
 public class Given_a_connection_whose_calls_are_suspended
 {
    const long LastQuestion = 5;
-   readonly EndpointConnection _connection = new(new EndpointAddress(new Uri("compze.pipe://localhost/Suspended")), new EndpointInformation("Suspended", EndpointId.New(), []));
+   readonly EndpointConnection _connection = new(new EndpointAddress(new Uri("compze.pipe://localhost/Suspended")), new EndpointInformation("Suspended", EndpointId.New(), [], new SubscriptionNotificationSupport(Guid.CreateVersion7(), [])));
 
    public Given_a_connection_whose_calls_are_suspended() => _connection.SuspendCalls(LastQuestion, PeerExchangeFailedException.FromUnreachablePeer("The process could not be reached.", new IOException()));
 

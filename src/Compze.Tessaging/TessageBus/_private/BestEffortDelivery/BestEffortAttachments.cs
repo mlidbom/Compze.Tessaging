@@ -24,7 +24,7 @@ sealed class BestEffortAttachments(EndpointInstance instance, SubscriptionNotifi
    internal BestEffortAttachment Attach(EndpointInformation peer, EndpointAddress address, IEndpointInformationQueryTransport transport, ITaskRunner tasks, CancellationToken stopping) =>
       _monitor.Locked(() =>
       {
-         var interested = peer.SubscriptionNotifications?.PublishersOfInterest.Contains(_instance.Endpoint) == true;
+         var interested = peer.SubscriptionNotifications.PublishersOfInterest.Contains(_instance.Endpoint);
          var number = interested ? _number + 1 : 0;
          var attachment = new BestEffortAttachment(_instance, _handlers, peer, _typeMap, address, transport, number, _retry, stopping);
          _attached.Add(peer.Id, attachment);

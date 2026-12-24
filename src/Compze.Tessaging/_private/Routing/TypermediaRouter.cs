@@ -53,7 +53,7 @@ abstract class TypermediaRouter<TConnection> : ITypermediaRouter, IDiscoveredEnd
    EndpointDiscovery? _discovery;
 
    private protected EndpointDiscovery CreateDiscovery(IEndpointRegistry registry, IReadOnlySet<EndpointAddress> ignoredAddresses) =>
-      _discovery = new EndpointDiscovery(registry, ignoredAddresses, _endpointInformationQueryTransport, this, _clock, _log);
+      _discovery = new EndpointDiscovery(registry, ignoredAddresses, _endpointInformationQueryTransport, _typeMap, this, _clock, _log);
 
    ///<summary>Records it in an update, which wakes the calls whose handler-availability timeout counts from now on.</summary>
    private protected void OnConnectedToRegisteredEndpoints() => Monitor.Update(() => Volatile.Write(ref _hasConnectedToRegisteredEndpoints, true));

@@ -25,7 +25,7 @@ static class EndpointInformationQuerySerializer
    public static ITuery DeserializeQuery(Type queryType, string json) => (ITuery)JsonSerializer.Deserialize(json, queryType, WireFormat)!;
 
    public static string SerializeResult(object result) => JsonSerializer.Serialize(result, result.GetType(), WireFormat);
-   public static TResult DeserializeResult<TResult>(string json) => JsonSerializer.Deserialize<TResult>(json, WireFormat)!;
+   public static TResult? DeserializeResult<TResult>(string json) => JsonSerializer.Deserialize<TResult>(json, WireFormat);
 
    class EndpointAddressJsonConverter : JsonConverter<EndpointAddress>
    {

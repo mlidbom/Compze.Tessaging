@@ -173,7 +173,8 @@ An addition that older peers can ignore keeps the wire version. A peer advertise
 discovery; its absence means the capability is unavailable, and a caller sends the new requests only to a peer that has
 advertised it. Existing requests and results must work in both directions. A change to the meaning or framing of an
 existing exchange that an older peer can't interpret raises the wire version, on every transport together.
-[Subscription notifications](DONE/best-effort-delivery-signals.md) follow this rule.
+[Subscription notifications](DONE/best-effort-delivery-signals.md) followed this rule when they came, in version 3. Every endpoint that speaks a later version
+advertises them, so an answer to discovery without them isn't valid any more.
 
 ## How peers report protocol version mismatches
 

@@ -118,8 +118,8 @@ sealed class FramedDeliveryRelay : DeliveryRelay
             if(request[sizeof(int)] != FramedConnectionWire.RequestFrame) continue;
             var reply = await ReadFrameAsync(server, ending);
             if(await DropAsync(kind, At.Reply, ending)) return;
-            if(ServeLegacyAdvertisement && kind == Exchange.Advertisement && reply[5] == FramedConnectionWire.Success)
-               reply = CreateLegacyAdvertisementReply(reply);
+            if(PartMissingFromAnswers is {} part && kind == Exchange.Advertisement && reply[5] == FramedConnectionWire.Success)
+               reply = CreateReplyWithout(part, reply);
             await client.WriteAsync(reply, ending);
          }
       }
@@ -155,16 +155,16 @@ sealed class FramedDeliveryRelay : DeliveryRelay
       _ => Exchange.Other
    };
 
-   byte[] CreateLegacyAdvertisementReply(byte[] response)
+   static byte[] CreateReplyWithout(string part, byte[] response)
    {
       // The response header is followed by the empty extension block, then the length-prefixed UTF-8 payload.
       var exchangeId = BinaryPrimitives.ReadUInt64LittleEndian(response.AsSpan(sizeof(int) + 2));
       const int payloadStart = sizeof(int) + 2 + sizeof(ulong) + sizeof(ushort) + sizeof(int);
-      var legacy = LegacyAdvertisement(Encoding.UTF8.GetString(response, payloadStart, response.Length - payloadStart));
+      var incomplete = RemovePart(Encoding.UTF8.GetString(response, payloadStart, response.Length - payloadStart), part);
       return FramedConnectionWire.EncodeFrame(2, FramedConnectionWire.Success, exchangeId, writer =>
       {
          writer.Write((ushort)0);
-         FramedConnectionWire.WriteString(writer, legacy);
+         FramedConnectionWire.WriteString(writer, incomplete);
       });
    }
 

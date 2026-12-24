@@ -4,6 +4,7 @@ using Compze.Internals.Contracts;
 using Compze.Tessaging._private.Transport;
 using Compze.Tessaging._private.Transport.Advertisement;
 using Compze.Tessaging.Endpoints.Discovery;
+using Compze.TypeIdentifiers;
 
 namespace Compze.Tessaging._private.Routing;
 
@@ -53,7 +54,7 @@ sealed partial class EndpointDiscovery
       }
 
       ///<summary>Asks the process at <paramref name="address"/>, which has until the deadline of <paramref name="timeToAnswer"/>.</summary>
-      internal static Question Ask(EndpointAddress address, long number, IEndpointInformationQueryTransport transport, RemoteCallBudget timeToAnswer, CancellationToken stopping)
+      internal static Question Ask(EndpointAddress address, long number, IEndpointInformationQueryTransport transport, ITypeMap typeMap, RemoteCallBudget timeToAnswer, CancellationToken stopping)
       {
 #pragma warning disable CA2000 // The question's thread disposes it.
          var answered = new CancellationTokenSource();
@@ -63,7 +64,7 @@ sealed partial class EndpointDiscovery
          {
             using(answered)
             {
-               question.AwaitOutcome(transport, timeToAnswer, stopping);
+               question.AwaitOutcome(transport, typeMap, timeToAnswer, stopping);
                answered.Cancel();
             }
             question._ended.SetResult();
@@ -71,10 +72,15 @@ sealed partial class EndpointDiscovery
          return question;
       }
 
-      void AwaitOutcome(IEndpointInformationQueryTransport transport, RemoteCallBudget timeToAnswer, CancellationToken stopping)
+      void AwaitOutcome(IEndpointInformationQueryTransport transport, ITypeMap typeMap, RemoteCallBudget timeToAnswer, CancellationToken stopping)
       {
          using var asking = RemoteCallLifetime.CreateForCaller(timeToAnswer, stopping);
-         try { _endpoint = transport.Get(new EndpointInformationQuery(), Address, asking.Token); }
+         try
+         {
+            var answer = transport.Get(new EndpointInformationQuery(), Address, asking.Token);
+            AssertRoutable(answer, typeMap);
+            _endpoint = answer;
+         }
          catch(OperationCanceledException) when(asking.DeadlineExpired)
          {
             _failure = ExceptionDispatchInfo.Capture(PeerExchangeFailedException.FromUnreachablePeer(
@@ -83,6 +89,16 @@ sealed partial class EndpointDiscovery
          }
 #pragma warning disable CA1031 //The loop, which uses the outcome, throws what isn't the failure of an exchange with the process.
          catch(Exception failure) { _failure = ExceptionDispatchInfo.Capture(failure); }
+#pragma warning restore CA1031
+      }
+
+      ///<summary>Asserts that everything <paramref name="answer"/> advertises can be read, and routed to. So whatever is wrong with an answer is found here, as the failure of<br/>
+      /// the process that gave it, before anything is recorded. What fails once the answer is used is this process's own failure.</summary>
+      void AssertRoutable(EndpointInformation answer, ITypeMap typeMap)
+      {
+         try { _ = new ResolvedAdvertisement(answer, typeMap); }
+#pragma warning disable CA1031 //Only the answer determines what this throws.
+         catch(Exception invalid) { throw PeerExchangeFailedException.FromInvalidReply(Address, invalid); }
 #pragma warning restore CA1031
       }
 
