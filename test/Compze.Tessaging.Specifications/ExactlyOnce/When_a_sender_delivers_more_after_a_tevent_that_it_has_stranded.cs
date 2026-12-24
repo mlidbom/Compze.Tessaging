@@ -18,6 +18,7 @@ public class When_a_sender_delivers_more_after_a_tevent_that_it_has_stranded : R
       (await OtherReceiver.NextHandledAsync(1)).Must().SequenceEqual(["Ada"]);
       await OtherReceiver.StopAsync();
       await PublishAsync(Number(1));
+      await AwaitNumberedAsync(OtherReceiver);
 
       OtherReceiver.HandlesSpecificationTypes = false;
       await StartAsync(AvailableTypes.All);
