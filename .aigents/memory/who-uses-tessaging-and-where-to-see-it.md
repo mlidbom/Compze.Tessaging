@@ -1,0 +1,18 @@
+---
+name: who-uses-tessaging-and-where-to-see-it
+description: "Where to read how Tessaging is used: its published pages, which are in Compze's repository, and the code of Cloyt, Deskmancer and JAStudio, with what each uses"
+metadata:
+  type: reference
+  originSessionId: 40183951-11b6-4990-8419-712d0266ae28
+---
+
+- **The published documentation** is in Compze's repository, `src/Websites/Website/docs/tessaging` and `docs/typermedia`, with example code compiled
+  against our packages. A release that changes what a page says needs a change there: tell compze-head.
+- **Cloyt** (`C:/Dev/Cloyt`) uses nearly everything, on SQL Server and PostgreSQL, with real stored data.
+- **Deskmancer** (`C:/Dev/Deskmancer`): best-effort endpoints and typermedia between processes on one machine, no database. See
+  `Deskmancer/ExternalObservation` and `Deskmancer.RealWindowsDriver`. `Deskmancer.Events/README.md` explains its hierarchy of tevents.
+- **JAStudio** (`C:/Dev/JAStudio`): tevents within one process, no endpoint. The hierarchy is in `src/JAStudio.Core/Note/Tevents`, what is composed in
+  `src/JAStudio.Core/AppBootStrapper.cs`, and the reasons in `dev_docs/taggregates/shared/the-structure-of-the-notes-tevents.md`.
+
+**How to apply:** look here before judging whether a change to the public API hurts anyone, or how something is really used. To change a consumer's
+code is its head's work.
