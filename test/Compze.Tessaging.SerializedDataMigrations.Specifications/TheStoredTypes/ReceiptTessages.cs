@@ -4,7 +4,7 @@ using JetBrains.Annotations;
 
 // ReSharper disable MemberCanBeInternal Read and written by Compze's serializer.
 
-namespace Compze.SerializedDataMigrations.Specifications.TheStoredTypes;
+namespace Compze.Tessaging.SerializedDataMigrations.Specifications.TheStoredTypes;
 
 ///<summary>Tells an archive to file a <see cref="Receipt"/>, as the build of version 1 has it.</summary>
 [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)]
