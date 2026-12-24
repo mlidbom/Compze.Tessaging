@@ -114,9 +114,8 @@ public class When_tessages_wait_in_a_delivery_stream
          }
       };
       using var queues = new BestEffortTeventQueues([], [], sender.ServiceLocator.Resolve<ITypeMap>(), new NullOpTessagesInFlightTracker());
-      await using(var connection = DeliveryStreamConnection.New(sender, target.Address!, posting, sender.ServiceLocator.Resolve<IEndpointInformationQueryTransport>(), queues, observedStorage))
+      await using(var connection = await DeliveryStreamConnection.CreateAsync(sender, target.Address!, posting, sender.ServiceLocator.Resolve<IEndpointInformationQueryTransport>(), queues, observedStorage))
       {
-         await connection.InitAsync(CancellationToken.None);
          connection.StartDelivery();
          if(heldBack != null)
          {

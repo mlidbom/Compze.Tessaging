@@ -25,7 +25,7 @@ public class Given_handlers_that_return_null : UniversalTestBase
    protected override async Task InitializeAsyncInternal()
    {
       await _host.StartAsync();
-      _client = await MatrixTypermediaClient.ConnectToAsync(_endpoint.Address!, registrar => registrar.RequireTessagingSpecificationTypeMappings());
+      _client = MatrixTypermediaClient.Build(_endpoint.Address!, registrar => registrar.RequireTessagingSpecificationTypeMappings());
    }
 
    protected override async Task DisposeAsyncInternal()

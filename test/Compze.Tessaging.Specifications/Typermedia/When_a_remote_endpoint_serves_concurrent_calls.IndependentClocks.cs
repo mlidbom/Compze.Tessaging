@@ -27,7 +27,7 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
          _server = new Server(clock: _receiver);
          var endpoint = _host.RegisterEndpoint(_server);
          await _host.StartAsync();
-         _client = await MatrixTypermediaClient.ConnectToAsync(endpoint.Address!, registrar =>
+         _client = MatrixTypermediaClient.Build(endpoint.Address!, registrar =>
          {
             registrar.RequireTessagingSpecificationTypeMappings();
             registrar.Register(Singleton.For<TimeProvider>().Instance(_caller));

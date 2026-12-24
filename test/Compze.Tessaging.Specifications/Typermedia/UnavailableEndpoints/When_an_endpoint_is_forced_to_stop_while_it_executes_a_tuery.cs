@@ -18,8 +18,9 @@ public class When_an_endpoint_is_forced_to_stop_while_it_executes_a_tuery : Repl
    {
       var outcome = call(Navigator);
       await Server.GreetingBegun;
+      var waitsBefore = Clock.TimedWaitsBegun;
       var stopping = Server.Endpoint.StopAsync(new CancellationToken(canceled: true));
-      await AwaitRouteClosedAsync(outcome);
+      await AwaitWaitingForEndpointAsync(outcome, waitsBefore);
       AssertStillWaiting(outcome);
       stopping.IsCompleted.Must().BeFalse();
 
@@ -35,9 +36,9 @@ public class When_an_endpoint_is_forced_to_stop_while_it_executes_a_tuery : Repl
       await stopping.WaitAsync(WaitTimeout);
    }
 
-   [PCT] public Task an_asynchronous_tuery_waits_for_the_endpoints_next_process_which_answers_it() =>
+   [PCTForEachCaller] public Task an_asynchronous_tuery_waits_for_the_endpoints_next_process_which_answers_it() =>
       AssertAnsweredByTheNextProcessAsync(navigator => navigator.GetAsync(new GreetingTuery { Name = "asked again" }));
 
-   [PCT] public Task a_synchronous_tuery_waits_for_the_endpoints_next_process_which_answers_it() =>
+   [PCTForEachCaller] public Task a_synchronous_tuery_waits_for_the_endpoints_next_process_which_answers_it() =>
       AssertAnsweredByTheNextProcessAsync(navigator => CallSynchronously(() => navigator.Get(new GreetingTuery { Name = "asked again" })));
 }

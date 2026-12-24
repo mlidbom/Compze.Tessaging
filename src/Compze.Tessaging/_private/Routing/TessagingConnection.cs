@@ -9,26 +9,12 @@ using Compze.Threading.Tasks;
 
 namespace Compze.Tessaging._private.Routing;
 
-partial class TessagingConnection : ITessagingInboxConnection, IAsyncDisposable
+///<summary>An endpoint's connection to another endpoint, with the streams that deliver to it.</summary>
+partial class TessagingConnection : EndpointConnection, ITessagingInboxConnection, IAsyncDisposable
 {
-   public EndpointInformation EndpointInformation { get; private set; } = null!;
-
-   ///<summary>The address this connection delivers to — the endpoint's location when the connection was made; the endpoint's identity is <see cref="EndpointInformation"/>'s id.</summary>
-   internal EndpointAddress RemoteAddress { get; }
-   internal bool ConsumeRediscoveryRequest() => _bestEffortStream.ConsumeRediscoveryRequest();
-
-   ///<summary>Whether the router sends tueries and typermedia tommands over this connection. The delivery streams don't depend on it: each has<br/>
-   /// its own handling of an endpoint that stops or can't be reached. The router reads and changes it while holding its monitor.</summary>
-   internal bool IsOpenForCalls => !_isClosedForCalls && !_areCallsSuspended;
-   bool _isClosedForCalls;
-   bool _areCallsSuspended;
-
-   ///<summary>For good: the endpoint's process has rejected a call because it is stopping.</summary>
-   internal void CloseForCalls() => _isClosedForCalls = true;
-
-   ///<summary>Until <see cref="ResumeCalls"/>: a call couldn't reach the endpoint's process.</summary>
-   internal void SuspendCalls() => _areCallsSuspended = true;
-   internal void ResumeCalls() => _areCallsSuspended = false;
+   ///<summary>Also when best-effort delivery has found that another instance of the endpoint answers at <see cref="EndpointConnection.RemoteAddress"/>.<br/>
+   /// Asking consumes that finding.</summary>
+   internal override bool RequiresRediscovery() => _bestEffortStream.ConsumeRediscoveryRequest() || base.RequiresRediscovery();
 
    readonly ITessagesInFlightTracker _tessagesInFlightTracker;
    readonly ITransportMessagePoster _transportMessagePoster;
@@ -44,14 +30,14 @@ partial class TessagingConnection : ITessagingInboxConnection, IAsyncDisposable
 
    internal TessagingConnection(ITessagesInFlightTracker tessagesInFlightTracker,
                                 EndpointAddress remoteAddress,
+                                EndpointInformation endpointInformation,
                                 ITransportMessagePoster transportMessagePoster,
                                 IEndpointInformationQueryTransport endpointDiscoveryQueryTransport,
                                 BestEffortDeliveryStream.Factory bestEffortStreamFactory,
                                 ExactlyOnceDeliveryStream.Factory? exactlyOnceStreamFactory,
-                                ITaskRunner taskRunner)
+                                ITaskRunner taskRunner) : base(remoteAddress, endpointInformation)
    {
       _tessagesInFlightTracker = tessagesInFlightTracker;
-      RemoteAddress = remoteAddress;
       _transportMessagePoster = transportMessagePoster;
       _endpointDiscoveryQueryTransport = endpointDiscoveryQueryTransport;
       _taskRunner = taskRunner;
@@ -62,9 +48,6 @@ partial class TessagingConnection : ITessagingInboxConnection, IAsyncDisposable
       _bestEffortStream = bestEffortStreamFactory.Create(this);
       _exactlyOnceStream = exactlyOnceStreamFactory?.Create(this);
    }
-
-   public async Task InitAsync(CancellationToken cancellationToken) =>
-      EndpointInformation = await _endpointDiscoveryQueryTransport.GetAsync(new EndpointInformationQuery(), RemoteAddress, cancellationToken).caf();
 
    internal void EnqueueForExactlyOnceDelivery(TransportTessage.Outgoing tessage)
    {

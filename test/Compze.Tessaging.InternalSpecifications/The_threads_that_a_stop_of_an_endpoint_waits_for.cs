@@ -34,8 +34,7 @@ public class The_threads_that_a_stop_of_an_endpoint_waits_for
          var priority = NewResult();
          var posting = Posting.ForBestEffortTevents((_, _, _) => ReportPriority(priority));
          using var queues = CreateQueues(sender);
-         await using var connection = DeliveryStreamConnection.New(sender, receiverAddress, posting, sender.ServiceLocator.Resolve<IEndpointInformationQueryTransport>(), queues);
-         await connection.InitAsync(CancellationToken.None);
+         await using var connection = await DeliveryStreamConnection.CreateAsync(sender, receiverAddress, posting, sender.ServiceLocator.Resolve<IEndpointInformationQueryTransport>(), queues);
          connection.StartDelivery();
          var queue = queues.GetOrCreateQueue(Receiver.Id);
          queue.TryReserveSlot().Must().BeTrue();
@@ -50,8 +49,7 @@ public class The_threads_that_a_stop_of_an_endpoint_waits_for
          var posting = Posting.ForExactlyOnceTessages((_, _, _) => ReportPriority(priority));
          var storage = sender.ServiceLocator.Resolve<Outbox.ITessageStorage>();
          using var queues = CreateQueues(sender);
-         await using var connection = DeliveryStreamConnection.New(sender, receiverAddress, posting, sender.ServiceLocator.Resolve<IEndpointInformationQueryTransport>(), queues, storage);
-         await connection.InitAsync(CancellationToken.None);
+         await using var connection = await DeliveryStreamConnection.CreateAsync(sender, receiverAddress, posting, sender.ServiceLocator.Resolve<IEndpointInformationQueryTransport>(), queues, storage);
          connection.StartDelivery();
          var tommand = new OrderedTommand();
          var unnumbered = storage.CreateWireRepresentation(tommand, tommand.Id);

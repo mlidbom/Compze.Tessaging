@@ -31,7 +31,7 @@ SQLite and threadripper covered the servers. “passes” meant both operating s
 | `The_remotable_typermedia_navigator_calling_its_own_endpoint`, with synchronous handlers | get, post with and without a result, a deadline passing, a cancel | passes since 2026-12-03; stalled before | the same | the same | the same |
 | `The_remotable_typermedia_navigator_calling_its_own_endpoint`, with handlers registered in their asynchronous forms | get, post with and without a result, each rejected at once | passes since 2026-12-03; stalled before | the same | the same | the same |
 | `The_network_endpoint_registry` | open one on a registry server in another process, and list what another registry announced | passes | the same | the same | the same |
-| `The_typermedia_client_connecting_to_another_process` | a pure client's first `Connect`, which opens its connection | passes | the same | the same | the same |
+| `The_navigator_of_a_typermedia_client_calling_another_process` | a pure client's first get, which finds the endpoint and opens the connection to it | passes | the same | the same | the same |
 
 ## The stalls and their causes
 
@@ -42,7 +42,7 @@ The stack each timeout named, and the topic each skip names:
   endpoint serves itself waited for the asynchronous loopback. A synchronous call now runs only handlers registered in their
   synchronous form, on the calling thread, and rejects one registered asynchronously at once, before any handler runs.
   [A synchronous call that waits for an asynchronous handler: refuse it?](cloyt:topic?id=475f0f43cf5e4d8a8340058093a45a76).
-- **A pure client's first `Connect` over HTTP,** until Compze dropped its HTTP transport on 2026-12-05: .NET opens every
+- **A pure client's first `Connect` over HTTP,** a method that `TypermediaClient` had then, until Compze dropped its HTTP transport on 2026-12-05: .NET opens every
   new HTTP/1.1 connection on the pool (`HttpConnectionPool.InjectNewHttp11ConnectionAsync`), and a first `Connect` opened
   one. Accepted for HTTP, so skipped there; named pipes and TCP pass.
   [Tessaging: synchronous calls that need no thread-pool thread?](cloyt:topic?id=274330df508746019883f3673acaf4b2).

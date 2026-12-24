@@ -21,10 +21,10 @@ namespace Compze.Tessaging.InternalSpecifications;
 /// specification gives it in place of the sender's own: how it posts, and the outbox storage its exactly-once stream uses.</summary>
 static class DeliveryStreamConnection
 {
-   internal static TessagingConnection New(ExactlyOnceEndpoint sender, EndpointAddress address, ITransportMessagePoster poster,
-                                           IEndpointInformationQueryTransport discovery, BestEffortTeventQueues queues,
-                                           Outbox.ITessageStorage? storage = null, ITessagesInFlightTracker? tracker = null) =>
-      new(tracker ?? new NullOpTessagesInFlightTracker(), address, poster, discovery,
+   internal static async Task<TessagingConnection> CreateAsync(ExactlyOnceEndpoint sender, EndpointAddress address, ITransportMessagePoster poster,
+                                                               IEndpointInformationQueryTransport discovery, BestEffortTeventQueues queues,
+                                                               Outbox.ITessageStorage? storage = null, ITessagesInFlightTracker? tracker = null) =>
+      new(tracker ?? new NullOpTessagesInFlightTracker(), address, await discovery.GetAsync(new EndpointInformationQuery(), address), poster, discovery,
           new TessagingConnection.BestEffortDeliveryStream.Factory(queues, sender.ServiceLocator.Resolve<BestEffortAttachments>()),
           storage == null ? null : new TessagingConnection.ExactlyOnceDeliveryStream.Factory(storage, sender.ServiceLocator.Resolve<Outbox.Numbering>(), sender.ServiceLocator.Resolve<Outbox.Cleanup>()), sender.ServiceLocator.Resolve<ITaskRunner>());
 }

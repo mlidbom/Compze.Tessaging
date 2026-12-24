@@ -34,6 +34,7 @@ public partial class Given_a_separate_process_hosting_a_typermedia_endpoint_disc
 {
    readonly TemporaryDirectory _workDirectory = new();
    readonly InterprocessEndpointRegistry _registry;
+   private protected IEndpointRegistry Registry => _registry;
    readonly EndpointHostProcessHandle _endpointHostProcess;
    readonly IEndpointHost _specificationHost;
    readonly BestEffortEndpoint _specificationEndpoint;

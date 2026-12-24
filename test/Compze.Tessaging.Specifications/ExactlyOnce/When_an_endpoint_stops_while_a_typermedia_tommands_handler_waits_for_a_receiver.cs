@@ -38,7 +38,7 @@ public class When_an_endpoint_stops_while_a_typermedia_tommands_handler_waits_fo
 
    async Task AssertSendFailsAtOnceAsync(IRemotableTypermediaTommand tommand)
    {
-      await using var post = await ExternalCall.StartAsync(_worker, navigator => navigator.PostAsync(tommand));
+      await using var post = ExternalCall.Start(_worker, navigator => navigator.PostAsync(tommand));
       await _workerDeclaration.SendStarted.Task.WaitAsync(WaitTimeout);
 
       await _worker.StopAsync().WaitAsync(WaitTimeout);

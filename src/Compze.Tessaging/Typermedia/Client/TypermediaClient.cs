@@ -1,95 +1,55 @@
-using Compze.Tessaging.Typermedia.Client._private;
-using Compze.Tessaging.Endpoints.Discovery;
-using Compze.Tessaging._private.Transport;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
+using Compze.Tessaging.Endpoints;
+using Compze.Tessaging.Endpoints.Discovery;
+using Compze.Tessaging.Typermedia.Client._private;
 using Compze.Threading.Tasks;
 
 namespace Compze.Tessaging.Typermedia.Client;
 
-///<summary>
-/// The pure client — the third composed shape beside the two endpoint types: a navigator and a transport client with no
-/// server. An external client application navigates one or more endpoints' typermedia at explicitly known addresses
-/// (<see cref="ConnectAsync"/>): it serves nothing, is discovered by nobody, and participates in no registry — request/response
-/// through <see cref="Navigator"/> is all it does.
-///
-/// Composed through <see cref="Build"/>, in its own container: the client declares its transport-client protocol, its
-/// serializer, and its own type mappings — the mirror of what the endpoints it navigates map — exactly as a production client
-/// application deploys.
-///</summary>
+///<summary>The pure client: for a program that calls endpoints' typermedia and is no endpoint itself, such as a user interface or a command. It serves nothing, and<br/>
+/// no endpoint discovers it. Its <see cref="Navigator"/> is all it does.</summary>
+///<remarks>It finds the endpoints that it calls through an <see cref="IEndpointRegistry"/>, as an endpoint does, and its navigator behaves as an endpoint's: a call waits<br/>
+/// until the endpoint that it goes to is found, also while a new process replaces that endpoint's current one. For endpoints at addresses that the<br/>
+/// program knows, use the registry <see cref="IEndpointRegistry.FromAddresses"/>.</remarks>
+///<remarks>It has a container of its own, as an endpoint has. In it, the program declares the transport that the endpoints use, and the type mappings that it shares with<br/>
+/// them.</remarks>
 public class TypermediaClient : IAsyncDisposable
 {
-   //todo: Make this client's navigator behave as an endpoint's does. Decided by Magnus, 2026-12-24, cloyt:topic?id=442e484e549549c589260954adaea8ff.
-   //   Code that gets an IRemotableTypermediaNavigator can't see which of the two it has. An endpoint's waits for a server, finds a server's next
-   //   process, sends again a call that certainly wasn't executed, and asks a tuery once more when its connection is lost (WaitingTypermediaSend,
-   //   through TypermediaRouting). This one's calls the address it was given, and throws at once (TypermediaClientRouter).
-   //   Proposed: the client declares an IEndpointRegistry, as an endpoint does, both send through WaitingTypermediaSend, the client declares its
-   //   handler-availability timeout, and ConnectAsync and Connect go away. A server at a fixed address is a registry that lists that address.
-   //   Don't optimize a short-lived program's start for it, unless its slowness is proven to be a real problem.
    readonly IDependencyInjectionContainer _container;
-   readonly ITypermediaClientRouter _typermediaClientRouter;
+#pragma warning disable CA2213 // The container created the router, and disposes it.
+   readonly TypermediaClientRouter _router;
+#pragma warning restore CA2213
 
-   ///<summary>Navigates the connected endpoints' typermedia.</summary>
+   ///<summary>Calls the typermedia of the endpoints that the client's registry lists.</summary>
    public IRemotableTypermediaNavigator Navigator { get; }
 
    internal TypermediaClient(IDependencyInjectionContainer container)
    {
       _container = container;
-      _typermediaClientRouter = container.RootResolver.Resolve<ITypermediaClientRouter>();
+      _router = container.RootResolver.Resolve<TypermediaClientRouter>();
       Navigator = container.RootResolver.Resolve<IRemotableTypermediaNavigator>();
-      _typermediaClientRouter.Start();
+      _router.Start();
    }
 
-   ///<summary>Composes a pure client: runs <paramref name="build"/> over the client's builder<br/>
-   /// (<see cref="TypermediaClientBuilder"/>), builds the client's container, and returns the client, ready to<br/>
-   /// <see cref="ConnectAsync"/> to the endpoints it knows.</summary>
-   public static TypermediaClient Build(IContainerBuilder containerBuilder, Action<TypermediaClientBuilder> build)
+   ///<summary>Builds a client that finds endpoints through <paramref name="registry"/>, and returns at once: it finds them in the background, and a call waits for the<br/>
+   /// endpoint that it goes to.</summary>
+   ///<param name="containerBuilder">Builds the client's own container.</param>
+   ///<param name="registry">Lists the endpoints that the client calls: such as the registry they announce themselves in, or<br/>
+   /// <see cref="IEndpointRegistry.FromAddresses"/> for endpoints at known addresses. The client doesn't dispose it, and uses it until the client itself is disposed.</param>
+   ///<param name="build">Declares the client's transport, and what else it needs.</param>
+   public static TypermediaClient Build(IContainerBuilder containerBuilder, IEndpointRegistry registry, Action<TypermediaClientBuilder> build)
    {
-      var builder = new TypermediaClientBuilder(containerBuilder);
+      var builder = new TypermediaClientBuilder(containerBuilder, registry);
       build(builder);
       return builder.Build();
    }
 
-   ///<summary>Connects to the one endpoint listening at <paramref name="endpointAddress"/> and registers routes for the<br/>
-   /// typermedia types it advertises. Call once per known endpoint — a client may navigate several.</summary>
-   ///<param name="endpointAddress">Where the endpoint listens.</param>
-   ///<param name="cancellationToken">Ends the wait for the endpoint's advertisement, such as from an endpoint that accepted the<br/>
-   /// connection and never responds. A cancelled connect registers no routes, and the client can connect again.</param>
-   ///<exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled before the endpoint responded.</exception>
-   public async Task ConnectAsync(EndpointAddress endpointAddress, CancellationToken cancellationToken = default)
-   {
-      try
-      {
-         await _typermediaClientRouter.ConnectAsync(endpointAddress, cancellationToken).caf();
-      }
-      catch(PeerExchangeFailedException failure)
-      {
-         throw failure.CallerException;
-      }
-   }
-
-   ///<summary>Connects as <see cref="ConnectAsync"/> does, waiting on the calling thread for the endpoint's advertisement: for<br/>
-   /// synchronous code that must connect before it navigates, such as code that runs within a synchronous call itself.</summary>
-   ///<remarks>It needs no thread-pool thread, as the synchronous calls of <see cref="Navigator"/> don't: it<br/>
-   /// connects while every thread of the pool is busy, where waiting on <see cref="ConnectAsync"/> would wait for one to be free.</remarks>
-   ///<param name="endpointAddress">Where the endpoint listens.</param>
-   ///<param name="cancellationToken">Ends the wait for the endpoint's advertisement, as for <see cref="ConnectAsync"/>.</param>
-   ///<exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled before the endpoint responded.</exception>
-   public void Connect(EndpointAddress endpointAddress, CancellationToken cancellationToken = default)
-   {
-      try
-      {
-         _typermediaClientRouter.Connect(endpointAddress, cancellationToken);
-      }
-      catch(PeerExchangeFailedException failure)
-      {
-         throw failure.CallerException;
-      }
-   }
-
+   ///<summary>Disposes the client. A call that waits for an endpoint to be found fails at once with a <see cref="TessageNotExecutedException"/>, and one that an endpoint<br/>
+   /// is executing with a <see cref="TessageOutcomeUnknownException"/>.</summary>
    public async ValueTask DisposeAsync()
    {
-      _typermediaClientRouter.Stop();
+      await _router.DisposeAsync().caf(); //First, since it uses the transport, which the container disposes.
       await _container.DisposeAsync().caf();
    }
 }

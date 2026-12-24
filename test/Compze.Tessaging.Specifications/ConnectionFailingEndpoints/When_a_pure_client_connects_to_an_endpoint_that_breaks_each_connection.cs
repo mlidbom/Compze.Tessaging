@@ -1,37 +1,44 @@
 using Compze.Must;
+using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Hosting.Testing;
-using Compze.Tessaging.Typermedia;
+using Compze.Tessaging.Specifications.Typermedia;
 using Compze.Tessaging.Typermedia.Client;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
+using Microsoft.Extensions.Time.Testing;
 using static Compze.Must.MustActions;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
 namespace Compze.Tessaging.Specifications.ConnectionFailingEndpoints;
 
-///<summary>A pure client (<see cref="TypermediaClient"/>) connects to an <see cref="IConnectionFailingEndpoint"/> that<br/>
+///<summary>A pure client (<see cref="TypermediaClient"/>) that waits for no endpoint calls one whose registry lists an <see cref="IConnectionFailingEndpoint"/> that<br/>
 /// breaks each connection (<see cref="ConnectionFailure.ImmediateDisconnect"/>), on the current test's transport: it sees<br/>
 /// what it sees when an endpoint's process ends as the client connects.</summary>
+///<remarks>The registry's clock stands still, so the client tries to connect only once.</remarks>
 public abstract class When_a_pure_client_connects_to_an_endpoint_that_breaks_each_connection : UniversalTestBase
 {
-   static readonly TimeSpan ConnectionTimeout = TimeSpan.FromSeconds(30);
+   static readonly TimeSpan CallTimeout = TimeSpan.FromSeconds(30);
 
-   readonly TypermediaClient _client = MatrixTypermediaClient.Build(registrar => registrar.RequireTessagingSpecificationTypeMappings());
+   readonly TemporaryEndpointRegistry _registry = new(new FakeTimeProvider());
+   TypermediaClient _client = null!;
    private protected IConnectionFailingEndpoint Endpoint { get; private set; } = null!;
-   private protected Exception ConnectionFailureException { get; private set; } = null!;
+   Exception? _connectionFailure;
 
    ///<summary>What the endpoint does as each client connects, before it breaks the connection.</summary>
    private protected abstract void OnClientConnected();
 
-   ///<summary>Whatever the specification observes as the connect fails, before it asserts on it.</summary>
+   ///<summary>Whatever the specification observes as the call fails, before it asserts on it.</summary>
    private protected virtual void OnConnectionFailed() {}
 
    protected override async Task InitializeAsyncInternal()
    {
       Endpoint = MatrixConnectionFailingEndpoint.StartListening(ConnectionFailure.ImmediateDisconnect, onClientConnected: OnClientConnected);
-      ConnectionFailureException = (await InvokingAsync(() => _client.ConnectAsync(Endpoint.Address).WaitAsync(ConnectionTimeout)).Must().ThrowAsync<Exception>()).Which;
+      _registry.Registry.AnnounceEndpointAddress(EndpointId.New(), Endpoint.Address);
+      _client = MatrixTypermediaClient.Build(_registry.Registry, registrar => registrar.RequireTessagingSpecificationTypeMappings(), handlerAvailabilityTimeout: TimeSpan.Zero);
+      var failure = (await InvokingAsync(() => _client.Navigator.GetAsync(new GreetingTuery()).WaitAsync(CallTimeout)).Must().ThrowAsync<NoHandlerForTypermediaTypeException>()).Which;
+      _connectionFailure = failure.FailedConnections.GetValueOrDefault(Endpoint.Address);
       OnConnectionFailed();
    }
 
@@ -39,11 +46,14 @@ public abstract class When_a_pure_client_connects_to_an_endpoint_that_breaks_eac
    {
       await _client.DisposeAsync();
       await Endpoint.DisposeAsync();
+      _registry.Dispose();
    }
+
+   void AssertCallFailedSayingThatTheConnectionBroke() => _connectionFailure.Must().BeAssignableTo<IOException>();
 
    public class whose_onClientConnected_takes_a_while : When_a_pure_client_connects_to_an_endpoint_that_breaks_each_connection
    {
-      ///<summary>Long enough that, were a connection broken while its <c>onClientConnected</c> still ran, the connect would<br/>
+      ///<summary>Long enough that, were a connection broken while its <c>onClientConnected</c> still ran, the call would<br/>
       /// fail before it returned.</summary>
       static readonly TimeSpan CallbackDuration = TimeSpan.FromMilliseconds(100);
 
@@ -65,9 +75,9 @@ public abstract class When_a_pure_client_connects_to_an_endpoint_that_breaks_eac
          _callbacksCompletedAtFailure = Volatile.Read(ref _callbacksCompleted);
       }
 
-      [PCT] public void the_connect_fails_with_TessageNotExecutedException() => ConnectionFailureException.GetType().Must().Be(typeof(TessageNotExecutedException));
+      [PCT] public void the_call_fails_saying_that_the_connection_broke() => AssertCallFailedSayingThatTheConnectionBroke();
 
-      [PCT] public void onClientConnected_had_run_and_returned_for_each_connection_when_the_connect_failed() =>
+      [PCT] public void onClientConnected_had_run_and_returned_for_each_connection_when_the_call_failed() =>
          new { Began = _callbacksStartedAtFailure, Returned = _callbacksCompletedAtFailure }.Must().Satisfy(it => it.Began >= 1 && it.Returned == it.Began);
    }
 
@@ -84,7 +94,7 @@ public abstract class When_a_pure_client_connects_to_an_endpoint_that_breaks_eac
          _endpointDisposalException = (await InvokingAsync(() => Endpoint.DisposeAsync().AsTask()).Must().ThrowAsync<AggregateException>()).Which;
       }
 
-      [PCT] public void the_connect_fails_with_TessageNotExecutedException() => ConnectionFailureException.GetType().Must().Be(typeof(TessageNotExecutedException));
+      [PCT] public void the_call_fails_saying_that_the_connection_broke() => AssertCallFailedSayingThatTheConnectionBroke();
 
       [PCT] public void disposing_the_endpoint_throws_what_onClientConnected_threw() =>
          _endpointDisposalException.InnerExceptions.Must().Satisfy(it => it.Contains(_callbackException));

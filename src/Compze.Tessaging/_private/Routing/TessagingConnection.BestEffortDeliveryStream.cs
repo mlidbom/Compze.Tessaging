@@ -52,7 +52,7 @@ partial class TessagingConnection
 
       internal void Start()
       {
-         //Resolved here rather than at construction: the peer's identity arrives with the connection's InitAsync. A required
+         //Resolved here rather than at construction: a required
          //peer discovered for the first time has its held tevents resolved against its just-learned subscriptions before draining
          //starts. The router recorded the advertisement in the peer registry before this runs (ConnectAsync), which is the
          //ordering the delivery leg's queues-before-registry read relies on.

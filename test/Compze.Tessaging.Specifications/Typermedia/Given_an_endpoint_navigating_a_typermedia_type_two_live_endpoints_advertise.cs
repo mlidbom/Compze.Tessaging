@@ -19,8 +19,7 @@ namespace Compze.Tessaging.Specifications.Typermedia;
 ///<summary>The ambiguous half of waiting sends, on the endpoint's own navigation path: several live endpoints advertising one<br/>
 /// typermedia type is a diagnosable condition the send waits out — a rolling replacement resolves it the moment the retiring<br/>
 /// endpoint retracts — and only the timeout triggers <see cref="MultipleHandlersForTypermediaTypeException"/>, naming the<br/>
-/// endpoints, never a silent pick. (The external client's router is pinned separately: its throws stay immediate, because a<br/>
-/// client's connections change only by its own explicit connects.)</summary>
+/// endpoints, never a silent pick.</summary>
 public class Given_an_endpoint_navigating_a_typermedia_type_two_live_endpoints_advertise : UniversalTestBase
 {
    readonly TestingEndpointHost _host;

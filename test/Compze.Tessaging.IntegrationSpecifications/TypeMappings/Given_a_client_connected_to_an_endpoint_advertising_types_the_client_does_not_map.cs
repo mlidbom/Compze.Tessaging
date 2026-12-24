@@ -37,7 +37,7 @@ public class Given_a_client_connected_to_an_endpoint_advertising_types_the_clien
    protected override async Task InitializeAsyncInternal()
    {
       await _host.StartAsync();
-      _client = await MatrixTypermediaClient.ConnectToAsync(_endpoint.Address!, registrar => registrar.RequireTessagingTestTypeMappings());
+      _client = MatrixTypermediaClient.Build(_endpoint.Address!, registrar => registrar.RequireTessagingTestTypeMappings());
    }
 
    protected override async Task DisposeAsyncInternal()

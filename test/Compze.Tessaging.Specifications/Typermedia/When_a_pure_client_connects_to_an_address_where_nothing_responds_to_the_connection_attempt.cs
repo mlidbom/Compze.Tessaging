@@ -10,7 +10,7 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.Specifications.Typermedia;
 
-///<summary>A pure client (<see cref="TypermediaClient"/>) connecting to an address where nothing responds to the connection attempt, as<br/>
+///<summary>A pure client (<see cref="TypermediaClient"/>) that waits for no endpoint, and whose registry lists an address where nothing responds to the connection attempt, as<br/>
 /// when the machine there has vanished: it was paused, turned off or cut off from the network.</summary>
 ///<remarks>The address is 192.0.2.1, in TEST-NET-1 (RFC 5737), for the TCP transport: it is reserved<br/>
 /// for documentation and never assigned, so no server responds there. This machine's network and CI's runners drop such a connect silently, which<br/>
@@ -26,21 +26,12 @@ public class When_a_pure_client_connects_to_an_address_where_nothing_responds_to
    /// after 21 seconds, and Linux after over two minutes.</summary>
    static readonly TimeSpan Margin = TimeSpan.FromSeconds(5);
 
-   readonly TypermediaClient _client;
-
-   public When_a_pure_client_connects_to_an_address_where_nothing_responds_to_the_connection_attempt() =>
-      _client = TypermediaClient.Build(TestEnv.DIContainer.CreateTestingContainerBuilder(),
-                                       builder =>
-                                       {
-                                          builder.ConfigureTransport(registrar => registrar.RegisterMatrixClientTransport());
-                                       });
-
-   protected override async Task DisposeAsyncInternal() => await _client.DisposeAsync();
-
-   [PCT] public async Task the_connect_fails_with_TessageNotExecutedException_once_the_five_second_connect_timeout_runs_out()
+   [PCT] public async Task a_call_fails_once_the_five_second_connect_timeout_runs_out_saying_that_the_address_could_not_be_connected_to()
    {
       Xunit.Assert.SkipWhen(TestEnv.Transport == Compze.Tests.Infrastructure.Matrix.Transport.NamedPipes, "A named pipe's address is on this machine, which can't vanish from itself.");
-      await InvokingAsync(() => _client.ConnectAsync(UnresponsiveAddress).WaitAsync(ConnectTimeout + Margin))
-           .Must().ThrowAsync<TessageNotExecutedException>();
+      await using var client = MatrixTypermediaClient.Build(IEndpointRegistry.FromAddresses(UnresponsiveAddress), registrar => registrar.RequireTessagingSpecificationTypeMappings(), handlerAvailabilityTimeout: TimeSpan.Zero);
+      (await InvokingAsync(() => client.Navigator.GetAsync(new GreetingTuery()).WaitAsync(ConnectTimeout + Margin))
+           .Must().ThrowAsync<NoHandlerForTypermediaTypeException>())
+        .Which.FailedConnections.Keys.Must().SequenceEqual([UnresponsiveAddress]);
    }
 }

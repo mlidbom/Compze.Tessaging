@@ -42,7 +42,9 @@ sealed class ServerDeclaration(TimeProvider clock) : BestEffortEndpointDeclarati
       registrar.Register(Singleton.For<TimeProvider>().Instance(_clock));
    }
 
+   ///<summary>A <see cref="LateEndpointTuery"/> shows whether the instance is connected (<see cref="CallingClient"/>), so <see cref="Executed"/> doesn't contain it.</summary>
    protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
+      .ForTuery((LateEndpointTuery _) => new TueryResult())
       .ForTuery((NumberTuery _) => Record(nameof(NumberTuery), new NumberResource { Value = 1 }))
       .ForTuery((GetDocumentTuery tuery) => Record(nameof(GetDocumentTuery), new DocumentResource(Id, Name, tuery.Path)))
       .ForTuery(async (GreetingTuery tuery) =>
@@ -122,7 +124,7 @@ sealed class ServerInstance : IAsyncDisposable
    /// already admitted. The instance rejects every other call from when this returns.</summary>
    internal async Task BeginStopAsync()
    {
-      _admittedCall = await ExternalCall.StartAsync(Endpoint, navigator => navigator.GetAsync(new GreetingTuery { Name = "admitted before the stop" }));
+      _admittedCall = ExternalCall.Start(Endpoint, navigator => navigator.GetAsync(new GreetingTuery { Name = "admitted before the stop" }));
       await GreetingBegun;
       _stopping = Endpoint.StopAsync();
    }
@@ -145,8 +147,6 @@ sealed class ServerInstance : IAsyncDisposable
 ///<summary>The endpoint that calls the Server, from outside its handlers or from its handler of <see cref="AddTuery"/>.</summary>
 sealed class CallerDeclaration(TimeProvider clock) : BestEffortEndpointDeclaration<CallerDeclaration>, IEndpointIdentity
 {
-   internal static readonly TimeSpan HandlerTimeout = TimeSpan.FromMinutes(1);
-
    public static string Name => "Caller";
    public static EndpointId Id { get; } = new(Guid.Parse("9e40d7a5-13cb-4f68-b2e1-7a5c08d6f3b4"));
 
@@ -159,7 +159,7 @@ sealed class CallerDeclaration(TimeProvider clock) : BestEffortEndpointDeclarati
    ///<summary>Completes when the handler's call to the Server has been sent, or waits.</summary>
    internal TaskCompletionSource ServerCallStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-   protected override TimeSpan? HandlerAvailabilityTimeout => HandlerTimeout;
+   protected override TimeSpan? HandlerAvailabilityTimeout => Caller.HandlerTimeout;
 
    protected override void RegisterComponents(IComponentRegistrar registrar)
    {

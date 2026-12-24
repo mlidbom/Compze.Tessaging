@@ -18,8 +18,8 @@ sealed class ExternalCall : IAsyncDisposable
 
    internal Task Outcome { get; }
 
-   internal static async Task<ExternalCall> StartAsync(Endpoint endpoint, Func<IRemotableTypermediaNavigator, Task> call) =>
-      new(await MatrixTypermediaClient.ConnectToAsync(endpoint.Address!, registrar => registrar.RequireTessagingSpecificationTypeMappings()), call);
+   internal static ExternalCall Start(Endpoint endpoint, Func<IRemotableTypermediaNavigator, Task> call) =>
+      new(MatrixTypermediaClient.Build(endpoint.Address!, registrar => registrar.RequireTessagingSpecificationTypeMappings()), call);
 
    public async ValueTask DisposeAsync()
    {

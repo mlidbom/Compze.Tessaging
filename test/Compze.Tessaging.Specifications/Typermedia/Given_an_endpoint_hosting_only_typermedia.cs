@@ -1,6 +1,7 @@
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.Tessaging.Endpoints;
+using Compze.Tessaging.Endpoints.Discovery;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Threading.Tasks;
@@ -22,17 +23,12 @@ public class Given_an_endpoint_hosting_only_typermedia : UniversalTestBase
 {
    readonly TestingEndpointHost _host;
    readonly BestEffortEndpoint _endpoint;
-   readonly TypermediaClient _client;
+   TypermediaClient _client = null!;
 
    public Given_an_endpoint_hosting_only_typermedia()
    {
       _host = MatrixEndpointHost.Create();
       _endpoint = _host.RegisterEndpoint(new TypermediaOnlyEndpointDeclaration());
-      _client = TypermediaClient.Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), builder =>
-      {
-         builder.ConfigureTransport(registrar => registrar.RegisterMatrixClientTransport())
-                .DeclareRequiredTypeMappings(registrar => registrar.RequireTessagingSpecificationTypeMappings());
-      });
    }
 
    sealed class LocalLookupTuery(bool exists) : StrictlyLocal.Tueries.StrictlyLocalTuery<LocalLookupTuery, Lookup>
@@ -67,7 +63,11 @@ public class Given_an_endpoint_hosting_only_typermedia : UniversalTestBase
    protected override async Task InitializeAsyncInternal()
    {
       await _host.StartAsync().caf();
-      await _client.ConnectAsync(_endpoint.Address!).caf();
+      _client = TypermediaClient.Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), IEndpointRegistry.FromAddresses(_endpoint.Address!), builder =>
+      {
+         builder.ConfigureTransport(registrar => registrar.RegisterMatrixClientTransport())
+                .DeclareRequiredTypeMappings(registrar => registrar.RequireTessagingSpecificationTypeMappings());
+      });
    }
 
    protected override async Task DisposeAsyncInternal()
@@ -76,7 +76,7 @@ public class Given_an_endpoint_hosting_only_typermedia : UniversalTestBase
       await _host.DisposeAsync().caf();
    }
 
-   [PCT] public void a_pure_client_declaring_only_its_own_type_mappings_can_connect_and_get_the_tuery_handlers_result() =>
+   [PCT] public void a_pure_client_declaring_only_its_own_type_mappings_can_get_the_tuery_handlers_result() =>
       _client.Navigator.Get(new GreetingTuery { Name = "World" }).Message.Must().Be("Hello World!");
 
    [PCT] public void a_remote_client_posting_a_tommand_receives_the_handlers_result() =>

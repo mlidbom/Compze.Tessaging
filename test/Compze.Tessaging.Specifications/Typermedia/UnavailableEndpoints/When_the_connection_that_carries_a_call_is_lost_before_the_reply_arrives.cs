@@ -34,8 +34,9 @@ public abstract partial class When_the_connection_that_carries_a_call_is_lost_be
    private protected override async Task<Task<TResult>> StartWaitingCallAsync<TResult>(Func<IRemotableTypermediaNavigator, Task<TResult>> call)
    {
       var outcome = (await StartUntilReplyIsHeldAsync(call)).Outcome;
+      var waitsBefore = Clock.TimedWaitsBegun;
       _relay.Block().EndConnections();
-      await AwaitRouteClosedAsync(outcome);
+      await AwaitWaitingForEndpointAsync(outcome, waitsBefore);
       AssertStillWaiting(outcome);
       return outcome;
    }

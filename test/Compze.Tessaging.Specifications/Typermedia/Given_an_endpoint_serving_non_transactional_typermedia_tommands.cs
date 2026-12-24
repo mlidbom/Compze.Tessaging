@@ -36,7 +36,7 @@ public class Given_an_endpoint_serving_non_transactional_typermedia_tommands : U
    {
       _endpoint = _host.RegisterEndpoint(new ServingEndpoint(ExternalActions));
       await _host.StartAsync();
-      RemoteCaller = await MatrixTypermediaClient.ConnectToAsync(_endpoint.Address!, registrar => registrar.RequireTessagingSpecificationTypeMappings());
+      RemoteCaller = MatrixTypermediaClient.Build(_endpoint.Address!, registrar => registrar.RequireTessagingSpecificationTypeMappings());
       ServingEndpointNavigator = _endpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>();
    }
 

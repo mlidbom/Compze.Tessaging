@@ -8,7 +8,7 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.Specifications.FramedConnections;
 
-///<summary>Many clients, each of its own, connect to one endpoint at the same moment, and then each sends it a tuery of its<br/>
+///<summary>Many clients connect to one endpoint at the same moment, and each sends it a tuery of its<br/>
 /// own. Each client opens a connection of its own, so the endpoint accepts a burst of connections at once.</summary>
 public class When_many_clients_connect_to_an_endpoint_at_the_same_moment : GreeterEndpointSpecification
 {
@@ -21,9 +21,8 @@ public class When_many_clients_connect_to_an_endpoint_at_the_same_moment : Greet
    protected override async Task InitializeAsyncInternal()
    {
       await base.InitializeAsyncInternal();
-      _clients = [..Enumerable.Range(0, NumberOfClients).Select(_ => MatrixTypermediaClient.Build(registrar => registrar.RequireTessagingSpecificationTypeMappings()))];
+      _clients = [..Enumerable.Range(0, NumberOfClients).Select(_ => MatrixTypermediaClient.Build(EndpointAddress, registrar => registrar.RequireTessagingSpecificationTypeMappings()))];
 
-      await Task.WhenAll(_clients.Select(client => client.ConnectAsync(EndpointAddress, TimeoutToken)));
       var greetings = await Task.WhenAll(_clients.Select((client, index) => client.Navigator.GetAsync(new GreetingTuery { Name = _sentNames[index] }))).WaitAsync(TimeoutToken);
       _receivedGreetings = [..greetings.Select(greeting => greeting.Message)];
    }

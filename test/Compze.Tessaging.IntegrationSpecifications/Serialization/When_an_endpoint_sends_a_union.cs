@@ -40,12 +40,7 @@ public class When_an_endpoint_sends_a_union : UniversalTestBase
 
    [PCT] public async Task the_remote_client_and_endpoint_exchange_both_cases_in_a_tuery_and_its_result()
    {
-      await using var client = TypermediaClient.Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), configure =>
-      {
-         configure.ConfigureTransport(registrar => registrar.RegisterMatrixClientTransport())
-                  .DeclareRequiredTypeMappings(registrar => registrar.RequireIntegrationSpecificationTypeMappings());
-      });
-      await client.ConnectAsync(_endpoint.Address!);
+      await using var client = MatrixTypermediaClient.Build(_endpoint.Address!, registrar => registrar.RequireIntegrationSpecificationTypeMappings());
       var toAddress = await client.Navigator.GetAsync(new ConfirmRoute(new StreetAddress("Market Road")));
       ((StreetAddress)toAddress.ShipTo.Value).Street.Must().Be("Market Road");
       var toDepot = await client.Navigator.GetAsync(new ConfirmRoute(new CollectAtDepot()));

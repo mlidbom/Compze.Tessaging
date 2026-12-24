@@ -3,6 +3,7 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Tessaging.Endpoints;
+using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Endpoints.Exceptions;
 using Compze.Tessaging.Hosting.Testing;
@@ -25,7 +26,8 @@ public class When_a_tuery_handler_outlives_forced_stop
       var endpoint = host.RegisterEndpoint(declaration);
       await host.StartAsync();
       var component = endpoint.ServiceLocator.Resolve<DisposalRecorder>();
-      await using var client = await MatrixTypermediaClient.ConnectToAsync(endpoint.Address!, registrar => registrar.RequireTessagingSpecificationTypeMappings());
+      //The client doesn't wait for a next process of the endpoint, to ask it the tuery again.
+      await using var client = MatrixTypermediaClient.Build(IEndpointRegistry.FromAddresses(endpoint.Address!), registrar => registrar.RequireTessagingSpecificationTypeMappings(), handlerAvailabilityTimeout: TimeSpan.Zero);
       var call = client.Navigator.GetAsync(new NumberTuery());
       var timeout = TimeSpan.FromSeconds(15);
       await declaration.Entered.Task.WaitAsync(timeout);

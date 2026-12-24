@@ -20,9 +20,9 @@ public class When_a_tuery_ends_without_an_answer_though_its_connection_is_not_lo
       Server.Executed.Must().SequenceEqual([nameof(NumberTuery)]);
    }
 
-   [PCT] public Task because_its_handler_fails_an_asynchronous_tuery_is_not_asked_again() => AssertFailsWithoutBeingAskedAgainAsync(navigator => navigator.GetAsync(new NumberTuery()));
+   [PCTForEachCaller] public Task because_its_handler_fails_an_asynchronous_tuery_is_not_asked_again() => AssertFailsWithoutBeingAskedAgainAsync(navigator => navigator.GetAsync(new NumberTuery()));
 
-   [PCT] public Task because_its_handler_fails_a_synchronous_tuery_is_not_asked_again() => AssertFailsWithoutBeingAskedAgainAsync(navigator => CallSynchronously(() => navigator.Get(new NumberTuery())));
+   [PCTForEachCaller] public Task because_its_handler_fails_a_synchronous_tuery_is_not_asked_again() => AssertFailsWithoutBeingAskedAgainAsync(navigator => CallSynchronously(() => navigator.Get(new NumberTuery())));
 
    async Task AssertExpiresWithoutBeingAskedAgainAsync(Func<IRemotableTypermediaNavigator, RemoteCallDeadline, Task<Greeting>> call)
    {
@@ -33,14 +33,14 @@ public class When_a_tuery_ends_without_an_answer_though_its_connection_is_not_lo
       Server.GreetingExecutions.Must().Be(1);
    }
 
-   [PCT] public Task because_its_deadline_expires_while_its_handler_runs_an_asynchronous_tuery_is_not_asked_again() =>
+   [PCTForEachCaller] public Task because_its_deadline_expires_while_its_handler_runs_an_asynchronous_tuery_is_not_asked_again() =>
       AssertExpiresWithoutBeingAskedAgainAsync((navigator, deadline) => navigator.GetAsync(new GreetingTuery(), deadline: deadline));
 
-   [PCT] public Task because_its_deadline_expires_while_its_handler_runs_a_synchronous_tuery_is_not_asked_again() =>
+   [PCTForEachCaller] public Task because_its_deadline_expires_while_its_handler_runs_a_synchronous_tuery_is_not_asked_again() =>
       AssertExpiresWithoutBeingAskedAgainAsync((navigator, deadline) => CallSynchronously(() => navigator.Get(new GreetingTuery(), deadline: deadline)));
 
    ///<summary>The Server's clock reaches the deadline, and the Caller's stands still, so the Caller learns of it from the Server's reply.</summary>
-   [PCT] public async Task because_the_endpoint_reports_that_its_outcome_is_unknown_it_is_not_asked_again()
+   [PCTForEachCaller] public async Task because_the_endpoint_reports_that_its_outcome_is_unknown_it_is_not_asked_again()
    {
       var outcome = Navigator.GetAsync(new GreetingTuery(), deadline: RemoteCallDeadline.Seconds(10, Clock));
       await Server.GreetingBegun;
@@ -50,7 +50,7 @@ public class When_a_tuery_ends_without_an_answer_though_its_connection_is_not_lo
       Server.GreetingExecutions.Must().Be(1);
    }
 
-   [PCT] public async Task because_its_caller_cancels_it_while_its_handler_runs_it_is_not_asked_again()
+   [PCTForEachCaller] public async Task because_its_caller_cancels_it_while_its_handler_runs_it_is_not_asked_again()
    {
       using var caller = new CancellationTokenSource();
       var outcome = Navigator.GetAsync(new GreetingTuery(), caller.Token);
@@ -71,9 +71,9 @@ public class When_a_tuery_ends_without_an_answer_though_its_connection_is_not_lo
       Server.GreetingExecutions.Must().Be(1);
    }
 
-   [PCT] public Task because_the_calling_endpoint_is_disposed_an_asynchronous_tuery_is_not_asked_again() =>
+   [PCTForEachCaller] public Task because_the_caller_is_disposed_an_asynchronous_tuery_is_not_asked_again() =>
       AssertDisposingTheCallerEndsTheTueryAsync(navigator => navigator.GetAsync(new GreetingTuery()));
 
-   [PCT] public Task because_the_calling_endpoint_is_disposed_a_synchronous_tuery_is_not_asked_again() =>
+   [PCTForEachCaller] public Task because_the_caller_is_disposed_a_synchronous_tuery_is_not_asked_again() =>
       AssertDisposingTheCallerEndsTheTueryAsync(navigator => CallSynchronously(() => navigator.Get(new GreetingTuery())));
 }

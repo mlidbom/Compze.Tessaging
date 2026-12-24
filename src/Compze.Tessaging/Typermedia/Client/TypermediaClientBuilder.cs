@@ -1,7 +1,12 @@
 using Compze.Tessaging.Typermedia.Client._private;
 using Compze.Internals.Contracts;
+using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
+using Compze.Tessaging._private.HandlerAvailability;
+using Compze.Tessaging._private.Transport.Advertisement;
+using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Typermedia._private;
+using Compze.TypeIdentifiers;
 
 namespace Compze.Tessaging.Typermedia.Client;
 
@@ -9,11 +14,17 @@ namespace Compze.Tessaging.Typermedia.Client;
 public sealed class TypermediaClientBuilder
 {
    readonly IContainerBuilder _containerBuilder;
+   readonly IEndpointRegistry _registry;
    Action<IComponentRegistrar>? _registerTransportProtocol;
    Action<IComponentRegistrar>? _declareRequiredTypeMappings;
+   HandlerAvailabilityTimeout? _handlerAvailabilityTimeout;
    bool _composed;
 
-   internal TypermediaClientBuilder(IContainerBuilder containerBuilder) => _containerBuilder = containerBuilder;
+   internal TypermediaClientBuilder(IContainerBuilder containerBuilder, IEndpointRegistry registry)
+   {
+      _containerBuilder = containerBuilder;
+      _registry = registry;
+   }
 
    ///<summary>Registers the client's components with its container.</summary>
    internal IComponentRegistrar Registrar => _containerBuilder.Registrar;
@@ -38,6 +49,20 @@ public sealed class TypermediaClientBuilder
       return this;
    }
 
+   ///<summary>Declares how long a call waits at most for the endpoint that it goes to: until that endpoint is found, until its next process replaces one that stops,<br/>
+   /// and until only one endpoint handles the type, if two do. A call that has waited that long throws a <see cref="NoHandlerForTypermediaTypeException"/>, or a<br/>
+   /// <see cref="MultipleHandlersForTypermediaTypeException"/>. Declared at most once. The default is 30 seconds, as for an endpoint.</summary>
+   ///<remarks>The time begins to count once the client has tried to connect to every endpoint that its registry lists as the client is built. So with<br/>
+   /// <see cref="TimeSpan.Zero"/>, a call goes to an endpoint that is there, and otherwise fails at once.</remarks>
+   ///<remarks>It doesn't limit how long an endpoint takes to execute the call: the call's <see cref="RemoteCallDeadline"/> does.</remarks>
+   public TypermediaClientBuilder SetHandlerAvailabilityTimeout(TimeSpan timeout)
+   {
+      AssertCompositionOpen();
+      State.Assert(_handlerAvailabilityTimeout is null, () => "The client already declared its handler-availability timeout: a client has exactly one.");
+      _handlerAvailabilityTimeout = new HandlerAvailabilityTimeout(timeout);
+      return this;
+   }
+
    void AssertCompositionOpen() =>
       State.Assert(!_composed, () => "The client is already composed — the builder exists only inside the build callback.");
 
@@ -50,8 +75,13 @@ public sealed class TypermediaClientBuilder
       TypermediaSerializer.RegisterWith(Registrar);
       _declareRequiredTypeMappings?.Invoke(Registrar);
 
+      var timeout = _handlerAvailabilityTimeout ?? HandlerAvailabilityTimeout.Default;
       Registrar.TypermediaTransport()
-               .TypermediaClientRouter()
+               .Register(Singleton.For<TypermediaClientRouter>()
+                                  .CreatedBy((ITypeMap typeMap, IEndpointInformationQueryTransport transport, TimeProvider clock) => new TypermediaClientRouter(_registry, typeMap, transport, clock)),
+                         Singleton.For<ITypermediaRouting>()
+                                  .CreatedBy((TypermediaClientRouter router, ITypermediaTransport transport, TimeProvider clock) =>
+                                                new RemoteTypermediaRouting(new TypermediaRouteWaits(router, timeout, clock, HandlerWaitEndReason.ClientDisposal).Create, transport)))
                .RemotableTypermediaNavigator();
 
       _composed = true;

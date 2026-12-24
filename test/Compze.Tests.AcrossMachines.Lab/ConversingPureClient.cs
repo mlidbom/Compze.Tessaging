@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Compze.DependencyInjection.Microsoft;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Transport.Tcp;
@@ -8,22 +7,19 @@ using Compze.TypeIdentifiers.DependencyInjection;
 namespace Compze.Tests.AcrossMachines.Lab;
 
 ///<summary>The conversing side as a pure client (<see cref="TypermediaClient"/>) over TCP that was given the lab endpoint's<br/>
-/// address: it takes part in no registry, and connects to that one address.</summary>
+/// address: its registry lists that one address.</summary>
 static class ConversingPureClient
 {
-   ///<summary>Connects to the lab endpoint at <paramref name="labEndpointAddress"/>, then holds the <see cref="Conversation"/>.</summary>
+   ///<summary>Holds the <see cref="Conversation"/> with the lab endpoint at <paramref name="labEndpointAddress"/>.</summary>
    public static async Task RunConversationAsync(EndpointAddress labEndpointAddress, ConversationOptions options)
    {
       await using var client = TypermediaClient.Build(new MicrosoftContainerBuilder(),
+                                                      IEndpointRegistry.FromAddresses(labEndpointAddress),
                                                       builder =>
                                                       {
                                                          builder.ConfigureTransport(registrar => registrar.TcpEndpointTransportClient())
                                                                 .DeclareRequiredTypeMappings(registrar => registrar.RequireMappedTypesFromAssemblyContaining<RemoteLabTuery>());
                                                       });
-
-      var connecting = Stopwatch.StartNew();
-      await client.ConnectAsync(labEndpointAddress);
-      LabReport.WriteLine($"connected to {labEndpointAddress} in {LabReport.FormatElapsedMilliseconds(connecting)} ms");
 
       await new Conversation(client.Navigator, options).RunAsync();
    }

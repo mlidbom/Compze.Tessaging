@@ -34,7 +34,7 @@ public class Given_an_endpoint_whose_typermedia_handlers_fail : UniversalTestBas
    {
       var endpoint = _host.RegisterEndpoint(new UnreliableEndpoint(HandlerBehavior));
       await _host.StartAsync();
-      _remoteCaller = await MatrixTypermediaClient.ConnectToAsync(endpoint.Address!, registrar => registrar.RequireTessagingSpecificationTypeMappings());
+      _remoteCaller = MatrixTypermediaClient.Build(endpoint.Address!, registrar => registrar.RequireTessagingSpecificationTypeMappings());
       var loopback = endpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>();
       CallerFailures =
       [

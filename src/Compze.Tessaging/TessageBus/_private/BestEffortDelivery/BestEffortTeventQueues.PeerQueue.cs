@@ -45,7 +45,7 @@ partial class BestEffortTeventQueues
       /// adding and dropping the peer's connection, neither running on the send loop's own thread. That is what gives<br/>
       /// "this peer's connection is live" a single moment of truth: a router that routes a publish to the peer has a queue that<br/>
       /// accepts it. Attaching from inside the send loop instead left a window — the whole scheduling delay of a freshly spawned<br/>
-      /// thread — in which <see cref="Compze.Tessaging._private.Routing.ITessagingRouter.HasLiveConnectionTo"/> returned true<br/>
+      /// thread — in which <see cref="Compze.Tessaging._private.Routing.ITypermediaRouter.HasLiveConnectionTo"/> returned true<br/>
       /// while this queue silently rejected every tevent published through it.</remarks>
       internal void AttachDrainingStream() => _monitor.Locked(() =>
       {

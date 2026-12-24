@@ -159,7 +159,7 @@ public abstract partial class EndpointHostTestBase : UniversalTestBase
       //Wait for mutual discovery before checking subscriptions and known peers or sending a tommand
       //with the deliberately short handler availability timeout.
       await Host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
-      Client = await MatrixTypermediaClient.ConnectToAsync(BackendEndpoint.Address!, registrar => registrar.RequireTessagingTestTypeMappings());
+      Client = MatrixTypermediaClient.Build(BackendEndpoint.Address!, registrar => registrar.RequireTessagingTestTypeMappings());
    }
 
    protected void CloseGates() => AllGates.ForEach(gate => gate.Close());

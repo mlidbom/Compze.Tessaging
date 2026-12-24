@@ -63,12 +63,12 @@ public abstract class Given_a_tuery_and_a_tommand_whose_declared_result_type_has
 
    public class navigated_by_a_pure_client : Given_a_tuery_and_a_tommand_whose_declared_result_type_has_base_types
    {
-      readonly TypermediaClient _client = MatrixTypermediaClient.Build(registrar => registrar.RequireTessagingSpecificationTypeMappings());
+      TypermediaClient _client = null!;
 
-      protected override async Task<IRemotableTypermediaNavigator> CreateNavigatorAsync()
+      protected override Task<IRemotableTypermediaNavigator> CreateNavigatorAsync()
       {
-         await _client.ConnectAsync(_endpoint.Address!);
-         return _client.Navigator;
+         _client = MatrixTypermediaClient.Build(_endpoint.Address!, registrar => registrar.RequireTessagingSpecificationTypeMappings());
+         return Task.FromResult(_client.Navigator);
       }
 
       protected override async Task DisposeAsyncInternal()

@@ -15,15 +15,16 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.Specifications.Typermedia;
 
-///<summary>What a pure client (<see cref="TypermediaClient"/>) receives when nothing listens at the address it connects to:<br/>
-/// a <see cref="TessageNotExecutedException"/>, whatever the transport. Nothing was sent, so nothing can have executed.</summary>
-public class Given_a_pure_client_connecting_to_an_address_where_nothing_listens : UniversalTestBase
+///<summary>What a pure client (<see cref="TypermediaClient"/>) that waits for no endpoint receives when nothing listens at the address that its registry lists: a<br/>
+/// <see cref="NoHandlerForTypermediaTypeException"/> that says why the address couldn't be connected to, whatever the transport. Nothing was sent, so nothing can have<br/>
+/// executed.</summary>
+public class Given_a_pure_client_whose_registry_lists_an_address_where_nothing_listens : UniversalTestBase
 {
    readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
    readonly BestEffortEndpoint _endpoint;
    EndpointAddress _unusedAddress = null!;
 
-   public Given_a_pure_client_connecting_to_an_address_where_nothing_listens() => _endpoint = _host.RegisterEndpoint(new StoppedEndpointDeclaration());
+   public Given_a_pure_client_whose_registry_lists_an_address_where_nothing_listens() => _endpoint = _host.RegisterEndpoint(new StoppedEndpointDeclaration());
 
    protected override async Task InitializeAsyncInternal()
    {
@@ -35,9 +36,15 @@ public class Given_a_pure_client_connecting_to_an_address_where_nothing_listens 
 
    protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync();
 
-   [PCT] public async Task connecting_throws_TessageNotExecutedException() =>
-      await InvokingAsync(() => MatrixTypermediaClient.ConnectToAsync(_unusedAddress, registrar => registrar.RequireTessagingSpecificationTypeMappings()))
-           .Must().ThrowAsync<TessageNotExecutedException>();
+   [PCT] public async Task a_call_fails_with_an_IOException_for_the_address()
+   {
+      await using var client = MatrixTypermediaClient.Build(IEndpointRegistry.FromAddresses(_unusedAddress), registrar => registrar.RequireTessagingSpecificationTypeMappings(), handlerAvailabilityTimeout: TimeSpan.Zero);
+      var failure = (await InvokingAsync(() => client.Navigator.GetAsync(new GreetingTuery())).Must().ThrowAsync<NoHandlerForTypermediaTypeException>()).Which;
+      failure.FailedConnections.Keys.Must().SequenceEqual([_unusedAddress]);
+      failure.FailedConnections[_unusedAddress].Must().BeAssignableTo<IOException>();
+      failure.Message.Must().Contain(_unusedAddress.Uri.ToString());
+      failure.InnerException.Must().BeNull();
+   }
 
    ///<summary>The address with its port, if the transport's addresses have one, replaced by a port outside the range the<br/>
    /// operating system picks servers' ports from, so that nothing listens there now or later.</summary>

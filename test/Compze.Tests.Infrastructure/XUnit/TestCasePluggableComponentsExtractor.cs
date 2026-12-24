@@ -1,4 +1,5 @@
 using Compze.Tests.Infrastructure.Matrix;
+using Compze.xUnitMatrix;
 using Xunit;
 using Xunit.v3;
 
@@ -9,11 +10,11 @@ static class TestCasePluggableComponentsExtractor
    public static PluggableComponents ToPluggableComponents() =>
       new(PCTAttribute.SqlLayer, PCTAttribute.DIContainer, PCTAttribute.Transport);
 
-   ///<summary>The pluggable components the running test runs with, when it is a <see cref="PCTAttribute"/> test. Null when it isn't,<br/>
+   ///<summary>The pluggable components the running test runs with, when it is a <see cref="PCTAttribute"/> test, or another whose first dimensions are those. Null when it isn't,<br/>
    /// such as a plain fact, or when no test runs on this async context, such as while a fixture is created.</summary>
    ///<remarks>A <see cref="PCTAttribute"/> test whose components can't be read throws, saying why.</remarks>
    public static PluggableComponents? TryExtractPluggableComponents() => IsCurrentTestMatrixCase() ? ToPluggableComponents() : null;
 
    static bool IsCurrentTestMatrixCase() =>
-      TestContext.Current.TestMethod is IXunitTestMethod { Method: var method } && method.IsDefined(typeof(PCTAttribute), inherit: true);
+      TestContext.Current.TestMethod is IXunitTestMethod { Method: var method } && method.IsDefined(typeof(MatrixTheoryAttribute), inherit: true);
 }

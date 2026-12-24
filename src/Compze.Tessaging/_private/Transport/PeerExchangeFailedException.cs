@@ -9,6 +9,10 @@ sealed class PeerExchangeFailedException : Exception
 {
    internal Exception CallerException { get; }
 
+   ///<summary>What made the exchange fail, without what <see cref="CallerException"/> adds for the caller of a tuery or tommand: such as an<br/>
+   /// <see cref="IOException"/>, a <see cref="TimeoutException"/> or a <see cref="ProtocolVersionMismatchException"/>.</summary>
+   internal Exception Cause => CallerException.InnerException ?? CallerException;
+
    ///<summary>Whether the peer rejected the request because it is stopping: its handler never ran.</summary>
    internal bool IsPeerStopping => CallerException is EndpointStoppingBeforeExecutionException;
 

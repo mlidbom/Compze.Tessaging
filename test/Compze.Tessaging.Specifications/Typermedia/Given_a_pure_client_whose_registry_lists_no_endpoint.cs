@@ -11,20 +11,24 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.Specifications.Typermedia;
 
-///<summary>A pure client (<see cref="TypermediaClient"/>) that has connected to no endpoint has no routes: navigating fails<br/>
-/// loud with the no-handler failure, never silently.</summary>
-public class Given_a_pure_client_connected_to_no_endpoint : UniversalTestBase
+///<summary>A pure client (<see cref="TypermediaClient"/>) whose registry lists no endpoint, and which waits for none: navigating fails loud with the no-handler<br/>
+/// failure, never silently.</summary>
+public class Given_a_pure_client_whose_registry_lists_no_endpoint : UniversalTestBase
 {
+   readonly TemporaryEndpointRegistry _registry = new();
    readonly TypermediaClient _client;
 
-   public Given_a_pure_client_connected_to_no_endpoint() =>
+   public Given_a_pure_client_whose_registry_lists_no_endpoint() =>
       _client = TypermediaClient.Build(TestEnv.DIContainer.CreateTestingContainerBuilder(),
-                                       builder =>
-                                       {
-                                          builder.ConfigureTransport(registrar => registrar.RegisterMatrixClientTransport());
-                                       });
+                                       _registry.Registry,
+                                       builder => builder.ConfigureTransport(registrar => registrar.RegisterMatrixClientTransport())
+                                                         .SetHandlerAvailabilityTimeout(TimeSpan.Zero));
 
-   protected override async Task DisposeAsyncInternal() => await _client.DisposeAsync();
+   protected override async Task DisposeAsyncInternal()
+   {
+      await _client.DisposeAsync();
+      _registry.Dispose();
+   }
 
    [PCT] public void getting_a_tuery_throws_NoHandlerForTypermediaTypeException() =>
       Invoking(() => _client.Navigator.Get(new SomeTuery())).Must().Throw<NoHandlerForTypermediaTypeException>();

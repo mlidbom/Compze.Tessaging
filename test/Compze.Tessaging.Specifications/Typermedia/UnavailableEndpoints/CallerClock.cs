@@ -13,6 +13,19 @@ sealed class CallerClock : FakeTimeProvider
 
    readonly IAwaitableMonitor _monitor = IAwaitableMonitor.New();
    readonly HashSet<TimedWait> _timedWaits = [];
+   int _timedWaitsBegun;
+
+   ///<summary>How many waits have begun to count on this clock. A call begins one only when it has to wait for an endpoint, and another each time that it was<br/>
+   /// sent in vain and has to wait again.</summary>
+   internal int TimedWaitsBegun => _monitor.Read(() => _timedWaitsBegun);
+
+   ///<summary>Completes once another wait has begun than the first <paramref name="after"/>, or <paramref name="unlessEnded"/> has completed.</summary>
+   internal async Task AwaitTimedWaitAsync(int after, Task unlessEnded)
+   {
+      _ = unlessEnded.ContinueWith(_ => _monitor.Update(() => {}), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+      if(!await _monitor.TryAwaitAsync(() => _timedWaitsBegun > after || unlessEnded.IsCompleted, waitTimeout: TimedWaitTimeout))
+         throw new TimeoutException("The call neither waited for an endpoint nor ended.");
+   }
 
    ///<summary>Completes once a wait counts on this clock that has <paramref name="timeLeft"/> left.</summary>
    internal async Task AwaitTimedWaitAsync(TimeSpan timeLeft)
@@ -29,7 +42,11 @@ sealed class CallerClock : FakeTimeProvider
       if(dueTime == Timeout.InfiniteTimeSpan) return timer;
 
       var timedWait = new TimedWait(this, endsAt: GetUtcNow() + dueTime, timer);
-      _monitor.Update(() => { _timedWaits.Add(timedWait); });
+      _monitor.Update(() =>
+      {
+         _timedWaits.Add(timedWait);
+         _timedWaitsBegun++;
+      });
       return timedWait;
    }
 

@@ -40,7 +40,7 @@ public abstract class PerformanceTestBase : UniversalTestBase
    protected override async Task InitializeAsyncInternal()
    {
       await Host.StartAsync().caf();
-      Client = await MatrixTypermediaClient.ConnectToAsync(ServerEndpoint.Address!, registrar => registrar.RequirePerformanceSpecificationTypeMappings()).caf();
+      Client = MatrixTypermediaClient.Build(ServerEndpoint.Address!, registrar => registrar.RequirePerformanceSpecificationTypeMappings());
    }
 
    protected override async Task DisposeAsyncInternal()

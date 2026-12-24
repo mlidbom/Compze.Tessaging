@@ -28,7 +28,7 @@ partial class HandlerAvailability : IHandlerAvailability
    readonly IPeerRegistry _peerRegistry;
    readonly TessageHandlerMap _handlerMap;
    readonly HandlerAvailabilityTimeout _timeout;
-   readonly TimeProvider _clock;
+   readonly TypermediaRouteWaits _typermediaRouteWaits;
 
    internal HandlerAvailability(ITessagingRouter router, IPeerRegistry peerRegistry, TessageHandlerMap handlerMap, HandlerAvailabilityTimeout timeout, TimeProvider clock)
    {
@@ -36,10 +36,10 @@ partial class HandlerAvailability : IHandlerAvailability
       _peerRegistry = peerRegistry;
       _handlerMap = handlerMap;
       _timeout = timeout;
-      _clock = clock;
+      _typermediaRouteWaits = new TypermediaRouteWaits(router, timeout, clock, HandlerWaitEndReason.EndpointStop);
    }
 
-   public ITypermediaRouteWait CreateTypermediaRouteWait(ITypermediaTessage tessage) => TypermediaRouteWait.Create(this, tessage);
+   public ITypermediaRouteWait CreateTypermediaRouteWait(ITypermediaTessage tessage) => _typermediaRouteWaits.Create(tessage);
 
    public EndpointId AwaitBindableReceiver(Type tommandType, CancellationToken cancellationToken)
    {

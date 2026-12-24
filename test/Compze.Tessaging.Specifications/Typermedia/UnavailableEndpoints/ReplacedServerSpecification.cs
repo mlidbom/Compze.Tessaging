@@ -35,20 +35,13 @@ public abstract class ReplacedServerSpecification : CallerSpecification
    ///<summary>Has the Caller discover <paramref name="next"/>, the Server's next process.</summary>
    private protected Task DiscoverNextProcessAsync(ServerInstance next) => DiscoverAsync(new ControlledEndpointDiscovery.Peer(next.Endpoint, typeof(NumberTuery)));
 
-   ///<summary>Starts <paramref name="call"/>, waits until it has been sent to the Server in vain, and asserts that it goes on. No route leads to the<br/>
-   /// Server any more then.</summary>
+   ///<summary>Starts <paramref name="call"/>, waits until it has been sent to the Server in vain, and asserts that it goes on.</summary>
    private protected virtual async Task<Task<TResult>> StartWaitingCallAsync<TResult>(Func<IRemotableTypermediaNavigator, Task<TResult>> call)
    {
+      var waitsBefore = Clock.TimedWaitsBegun;
       var outcome = call(Navigator);
-      await AwaitRouteClosedAsync(outcome);
+      await AwaitWaitingForEndpointAsync(outcome, waitsBefore);
       AssertStillWaiting(outcome);
       return outcome;
-   }
-
-   ///<summary>Waits until no route leads to the Server any more, or <paramref name="call"/> has ended.</summary>
-   private protected async Task AwaitRouteClosedAsync(Task call)
-   {
-      using var timeout = new CancellationTokenSource(WaitTimeout);
-      while(!call.IsCompleted && await ControlledEndpointDiscovery.HasRouteAsync(Caller, typeof(RecordNumberTommand), timeout.Token)) await Task.Yield();
    }
 }

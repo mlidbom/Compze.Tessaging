@@ -1,7 +1,9 @@
 using System.IO.Pipes;
+using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Specifications.FramedConnections;
 using Compze.Tessaging.Typermedia;
+using Compze.Tessaging.Typermedia.Client;
 using static Compze.Must.MustActions;
 using System.Text.Json;
 using Compze.DependencyInjection;
@@ -30,8 +32,9 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
       Xunit.Assert.SkipUnless(FramedConnectionWire.UsesNamedPipes, "A TCP address does not say which version its server speaks: none of them is a legacy one.");
       var oldName = $"Compze.{Guid.NewGuid():N}";
       await using var oldServer = new NamedPipeServerStream(oldName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
-      await InvokingAsync(() => _client.ConnectAsync(new EndpointAddress(new Uri($"compze.pipe://localhost/{oldName}"))))
-           .Must().ThrowAsync<TessageNotExecutedException>();
+      await using var client = MatrixTypermediaClient.Build(IEndpointRegistry.FromAddresses(new EndpointAddress(new Uri($"compze.pipe://localhost/{oldName}"))),
+                                                            registrar => registrar.RequireTessagingSpecificationTypeMappings(), handlerAvailabilityTimeout: TimeSpan.Zero);
+      await InvokingAsync(() => client.Navigator.GetAsync(new GreetingTuery())).Must().ThrowAsync<NoHandlerForTypermediaTypeException>();
       oldServer.IsConnected.Must().BeFalse();
    }
 
@@ -71,47 +74,77 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
          await connection.Stream.WriteAsync(FramedConnectionWire.EncodeTueryFrame(id, typeId, nameof(GreetingTuery), JsonSerializer.Serialize(new GreetingTuery { Name = name })), token);
    }
 
+   ///<summary>Has <paramref name="peer"/> accept the client's connection, and answer the client's question which endpoint it is: one that handles <see cref="RegisterGreeterTommand"/>.</summary>
+   async Task AcceptConnectionAndAnswerDiscoveryAsync(TestServerPeer peer, ushort window, CancellationToken token)
+   {
+      await peer.AcceptExchangesAsync(window, token);
+      var question = await peer.ReadRequestIdAsync(token);
+      var handledType = _endpoint.ServiceLocator.Resolve<ITypeMap>().GetId(typeof(RegisterGreeterTommand)).CanonicalString;
+      await peer.WriteFrameAsync(2, FramedConnectionWire.Success, question, writer =>
+      {
+         writer.Write((ushort)0);
+         FramedConnectionWire.WriteString(writer, JsonSerializer.Serialize(new
+         {
+            SubscriptionNotifications = new { InstanceId = Guid.CreateVersion7(), PublishersOfInterest = Array.Empty<EndpointId>() },
+            Name = "Peer",
+            Id = EndpointId.New(),
+            HandledTessageTypes = new[] { handledType }
+         }));
+      }, token);
+   }
+
+   static Task AnswerAsync(TestServerPeer peer, ulong exchangeId, string greeterName, CancellationToken token) => peer.WriteFrameAsync(2, FramedConnectionWire.Success, exchangeId, writer =>
+   {
+      writer.Write((ushort)0);
+      FramedConnectionWire.WriteString(writer, JsonSerializer.Serialize(new GreeterRegistered { Name = greeterName }));
+   }, token);
+
    [PCT] public async Task a_call_waiting_for_capacity_moves_to_the_replacement_while_the_written_call_stays_unknown()
    {
       await using var peer = TestServerPeer.CreateForCurrentTransport();
-      var address = peer.Address;
+      await using var client = MatrixTypermediaClient.Build(peer.Address, registrar => registrar.RequireTessagingSpecificationTypeMappings());
       using var timeout = new CancellationTokenSource(CallTimeout);
       var token = timeout.Token;
 
-      var written = _client.ConnectAsync(address);
-      await peer.AcceptExchangesAsync(window: 1, token);
+      var written = client.Navigator.PostAsync(RegisterGreeterTommand.Create("written"), token);
+      await AcceptConnectionAndAnswerDiscoveryAsync(peer, window: 1, token);
       await peer.ReadRequestIdAsync(token);
-      var waiting = _client.ConnectAsync(address);
+      var waiting = client.Navigator.PostAsync(RegisterGreeterTommand.Create("waiting"), token);
       waiting.IsCompleted.Must().BeFalse();
       peer.DropConnection();
       await InvokingAsync(() => written.WaitAsync(token)).Must().ThrowAsync<TessageOutcomeUnknownException>();
 
       await peer.AcceptExchangesAsync(window: 1, token);
-      var replacementId = await peer.ReadRequestIdAsync(token);
-      await peer.WriteFrameAsync(2, 3, replacementId, writer => writer.Write((ushort)0), token);
-      await InvokingAsync(() => waiting.WaitAsync(token)).Must().ThrowAsync<EndpointStoppingBeforeExecutionException>();
-
+      await AnswerAsync(peer, await peer.ReadRequestIdAsync(token), "answered over the replacement", token);
+      (await waiting.WaitAsync(token)).Name.Must().Be("answered over the replacement");
    }
 
    [PCT] public async Task callers_waiting_for_a_retired_handshake_share_one_replacement_connection()
    {
       await using var peer = TestServerPeer.CreateForCurrentTransport();
-      var address = peer.Address;
+      await using var client = MatrixTypermediaClient.Build(peer.Address, registrar => registrar.RequireTessagingSpecificationTypeMappings());
       using var timeout = new CancellationTokenSource(CallTimeout);
       var token = timeout.Token;
 
-      var first = _client.ConnectAsync(address);
+      //Once a call has failed because its connection was lost, the client knows that the connection is gone, and opens another for the next call.
+      var lost = client.Navigator.PostAsync(RegisterGreeterTommand.Create("lost"), token);
+      await AcceptConnectionAndAnswerDiscoveryAsync(peer, window: 2, token);
+      await peer.ReadRequestIdAsync(token);
+      peer.DropConnection();
+      await InvokingAsync(() => lost.WaitAsync(token)).Must().ThrowAsync<TessageOutcomeUnknownException>();
+
+      var first = client.Navigator.PostAsync(RegisterGreeterTommand.Create("first"), token);
       await peer.AcceptConnectionAndReadIntroductionAsync(token);
-      var second = _client.ConnectAsync(address);
+      var second = client.Navigator.PostAsync(RegisterGreeterTommand.Create("second"), token);
       peer.DropConnection();
       await peer.AcceptExchangesAsync(window: 2, token);
 
       var firstId = await peer.ReadRequestIdAsync(token);
       var secondId = await peer.ReadRequestIdAsync(token);
       (firstId != secondId).Must().BeTrue();
-      await peer.WriteFrameAsync(2, 3, secondId, writer => writer.Write((ushort)0), token);
-      await peer.WriteFrameAsync(2, 3, firstId, writer => writer.Write((ushort)0), token);
-      await InvokingAsync(() => first.WaitAsync(token)).Must().ThrowAsync<EndpointStoppingBeforeExecutionException>();
-      await InvokingAsync(() => second.WaitAsync(token)).Must().ThrowAsync<EndpointStoppingBeforeExecutionException>();
+      await AnswerAsync(peer, secondId, "second", token);
+      await AnswerAsync(peer, firstId, "first", token);
+      (await first.WaitAsync(token)).Name.Must().Be("first");
+      (await second.WaitAsync(token)).Name.Must().Be("second");
    }
 }

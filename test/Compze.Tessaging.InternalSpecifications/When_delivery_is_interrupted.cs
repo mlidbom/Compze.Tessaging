@@ -71,9 +71,8 @@ public partial class When_delivery_is_interrupted
          }
       };
       using var queues = new BestEffortTeventQueues([], [], sender.ServiceLocator.Resolve<ITypeMap>(), new NullOpTessagesInFlightTracker());
-      await using(var firstConnection = DeliveryStreamConnection.New(sender, target.Address!, firstPoster, discovery, queues, firstStorage))
+      await using(var firstConnection = await DeliveryStreamConnection.CreateAsync(sender, target.Address!, firstPoster, discovery, queues, firstStorage))
       {
-         await firstConnection.InitAsync(CancellationToken.None);
          firstConnection.StartDelivery();
          try
          {
@@ -106,8 +105,7 @@ public partial class When_delivery_is_interrupted
             if(ids.Contains(third.Id)) thirdRecorded.SetResult();
          }
       };
-      await using var next = DeliveryStreamConnection.New(sender, target.Address!, replay, discovery, queues, recoveredStorage);
-      await next.InitAsync(CancellationToken.None);
+      await using var next = await DeliveryStreamConnection.CreateAsync(sender, target.Address!, replay, discovery, queues, recoveredStorage);
       next.StartDelivery();
       await thirdRecorded.Task.WaitAsync(TestTimeout);
       await receiver.ThreeTommands.Task.WaitAsync(TestTimeout);

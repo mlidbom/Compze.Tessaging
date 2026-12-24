@@ -1,3 +1,4 @@
+using Compze.Tessaging.Endpoints.Discovery._private;
 
 namespace Compze.Tessaging.Endpoints.Discovery;
 
@@ -15,6 +16,11 @@ namespace Compze.Tessaging.Endpoints.Discovery;
 ///</summary>
 public interface IEndpointRegistry
 {
+    ///<summary>A registry that always lists <paramref name="addresses"/>: for endpoints at addresses that the application knows, such as a server on another<br/>
+    /// machine, when they announce themselves in no registry that it can read.</summary>
+    ///<remarks>An endpoint that isn't running yet at its address, or whose process is replaced by another at the same address, is found as soon as it can be connected to.</remarks>
+    static IEndpointRegistry FromAddresses(params EndpointAddress[] addresses) => new FixedEndpointRegistry(addresses);
+
     IEnumerable<EndpointAddress> ServerEndpointAddresses { get; }
 
     ///<summary>Blocks until the registry's membership may have changed, <paramref name="timeout"/> elapses, or<br/>

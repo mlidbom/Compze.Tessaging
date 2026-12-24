@@ -112,22 +112,28 @@ public abstract class Given_two_endpoints_serving_the_same_endpoint_addressed_AP
       [PCT] public async Task a_navigation_from_the_directory_reaches_the_editor_it_chooses_without_naming_an_endpoint() => await AssertANavigationFromTheDirectoryReachesTheEditorItChoosesAsync();
    }
 
-   public class navigated_by_a_pure_client_connected_to_all_the_endpoints : Given_two_endpoints_serving_the_same_endpoint_addressed_API
+   public class navigated_by_a_pure_client_whose_registry_lists_all_the_endpoints : Given_two_endpoints_serving_the_same_endpoint_addressed_API
    {
+      readonly TemporaryEndpointRegistry _registry = new();
       TypermediaClient _client = null!;
 
-      protected override async Task<IRemotableTypermediaNavigator> CreateNavigatorAsync()
+      TypermediaClient BuildClient(TimeSpan? handlerAvailabilityTimeout = null) =>
+         MatrixTypermediaClient.Build(_registry.Registry, registrar => registrar.RequireTessagingSpecificationTypeMappings(), handlerAvailabilityTimeout);
+
+      protected override Task<IRemotableTypermediaNavigator> CreateNavigatorAsync()
       {
-         _client = MatrixTypermediaClient.Build(registrar => registrar.RequireTessagingSpecificationTypeMappings());
-         foreach(var address in (EndpointAddress[])[_firstEditorEndpoint.Address!, _secondEditorEndpoint.Address!, _directoryEndpoint.Address!])
-            await _client.ConnectAsync(address);
-         return _client.Navigator;
+         _registry.Registry.AnnounceEndpointAddress(FirstEditor.Id, _firstEditorEndpoint.Address!);
+         _registry.Registry.AnnounceEndpointAddress(SecondEditor.Id, _secondEditorEndpoint.Address!);
+         _registry.Registry.AnnounceEndpointAddress(EditorDirectoryEndpointDeclaration.Id, _directoryEndpoint.Address!);
+         _client = BuildClient();
+         return Task.FromResult(_client.Navigator);
       }
 
       protected override async Task DisposeAsyncInternal()
       {
          await _client.DisposeAsync();
          await base.DisposeAsyncInternal();
+         _registry.Dispose();
       }
 
       [PCT] public async Task each_tuery_and_tommand_is_handled_only_by_the_editor_it_was_taken_from() => await AssertTueriesAndTommandsReachTheEditorTheyWereTakenFromAsync();
@@ -143,16 +149,17 @@ public abstract class Given_two_endpoints_serving_the_same_endpoint_addressed_AP
          var restartedEditor = new SecondEditor();
          var restartedEndpoint = restartedHost.RegisterEndpoint(restartedEditor);
          await restartedHost.StartAsync();
-         await _client.ConnectAsync(restartedEndpoint.Address!);
+         _registry.Registry.AnnounceEndpointAddress(SecondEditor.Id, restartedEndpoint.Address!);
 
          await Navigator.PostAsync(opened.Close());
          restartedEditor.Handled.Must().SequenceEqual(["close b.md"]);
       }
 
-      [PCT] public async Task a_tommand_addressed_to_an_endpoint_it_is_not_connected_to_fails_at_once_naming_that_endpoint()
+      [PCT] public async Task a_tommand_addressed_to_an_endpoint_that_the_registry_does_not_list_fails_when_the_timeout_ends_naming_that_endpoint()
       {
          var unknownEndpoint = EndpointId.New();
-         (await InvokingAsync(() => Navigator.PostAsync(new CloseDocumentTommand(unknownEndpoint, "a.md"))).Must().ThrowAsync<NoHandlerForTypermediaTypeException>())
+         await using var client = BuildClient(handlerAvailabilityTimeout: TimeSpan.Zero);
+         (await InvokingAsync(() => client.Navigator.PostAsync(new CloseDocumentTommand(unknownEndpoint, "a.md"))).Must().ThrowAsync<NoHandlerForTypermediaTypeException>())
            .Which.Message.Must().Contain(unknownEndpoint.ToString());
       }
    }
