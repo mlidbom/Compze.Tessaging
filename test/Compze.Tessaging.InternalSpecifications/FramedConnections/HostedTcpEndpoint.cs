@@ -1,15 +1,9 @@
-using System.Net;
 using System.Net.Sockets;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Tessaging.Endpoints;
-using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Hosting.Testing;
 using Compze.Tessaging._private.SystemBX.ThreadingBX;
-using Compze.Tessaging._private.Transport;
-using Compze.Tessaging._private.Transport.FramedConnections;
-using Compze.Tessaging._private.Transport.Tcp;
 using Compze.Tests.Infrastructure.Matrix;
 
 namespace Compze.Tessaging.InternalSpecifications.FramedConnections;
@@ -29,7 +23,7 @@ sealed class HostedTcpEndpoint<TConnection> : IAsyncDisposable where TConnection
    internal static async Task<HostedTcpEndpoint<TConnection>> StartAsync(Func<NetworkStream, TConnection> createFirstConnection)
    {
       var hosted = new HostedTcpEndpoint<TConnection>(createFirstConnection);
-      var endpoint = hosted._host.RegisterEndpoint(new Server(hosted.ReplaceFirstConnection));
+      var endpoint = hosted._host.RegisterEndpoint(new TcpServerDeclaration(hosted.ReplaceFirstConnection));
       await hosted._host.StartAsync();
       hosted.Address = endpoint.Address!;
       hosted.ServiceLocator = endpoint.ServiceLocator;
@@ -68,19 +62,4 @@ sealed class HostedTcpEndpoint<TConnection> : IAsyncDisposable where TConnection
    }
 
    public async ValueTask DisposeAsync() => await DisposeHostAsync();
-
-   sealed class Server(Func<Stream, Stream> replaceConnection) : BestEffortEndpointDeclaration<Server>, IEndpointIdentity
-   {
-      readonly Func<Stream, Stream> _replaceConnection = replaceConnection;
-
-      public static string Name => nameof(Server);
-      public static EndpointId Id { get; } = new(Guid.Parse("a96c7180-33d9-4df8-b91b-a9bcadc80983"));
-
-      protected override void RegisterComponents(IComponentRegistrar registrar) =>
-         registrar.RequireTessagingInternalSpecificationTypeMappings()
-                  .Register(TransportRequestHandlerMap.RegisterWith)
-                  .Register(Singleton.For<IEndpointTransportServer>()
-                                     .CreatedBy((TransportRequestHandlerMap handlers, ITaskRunner taskRunner) =>
-                                                   new FramedConnectionEndpointTransportServer(new ConnectionReplacingListener(new TcpConnectionListener(IPAddress.Loopback, taskRunner), _replaceConnection), handlers, taskRunner)));
-   }
 }
