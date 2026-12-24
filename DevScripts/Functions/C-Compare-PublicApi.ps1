@@ -1,0 +1,183 @@
+function C-Compare-PublicApi {
+    <#
+    .SYNOPSIS
+    Lists the public API changes between two commits, project by project: every public and protected type and member added, removed or changed
+
+    .DESCRIPTION
+    What a branch changes in what code outside the repository can compile against: for a review of a branch's public
+    API, and for a release's changelog. With SinceRelease, what a release changes: each package compared with the last
+    release.
+
+    For each revision it builds the selected csprojs and their dependencies together in Debug, with the node count and
+    priority of C-Build unless given -MaxCpuCount. DocFX's metadata step describes each public API as a declaration per
+    type and member. The command compares these declarations. Each commit gets a temporary worktree, removed afterwards.
+
+    A type or member whose declaration changed, such as a constraint, a base type or a modifier, is listed as changed. A
+    type's base types and interfaces are a set: the same ones in another order are no change. A
+    method whose parameter types changed is a different method, so it's listed as one removed and one added, unless the
+    only change is a paired type's new name (below). Doc comments are not compared.
+
+    A type that moved to another namespace or project, or was renamed, is listed once, as moved or renamed, with the
+    changes to its declaration and members, when evidence pairs it with what it was. The report says, for each pairing,
+    what it rests on. The command repeats these checks until it finds no new pairs.
+    - The same full name, in another project.
+    - Its file. A pair of files is a file git sees renamed (git diff -M, at git's default of 50% similar), a file with the
+      same path on both sides, or the files that declare two types already paired. In a pair of files, the types of the
+      same name pair, and then the one type left unpaired on each side, if there is one.
+    - Its namespace's move. A project's rename (its project file renamed, as git sees it) moves the namespaces under the
+      project's name, and a type already paired moves its own namespace. A type then pairs with the type of the same name
+      in the namespace it moved to, or of its name renamed as the namespace was: a move from
+      Compze.StateStore to Compze.MemoryImageStateStore pairs IStateStore with IMemoryImageStateStore.
+    A type that the evidence would pair with two others is paired with neither. Pairing happens only among the projects
+    compared, so a renamed project's old and new names must both be among them, as they are by default. The paired types'
+    new names are then used on the base side too, so that a member is compared with its counterpart, and a declaration
+    that only names a paired type is not listed as changed. A type that nothing pairs is listed as removed, and what
+    replaced it as added.
+
+    DocFX doesn't see everything, so the command adds what it misses:
+    - The members of C# 14 extension blocks, which DocFX skips. They are read from the built assemblies, and listed under
+      the static class that declares them, declared as extension(<receiver>) <member>, without their nullable
+      annotations and constraints.
+    - The constructor C# gives a class that declares none, marked "(implicit)". The same assembly read finds the
+      public and protected parameterless constructors. Those that DocFX lists retain their declared signatures.
+
+    The work is done by Internals/Get-PublicApiComparison.ps1.
+
+    .PARAMETER Base
+    What to compare against. The merge-base of it and Head is used, as git diff Base...Head does. Defaults to main.
+
+    .PARAMETER SinceRelease
+    Compare each package with the last release before Head instead of with Base: the most recently created release tag of
+    Compze.Tessaging, Compze.Tessaging/v<version>, that Head's history holds, other than one of Head itself, which is the
+    release Head makes. All of the public API of a package that release didn't have is added.
+
+    .PARAMETER Head
+    The commit to compare. Defaults to the working tree, uncommitted changes included.
+
+    .PARAMETER Projects
+    The projects to compare, by name, wildcards allowed. Defaults to the projects under src with changed files; with
+    SinceRelease, to the packages whose files changed since the last release.
+
+    .PARAMETER OutFile
+    Where to write the report, as markdown. Defaults to writing it to the output.
+
+    .PARAMETER MaxCpuCount
+    How many MSBuild nodes each revision's build uses, as in C-Build. By default 8, or one for each logical
+    processor on a machine with fewer. MSBuild retains them for later builds unless the environment variable
+    MSBUILDDISABLENODEREUSE is 1. DocFX's metadata step compiles the projects again in a process of its own, which this
+    doesn't limit.
+
+    .EXAMPLE
+    C-Compare-PublicApi
+
+    .EXAMPLE
+    C-Compare-PublicApi -Base main -Head my-branch -OutFile $env:TEMP\public-api-changes.md
+
+    .EXAMPLE
+    C-Compare-PublicApi -SinceRelease -Head HEAD
+
+    What the release prepared at HEAD changes in the public API of each package it releases.
+    #>
+    [CmdletBinding(DefaultParameterSetName = 'AgainstBase')]
+    param(
+        [Parameter(ParameterSetName = 'AgainstBase')]
+        [string]$Base = "main",
+        [Parameter(ParameterSetName = 'SinceRelease', Mandatory = $true)]
+        [switch]$SinceRelease,
+        [string]$Head,
+        [string[]]$Projects,
+        [string]$OutFile,
+        [ValidateRange(1, [int]::MaxValue)][int]$MaxCpuCount = $script:DefaultMaxCpuCount
+    )
+
+    $ErrorActionPreference = 'Stop'
+
+    function Format-TypeChanges($changes) {
+        if ($changes.Declaration) {
+            "- changed: ``$($changes.Declaration.Before.Declaration)``"
+            "  to: ``$($changes.Declaration.Now.Declaration)``"
+        }
+        foreach ($member in $changes.Members) {
+            switch ($member.Change) {
+                'removed' { "- removed: ``$($member.Before.Declaration)``" }
+                'changed' { "- changed: ``$($member.Before.Declaration)``"; "  to: ``$($member.Now.Declaration)``" }
+                'added' { "- added: ``$($member.Now.Declaration)``" }
+            }
+        }
+    }
+
+    function Format-PublicApiComparison($comparison) {
+        $report = [System.Collections.Generic.List[string]]::new()
+        $report.Add("# Public API changes: $($comparison.Description)")
+        $report.Add('')
+        $report.Add("Made by C-Compare-PublicApi, from the declarations DocFX's metadata step gives each public and protected type and member, and, for the members of C# 14 extension blocks, which DocFX skips, from the built assemblies. A method whose parameter types changed is listed as one removed and one added, unless the only change is a paired type's new name. A type that moved to another namespace or project, or was renamed, is listed as moved or renamed, under the project it's in now, with the evidence that pairs it with what it was. A type that nothing pairs is listed as removed, and what replaced it as added.")
+
+        foreach ($project in $comparison.Projects) {
+            $report.Add('')
+            $report.Add("## $($project.Project)")
+            $report.Add('')
+            $movedHere = if ($project.Moves.Count -gt 0) { ", $($project.Moves.Count) moved or renamed" } else { '' }
+            $counts = $project.Counts
+            $report.Add("$($project.AddedTypes.Count) types added, $($project.RemovedTypes.Count) removed, $($counts.ChangedTypes) changed$movedHere; in the types on both sides, $($counts.AddedMembers) members added, $($counts.RemovedMembers) removed, $($counts.ChangedMembers) changed.")
+            if ($project.ProjectsMovedTo.Count -gt 0) {
+                $otherProjects = @($project.ProjectsMovedTo | Sort-Object -Unique)
+                $where = if ($otherProjects.Count -eq 1) { 'another project, and are listed under it' } else { 'other projects, and are listed under them' }
+                $report.Add('')
+                $report.Add("$($project.ProjectsMovedTo.Count) of its types moved to $($where): $($otherProjects -join ', ').")
+            }
+            if ($project.AddedTypes.Count -gt 0) {
+                $report.Add(''); $report.Add('### Added types')
+                foreach ($added in $project.AddedTypes) {
+                    $report.Add(''); $report.Add("- ``$($added.Type.FullName)``: ``$($added.Type.Declaration)``")
+                    foreach ($member in $added.Members) { $report.Add("  - ``$($member.Declaration)``") }
+                }
+            }
+            if ($project.RemovedTypes.Count -gt 0) {
+                $report.Add(''); $report.Add('### Removed types'); $report.Add('')
+                foreach ($type in $project.RemovedTypes) { $report.Add("- ``$($type.FullName)``: ``$($type.Declaration)``") }
+            }
+            if ($project.Moves.Count -gt 0) {
+                $report.Add(''); $report.Add('### Moved and renamed types')
+                foreach ($move in $project.Moves) {
+                    $lines = @(Format-TypeChanges $move.Changes)
+                    $fromProject = if ($move.Base.Assembly -ne $project.Project) { "From the project $($move.Base.Assembly). " } else { '' }
+                    $nothingElse = if ($lines.Count -eq 0) { ' Nothing else changed.' } else { '' }
+                    $report.Add('')
+                    $report.Add("#### ``$($move.Base.FullName)`` to ``$($move.Head.FullName)``")
+                    $report.Add('')
+                    $report.Add("$($fromProject)Paired by $($move.Evidence).$nothingElse")
+                    if ($lines.Count -gt 0) { $report.Add(''); $report.AddRange([string[]]$lines) }
+                }
+            }
+            if ($project.ChangedTypes.Count -gt 0) {
+                $report.Add(''); $report.Add('### Changed types')
+                foreach ($changed in $project.ChangedTypes) {
+                    $report.Add('')
+                    $report.Add("#### ``$($changed.Type.FullName)``")
+                    $report.Add('')
+                    $report.AddRange([string[]]@(Format-TypeChanges $changed.Changes))
+                }
+            }
+        }
+        if ($comparison.Unchanged.Count -gt 0) {
+            $report.Add('')
+            $report.Add("## No public API change")
+            $report.Add('')
+            $report.Add("Changed files, but not their public API: $($comparison.Unchanged -join ', ').")
+        }
+        $report
+    }
+
+    $comparisonArguments = @{ Head = $Head; Projects = $Projects; MaxCpuCount = $MaxCpuCount }
+    if ($SinceRelease) { $comparisonArguments.SinceRelease = $true } else { $comparisonArguments.Base = $Base }
+    $comparison = Get-PublicApiComparison @comparisonArguments
+    if ($comparison.Projects.Count + $comparison.Unchanged.Count -eq 0) {
+        $headDescription = if ($Head) { $Head } else { 'the working tree' }
+        if ($SinceRelease) { Write-Output "No package under src changed since the last release, at $headDescription." }
+        else { Write-Output "No project under src changed between $Base and $headDescription." }
+        return
+    }
+
+    $report = Format-PublicApiComparison $comparison
+    if ($OutFile) { $report | Set-Content -Encoding utf8 $OutFile } else { $report }
+}
