@@ -26,7 +26,7 @@ When bugfixes have been made, publish patch releases right away.
 
 # What is not yours
 
-##  The public API
+##  The public API contracts and guarantees
 
 One of your most important responsibilities is to collaborate with Magnus on making the public APIs optimal.
 
