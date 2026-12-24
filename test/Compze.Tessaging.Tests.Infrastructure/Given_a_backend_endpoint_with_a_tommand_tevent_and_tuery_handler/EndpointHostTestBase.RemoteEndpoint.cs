@@ -3,7 +3,7 @@ using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.TessageBus;
 
-namespace Compze.Tests.Common.Tessaging.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler;
+namespace Compze.Tessaging.Tests.Infrastructure.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler;
 
 public abstract partial class EndpointHostTestBase
 {
@@ -32,7 +32,7 @@ public abstract partial class EndpointHostTestBase
       //retries themselves are specified in Compze.Tessaging.Specifications.
       protected override RetryPolicy? RetryPolicy => RetryPolicy.GiveUpAfter(TimeSpan.Zero);
 
-      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireCommonTestTypeMappings();
+      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingTestTypeMappings();
 
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle)
       {
@@ -45,10 +45,9 @@ public abstract partial class EndpointHostTestBase
       {
          if(!_subscribeToTevents) return;
 
-         handle.ForTevent((IMyTaggregateTevent _) => _fixture.MyRemoteTaggregateTeventHandlerThreadGate.AwaitPassThroughAsync())
-               //Publisher-conscious subscription: subscribing to the taggregate's wrapper type receives the wrapped tevent as MyTaggregate published it.
-               .ForTevent((IMyTaggregateTevent<IMyTaggregateTevent> _) => _fixture.MyRemotePublisherConsciousTeventHandlerThreadGate.AwaitPassThroughAsync())
-               .ForTevent((IMyPaymentTevent.Received _) => _fixture.MyExactlyOnceTeventRemoteHandlerThreadGate.AwaitPassThroughAsync());
+         handle.ForTevent((IMyPaymentTevent.Received _) => _fixture.MyExactlyOnceTeventRemoteHandlerThreadGate.AwaitPassThroughAsync())
+               //Publisher-conscious subscription: subscribing to the publisher's wrapper type receives the wrapped tevent as the Backend published it.
+               .ForTevent((IMyShopTevent<IMyPaymentTevent> _) => _fixture.MyRemotePublisherConsciousTeventHandlerThreadGate.AwaitPassThroughAsync());
       }
 
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle)
@@ -68,7 +67,7 @@ public abstract partial class EndpointHostTestBase
       {
          if(!_subscribeToTevents) return;
 
-         observe.ForTevent((IMyTaggregateTevent _) => _fixture.MyTaggregateTeventRemoteObserverThreadGate.AwaitPassThrough())
+         observe.ForTevent((IMyPaymentTevent.Received _) => _fixture.MyExactlyOnceTeventRemoteObserverThreadGate.AwaitPassThrough())
                 .ForTevent((IMyPriceTevent.Quoted _) => _fixture.MyBestEffortTeventRemoteObserverThreadGate.AwaitPassThrough());
       }
    }
