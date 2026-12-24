@@ -16,9 +16,9 @@ public abstract class When_a_registered_process_gives_an_invalid_answer : Caller
 
    readonly TestServerPeer _process = TestServerPeer.CreateForCurrentTransport();
    readonly string _answer;
-   readonly TaskCompletionSource _answered = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly CancellationTokenSource _stopping = new();
    Task _answering = Task.CompletedTask;
+   int _answersSent;
 
    private protected When_a_registered_process_gives_an_invalid_answer(string answer) => _answer = answer;
 
@@ -27,7 +27,7 @@ public abstract class When_a_registered_process_gives_an_invalid_answer : Caller
       await base.InitializeAsyncInternal();
       _answering = AnswerEveryQuestionAsync();
       Discovery.Registry.AnnounceEndpointAddress(EndpointId.New(), _process.Address);
-      await ReconcileUntilCompletedAsync(_answered.Task);
+      await ReconcileUntilTheProcessAnswersAsync();
    }
 
    protected override async Task DisposeAsyncInternal()
@@ -52,10 +52,17 @@ public abstract class When_a_registered_process_gives_an_invalid_answer : Caller
                writer.Write((ushort)0);
                FramedConnectionWire.WriteString(writer, _answer);
             }, _stopping.Token);
-            _answered.TrySetResult();
+            Interlocked.Increment(ref _answersSent);
          }
       }
       catch(Exception ended) when(ended is OperationCanceledException or IOException) {} //The fact has ended, and the Caller has closed its connection.
+   }
+
+   ///<summary>Has the Caller ask the process which endpoint it is, until the process has sent an answer. The Caller may not have read it yet.</summary>
+   Task ReconcileUntilTheProcessAnswersAsync()
+   {
+      var sentBefore = Volatile.Read(ref _answersSent);
+      return ReconcileUntilAsync(() => Volatile.Read(ref _answersSent) > sentBefore);
    }
 
    async Task AssertRecordedAsTheProcesssFailureAsync()
@@ -68,6 +75,12 @@ public abstract class When_a_registered_process_gives_an_invalid_answer : Caller
          await AdvanceToEndOfTimeoutAsync(call, remaining: HandlerTimeout);
          var failure = await GetFailureAsync<NoHandlerForTypermediaTypeException>(call);
          if(!failure.FailedConnections.TryGetValue(_process.Address, out var reason)) continue; //The Caller hasn't read the answer yet.
+         if(reason is TimeoutException) //Nor had it when its clock was advanced past the time that the process has to answer.
+         {
+            await ReconcileUntilTheProcessAnswersAsync();
+            continue;
+         }
+
          reason.Must().BeAssignableTo<InvalidDataException>();
          return;
       }
