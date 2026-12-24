@@ -7,7 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ## 0.116.1-alpha
 
 **Compze.Tessaging.Hosting.Testing is now released from [mlidbom/Compze.Tessaging](https://github.com/mlidbom/Compze.Tessaging), with a version that it shares
-with the other packages released there.** Its package id, namespaces and code are those of 0.116.0-alpha. Raise it together with
+with the other packages released there.** Its package id and namespaces are those of 0.116.0-alpha. Raise it together with
 Compze's packages: those up to 0.116.0-alpha require it at exactly their own version.
 
 - **Fixed: disposing a `TestingEndpointHost` no longer fails because another program holds a file of its endpoint registry for a

@@ -7,7 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ## 0.116.1-alpha
 
 **Compze.Tessaging.Abstractions is now released from [mlidbom/Compze.Tessaging](https://github.com/mlidbom/Compze.Tessaging), with a version that it shares
-with the other packages released there.** Its package id, namespaces and code are those of 0.116.0-alpha. Raise it together with
+with the other packages released there.** Its package id and namespaces are those of 0.116.0-alpha. Raise it together with
 Compze's packages: those up to 0.116.0-alpha require it at exactly their own version.
 
 - The help link of the analyzer that checks how tevent interfaces are nested leads to the page's new address,
