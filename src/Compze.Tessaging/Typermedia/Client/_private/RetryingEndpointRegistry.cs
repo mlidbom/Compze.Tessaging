@@ -26,6 +26,9 @@ sealed class RetryingEndpointRegistry : ICancellableEndpointRegistry
 
    public IEnumerable<EndpointAddress> ServerEndpointAddresses => ReadServerEndpointAddresses(CancellationToken.None);
 
+   ///<summary>Whether <paramref name="failure"/> is no failure of the registry, but how it returned as <paramref name="cancellationToken"/> was cancelled.</summary>
+   static bool IsCancellation(Exception failure, CancellationToken cancellationToken) => failure is OperationCanceledException && cancellationToken.IsCancellationRequested;
+
 #pragma warning disable CA1031 //The registry can be any implementation of the interface, so its failures can be anything. See the remarks above for where they surface.
    public IEnumerable<EndpointAddress> ReadServerEndpointAddresses(CancellationToken cancellationToken)
    {
@@ -35,14 +38,14 @@ sealed class RetryingEndpointRegistry : ICancellableEndpointRegistry
          _failureReporter.ReportSuccess();
          Volatile.Write(ref _failure, null);
       }
-      catch(Exception failure) when(!cancellationToken.IsCancellationRequested) { OnFailed(failure); }
+      catch(Exception failure) when(!IsCancellation(failure, cancellationToken)) { OnFailed(failure); }
       return _lastRead;
    }
 
    public void AwaitPossibleMembershipChange(TimeSpan timeout, CancellationToken cancellationToken)
    {
       try { _registry.AwaitPossibleMembershipChange(timeout, cancellationToken); }
-      catch(Exception failure) when(!cancellationToken.IsCancellationRequested)
+      catch(Exception failure) when(!IsCancellation(failure, cancellationToken))
       {
          OnFailed(failure);
          cancellationToken.WaitHandle.WaitOne(timeout); //The registry didn't wait, so without this it would be read without a pause.

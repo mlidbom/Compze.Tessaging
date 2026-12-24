@@ -54,6 +54,7 @@ public static partial class ProductionComponentSubstitutionPolicy
       typeof(Endpoints.IEndpointEnvironment),               // what an endpoint's surroundings supply: transport, serializer, databases
       typeof(Endpoints.EndpointDeclaration<>),              // what an endpoint is: its identity and its handlers
       typeof(Endpoints.IEndpointIdentity),                  // an endpoint's name and id
+      typeof(Endpoints.Discovery.IEndpointRegistry),        // an application's own registry, for specifications of one. Every other specification uses one of ours, such as TemporaryEndpointRegistry
       typeof(Compze.TypeIdentifiers.IAssemblyTypeMapper),                    // an assembly's declaration of the persistent names of its types
       typeof(Compze.DependencyInjection.Abstractions.IComponentSet<>),       // a set of components registered together
       typeof(Compze.Internals.Logging.ILogBackend),                          // the logging backend log statements are written to

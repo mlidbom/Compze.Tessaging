@@ -34,5 +34,8 @@ public interface IEndpointRegistry
     /// The timeout is not merely a fallback: no signal can announce a crashed process (it signals nothing — its addresses<br/>
     /// just stop being listed), and a failed connection needs a retry that no membership change will trigger, so the<br/>
     /// periodic pass the timeout drives must exist regardless.</summary>
+    ///<remarks><paramref name="cancellationToken"/> is cancelled again and again while the endpoint or client runs, not only as it stops: each time that a process has answered<br/>
+    /// which endpoint it is. Each call has a token of its own. Return soon once it's cancelled. To throw an <see cref="OperationCanceledException"/> then is the same<br/>
+    /// as to return.</remarks>
     void AwaitPossibleMembershipChange(TimeSpan timeout, CancellationToken cancellationToken) => cancellationToken.WaitHandle.WaitOne(timeout);
 }

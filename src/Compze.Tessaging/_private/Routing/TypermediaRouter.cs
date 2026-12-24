@@ -64,11 +64,11 @@ abstract class TypermediaRouter<TConnection> : ITypermediaRouter, IDiscoveredEnd
 
    public abstract IReadOnlyList<EndpointId> GetKnownHandlerIds(Type tessageType);
 
-   IReadOnlyList<EndpointAddress> IDiscoveredEndpoints.SelectAddressesToAsk(IReadOnlyList<EndpointAddress> candidates) => Monitor.Read<IReadOnlyList<EndpointAddress>>(() =>
+   IReadOnlyList<EndpointAddress> IDiscoveredEndpoints.SelectAddressesToAsk(IReadOnlyList<EndpointAddress> candidates, IReadOnlySet<EndpointAddress> failedAddresses) => Monitor.Read<IReadOnlyList<EndpointAddress>>(() =>
    {
       if(IsStopped) return [];
       var byAddress = _connections.Values.ToDictionary(it => it.RemoteAddress);
-      return [..candidates.Where(it => !byAddress.TryGetValue(it, out var connection) || connection.RequiresRediscovery())];
+      return [..candidates.Where(it => !byAddress.TryGetValue(it, out var connection) || connection.RequiresRediscovery() || failedAddresses.Contains(it))];
    });
 
    ///<summary>An endpoint whose address left the registry is gone: it has stopped, or crashed and been pruned by liveness. What an exactly-once endpoint's outbox<br/>
@@ -79,16 +79,26 @@ abstract class TypermediaRouter<TConnection> : ITypermediaRouter, IDiscoveredEnd
          await DropConnectionAsync(connection).caf();
    }
 
-   ///<summary>Has calls go over the connection at the answer's address again if the same process has answered there. Any other connects as a new one.</summary>
-   ///<remarks>The connection is looked up now, not when the process was asked: others may have been installed and dropped since.</remarks>
+   ///<summary>Connects to the process that answered, unless it's connected already: then calls go over its connection again, if it answered there, and nothing<br/>
+   /// changes if it answered at another address.</summary>
+   ///<remarks>A process can be listed at several addresses, such as by its machine's name and by its IP address. It's connected at one of them for as long as it can be<br/>
+   /// reached there. Were it connected at whichever answered last, its connection, and so its streams, would be replaced at each pass.</remarks>
+   ///<remarks>The connections are looked up now, not when the process was asked: others may have been installed and dropped since.</remarks>
    async Task IDiscoveredEndpoints.ConnectAsync(EndpointDiscovery.Answer answer, CancellationToken cancellationToken)
    {
-      var installedAtAddress = Monitor.Read(() => _connections.Values.SingleOrDefault(it => it.RemoteAddress == answer.Address));
-      if(installedAtAddress?.EndpointInformation.HasSameAdvertisedIdentityAs(answer.Endpoint) == true)
-         ResumeCallsOver(installedAtAddress, answer.QuestionNumber);
-      else
-         await ConnectAsync(answer, installedAtAddress, cancellationToken).caf();
+      var (isStopped, atAddress, toProcess) = Monitor.Read(() => (IsStopped, _connections.Values.SingleOrDefault(it => it.RemoteAddress == answer.Address), FindConnectionToProcess(answer.Endpoint)));
+      if(isStopped) return;
+
+      if(toProcess != null && toProcess == atAddress)
+         ResumeCallsOver(toProcess, answer.QuestionNumber);
+      else if(toProcess == null || toProcess.CouldNotReachProcess)
+         await ConnectAsync(answer, atAddress, cancellationToken).caf();
+      else if(atAddress != null) //Another endpoint's process listened there before.
+         await DropConnectionAsync(atAddress).caf();
    }
+
+   TConnection? FindConnectionToProcess(EndpointInformation process) =>
+      _connections.GetValueOrDefault(process.Id) is {} connection && connection.EndpointInformation.HasSameAdvertisedIdentityAs(process) ? connection : null;
 
    ///<summary>Connects to the endpoint that <paramref name="answer"/> tells of, in place of <paramref name="installedAtAddress"/>, the connection to an earlier process<br/>
    /// at the same address, if there is one, and of any connection to the same endpoint at another address.</summary>

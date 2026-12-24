@@ -165,6 +165,24 @@ public class When_best_effort_delivery_is_interrupted
       (await topology.NextTeventAsync()).Must().Be(2);
    }
 
+   [PCT] public async Task delivery_goes_on_at_the_subscribers_other_address_once_it_cannot_be_reached_where_it_is_connected()
+   {
+      await using var topology = new BaselineTopology(queueWhileDown: true);
+      await topology.StartAsync();
+      await using var other = await DeliveryRelay.StartAsync(topology.Receiving.Address!);
+      await using(var connected = await DeliveryRelay.StartAsync(topology.Receiving.Address!))
+      {
+         await topology.ConnectPublisherAsync(connected.Address);
+         await topology.PublishAsync(1);
+         (await topology.NextTeventAsync()).Must().Be(1);
+         topology.PublisherDiscovery.Registry.AnnounceEndpointAddress(EndpointId.New(), other.Address); //Under another id, since the registry lists only one address for each.
+      } //Nothing listens there any more, though the registry still lists it.
+
+      await topology.PublishAsync(2); //The publisher may lose it, as the one that it is sending when it finds that the connection is gone.
+      await topology.PublishAsync(3);
+      while(await topology.NextTeventAsync() != 3) {}
+   }
+
    [PCT] public async Task a_retired_routes_delayed_reply_cannot_acknowledge_its_replacements_notice()
    {
       await using var topology = new BaselineTopology();

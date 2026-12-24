@@ -40,7 +40,11 @@ public abstract class CallerSpecification : UniversalTestBase
    ///<summary>The declaration of a Caller that is an endpoint.</summary>
    CallerDeclaration CallerDeclaration => ((CallingEndpoint)Caller).Declaration;
 
-   protected override async Task InitializeAsyncInternal() => await Caller.StartAsync();
+   protected override async Task InitializeAsyncInternal()
+   {
+      await Caller.StartAsync();
+      await Caller.AwaitFirstDiscoveryAsync();
+   }
 
    protected override async Task DisposeAsyncInternal()
    {

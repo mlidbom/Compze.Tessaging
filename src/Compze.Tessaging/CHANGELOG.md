@@ -44,6 +44,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   has the registry's failure as the `InnerException` of its `NoHandlerForTypermediaTypeException`.
 - **Fixed: one process that hangs no longer keeps an endpoint from starting, or from finding other endpoints.** An endpoint asked the processes in its
   registry one after another which endpoint they are, and waited without limit for each to answer. Now it asks them all at the same time, and each has 15 seconds.
+- **If you implement `IEndpointRegistry` yourself, check `AwaitPossibleMembershipChange`:** its `cancellationToken` was cancelled only as the endpoint stopped. Now it's cancelled
+  each time that a process has answered which endpoint it is, and the method is to return soon then. It can throw an `OperationCanceledException` instead.
+- **Fixed: a process that the registry lists at two addresses, such as by its machine's name and by its IP address, is no longer reconnected to every second.** It stays
+  connected at one address for as long as it can be reached there.
 
 ## 0.117.0-alpha
 

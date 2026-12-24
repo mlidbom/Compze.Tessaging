@@ -64,6 +64,10 @@ partial class TessagingConnection
       Task? _sendLoop;
       int _consecutiveFailures;
 
+      ///<summary>Whether no process could be reached at the connection's address when the stream last tried to deliver.</summary>
+      internal bool CouldNotReachPeer => _couldNotReachPeer;
+      volatile bool _couldNotReachPeer;
+
       ///<summary>The receiver's last admission, when the outbox has no row for it: the next delivery of the tessage that the receiver rejected<br/>
       /// declares it as its predecessor. Null once that tessage is delivered.</summary>
       UnrecordedAdmission? _unrecordedAdmission;
@@ -264,6 +268,7 @@ partial class TessagingConnection
             //The stop broke the in-flight send: not a delivery failure. The tessage stays undelivered in the outbox and is
             //delivered at the next start.
             _connection._cancellationSource.Token.ThrowIfCancellationRequested();
+            _couldNotReachPeer = exception.IsPeerUnreachable;
             _deliveryFailures.Report(pending.TessageId, exception);
             _step.StartStep("recording that its delivery failed", pending.TessageId);
             _tessageStorage.RecordDeliveryFailureAsync(pending.TessageId, _connection.EndpointInformation.Id, exception, _connection._cancellationSource.Token).GetAwaiter().GetResult();
@@ -277,6 +282,7 @@ partial class TessagingConnection
          }
 
          this.Log().Debug($"Delivered {batch.Count} tessage(s), the first {pending.TessageId}, to endpoint {_connection.EndpointInformation.Id}");
+         _couldNotReachPeer = false;
          _deliveryFailures.ReportSuccess(pending.TessageId);
          _unrecordedAdmission = null;
          //The peer confirmed durable admission. Settle these exact receiver rows before retiring the stream.

@@ -33,9 +33,15 @@ Each time it wakes, it makes a pass:
 1. It reads the registry.
 2. It drops the connections to addresses that are no longer registered.
 3. It uses the answers that have arrived, in the order the questions were asked. An answer from an address that isn't registered any
-   more is dropped.
+   more is dropped. If the process that answered is already connected, it stays connected where it is.
 4. It asks at each registered address that has no connection, whose last question failed, or whose connection requires it: calls over it are
    suspended or closed, or best-effort delivery has met another instance of the endpoint there.
+
+**A process that is listed at two addresses is connected at one of them,** for as long as it can be reached there. A registry can list it
+so, such as by its machine's name and by its IP address. The other address has no connection, so it's asked at each pass. When a call or a
+delivery couldn't reach the process where it is connected (`EndpointConnection.CouldNotReachProcess`), and it answers at the other address, it is
+connected there instead, as any other process is. Until 2026-12-24 whichever address had answered last replaced the
+connection, at every pass.
 
 **There is at most one open question for each address.** An address isn't asked again until the loop has woken for another reason than an
 answer. Otherwise an address whose connection fails at once would be asked without a pause.
@@ -52,6 +58,8 @@ answer. Otherwise an address whose connection fails at once would be asked witho
 
 ### What differs between an endpoint and a client
 
+- **A registry of the application's own may throw** when the token of its wait is cancelled, which happens at each answer. An
+  `OperationCanceledException` then only wakes the loop. Any other failure is a failed read of the registry, as below.
 - **What connecting is.** For an endpoint it's recording the advertisement and starting the streams that deliver. For a client it's
   knowing what the endpoint serves, and where.
 - **A registry that can't be read** is a fatal failure of an endpoint, which stops. Whoever hosts it can start it again. Nobody does
@@ -164,7 +172,11 @@ tueries and typermedia tommands alone. The streams don't stop when calls do.
 
 - **Late answers:** `ExactlyOnce.When_a_receivers_old_process_answers_discovery_after_its_next_process_has`, and
   `UnavailableEndpoints.When_an_endpoint_answers_discovery_only_once_it_is_registered_no_more`.
-- **Hanging processes:** `UnavailableEndpoints.When_a_registered_process_hangs`.
+- **Hanging processes, the 15 seconds, and a start that waits for every address:** `UnavailableEndpoints.When_a_registered_process_hangs`.
+- **A process listed at two addresses:** `ExactlyOnce.When_a_receiver_is_listed_at_two_addresses`,
+  `UnavailableEndpoints.When_an_endpoint_is_listed_at_two_addresses`, and
+  `When_best_effort_delivery_is_interrupted.delivery_goes_on_at_the_subscribers_other_address_once_it_cannot_be_reached_where_it_is_connected`.
+- **An application's own registry:** `Typermedia.Given_an_applications_registry_that_throws_when_its_wait_is_cancelled`.
 - **Calls that wait, for both an endpoint and a client:** the facts with `PCTForEachCallerAttribute` in
   `test/Compze.Tessaging.Specifications/Typermedia/UnavailableEndpoints`.
 - **Suspended calls:** `Routing.Given_a_connection_whose_calls_are_suspended`, in Compze.Tessaging.InternalSpecifications.

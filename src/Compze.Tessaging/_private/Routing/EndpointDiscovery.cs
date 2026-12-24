@@ -163,7 +163,8 @@ sealed partial class EndpointDiscovery : IAsyncDisposable
    void AwaitRegistryChangeOrAnswer(CancellationToken stopping)
    {
       using var wake = CancellationTokenSource.CreateLinkedTokenSource([stopping, .._questions.Values.Select(it => it.Answered)]);
-      _registry.AwaitPossibleMembershipChange(RegistryReadInterval, wake.Token);
+      try { _registry.AwaitPossibleMembershipChange(RegistryReadInterval, wake.Token); }
+      catch(OperationCanceledException) when(wake.IsCancellationRequested) {} //A registry that throws when its token is cancelled, rather than return, has been woken all the same.
       if(!_questions.Values.Any(it => it.IsAnswered)) _recentlyAsked.Clear();
    }
 
@@ -188,7 +189,7 @@ sealed partial class EndpointDiscovery : IAsyncDisposable
       }
 
       var candidates = registeredAddresses.Where(it => !_questions.ContainsKey(it) && !_recentlyAsked.Contains(it)).ToList();
-      foreach(var address in _endpoints.SelectAddressesToAsk(candidates).Union(candidates.Where(_failures.ContainsKey)).ToList())
+      foreach(var address in _endpoints.SelectAddressesToAsk(candidates, failedAddresses: _failures.Keys.ToHashSet()))
       {
          _questions.Add(address, Ask(address));
          _recentlyAsked.Add(address);

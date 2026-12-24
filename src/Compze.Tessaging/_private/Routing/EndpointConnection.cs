@@ -39,6 +39,10 @@ class EndpointConnection
       if(answeredQuestion > _suspendedAfterQuestion) _suspendedAfterQuestion = null;
    }
 
+   ///<summary>Whether the process couldn't be reached at <see cref="RemoteAddress"/> when something was last sent there. If it answers at another registered address, it's then<br/>
+   /// connected there instead.</summary>
+   internal virtual bool CouldNotReachProcess => _suspendedAfterQuestion != null;
+
    ///<summary>Whether discovery is to ask again who listens at <see cref="RemoteAddress"/>: while the connection isn't open for calls, the endpoint's<br/>
    /// next process can listen there, or this one may be reachable again.</summary>
    internal virtual bool RequiresRediscovery() => !IsOpenForCalls;

@@ -16,6 +16,9 @@ abstract class DeliveryRelay : IAsyncDisposable
    internal bool ServeLegacyAdvertisement { get; init; }
    int _legacyAdvertisements;
    internal int LegacyAdvertisements => Volatile.Read(ref _legacyAdvertisements);
+   int _discoveryQuestions;
+   ///<summary>How many times the relay has been asked which endpoint listens at its address.</summary>
+   internal int DiscoveryQuestions => Volatile.Read(ref _discoveryQuestions);
    int _notificationExchanges;
    internal int NotificationExchanges => Volatile.Read(ref _notificationExchanges);
 
@@ -102,6 +105,7 @@ abstract class DeliveryRelay : IAsyncDisposable
    {
       if(at == At.Request && exchange is Exchange.DeliveryStartedOrResumedNotice or Exchange.SubscriberConfirmation)
          Interlocked.Increment(ref _notificationExchanges);
+      if(at == At.Request && exchange == Exchange.Advertisement) Interlocked.Increment(ref _discoveryQuestions);
       return _interruptions.TryRemove((exchange, at), out var interruption) && await interruption.ShouldDropAsync(connectionEnding);
    }
 
@@ -166,8 +170,10 @@ abstract class DeliveryRelay : IAsyncDisposable
       }
    }
 
+   bool _disposed;
    public async ValueTask DisposeAsync()
    {
+      if(Interlocked.Exchange(ref _disposed, true)) return;
       await _stopping.CancelAsync();
       try { await StopListeningAsync(); }
       finally

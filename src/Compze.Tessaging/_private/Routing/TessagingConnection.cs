@@ -16,6 +16,9 @@ partial class TessagingConnection : EndpointConnection, ITessagingInboxConnectio
    /// Asking consumes that finding.</summary>
    internal override bool RequiresRediscovery() => _bestEffortStream.ConsumeRediscoveryRequest() || base.RequiresRediscovery();
 
+   ///<summary>Also when delivery was the last to try.</summary>
+   internal override bool CouldNotReachProcess => base.CouldNotReachProcess || _bestEffortStream.CouldNotReachPeer || _exactlyOnceStream?.CouldNotReachPeer == true;
+
    readonly ITessagesInFlightTracker _tessagesInFlightTracker;
    readonly ITransportMessagePoster _transportMessagePoster;
    readonly IEndpointInformationQueryTransport _endpointDiscoveryQueryTransport;
