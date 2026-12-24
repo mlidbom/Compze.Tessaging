@@ -396,7 +396,7 @@ public interface IEndpoint
 - **Observers:** none. Observation is drained at the stop, never discarded.
 
 The rest of Compze's public asynchronous members are [the cancellation
-sweep](../../../../dev_docs/TODO/URGENT-cancellation-tokens-missing-from-the-public-apis.md)'s. This design answers two of
+sweep](https://github.com/mlidbom/Compze/blob/main/dev_docs/TODO/URGENT-cancellation-tokens-missing-from-the-public-apis.md)'s. This design answers two of
 its questions to settle first: whose token handlers receive, and what cancelling one means under exactly-once.
 
 ### What a cancelled handling means under exactly-once

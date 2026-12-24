@@ -48,7 +48,7 @@ The stack each timeout named, and the topic each skip names:
   [Tessaging: synchronous calls that need no thread-pool thread?](cloyt:topic?id=274330df508746019883f3673acaf4b2).
 - **Linux database sockets.** With the runtime default, a synchronous call on a server connection can wait for a worker
   to receive its reply. CI observed this even on connections used only synchronously. Inline socket completions let the
-  socket event thread wake the caller. The [Linux socket investigation](../../../dev_docs/synchronous-database-sockets-on-linux.md)
+  socket event thread wake the caller. The [Linux socket investigation](https://github.com/mlidbom/Compze/blob/main/dev_docs/synchronous-database-sockets-on-linux.md)
   records the driver behavior and the experiments.
   [Linux: a synchronous database call after asynchronous use of its connection rarely needs a pool thread](cloyt:topic?id=f524b819fa394b3895c9023481a26c01).
 
