@@ -5,15 +5,15 @@ Each specification here runs one synchronous operation of a surface while every 
 waits for one stalls whenever the pool is busy, as it is under load, and fails here at once: its timeout names the stack the
 call waited in. Two use the hold for another purpose: see [pending TCP connections](#pending-tcp-connections).
 
-- **The list is complete by policy.** `CodePolicies.EveryThreadPoolThreadHeldNamespacePolicy`, in Compze.Tests.CodePolicies, fails when
+- **The list is complete by policy.** `CodePolicies.EveryThreadPoolThreadHeldNamespacePolicy`, in Compze.Tessaging.Tests.CodePolicies, fails when
   a test project holds the pool outside its `WithEveryThreadPoolThreadHeld` namespace, or when a specification here doesn't.
 - **One class per surface, one fact per operation.** A gap is a surface without a class, or an operation without a fact.
 - **A stall not yet fixed is skipped, naming its topic.**
-- **Run both suites** with `C-Test -Filter "FullyQualifiedName~.WithEveryThreadPoolThreadHeld."`. The
+- **Run them** with `C-Test -Filter "FullyQualifiedName~.WithEveryThreadPoolThreadHeld."`. The
   specifications for the database providers' own connections belong to Compze.DbPool.
 
 On Linux with PostgreSQL, MySQL or SQL Server, start the filtered test run with
-`DOTNET_SYSTEM_NET_SOCKETS_INLINE_COMPLETIONS=1` in its environment. CI runs each suite in a test process of its own
+`DOTNET_SYSTEM_NET_SOCKETS_INLINE_COMPLETIONS=1` in its environment. CI runs them in a test process of their own
 with that setting. The ordinary test processes and the DbPool service use the runtime default.
 
 ## The checklist, 2026-12-04

@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+   <PropertyGroup>
+      <Nullable>enable</Nullable>
+      <IsPackable>false</IsPackable>
+   </PropertyGroup>
+   <ItemGroup>
+      <!-- Judge the actual NuGet dependency graph, including framework references omitted from the runtime deps file. -->
+      <None Include="$(MSBuildProjectExtensionsPath)/project.assets.json" Link="CodePolicyRestoreGraph.json" CopyToOutputDirectory="PreserveNewest" />
+   </ItemGroup>
+   <!-- Every other project of the solution, so that the build puts its assembly beside this one, where the code policies load
+        and judge it. AssemblyScanCoveragePolicy fails on a project of the solution that is missing here. -->
+   <ItemGroup>
+      <ProjectReference Include="..\Compze.Tessaging.Abstractions.Specifications\Compze.Tessaging.Abstractions.Specifications.csproj" />
+      <ProjectReference Include="..\Compze.Tessaging.IntegrationSpecifications\Compze.Tessaging.IntegrationSpecifications.csproj" />
+      <ProjectReference Include="..\Compze.Tessaging.InternalSpecifications\Compze.Tessaging.InternalSpecifications.csproj" />
+      <ProjectReference Include="..\Compze.Tessaging.PerformanceSpecifications\Compze.Tessaging.PerformanceSpecifications.csproj" />
+      <ProjectReference Include="..\Compze.Tessaging.SerializedDataMigrations.Specifications\Compze.Tessaging.SerializedDataMigrations.Specifications.csproj" />
+      <ProjectReference Include="..\Compze.Tessaging.Specifications\Compze.Tessaging.Specifications.csproj" />
+      <ProjectReference Include="..\Compze.Tessaging.StoredFormats.Specifications\Compze.Tessaging.StoredFormats.Specifications.csproj" />
+      <ProjectReference Include="..\Compze.Tessaging.Tests.Infrastructure\Compze.Tessaging.Tests.Infrastructure.csproj" />
+      <ProjectReference Include="..\Compze.Tests.AbstractionsOnlyTapi\Compze.Tests.AbstractionsOnlyTapi.csproj" />
+      <ProjectReference Include="..\Compze.Tests.AcrossMachines.Lab\Compze.Tests.AcrossMachines.Lab.csproj" />
+      <ProjectReference Include="..\Compze.Tests.Infrastructure\Compze.Tests.Infrastructure.csproj" />
+      <ProjectReference Include="..\Compze.Tests.Infrastructure.ConsumerProjects\Compze.Tests.Infrastructure.ConsumerProjects.csproj" />
+      <ProjectReference Include="..\Compze.Tests.SameMachine.EndpointHostProcess\Compze.Tests.SameMachine.EndpointHostProcess.csproj" />
+      <ProjectReference Include="..\..\src\Compze.Hosting\Compze.Hosting.csproj" />
+      <ProjectReference Include="..\..\src\Compze.Hosting.Testing\Compze.Hosting.Testing.csproj" />
+      <ProjectReference Include="..\..\src\Compze.Tessaging\Compze.Tessaging.csproj" />
+      <ProjectReference Include="..\..\src\Compze.Tessaging.Abstractions\Compze.Tessaging.Abstractions.csproj" />
+      <ProjectReference Include="..\..\src\Compze.Tessaging.Abstractions.Analyzers\Compze.Tessaging.Abstractions.Analyzers.csproj" />
+      <ProjectReference Include="..\..\src\Compze.Tessaging.Hosting.Testing\Compze.Tessaging.Hosting.Testing.csproj" />
+      <ProjectReference Include="..\..\src\Compze.Tessaging.MicrosoftSql\Compze.Tessaging.MicrosoftSql.csproj" />
+      <ProjectReference Include="..\..\src\Compze.Tessaging.MySql\Compze.Tessaging.MySql.csproj" />
+      <ProjectReference Include="..\..\src\Compze.Tessaging.PostgreSql\Compze.Tessaging.PostgreSql.csproj" />
+   </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Microsoft.NET.Test.Sdk" Version="$(MicrosoftNetTestSdkVersion)" />
+      <PackageReference Include="xunit.runner.visualstudio" Version="$(XUnitRunnerVisualStudioVersion)">
+         <PrivateAssets>all</PrivateAssets>
+         <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      </PackageReference>
+      <PackageReference Include="xunit.v3.mtp-off" Version="$(XUnitV3Version)" />
+   </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.Internals.Contracts" Version="$(CompzeInternalsContractsVersion)" />
+      <PackageReference Include="Compze.Must" Version="$(CompzeMustVersion)" />
+      <PackageReference Include="Compze.xUnitBDD" Version="$(CompzeXUnitVersion)" />
+   </ItemGroup>
+</Project>

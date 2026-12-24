@@ -43,6 +43,7 @@
   <Folder Name="/_Tests/">
     <Project Path="test/Compze.Tests.AbstractionsOnlyTapi/Compze.Tests.AbstractionsOnlyTapi.csproj" />
     <Project Path="test/Compze.Tests.AcrossMachines.Lab/Compze.Tests.AcrossMachines.Lab.csproj" />
+    <Project Path="test/Compze.Tessaging.Tests.CodePolicies/Compze.Tessaging.Tests.CodePolicies.csproj" />
     <Project Path="test/Compze.Tessaging.Tests.Infrastructure/Compze.Tessaging.Tests.Infrastructure.csproj" />
     <Project Path="test/Compze.Tests.Infrastructure/Compze.Tests.Infrastructure.csproj" />
     <Project Path="test/Compze.Tests.Infrastructure.ConsumerProjects/Compze.Tests.Infrastructure.ConsumerProjects.csproj" />
