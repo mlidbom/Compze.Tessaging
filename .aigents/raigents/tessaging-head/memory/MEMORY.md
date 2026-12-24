@@ -1,1 +1,0 @@
-- [An approved change needs no separate go to release](an-approved-change-needs-no-separate-go-to-release.md) — once Magnus has approved a change, just release it, a breaking one too
