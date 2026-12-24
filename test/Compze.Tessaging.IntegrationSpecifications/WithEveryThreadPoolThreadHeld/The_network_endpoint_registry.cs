@@ -5,6 +5,7 @@ using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Threading;
+using Compze.Threading.Testing;
 using Compze.Tessaging.IntegrationSpecifications.AcrossMachines;
 using Compze.Tessaging.IntegrationSpecifications.SameMachine;
 using Compze.xUnitBDD;
@@ -16,7 +17,7 @@ using Compze.Tests.Infrastructure.FileSystem;
 namespace Compze.Tessaging.IntegrationSpecifications.WithEveryThreadPoolThreadHeld;
 
 ///<summary>A <see cref="NetworkEndpointRegistry"/> opened while every thread-pool thread of this process is held<br/>
-/// (<see cref="EveryThreadPoolThreadHeld"/>), as the DbPool service's client opens one within a test's first, synchronous,<br/>
+/// (<see cref="ExhaustedThreadPool"/>), as the DbPool service's client opens one within a test's first, synchronous,<br/>
 /// reservation: it connects to its registry server and comes to list what is announced there on threads of its own. The<br/>
 /// registry server runs in a process of its own, which serves it on its own pool.</summary>
 [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
@@ -55,11 +56,11 @@ public class The_network_endpoint_registry : UniversalTestBase
    }
 
    [XF] public void one_opened_while_the_pool_is_held_lists_an_address_another_announced() =>
-      EveryThreadPoolThreadHeld.Run(() => OpenRegistry().AwaitListedAddresses(_announcedAddress)).Must().SequenceEqual([_announcedAddress]);
+      ExhaustedThreadPool.RunWithTimeoutDump(() => OpenRegistry().AwaitListedAddresses(_announcedAddress)).Must().SequenceEqual([_announcedAddress]);
 
    [XF] public void one_opened_by_host_name_while_the_pool_is_held_lists_an_address_another_announced()
    {
       var registryHostAddress = new DnsEndPoint("localhost", _registryServerProcess.AwaitRegistryServerAddress().Port);
-      EveryThreadPoolThreadHeld.Run(() => OpenRegistry(registryHostAddress).AwaitListedAddresses(_announcedAddress)).Must().SequenceEqual([_announcedAddress]);
+      ExhaustedThreadPool.RunWithTimeoutDump(() => OpenRegistry(registryHostAddress).AwaitListedAddresses(_announcedAddress)).Must().SequenceEqual([_announcedAddress]);
    }
 }

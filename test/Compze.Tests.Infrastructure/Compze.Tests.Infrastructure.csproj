@@ -30,6 +30,7 @@
            requires exactly the Threading of its own release: with another Threading, that gives NU1608 [Detected package version outside of
            dependency constraint]. -->
       <PackageReference Include="Compze.Threading.Interprocess" Version="$(CompzeThreadingInterprocessVersion)" />
+      <PackageReference Include="Compze.Threading.Testing" Version="$(CompzeThreadingTestingVersion)" />
       <PackageReference Include="Compze.Threading" Version="$(CompzeThreadingVersion)" />
    </ItemGroup>
    <ItemGroup>

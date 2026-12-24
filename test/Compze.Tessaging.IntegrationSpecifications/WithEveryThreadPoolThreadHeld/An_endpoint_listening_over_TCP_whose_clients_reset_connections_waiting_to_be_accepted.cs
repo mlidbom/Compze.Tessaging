@@ -8,6 +8,7 @@ using Compze.Tessaging.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.Threading;
+using Compze.Threading.Testing;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tessaging.IntegrationSpecifications.Hosting;
 using Xunit;
@@ -19,7 +20,7 @@ namespace Compze.Tessaging.IntegrationSpecifications.WithEveryThreadPoolThreadHe
 
 ///<summary>An endpoint that this process hosts over TCP, whose clients reset connections to it while the connections wait to be<br/>
 /// accepted (<see cref="TcpConnectionResetsBeforeAccept"/>): every thread-pool thread of this process is held meanwhile<br/>
-/// (<see cref="EveryThreadPoolThreadHeld"/>), so the endpoint accepts none of them, like an endpoint too busy to accept. On<br/>
+/// (<see cref="ExhaustedThreadPool"/>), so the endpoint accepts none of them, like an endpoint too busy to accept. On<br/>
 /// Windows, accepting such a connection fails, for that connection alone: the endpoint goes on accepting the connections after it.</summary>
 [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
 public class An_endpoint_listening_over_TCP_whose_clients_reset_connections_waiting_to_be_accepted : UniversalTestBase
@@ -45,7 +46,7 @@ public class An_endpoint_listening_over_TCP_whose_clients_reset_connections_wait
    {
       Assert.SkipUnless(TestEnv.Transport == MatrixTransport.Tcp, "This specification resets TCP connections.");
       var listenAddress = new IPEndPoint(IPAddress.Parse(_endpoint.Address!.Uri.Host), _endpoint.Address.Uri.Port);
-      EveryThreadPoolThreadHeld.Run(() => TcpConnectionResetsBeforeAccept.ResetPendingConnections(listenAddress));
+      ExhaustedThreadPool.RunWithTimeoutDump(() => TcpConnectionResetsBeforeAccept.ResetPendingConnections(listenAddress));
 
       await using var client = await MatrixTypermediaClient.ConnectToAsync(_endpoint.Address, registrar => registrar.RequireIntegrationSpecificationTypeMappings());
       (await client.Navigator.GetAsync(new ResponderIdentityTuery())).AnsweredBy.Must().Be(RespondingEndpointDeclaration.Name);

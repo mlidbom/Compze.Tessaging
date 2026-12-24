@@ -5,6 +5,7 @@ using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Threading;
+using Compze.Threading.Testing;
 using Compze.Tessaging.IntegrationSpecifications.AcrossMachines;
 using Compze.xUnitBDD;
 using Xunit;
@@ -15,7 +16,7 @@ namespace Compze.Tessaging.IntegrationSpecifications.WithEveryThreadPoolThreadHe
 
 ///<summary>An <see cref="EndpointRegistryServer"/> that this process runs, whose clients reset connections to it while the<br/>
 /// connections wait to be accepted (<see cref="TcpConnectionResetsBeforeAccept"/>): every thread-pool thread of this<br/>
-/// process is held meanwhile (<see cref="EveryThreadPoolThreadHeld"/>), so the server accepts none of them, like a server too busy<br/>
+/// process is held meanwhile (<see cref="ExhaustedThreadPool"/>), so the server accepts none of them, like a server too busy<br/>
 /// to accept. On Windows, accepting such a connection fails, for that connection alone: the server goes on accepting the<br/>
 /// connections after it.</summary>
 [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
@@ -51,7 +52,7 @@ public class An_endpoint_registry_server_whose_clients_reset_connections_waiting
 
    [XF] public void a_registry_opened_after_them_lists_an_address_another_announced()
    {
-      EveryThreadPoolThreadHeld.Run(() => TcpConnectionResetsBeforeAccept.ResetPendingConnections(_server.Address));
+      ExhaustedThreadPool.RunWithTimeoutDump(() => TcpConnectionResetsBeforeAccept.ResetPendingConnections(_server.Address));
       OpenRegistry().AwaitListedAddresses(_announcedAddress).Must().SequenceEqual([_announcedAddress]);
    }
 }

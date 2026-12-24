@@ -2,6 +2,7 @@ using Compze.DependencyInjection;
 using Compze.Must;
 using Compze.Tessaging.TessageBus;
 using Compze.Tests.Infrastructure.Threading;
+using Compze.Threading.Testing;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tessaging.IntegrationSpecifications.Engine;
 using Compze.Tessaging.IntegrationSpecifications.InProcess;
@@ -15,21 +16,21 @@ namespace Compze.Tessaging.IntegrationSpecifications.WithEveryThreadPoolThreadHe
 
 ///<summary>The tevent publishers, <see cref="IUnitOfWorkTeventPublisher"/> and <see cref="IIndependentTeventPublisher"/>, of a container<br/>
 /// composing a LocalTessagingEngine, publishing to a participation handler: each synchronous publish runs while every thread-pool<br/>
-/// thread is held (<see cref="EveryThreadPoolThreadHeld"/>). One that finishes needs no pool thread. One that waits for one stalls<br/>
+/// thread is held (<see cref="ExhaustedThreadPool"/>). One that finishes needs no pool thread. One that waits for one stalls<br/>
 /// whenever the pool is busy, as it is under load.</summary>
 public class The_tevent_publishers : Given_a_container_composing_a_LocalTessagingEngine
 {
    int _participations;
 
    int PublishInUnitOfWorkAndCountParticipations() =>
-      EveryThreadPoolThreadHeld.Run(() =>
+      ExhaustedThreadPool.RunWithTimeoutDump(() =>
       {
          Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new MySpecialGreetingRequestedTevent()));
          return _participations;
       });
 
    int PublishIndependentlyAndCountParticipations() =>
-      EveryThreadPoolThreadHeld.Run(() =>
+      ExhaustedThreadPool.RunWithTimeoutDump(() =>
       {
          Container.RootResolver.Resolve<IIndependentTeventPublisher>().Publish(new MySpecialGreetingRequestedTevent());
          return _participations;
