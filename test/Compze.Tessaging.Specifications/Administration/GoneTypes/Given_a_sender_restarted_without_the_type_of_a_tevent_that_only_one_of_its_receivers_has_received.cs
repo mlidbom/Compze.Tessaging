@@ -16,9 +16,10 @@ public class Given_a_sender_restarted_without_the_type_of_a_tevent_that_only_one
       await OtherReceiver.StopAsync();
       await PublishAsync(Number(1));
       (await Receiver.NextHandledAsync(1)).Must().SequenceEqual(["tevent 1"]);
-      //Published after it, so once this is on its way, the Sender has recorded that the Receiver received the first.
+      await AwaitOutboxCleanupLeavingAsync(Receiver, "1 received"); //The Sender has recorded that the Receiver received it.
+      //Waits for the Receiver, so the outbox keeps the delivery before it. Once the Receiver had received this one too, the cleanup would delete that one, at any moment.
+      await Receiver.StopAsync();
       await PublishAsync(Guest("Ada"));
-      (await Receiver.NextHandledAsync(1)).Must().SequenceEqual(["Ada"]);
       _rejectedStart = await StartRejectedAsync(AvailableTypes.Tapi);
    }
 
@@ -38,7 +39,7 @@ public class Given_a_sender_restarted_without_the_type_of_a_tevent_that_only_one
       }
 
       [PCT] public void the_sql_deleted_only_the_delivery_that_waited() => _deletedRows.Must().SequenceEqual([1, 0]);
-      [PCT] public async Task the_receiver_that_had_received_it_receives_what_follows() => (await Receiver.NextHandledAsync(1)).Must().SequenceEqual(["Grace"]);
+      [PCT] public async Task the_receiver_that_had_received_it_receives_what_follows_in_order() => (await Receiver.NextHandledAsync(2)).Must().SequenceEqual(["Ada", "Grace"]);
       [PCT] public async Task the_receiver_that_had_not_receives_what_follows_in_order() => (await OtherReceiver.NextHandledAsync(2)).Must().SequenceEqual(["Ada", "Grace"]);
    }
 }
