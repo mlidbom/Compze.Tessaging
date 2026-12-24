@@ -4,6 +4,19 @@ All notable changes to Compze.Tessaging.PostgreSql will be documented in this fi
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+- **Fixed: on Windows, an endpoint that was stopped normally while it opened a PostgreSQL connection over TLS could, very rarely, take
+  that for a fatal failure,** which the stop or the disposal then threw, around an `NpgsqlException`. Npgsql uses TLS by default when
+  the server offers it. The fix is in Compze.Internals.Sql.Common 0.86.1-alpha: see its changelog.
+- **Requires newer versions of the packages it is built on. Raise those that you reference yourself together with it:**
+  - Compze.Internals.Sql.Common, Compze.Internals.Sql.PostgreSql and Compze.Internals.Sql.SerializedData 0.86.1-alpha (was
+    0.86.0-alpha). Raise the Compze.Sql packages that you use, such as Compze.Sql.PostgreSql and
+    Compze.Sql.PostgreSql.Testing, to that version too: each requires exactly its own version of the Compze.Internals.Sql
+    packages.
+  - If you use the Compze.Sql testing packages, raise the Compze.DbPool packages that you pin to 0.46.1-alpha too (was
+    0.44.0-alpha). Your DbPool service needs no upgrade.
+
 ## 0.117.1-alpha
 
 - No changes of its own: every release publishes all the packages of Compze.Tessaging's repository.
