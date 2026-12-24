@@ -173,6 +173,9 @@ sealed class ClientConnection : IAsyncDisposable
       catch(Exception cutShort) when(opening.IsCancellationRequested && !_closing.IsCancellationRequested)
       {
          var timeout = new TimeoutException($"Could not open and negotiate a connection to {_address} within {_openAndNegotiateTimeout.TotalSeconds:0} seconds: it waited for {operationDescription}.", cutShort);
+         //bug: A Client.TypermediaClient's connection logs this warning too, so it reaches the standard error of a program that hasn't chosen a logging backend.
+         //  Since 0.118.0-alpha a client logs its connection failures at debug level only, through Routing.ConnectionLog.OfClient. This class doesn't know whether
+         //  a client or an endpoint opened it, so whoever creates it must tell it which ConnectionLog to report to.
          this.Log().Warning(timeout, "Gave up opening a connection. The requests that waited for it are sent over a new connection.");
          throw timeout;
       }
