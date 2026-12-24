@@ -4,6 +4,7 @@ using Compze.Internals.Contracts;
 using Compze.Must;
 using Compze.Tessaging.Engine;
 using Compze.Tessaging.TessageBus;
+using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tessaging.IntegrationSpecifications.InProcess;
 using Compze.Threading;
@@ -82,6 +83,65 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
          _failureAfterCommit.Message.Must().Contain("no observer will observe").Contain(nameof(MyNumberedTevent));
 
       [PCT] public void cleanup_registered_after_publishing_still_runs() => _cleanupRan.Must().BeTrue();
+   }
+
+   ///<summary>The container disposes a component created after the engine before the engine. While it does, it rejects new scopes, which observers<br/>
+   /// need, and the engine doesn't know yet that it is being disposed.</summary>
+   public class when_an_observers_turn_to_observe_comes_after_the_containers_disposal_has_begun_and_before_it_reaches_the_engine : Given_a_container_composing_a_LocalTessagingEngine
+   {
+      ///<summary>How long the disposal of the component gives the observer to get rid of its tevents. It mustn't, however long it gets.</summary>
+      static readonly TimeSpan InFlightWaitTimeout = TimeSpan.FromMilliseconds(250);
+
+      readonly IThreadGate _observerCalls = IThreadGate.NewClosed(WaitTimeout.Seconds(30), nameof(_observerCalls));
+      readonly List<int> _observedSequenceNumbers = [];
+      ILocalTessagingEngine _engine = null!;
+      Task _noTessagesInFlight = Task.CompletedTask;
+      bool _noTessagesInFlightBeforeDisposalReachedEngine;
+      Exception _disposalFailure = null!;
+
+      public when_an_observers_turn_to_observe_comes_after_the_containers_disposal_has_begun_and_before_it_reaches_the_engine() =>
+         ComposeContainerWithEngine(components => components.Register(Singleton.For<AsyncDisposalCallback>().CreatedBy(() => new AsyncDisposalCallback(ReleaseObserverAndAwaitItsTeventsAsync))),
+                                    engine => engine.ObserveTevents(observe => observe.ForTevent(async (IMyNumberTevent.Published tevent) =>
+                                    {
+                                       await _observerCalls.AwaitPassThroughAsync();
+                                       _observedSequenceNumbers.Add(tevent.SequenceNumber);
+                                    })));
+
+      protected override async Task InitializeAsyncInternal()
+      {
+         for(var sequenceNumber = 1; sequenceNumber <= 3; sequenceNumber++)
+         {
+            var publishedTevent = new MyNumberedTevent(sequenceNumber);
+            await Container.ScopeFactory.ExecuteUnitOfWorkAsync(unitOfWork => unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(publishedTevent));
+         }
+         await _observerCalls.AwaitQueueLengthEqualToAsync(1);
+         _engine = Container.RootResolver.Resolve<ILocalTessagingEngine>();
+         Container.RootResolver.Resolve<AsyncDisposalCallback>();
+         _disposalFailure = (await InvokingAsync(DisposeContainerAsync).Must().ThrowAsync<Exception>()).Which;
+         await _noTessagesInFlight.WaitAsync(TimeSpan.FromSeconds(30));
+      }
+
+      async Task ReleaseObserverAndAwaitItsTeventsAsync()
+      {
+         _noTessagesInFlight = _engine.AwaitNoTessagesInFlightAsync();
+         _observerCalls.Open();
+         _noTessagesInFlightBeforeDisposalReachedEngine = await _noTessagesInFlight.CompletesWithinAsync(InFlightWaitTimeout);
+      }
+
+      [PCT] public void the_disposal_throws_saying_how_many_observations_were_dropped() =>
+         _disposalFailure.ToString().Must().Contain("2 tevent observations its observers had yet to make were dropped");
+
+      [PCT] public void the_observer_completes_the_call_under_way_and_observes_nothing_more() => _observedSequenceNumbers.Must().SequenceEqual([1]);
+
+      [PCT] public void the_tevents_it_has_yet_to_observe_stay_in_flight_until_the_disposal_reaches_the_engine() =>
+         _noTessagesInFlightBeforeDisposalReachedEngine.Must().BeFalse();
+   }
+
+   sealed class AsyncDisposalCallback : IAsyncDisposable
+   {
+      readonly Func<Task> _onDisposal;
+      internal AsyncDisposalCallback(Func<Task> onDisposal) => _onDisposal = onDisposal;
+      public async ValueTask DisposeAsync() => await _onDisposal();
    }
 
    ///<summary>The caller began the transaction itself, so no unit of work's runner can throw what fails after the commit: only the commit can.</summary>

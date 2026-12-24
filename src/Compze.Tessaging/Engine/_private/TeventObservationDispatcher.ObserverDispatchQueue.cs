@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Transactions;
 using Compze.Internals.Contracts;
 using Compze.DependencyInjection;
@@ -47,7 +48,7 @@ sealed partial class TeventObservationDispatcher
       internal bool HasMatchingSubscription(Type wrapperTeventType) => _observer.IsMatchingWrapperType(wrapperTeventType);
 
       ///<summary>Whether a call of its observer is under way, or observations are queued for it, committed or not yet.</summary>
-      internal bool IsBusy => _state.Read(it => it.Pumping || it.PendingObservations.Count > 0);
+      internal bool IsBusy => _state.Read(it => !it.IsDrained);
 
       ///<summary>Whether the current execution runs inside a call of its observer: what waits for that call would wait for itself.</summary>
       internal bool IsCurrentObserverQueue => CurrentObserverQueue.Value == this;
@@ -132,7 +133,7 @@ sealed partial class TeventObservationDispatcher
          _observer.GetObservations(tevents).ToList() is { Count: > 0 } observations ? observations : null;
 
       ///<summary>Ends this queue, for a dynamic observer that was ended, or a dispatcher disposed before it stopped: nothing is<br/>
-      /// queued from now on, and what is queued and not yet taken is dropped, no longer counting as in flight. Returns how many<br/>
+      /// queued from now on, and each observation whose call has yet to begin is dropped, no longer counting as in flight. Returns how many<br/>
       /// observations it dropped. <see cref="OnFinalCallCompleted"/> registers a callback for the end of any active call.<br/>
       /// Ending an ended queue does nothing more.</summary>
       internal int End()
@@ -141,7 +142,7 @@ sealed partial class TeventObservationDispatcher
          {
             if(it.HasEnded) return [];
             it.HasEnded = true;
-            return it.PendingObservations.Clear();
+            return it.DropObservationsNotBegun();
          });
          foreach(var observation in dropped) ReportDispatched(observation);
          return dropped.Count;
@@ -164,8 +165,8 @@ sealed partial class TeventObservationDispatcher
       ///<summary>True if the queue had work to wait for; on return the queue is empty and its pump stopped (until new work arrives).</summary>
       internal async Task<bool> AwaitDrainedAsync(WaitTimeout timeout, CancellationToken cancellationToken)
       {
-         var hadWork = _state.Read(it => it.Pumping || it.PendingObservations.Count > 0);
-         if(hadWork) await _state.AwaitAsync(it => it is { Pumping: false, PendingObservations.Count: 0 }, cancellationToken, timeout).caf();
+         var hadWork = IsBusy;
+         if(hadWork) await _state.AwaitAsync(it => it.IsDrained, cancellationToken, timeout).caf();
          return hadWork;
       }
 
@@ -202,7 +203,7 @@ sealed partial class TeventObservationDispatcher
          {
             it.HasEnded = true;
             it.Pumping = false;
-            return (it.PendingObservations.Clear(), it.DrainFinalCallCallbacks());
+            return (it.DropObservationsNotBegun(), it.DrainFinalCallCallbacks());
          });
          foreach(var observation in dropped) ReportDispatched(observation);
          foreach(var callback in completionCallbacks) callback();
@@ -219,7 +220,7 @@ sealed partial class TeventObservationDispatcher
          {
             var (nextObservation, completionCallbacks) = _state.Update((IReadOnlyList<IPublisherTevent<ITevent>>? Next, IReadOnlyList<Action> CompletionCallbacks) (it) =>
             {
-               if(it.PendingObservations.TryDequeue(out var next)) return (next, []);
+               if(it.TryTakeNextObservation(out var next)) return (next, []);
                it.Pumping = false;
                return (null, it.DrainFinalCallCallbacks());
             });
@@ -229,26 +230,47 @@ sealed partial class TeventObservationDispatcher
                return;
             }
 
-            await DispatchToObserverAsync(nextObservation).caf();
-            ReportDispatched(nextObservation);
+            if(await TryDispatchToObserverAsync(nextObservation).caf()) ReportDispatched(nextObservation);
          }
       }
 
-      async Task DispatchToObserverAsync(IReadOnlyList<IPublisherTevent<ITevent>> observation)
+      ///<summary>Calls the observer with <paramref name="observation"/> in a fresh scope. Returns false, without calling it, when the container<br/>
+      /// rejects the scope, or the queue ended while the scope opened: whatever ends the queue then drops the observation and reports it dispatched.</summary>
+      async Task<bool> TryDispatchToObserverAsync(IReadOnlyList<IPublisherTevent<ITevent>> observation)
       {
          //Set within this async method, so it flows into the observer's call and is gone again for the pump once the call returns.
          CurrentObserverQueue.Value = this;
+         //A fresh scope per invocation: an observer's resolutions belong to no caller's session, and on the context-free pump
+         //there is no transaction for them to join.
+         if(TryBeginScope() is not {} scope) return false;
          try
          {
-            //A fresh scope per invocation: an observer's resolutions belong to no caller's session, and on the context-free pump
-            //there is no transaction for them to join.
-            await _scopeFactory.ExecuteInIsolatedScopeAsync(scope => _observer.ObserveAsync(observation, scope)).caf();
+            await using var _ = scope.caf();
+            if(!_state.Update(it => it.TryBeginCall())) return false;
+            await _observer.ObserveAsync(observation, scope.Resolver).caf();
          }
 #pragma warning disable CA1031 //A throwing observer is reported, never retried - and must never stop its queue from dispatching the remaining observations.
          catch(Exception exception)
 #pragma warning restore CA1031
          {
             _backgroundExceptionReporter.ReportException(exception);
+         }
+         return true;
+      }
+
+      ///<summary>Opens the scope of a call, or returns null when the container rejects it, as it does from the moment its disposal begins. The queue<br/>
+      /// then keeps the observation taken for the call and those queued, and takes no more: the disposal soon disposes the dispatcher,<br/>
+      /// which drops them all, and throws how many they were (<see cref="TeventObservationDispatcher.Dispose"/>).</summary>
+      IScope? TryBeginScope()
+      {
+         try
+         {
+            return _scopeFactory.BeginScope();
+         }
+         catch(ObjectDisposedException)
+         {
+            _state.Update(it => { it.AreScopesRejected = true; });
+            return null;
          }
       }
 
@@ -274,13 +296,47 @@ sealed partial class TeventObservationDispatcher
          internal readonly CommitOrderedQueue<IReadOnlyList<IPublisherTevent<ITevent>>> PendingObservations = new();
          internal bool Pumping;
 
+         ///<summary>The observation the pump has taken, until its call begins.</summary>
+         IReadOnlyList<IPublisherTevent<ITevent>>? _takenObservation;
+
+         ///<summary>Whether the container has rejected the scope of a call, since its disposal has begun: no call can begin any more.</summary>
+         internal bool AreScopesRejected;
+
+         ///<summary>Whether no call is under way, and no observation waits for its call.</summary>
+         internal bool IsDrained => !Pumping && _takenObservation == null && PendingObservations.Count == 0;
+
          ///<summary>Whether the pump must start: it isn't pumping, and the first observation in the queue can be dispatched. Marks<br/>
          /// it pumping if so.</summary>
          internal bool TryStartPump()
          {
-            if(Pumping || !PendingObservations.CanDequeue) return false;
+            if(Pumping || AreScopesRejected || !PendingObservations.CanDequeue) return false;
             Pumping = true;
             return true;
+         }
+
+         ///<summary>Takes the first observation, if it can be dispatched, for a call that begins with <see cref="TryBeginCall"/>.</summary>
+         internal bool TryTakeNextObservation([MaybeNullWhen(false)] out IReadOnlyList<IPublisherTevent<ITevent>> observation)
+         {
+            observation = null;
+            if(AreScopesRejected || !PendingObservations.TryDequeue(out observation)) return false;
+            _takenObservation = observation;
+            return true;
+         }
+
+         ///<summary>Begins the call for the observation taken. False if <see cref="DropObservationsNotBegun"/> has dropped it meanwhile.</summary>
+         internal bool TryBeginCall()
+         {
+            if(_takenObservation == null) return false;
+            _takenObservation = null;
+            return true;
+         }
+
+         ///<summary>Removes and returns each observation whose call hasn't begun: the one taken, if any, and those queued.</summary>
+         internal IReadOnlyList<IReadOnlyList<IPublisherTevent<ITevent>>> DropObservationsNotBegun()
+         {
+            IReadOnlyList<IReadOnlyList<IPublisherTevent<ITevent>>> dropped = [..(_takenObservation == null ? [] : new[] { _takenObservation }), ..PendingObservations.Clear()];
+            _takenObservation = null;
+            return dropped;
          }
          internal bool HasEnded;
          ///<summary>What <see cref="ObserverDispatchQueue.OnFinalCallCompleted"/> was given while a call was under way: the pump runs it once it stops.</summary>

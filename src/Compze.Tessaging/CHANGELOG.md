@@ -20,6 +20,10 @@ Compze's packages: those up to 0.116.0-alpha require it at exactly their own ver
   commits, the commit throws, since no observer can observe the tevent any more. It threw before the handlers of
   `Transaction.TransactionCompleted` registered later had run, such as the one that disposes a connection. Now it throws the
   same exception after them.
+- **Fixed: disposing a container before its `ILocalTessagingEngine` has stopped now counts every observation it drops.** The disposal
+  throws and says how many observations were dropped, as `ILocalTessagingEngine` documents. An observation whose turn came after the
+  disposal had begun, but before it reached the engine, was missing from the count. It only showed up in the log, as an
+  `ObjectDisposedException`.
 
 ## 0.116.0-alpha
 

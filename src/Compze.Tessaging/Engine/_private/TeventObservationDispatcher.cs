@@ -174,15 +174,10 @@ sealed partial class TeventObservationDispatcher : IDisposable
    ///<summary>Disposed by its container once its engine has stopped (<see cref="LocalTessagingEngine"/>), it has nothing left to do.<br/>
    /// It is disposed unstopped only when the container is disposed before its engine has stopped, or when that stop failed, such as on<br/>
    /// an observer that hangs. The container rejects new scopes from the moment its disposal begins, so it then can't run the observers:<br/>
-   /// it drops what is queued for them, and throws an <see cref="InvalidOperationException"/> that says how many observations it<br/>
+   /// it drops every observation whose call hasn't begun, those whose scope the container has rejected included, and throws an <see cref="InvalidOperationException"/> that says how many observations it<br/>
    /// dropped, if any. A unit of work that commits afterwards fails after its commit, as nothing it published can be observed.</summary>
    public void Dispose()
    {
-      //bug: an observation the pump takes after the underlying service provider's disposal has begun, and before that disposal
-      //   reaches this dispatcher, fails on the scope the provider rejects: it is reported to the background-exception reporter
-      //   as an ObjectDisposedException, one for each observation, rather than counted among those dropped here, so the disposal
-      //   may throw nothing. Not silent, but not as ILocalTessagingEngine's documentation says. Found by flake hunt 48236846684,
-      //   in the specification of that disposal. It occurs only when a container is disposed before its engine stops.
       if(_hasStopped) return;
       _wasDisposedBeforeStop = true;
       var observationsDropped = GetAllQueues().Sum(it => it.End());
