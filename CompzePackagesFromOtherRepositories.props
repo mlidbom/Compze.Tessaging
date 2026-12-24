@@ -14,16 +14,16 @@
     <CompzeDbPoolVersion>0.44.0-alpha</CompzeDbPoolVersion>
     <!-- mlidbom/Compze.Utilities: a version per release family, named after the family. -->
     <CompzeXUnitVersion>0.18.0-beta</CompzeXUnitVersion>
-    <CompzeMustVersion>0.22.0</CompzeMustVersion>
+    <CompzeMustVersion>0.23.0</CompzeMustVersion>
     <CompzeInternalsContractsVersion>0.9.0</CompzeInternalsContractsVersion>
     <CompzeUnitVersion>0.8.0</CompzeUnitVersion>
     <CompzeUnderscoreVersion>0.8.0</CompzeUnderscoreVersion>
     <CompzeSystemBXVersion>0.8.0-beta</CompzeSystemBXVersion>
     <!-- Interprocess requires the exact Threading version whose internals it uses.
          Testing uses Threading's public API and sets a minimum version. -->
-    <CompzeThreadingVersion>0.32.1</CompzeThreadingVersion>
-    <CompzeThreadingInterprocessVersion>0.33.2-alpha</CompzeThreadingInterprocessVersion>
-    <CompzeThreadingTestingVersion>0.30.0-alpha</CompzeThreadingTestingVersion>
+    <CompzeThreadingVersion>0.33.0</CompzeThreadingVersion>
+    <CompzeThreadingInterprocessVersion>0.34.0-alpha</CompzeThreadingInterprocessVersion>
+    <CompzeThreadingTestingVersion>0.31.0-alpha</CompzeThreadingTestingVersion>
     <!-- mlidbom/Compze.DependencyInjection: one version for the core, both adapters and their hosting packages. -->
     <CompzeDependencyInjectionVersion>0.74.0-alpha</CompzeDependencyInjectionVersion>
     <!-- mlidbom/Compze.TypeIdentifiers supplies the core and DI, and the interner with its three SQL backends. The interner

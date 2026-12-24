@@ -2,6 +2,7 @@ using Compze.DependencyInjection;
 using Compze.Must;
 using Compze.Tessaging.Typermedia;
 using Compze.Tests.Infrastructure.Threading;
+using Compze.Threading.Testing;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tessaging.IntegrationSpecifications.Engine;
 using Compze.Tessaging.IntegrationSpecifications.InProcess;
@@ -15,7 +16,7 @@ namespace Compze.Tessaging.IntegrationSpecifications.WithEveryThreadPoolThreadHe
 
 ///<summary>The local typermedia navigators, <see cref="ILocalTypermediaNavigatorSession"/> and <see cref="IIndependentLocalTypermediaNavigator"/>,<br/>
 /// of a container composing a LocalTessagingEngine: each synchronous tuery and tommand runs while every thread-pool thread is held<br/>
-/// (<see cref="EveryThreadPoolThreadHeld"/>). One that finishes needs no pool thread. One that waits for one stalls whenever the pool<br/>
+/// (<see cref="ExhaustedThreadPool"/>). One that finishes needs no pool thread. One that waits for one stalls whenever the pool<br/>
 /// is busy, as it is under load.</summary>
 public class The_local_typermedia_navigators : Given_a_container_composing_a_LocalTessagingEngine
 {
@@ -28,16 +29,16 @@ public class The_local_typermedia_navigators : Given_a_container_composing_a_Loc
    }
 
    string GetGreetingViaNavigatorSession() =>
-      EveryThreadPoolThreadHeld.Run(() => Container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.Resolve<ILocalTypermediaNavigatorSession>().Execute(new MyStrictlyLocalGreetingTuery { Name = "World" }).Message));
+      ExhaustedThreadPool.RunWithTimeoutDump(() => Container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.Resolve<ILocalTypermediaNavigatorSession>().Execute(new MyStrictlyLocalGreetingTuery { Name = "World" }).Message));
 
    int RegisterGreeterAndGetCountViaNavigatorSession() =>
-      EveryThreadPoolThreadHeld.Run(() => Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<ILocalTypermediaNavigatorSession>().Execute(new MyStrictlyLocalRegisterGreeterReturningTotalCountTommand { Name = "Greta" }).Value));
+      ExhaustedThreadPool.RunWithTimeoutDump(() => Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<ILocalTypermediaNavigatorSession>().Execute(new MyStrictlyLocalRegisterGreeterReturningTotalCountTommand { Name = "Greta" }).Value));
 
    string GetGreetingViaIndependentNavigator() =>
-      EveryThreadPoolThreadHeld.Run(() => Container.RootResolver.Resolve<IIndependentLocalTypermediaNavigator>().Execute(new MyStrictlyLocalGreetingTuery { Name = "World" }).Message);
+      ExhaustedThreadPool.RunWithTimeoutDump(() => Container.RootResolver.Resolve<IIndependentLocalTypermediaNavigator>().Execute(new MyStrictlyLocalGreetingTuery { Name = "World" }).Message);
 
    int RegisterGreeterAndGetCountViaIndependentNavigator() =>
-      EveryThreadPoolThreadHeld.Run(() => Container.RootResolver.Resolve<IIndependentLocalTypermediaNavigator>().Execute(new MyStrictlyLocalRegisterGreeterReturningTotalCountTommand { Name = "Greta" }).Value);
+      ExhaustedThreadPool.RunWithTimeoutDump(() => Container.RootResolver.Resolve<IIndependentLocalTypermediaNavigator>().Execute(new MyStrictlyLocalRegisterGreeterReturningTotalCountTommand { Name = "Greta" }).Value);
 
    [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
    public class with_synchronous_handlers : The_local_typermedia_navigators

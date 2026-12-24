@@ -10,6 +10,7 @@ using Compze.Tessaging.Tests.Infrastructure.Matrix;
 using Compze.Tessaging.Typermedia;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Threading;
+using Compze.Threading.Testing;
 using Compze.Tests.Infrastructure.XUnit;
 using Xunit;
 using static Compze.Must.MustActions;
@@ -20,12 +21,12 @@ namespace Compze.Tessaging.IntegrationSpecifications.WithEveryThreadPoolThreadHe
 
 ///<summary>The remotable typermedia navigator, <see cref="IRemotableTypermediaNavigator"/>, of an endpoint calling the typermedia the<br/>
 /// endpoint serves itself, which it executes through its loopback: each synchronous <c>Get</c> and <c>Post</c> runs while every thread-pool<br/>
-/// thread is held (<see cref="EveryThreadPoolThreadHeld"/>). One that finishes needs no pool thread. One that waits for one stalls whenever<br/>
+/// thread is held (<see cref="ExhaustedThreadPool"/>). One that finishes needs no pool thread. One that waits for one stalls whenever<br/>
 /// the pool is busy, as it is under load.</summary>
 public abstract class The_remotable_typermedia_navigator_calling_its_own_endpoint : UniversalTestBase
 {
-   ///<summary>Far longer than <see cref="EveryThreadPoolThreadHeld.CallCompletionTimeout"/>, so that a call that never<br/>
-   /// ends exceeds the specification's timeout before the handler returns.</summary>
+   ///<summary>Far longer than the 10 seconds that <see cref="ExhaustedThreadPool"/> gives a call, so that a call that never<br/>
+   /// ends is late before the handler returns.</summary>
    static readonly TimeSpan CallCompletionTimeout = TimeSpan.FromSeconds(30);
 
    readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
@@ -90,29 +91,29 @@ public abstract class The_remotable_typermedia_navigator_calling_its_own_endpoin
 
       int PostSynchronouslyAndCountHandledVoidTommands()
       {
-         EveryThreadPoolThreadHeld.Run(() => Navigator.Post(new LoopbackVoidTommand()));
+         ExhaustedThreadPool.RunWithTimeoutDump(() => Navigator.Post(new LoopbackVoidTommand()));
          return Volatile.Read(ref _handledVoidTommandCount);
       }
 
       [PCT] public void a_synchronous_Get_returns_the_handlers_result() =>
-         EveryThreadPoolThreadHeld.Run(() => Navigator.Get(new LoopbackTuery())).Message.Must().Be("the tuery's answer");
+         ExhaustedThreadPool.RunWithTimeoutDump(() => Navigator.Get(new LoopbackTuery())).Message.Must().Be("the tuery's answer");
 
       [PCT] public void a_synchronous_Post_of_a_tommand_with_a_result_returns_the_handlers_result() =>
-         EveryThreadPoolThreadHeld.Run(() => Navigator.Post(new LoopbackResultTommand())).Message.Must().Be("the tommand's answer");
+         ExhaustedThreadPool.RunWithTimeoutDump(() => Navigator.Post(new LoopbackResultTommand())).Message.Must().Be("the tommand's answer");
 
       [PCT] public void a_synchronous_Post_of_a_tommand_without_a_result_returns_once_the_handler_has_run() =>
          PostSynchronouslyAndCountHandledVoidTommands().Must().Be(1);
 
       [PCT] public void a_synchronous_Get_whose_deadline_passes_while_its_handler_waits_for_the_call_to_end_throws_TessageOutcomeUnknownException() =>
-         Invoking(() => EveryThreadPoolThreadHeld.Run(() => Navigator.Get(new WaitForCallCancellationTuery(), deadline: RemoteCallDeadline.Seconds(1))))
+         Invoking(() => ExhaustedThreadPool.RunWithTimeoutDump(() => Navigator.Get(new WaitForCallCancellationTuery(), deadline: RemoteCallDeadline.Seconds(1))))
            .Must().Throw<TessageOutcomeUnknownException>();
 
       [PCT] public void a_synchronous_Get_its_caller_cancels_while_its_handler_waits_for_the_call_to_end_throws_RemoteCallCanceledException_saying_it_may_have_executed() =>
-         Invoking(() => EveryThreadPoolThreadHeld.Run(() =>
-                                                      {
-                                                         ScheduleCallerCancellationOnDedicatedThread(TimeSpan.FromSeconds(1));
-                                                         return Navigator.Get(new WaitForCallCancellationTuery(), _callerCancellation.Token);
-                                                      }))
+         Invoking(() => ExhaustedThreadPool.RunWithTimeoutDump(() =>
+                                                               {
+                                                                  ScheduleCallerCancellationOnDedicatedThread(TimeSpan.FromSeconds(1));
+                                                                  return Navigator.Get(new WaitForCallCancellationTuery(), _callerCancellation.Token);
+                                                               }))
            .Must().Throw<RemoteCallCanceledException>()
            .Which.MayHaveExecuted.Must().BeTrue();
 
@@ -147,7 +148,7 @@ public abstract class The_remotable_typermedia_navigator_calling_its_own_endpoin
          .ForTommand(async (LoopbackVoidTommand _) => await Task.Yield());
 
       static string GetRejectionMessage(Action synchronousCall) =>
-         EveryThreadPoolThreadHeld.Run(() => Invoking(synchronousCall).Must().Throw<InvalidOperationException>().Which.Message);
+         ExhaustedThreadPool.RunWithTimeoutDump(() => Invoking(synchronousCall).Must().Throw<InvalidOperationException>().Which.Message);
 
       [PCT] public void a_synchronous_Get_fails_saying_to_call_GetAsync() =>
          GetRejectionMessage(() => Navigator.Get(new LoopbackTuery())).Must().Contain(nameof(IRemotableTypermediaNavigator.GetAsync));

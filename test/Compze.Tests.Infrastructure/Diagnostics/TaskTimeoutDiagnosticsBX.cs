@@ -19,21 +19,36 @@ public static class TaskTimeoutDiagnosticsBX
       {
          var evidence = await Task.RunOnDedicatedThreadAsync(() => ((IAsyncResult)@this).AsyncWaitHandle.WaitOne(timeout)
                                                                         ? null
-                                                                        : new TimeoutEvidence(ThreadPool.DescribeState(), TestProcessDump.Write($"timeout awaiting {operationDescription}"))).caf();
+                                                                        : new TimeoutEvidence(operationDescription)).caf();
          if(evidence is null)
          {
             await @this.caf();
             return;
          }
 
-         throw new TimeoutException($"""
-                                     {operationDescription} did not complete within {timeout}.
-                                     Thread pool when the timeout ran out: {evidence.ThreadPoolState}
-                                     A dump of the process, taken while it was still waiting, was written to: {evidence.DumpFile.FullName}
-                                     """);
+         throw evidence.ToException(timeout);
       }
    }
 
-   ///<summary>What a timeout leaves: the thread pool's state when it ran out, and the dump written then.</summary>
-   record TimeoutEvidence(string ThreadPoolState, FileInfo DumpFile);
+   ///<summary>What a timeout leaves: the thread pool's state when it ran out, and the dump written then, both collected when this is created.</summary>
+   sealed class TimeoutEvidence
+   {
+      readonly string _operationDescription;
+      readonly string _threadPoolState;
+      readonly FileInfo _dumpFile;
+
+      internal TimeoutEvidence(string operationDescription)
+      {
+         _operationDescription = operationDescription;
+         _threadPoolState = ThreadPool.DescribeState();
+         _dumpFile = TestProcessDump.Write($"timeout awaiting {operationDescription}");
+      }
+
+      internal TimeoutException ToException(TimeSpan timeout) =>
+         new($"""
+              {_operationDescription} did not complete within {timeout}.
+              Thread pool when the timeout ran out: {_threadPoolState}
+              A dump of the process, taken while it was still waiting, was written to: {_dumpFile.FullName}
+              """);
+   }
 }
