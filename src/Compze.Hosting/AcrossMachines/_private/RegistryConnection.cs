@@ -62,9 +62,10 @@ sealed class RegistryConnection : IAsyncDisposable, IDisposable
    }
 
    ///<summary>Runs the two directions of the conversation, each with a token that is cancelled once the other has ended,<br/>
-   /// and returns when both have. A direction goes on until it fails or its token is cancelled, so the task ends in what<br/>
-   /// ended the first one: an <see cref="IOException"/> when the connection ended. When <paramref name="cancellationToken"/><br/>
-   /// was cancelled it ends in an <see cref="OperationCanceledException"/>, or returns.</summary>
+   /// and returns when both have. A direction goes on until it fails or its token is cancelled. So the task ends in a failure of<br/>
+   /// either, if one failed otherwise than by the connection ending, and else in an <see cref="IOException"/> when the connection<br/>
+   /// ended. When <paramref name="cancellationToken"/> was cancelled it ends in an <see cref="OperationCanceledException"/>, or<br/>
+   /// returns.</summary>
    internal static async Task RunDuplexAsync(Func<CancellationToken, Task> sending, Func<CancellationToken, Task> receiving, CancellationToken cancellationToken)
    {
       using var duplexCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -72,7 +73,11 @@ sealed class RegistryConnection : IAsyncDisposable, IDisposable
       var receiveTask = receiving(duplexCancellation.Token);
       await Task.WhenAny(sendTask, receiveTask).caf();
       await duplexCancellation.CancelAsync().caf();
-      await Task.WhenAll(sendTask, receiveTask).caf(); //Rethrows what a direction failed with rather than the cancellation that then ended the other one.
+      var bothDirections = Task.WhenAll(sendTask, receiveTask);
+      await bothDirections.caf(ConfigureAwaitOptions.SuppressThrowing);
+      //Both may have failed, and awaiting them throws only one of their failures: the end of the connection must not hide another.
+      if(bothDirections.Exception?.InnerExceptions.FirstOrDefault(it => it is not IOException) is {} failure) ExceptionDispatchInfo.Throw(failure);
+      await bothDirections.caf(); //Throws what a direction failed with rather than the cancellation that then ended the other one.
    }
 
    ///<summary>Runs the two directions of the conversation as <see cref="RunDuplexAsync"/> does, with blocking<br/>

@@ -1,5 +1,6 @@
 using Compze.Threading.Tasks;
 using Compze.Internals.Logging;
+using Compze.Tessaging._internal.Transport;
 using Compze.Threading;
 
 namespace Compze.Tessaging._private.Transport.FramedConnections;
@@ -116,9 +117,10 @@ sealed class ServerConnection
       catch(Exception failure)
 #pragma warning restore CA1031
       {
+         //Determined before closing the connection, which ends its reader, which cancels the token.
+         var hasConnectionEnded = disconnected.IsCancellationRequested || IsDisconnect(failure);
          await _stream.DisposeAsync().caf();
-         if(!disconnected.IsCancellationRequested && !IsDisconnect(failure))
-            this.Log().Error(failure, $"The server could not finish exchange {id}.");
+         if(!hasConnectionEnded) this.Log().Error(failure, $"The server could not finish exchange {id}.");
       }
       finally
       {
