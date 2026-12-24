@@ -4,7 +4,7 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 0.121.0-alpha
 
 - **Upgrade all of an application's processes together: this version changes what they send each other.** The transport's
   protocol is at version 8, so a process with this version and one with 0.120.0-alpha or earlier can't call each other. A

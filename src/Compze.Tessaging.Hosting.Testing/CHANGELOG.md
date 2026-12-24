@@ -4,6 +4,10 @@ All notable changes to Compze.Tessaging.Hosting.Testing will be documented in th
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.121.0-alpha
+
+- No changes of its own: every release publishes all the packages of Compze.Tessaging's repository.
+
 ## 0.120.0-alpha
 
 - **Async work passed to `IScopeFactoryMI.ExecuteInIsolatedScope` no longer compiles,** as this version requires a newer
