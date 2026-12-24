@@ -20,6 +20,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   - **A stop can take up to five seconds longer** when the process of a caller hangs. The endpoint then closes the connection itself, and logs a warning.
 - **An answer to discovery must say which instance of the endpoint gives it.** Every endpoint's does already.
 
+## 0.120.0-alpha
+
+- **Async work passed to a synchronous unit of work, or to a synchronous scope, no longer compiles,** as this version requires newer versions of the packages
+  that have those methods. The unit of work could commit, and the scope end, while the work was still running, and nothing rolled back when the work then
+  failed. The compile error, CS0619, names the async form to use. Nothing changes at run time, and this package's own API is unchanged.
+
+  ```csharp
+  // No longer compiles
+  scopeFactory.ExecuteUnitOfWork(async unitOfWork => await unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(tevent));
+
+  // Use this
+  await scopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork => await unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(tevent));
+  ```
+
+  - It's the same for `IScopeFactoryMI.ExecuteInIsolatedScope`, whose async form is `ExecuteInIsolatedScopeAsync`.
+- **Requires newer versions of the packages it is built on. Raise those that you reference yourself together with it:**
+  - Compze.DependencyInjection 0.76.0-alpha (was 0.75.0-alpha). Raise Compze.DependencyInjection.Microsoft or
+    Compze.DependencyInjection.Autofac, whichever you use, to that version too: each requires exactly its own version of
+    Compze.DependencyInjection.
+  - Compze.UnitOfWork 0.84.0-alpha (was 0.83.0-alpha).
+  - Compze.Internals.UnitOfWork 0.84.0-alpha (was 0.83.0-alpha).
+  - Compze.Internals.TransactionsBX 0.82.0-alpha (was 0.81.0-alpha).
+
 ## 0.119.1-alpha
 
 - **Fixed: a `TypermediaClient` no longer logs a warning when it gives up opening a connection,** as it does after 10 seconds when a process accepts the
