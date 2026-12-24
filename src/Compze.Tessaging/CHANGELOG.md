@@ -50,6 +50,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   each time that a process has answered which endpoint it is, and the method is to return soon then. It can throw an `OperationCanceledException` instead.
 - **Fixed: a process that the registry lists at two addresses, such as by its machine's name and by its IP address, is no longer reconnected to every second.** It stays
   connected at one address for as long as it can be reached there.
+- **Fixed: a process at a registered address whose answer to which endpoint it is isn't valid, such as that of a program with a bug, no longer stops the endpoint
+  that asked.** The endpoint logs it as a warning, goes on with all the others, and asks that process again.
+- **Fixed: on SQL Server, an exactly-once endpoint stopped on a fatal failure when a peer came back without its subscription to a type of
+  which more than about 2,100 tevents waited for it.** The same went for a peer that no longer handled a type of tommand. The failure was a
+  `SqlException` which says "The incoming request has too many parameters". The endpoint stranded none of the tessages, so it stopped again
+  each time that it started and discovered the peer. Now it strands them all, as it already did with fewer. PostgreSQL has a
+  limit of the same kind, at 65,535, which no longer matters either.
 - **Fixed: an exactly-once endpoint that was stopped or disposed normally could stop on a fatal failure instead, if the database picked its
   transaction as a deadlock victim at that moment.** It could happen on every database, to an endpoint that declares required peers, when it
   was stopped just as it had discovered one of them and was deciding which of the tevents that it held for that peer to deliver. The stop or
