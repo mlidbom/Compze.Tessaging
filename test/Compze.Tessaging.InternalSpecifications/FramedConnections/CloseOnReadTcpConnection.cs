@@ -12,17 +12,15 @@ namespace Compze.Tessaging.InternalSpecifications.FramedConnections;
 /// is open, and the close closes the socket before the read reaches it. The read then fails with an <see cref="IOException"/><br/>
 /// wrapping the socket's <see cref="ObjectDisposedException"/>, as one did in CI. Without this stream the moment lasts a few<br/>
 /// instructions, and only a race finds it.</remarks>
-///<remarks>A later close, such as the one the server makes once it has stopped serving the connection, closes the stream.<br/>
-/// The server reads and writes asynchronously, so the blocking reads and writes are not supported.</remarks>
-sealed class CloseOnReadTcpConnection : Stream
+///<remarks>A later close, such as the one the server makes once it has stopped serving the connection, closes the stream.</remarks>
+sealed class CloseOnReadTcpConnection : TcpConnectionDouble
 {
-   readonly NetworkStream _connection;
    readonly TaskCompletionSource _pendingRead = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly TaskCompletionSource _closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
    volatile bool _serverWriteCompleted;
    int _closes;
 
-   internal CloseOnReadTcpConnection(NetworkStream connection) => _connection = connection;
+   internal CloseOnReadTcpConnection(NetworkStream connection) : base(connection) {}
 
    ///<summary>Completes once a read of the server's waits for the server to close the connection.</summary>
    internal Task ReadAwaitingClose => _pendingRead.Task;
@@ -34,40 +32,22 @@ sealed class CloseOnReadTcpConnection : Stream
          _pendingRead.TrySetResult();
          await _closed.Task;
       }
-      return await _connection.ReadAsync(buffer, cancellationToken);
+      return await base.ReadAsync(buffer, cancellationToken);
    }
 
    public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
    {
-      await _connection.WriteAsync(buffer, cancellationToken);
+      await base.WriteAsync(buffer, cancellationToken);
       _serverWriteCompleted = true;
    }
 
-   public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) => ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
-   public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) => WriteAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
-
    protected override void Dispose(bool disposing)
    {
-      if(disposing)
+      if(disposing && Interlocked.Increment(ref _closes) == 1)
       {
-         if(Interlocked.Increment(ref _closes) == 1)
-         {
-            _connection.Socket.Dispose();
-            _closed.TrySetResult();
-         }
-         else _connection.Dispose();
+         Connection.Socket.Dispose();
+         _closed.TrySetResult();
       }
-      base.Dispose(disposing);
+      else base.Dispose(disposing);
    }
-
-   public override bool CanRead => true;
-   public override bool CanWrite => true;
-   public override bool CanSeek => false;
-   public override void Flush() => _connection.Flush();
-   public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
-   public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
-   public override long Length => throw new NotSupportedException();
-   public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
-   public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
-   public override void SetLength(long value) => throw new NotSupportedException();
 }

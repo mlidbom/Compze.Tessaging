@@ -13,8 +13,8 @@ namespace Compze.Tessaging._private.Transport.FramedConnections;
 ///<remarks>Each connection is served by a task of the endpoint's <see cref="ITaskRunner"/>, so a failure that ends serving it,<br/>
 /// other than the stop, the connection's own end (<see cref="ConnectionErrors"/>) and a malformed frame, is the endpoint's fatal<br/>
 /// failure (<see cref="FatalFailures"/>): the endpoint stops on it, rather than go on with the failure seen by no one. The<br/>
-/// server's own close of a connection is one of its ends, whatever exception it makes a read or a write fail with<br/>
-/// (<see cref="ServerConnectionStream"/>).</remarks>
+/// server's own close of a connection is one of its ends, and the stop's cancellation of a read or a write is the stop, whatever<br/>
+/// exception either makes the read or the write fail with (<see cref="ServerConnectionStream"/>).</remarks>
 sealed class FramedConnectionServer : IAsyncDisposable
 {
    readonly IConnectionListener _listener;
