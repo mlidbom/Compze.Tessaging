@@ -83,6 +83,6 @@ public class Given_an_endpoint_navigating_a_typermedia_type_with_no_live_route :
       (await InvokingAsync(() => call.WaitAsync(TimeSpan.FromSeconds(10))).Must().ThrowAsync<NoHandlerForTypermediaTypeException>())
          .Which.Message.Must().Contain(typeof(UnhandledTuery).FullName!)
          .Contain("handler-availability timeout")
-         .Contain("No endpoint discovered so far serves the type");
+         .Contain("No endpoint discovered so far handles the typermedia type");
    }
 }

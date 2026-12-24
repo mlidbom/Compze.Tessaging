@@ -1,5 +1,6 @@
 using Compze.Must;
 using Compze.Tessaging.Specifications.Typermedia.UnavailableEndpoints;
+using Compze.Tessaging.Typermedia;
 using Compze.Tessaging.Typermedia.Client;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
@@ -68,6 +69,32 @@ public class Given_a_pure_client_whose_registry_cannot_be_read : UniversalTestBa
       while((await GetFailureOfUnhandledCallAsync(client)).InnerException == null) await Task.Delay(TimeSpan.FromMilliseconds(10), timeout.Token);
 
       (await client.Navigator.GetAsync(new NumberTuery()).WaitAsync(CallTimeout)).Value.Must().Be(1);
+   }
+
+   ///<summary>The endpoint has left the registry before, so the client is connected to no process of it, and nothing else than the registry has failed.</summary>
+   [PCT] public async Task a_call_to_an_endpoint_that_was_found_before_and_is_gone_fails_with_the_registrys_failure_as_its_inner_exception()
+   {
+      var client = BuildClient(handlerAvailabilityTimeout: TimeSpan.Zero);
+      await client.Navigator.GetAsync(new NumberTuery()).WaitAsync(CallTimeout);
+      _registry.Registry.RetractEndpointAddress(ServerDeclaration.Id, _server.Endpoint.Address!);
+      using var timeout = new CancellationTokenSource(CallTimeout);
+      while(await IsAnsweredAsync()) await Task.Delay(TimeSpan.FromMilliseconds(10), timeout.Token);
+      _registry.CorruptBackingFile();
+      while((await GetFailureOfUnhandledCallAsync(client)).InnerException == null) await Task.Delay(TimeSpan.FromMilliseconds(10), timeout.Token);
+
+      var failure = (await InvokingAsync(() => client.Navigator.GetAsync(new NumberTuery()).WaitAsync(CallTimeout)).Must().ThrowAsync<HandlerUnavailableException>()).Which;
+      failure.InnerException.Must().NotBeNull();
+      failure.Message.Must().Contain("The registry of endpoints could not be read").Contain(failure.InnerException!.Message);
+
+      async Task<bool> IsAnsweredAsync()
+      {
+         try
+         {
+            await client.Navigator.GetAsync(new NumberTuery()).WaitAsync(CallTimeout);
+            return true;
+         }
+         catch(HandlerUnavailableException) { return false; }
+      }
    }
 
    ///<summary>Only the failure of a call shows whether the client has found that it can't read the registry.</summary>

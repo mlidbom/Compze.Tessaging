@@ -163,9 +163,14 @@ abstract class TypermediaRouter<TConnection> : ITypermediaRouter, IDiscoveredEnd
 
    public void CloseTypermediaRoutes() => Monitor.Update(() => _typermediaRoutesClosed = true);
 
-   public void CloseTypermediaRoute(TypermediaRoute route)
+   public Exception? FindReasonForNoCalls(EndpointId endpointId) => Monitor.Read(() =>
+      _connections.GetValueOrDefault(endpointId) is {} connection
+         ? _discovery?.FailedConnections.GetValueOrDefault(connection.RemoteAddress) ?? connection.ReasonForNoCalls //Discovery has tried the address since a call failed.
+         : null);
+
+   public void CloseTypermediaRoute(TypermediaRoute route, PeerExchangeFailedException rejection)
    {
-      if(EndCallsOver(route.Connection, it => it.CloseForCalls()))
+      if(EndCallsOver(route.Connection, it => it.CloseForCalls(rejection)))
          _log.Report(this.Log(), $"Endpoint {route.HandlerEndpointId} at {route.Address.Uri} rejected a call because it is stopping. Calls to it wait for its next process from now on.");
    }
 

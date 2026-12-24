@@ -7,7 +7,7 @@ namespace Compze.Tessaging.Typermedia.Client._private;
 ///<summary>The registry of a <see cref="TypermediaClient"/>, which goes on when a read of it fails: it lists what it listed last, and is read again. An endpoint stops<br/>
 /// when it can't read its registry, and whoever hosts it can start it again. Nobody is told that a client has stopped finding endpoints, or starts it again.</summary>
 ///<remarks>The failure isn't hidden: it's logged, once for each run of failures, and is part of what a call fails with that finds no handler meanwhile<br/>
-/// (<see cref="NoHandlerForTypermediaTypeException"/>).</remarks>
+/// (<see cref="NoHandlerForTypermediaTypeException"/>, <see cref="HandlerUnavailableException"/>).</remarks>
 sealed class RetryingEndpointRegistry : ICancellableEndpointRegistry
 {
    readonly IEndpointRegistry _registry;

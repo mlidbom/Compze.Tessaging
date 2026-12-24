@@ -1,7 +1,7 @@
-using System.Runtime.ExceptionServices;
 using Compze.Tessaging._private.Routing;
 using Compze.Tessaging._private.Transport;
 using Compze.Tessaging.Endpoints;
+using Compze.Tessaging.Typermedia;
 using Compze.Threading;
 using Compze.Threading.Tasks;
 
@@ -67,7 +67,7 @@ abstract class TypermediaRouteWait : ITypermediaRouteWait
    {
       _countdown!.Resume();
       RecordFailure(rejection);
-      Router.CloseTypermediaRoute(route);
+      Router.CloseTypermediaRoute(route, rejection);
    }
 
    public void SuspendRoute(TypermediaRoute route, PeerExchangeFailedException failure)
@@ -111,11 +111,16 @@ abstract class TypermediaRouteWait : ITypermediaRouteWait
    TypermediaRoute GetRouteOrThrow()
    {
       if(LiveRoutes.Count == 1) return LiveRoutes[0];
-      if(_isStopping && _lastFailure != null) ExceptionDispatchInfo.Throw(_lastFailure);
       throw CreateException(_isStopping ? _stopReason : HandlerWaitEndReason.FromTimeout(_timeout.Duration));
    }
 
    protected abstract IReadOnlyList<TypermediaRoute> SelectUsableRoutes(IReadOnlyList<TypermediaRoute> liveRoutes);
 
    protected abstract Exception CreateException(HandlerWaitEndReason waitEndReason);
+
+   ///<summary>For when <paramref name="handlers"/>, which were discovered handling the type, aren't available.</summary>
+   private protected HandlerUnavailableException CreateHandlerUnavailableException(IReadOnlyList<EndpointId> handlers, HandlerWaitEndReason waitEndReason) =>
+      HandlerUnavailableException.Create(TessageType, handlers, waitEndReason,
+                                         reason: handlers.Select(Router.FindReasonForNoCalls).FirstOrDefault(it => it != null) ?? _lastFailure?.Cause,
+                                         Router.FailedConnections, Router.RegistryFailure);
 }

@@ -4,6 +4,36 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+- **Changed, and the compiler doesn't point it out: a tuery or typermedia tommand whose handler is known but unavailable throws the new
+  `HandlerUnavailableException`,** where it threw a `NoHandlerForTypermediaTypeException`. That one now means only that no endpoint which the caller has
+  discovered handles the type. It's the same for calls from an endpoint and from a `TypermediaClient`.
+  - **When it's thrown:** as before, an endpoint that restarts causes no exception by itself. The call waits for the endpoint's next process, 30 seconds by default, and only
+    throws when none comes. It throws at once when you have declared a timeout of zero, and when the calling endpoint is stopping or the client is being disposed.
+  - **Its `InnerException` says why** the endpoint isn't available, such as an `EndpointStoppingBeforeExecutionException` or an `IOException`. It's null when
+    nothing has failed, as when the endpoint has left the registry.
+- **What you must change:**
+  - **If you catch `NoHandlerForTypermediaTypeException` because a server can be down, catch `HandlerUnavailableException` too.** You need both. A client that was built while
+    the server was down has never discovered it, can't know what it handles, and still throws the first.
+
+    ```csharp
+    // Before
+    catch(NoHandlerForTypermediaTypeException) { /* The server is down. */ }
+
+    // Now
+    catch(TessageNotExecutedException failure) when(failure is HandlerUnavailableException or NoHandlerForTypermediaTypeException) { /* The server is down. */ }
+    ```
+
+  - **If you look at the `InnerException` of a `TessageOutcomeUnknownException`:** when a tuery's connection was lost and no next process came, it's the
+    `HandlerUnavailableException` now.
+  - **If you catch `EndpointStoppingBeforeExecutionException`:** a call that was rejected, and whose caller was then stopped too, threw it. It's the
+    `InnerException` of the `HandlerUnavailableException` now.
+  - **If you look for a `ProtocolVersionMismatchException` in `FailedConnections`:** you still find it there when the caller has never discovered the server. When a process
+    of another version has replaced a server that the caller had discovered, it's the `InnerException` of the `HandlerUnavailableException` if that process is at the same
+    address. At another address, as always with named pipes, only the exception's message names it.
+  - **Code that catches `TessageNotExecutedException` isn't affected.** Both exceptions derive from it.
+
 ## 0.118.0-alpha
 
 - **Changed: a `TypermediaClient` finds the endpoints that it calls through a registry, and waits for them, as an endpoint does.** Until now it

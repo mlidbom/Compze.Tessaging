@@ -32,7 +32,9 @@ interface ITypermediaRouter
    /// listens at the same address.</summary>
    ///<remarks>It closes the connection for calls only. Exactly-once and best-effort delivery over it have their own handling of an<br/>
    /// endpoint that stops.</remarks>
-   void CloseTypermediaRoute(TypermediaRoute route);
+   ///<param name="route">The route over which the call was sent.</param>
+   ///<param name="rejection">What the call failed with.</param>
+   void CloseTypermediaRoute(TypermediaRoute route, PeerExchangeFailedException rejection);
 
    ///<summary>Closes <paramref name="route"/>, whose endpoint a call couldn't reach, as <paramref name="failure"/> says, as<br/>
    /// <see cref="CloseTypermediaRoute"/> does, but only until the router finds that the same process can be reached after all.</summary>
@@ -53,6 +55,10 @@ interface ITypermediaRouter
    ///<summary>The registered addresses where no process could be reached when that was last tried, by discovery or by a call, each with the reason. The handler that a<br/>
    /// call waits for may be at one of them.</summary>
    IReadOnlyDictionary<EndpointAddress, Exception> FailedConnections { get; }
+
+   ///<summary>Finds why the connected process of <paramref name="endpointId"/> gets no calls, as last found at its address: it rejected a call because it is stopping, a call couldn't<br/>
+   /// reach it, or discovery found none there since, or one of another protocol version. Null when it gets calls, or none is connected.</summary>
+   Exception? FindReasonForNoCalls(EndpointId endpointId);
 
    ///<summary>Why the registry can't be read at present. Null when it can.</summary>
    Exception? RegistryFailure { get; }

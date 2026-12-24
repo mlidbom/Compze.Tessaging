@@ -7,8 +7,9 @@ namespace Compze.Tessaging.Typermedia;
 /// two cannot converse: their processes run Compze packages that speak different versions. The call was never sent.</summary>
 ///<remarks>A caller finds it in <see cref="NoHandlerForTypermediaTypeException.FailedConnections"/>, by the endpoint's address: an endpoint or a<br/>
 /// <see cref="TypermediaClient"/> can't ask an endpoint of another version what it serves, so a call that only such an endpoint could serve finds no handler.<br/>
-/// When a process of another version has replaced the one that the call was sent to, at the same address, it's the <see cref="Exception.InnerException"/> of a<br/>
-/// <see cref="TessageNotExecutedException"/> instead.</remarks>
+/// When a process of another version has replaced one that the caller had discovered, at the same address, it's the <see cref="Exception.InnerException"/> of a<br/>
+/// <see cref="HandlerUnavailableException"/>, or of a plain <see cref="TessageNotExecutedException"/> when the call itself found the new process. When that process is at<br/>
+/// another address, only the message of the <see cref="HandlerUnavailableException"/> names it.</remarks>
 ///<remarks>A process that launches the endpoint it calls can recover: replace the endpoint's process with one that runs the same Compze packages as this one,<br/>
 /// and make the call again. Otherwise it is for whoever deploys the two: its message names both versions, and says to upgrade the one that speaks<br/>
 /// the older.</remarks>

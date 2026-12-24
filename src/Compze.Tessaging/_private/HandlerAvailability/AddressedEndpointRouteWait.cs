@@ -26,5 +26,7 @@ sealed class AddressedEndpointRouteWait : TypermediaRouteWait
    protected override Exception CreateException(HandlerWaitEndReason waitEndReason) =>
       _isConnected
          ? NoHandlerForTypermediaTypeException.FromConnectedAddressedEndpointWithoutHandler(TessageType, _endpoint, waitEndReason, Router.FailedConnections, Router.RegistryFailure)
-         : NoHandlerForTypermediaTypeException.FromDisconnectedAddressedEndpoint(TessageType, _endpoint, isKnownHandler: KnownHandlerIds.Contains(_endpoint), waitEndReason, Router.FailedConnections, Router.RegistryFailure);
+         : KnownHandlerIds.Contains(_endpoint)
+            ? CreateHandlerUnavailableException([_endpoint], waitEndReason)
+            : NoHandlerForTypermediaTypeException.FromUnknownAddressedEndpoint(TessageType, _endpoint, waitEndReason, Router.FailedConnections, Router.RegistryFailure);
 }

@@ -51,8 +51,8 @@ public sealed class TypermediaClientBuilder
    }
 
    ///<summary>Declares how long a call waits at most for the endpoint that it goes to: until that endpoint is found, until its next process replaces one that stops,<br/>
-   /// and until only one endpoint handles the type, if two do. A call that has waited that long throws a <see cref="NoHandlerForTypermediaTypeException"/>, or a<br/>
-   /// <see cref="MultipleHandlersForTypermediaTypeException"/>. Declared at most once. The default is 30 seconds, as for an endpoint.</summary>
+   /// and until only one endpoint handles the type, if two do. A call that has waited that long throws a <see cref="HandlerUnavailableException"/>, a<br/>
+   /// <see cref="NoHandlerForTypermediaTypeException"/> if the client has discovered no endpoint that handles the type, or a <see cref="MultipleHandlersForTypermediaTypeException"/>. Declared at most once. The default is 30 seconds, as for an endpoint.</summary>
    ///<remarks>The time begins to count once the client has tried to connect to every endpoint that its registry lists as the client is built. So with<br/>
    /// <see cref="TimeSpan.Zero"/>, a call goes to an endpoint that is there, and otherwise fails at once.</remarks>
    ///<remarks>It doesn't limit how long an endpoint takes to execute the call: the call's <see cref="RemoteCallDeadline"/> does.</remarks>

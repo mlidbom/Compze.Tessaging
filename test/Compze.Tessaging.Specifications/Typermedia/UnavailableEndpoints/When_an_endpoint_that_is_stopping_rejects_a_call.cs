@@ -96,9 +96,21 @@ public abstract class When_an_endpoint_that_is_stopping_rejects_a_call : Replace
       {
          var outcome = await StartWaitingCallAsync(call);
          await AdvanceToEndOfTimeoutAsync(outcome, remaining: HandlerTimeout);
-         (await GetFailureAsync<NoHandlerForTypermediaTypeException>(outcome)).Message.Must().Contain(ServerDeclaration.Id.ToString())
-                                                                              .Contain("known and currently down");
+         var failure = await GetFailureAsync<HandlerUnavailableException>(outcome);
+         failure.Message.Must().Contain(ServerDeclaration.Id.ToString()).Contain("known but currently unavailable");
+         failure.InnerException.Must().BeAssignableTo<EndpointStoppingBeforeExecutionException>();
          Server.Executed.Must().BeEmpty();
+      }
+
+      ///<summary>The Caller doesn't send the second call, since the Server has rejected the first. So only the first has a rejection of its own.</summary>
+      [PCTForEachCaller] public async Task the_callers_next_call_fails_for_the_same_reason()
+      {
+         await StartWaitingCallAsync(navigator => navigator.GetAsync(new NumberTuery()));
+         var waitsBefore = Clock.TimedWaitsBegun;
+         var next = Navigator.PostAsync(RecordNumberTommand.Create(1));
+         await AwaitWaitingForEndpointAsync(next, waitsBefore);
+         Clock.Advance(HandlerTimeout);
+         (await GetFailureAsync<HandlerUnavailableException>(next)).InnerException.Must().BeAssignableTo<EndpointStoppingBeforeExecutionException>();
       }
 
       [PCTForEachCaller] public Task an_asynchronous_call_fails_when_the_handler_availability_timeout_ends_saying_that_the_endpoint_is_down() =>
@@ -169,11 +181,13 @@ public abstract class When_an_endpoint_that_is_stopping_rejects_a_call : Replace
       [PCTForEachCaller] public Task a_synchronous_call_addressed_to_the_stopping_endpoint_waits_for_that_endpoints_next_process() =>
          AssertExecutedByTheNextProcessOfTheEndpointItIsAddressedToAsync(navigator => CallSynchronously(() => navigator.Get(new GetDocumentTuery(ServerDeclaration.Id, "a.md"))));
 
-      [PCTForEachCaller] public async Task a_call_addressed_to_the_stopping_endpoint_fails_when_the_timeout_ends_saying_that_the_endpoint_is_not_connected()
+      [PCTForEachCaller] public async Task a_call_addressed_to_the_stopping_endpoint_fails_when_the_timeout_ends_saying_that_the_endpoint_is_unavailable()
       {
          var outcome = await StartWaitingCallAsync(navigator => navigator.GetAsync(new GetDocumentTuery(ServerDeclaration.Id, "a.md")));
          await AdvanceToEndOfTimeoutAsync(outcome, remaining: HandlerTimeout);
-         (await GetFailureAsync<NoHandlerForTypermediaTypeException>(outcome)).Message.Must().Contain(ServerDeclaration.Id.ToString()).Contain("which is not connected");
+         var failure = await GetFailureAsync<HandlerUnavailableException>(outcome);
+         failure.Message.Must().Contain(ServerDeclaration.Id.ToString()).NotContain(OtherServerDeclaration.Id.ToString());
+         failure.InnerException.Must().BeAssignableTo<EndpointStoppingBeforeExecutionException>();
          _otherServerDeclaration.Executed.Must().Be(0);
       }
 
@@ -190,7 +204,7 @@ public abstract class When_an_endpoint_that_is_stopping_rejects_a_call : Replace
          AssertStillWaiting(outcome);
 
          await AdvanceToEndOfTimeoutAsync(outcome, remaining: TimeSpan.FromSeconds(20));
-         await GetFailureAsync<NoHandlerForTypermediaTypeException>(outcome);
+         await GetFailureAsync<HandlerUnavailableException>(outcome);
       }
    }
 
@@ -200,7 +214,7 @@ public abstract class When_an_endpoint_that_is_stopping_rejects_a_call : Replace
       {
          var outcome = await StartWaitingCallAsync(call);
          var stopping = Caller.StopAsync();
-         await GetFailureAsync<EndpointStoppingBeforeExecutionException>(outcome);
+         (await GetFailureAsync<HandlerUnavailableException>(outcome)).InnerException.Must().BeAssignableTo<EndpointStoppingBeforeExecutionException>();
          await stopping.WaitAsync(WaitTimeout);
       }
 
@@ -219,7 +233,7 @@ public abstract class When_an_endpoint_that_is_stopping_rejects_a_call : Replace
          AssertStillWaiting(callToHandler);
 
          await Caller.StopAsync().WaitAsync(WaitTimeout);
-         (await GetFailureAsync<TessageHandlerFailedException>(callToHandler)).Message.Must().Contain(nameof(EndpointStoppingBeforeExecutionException));
+         (await GetFailureAsync<TessageHandlerFailedException>(callToHandler)).Message.Must().Contain(nameof(HandlerUnavailableException)).Contain(nameof(EndpointStoppingBeforeExecutionException));
       }
 
       ///<summary>As when a host stops both endpoints.</summary>
@@ -230,7 +244,7 @@ public abstract class When_an_endpoint_that_is_stopping_rejects_a_call : Replace
          AllowCallersHandlerToCallTheServer();
 
          await stopping.WaitAsync(WaitTimeout);
-         (await GetFailureAsync<TessageHandlerFailedException>(callToHandler)).Message.Must().Contain(nameof(EndpointStoppingBeforeExecutionException));
+         (await GetFailureAsync<TessageHandlerFailedException>(callToHandler)).Message.Must().Contain(nameof(HandlerUnavailableException)).Contain(nameof(EndpointStoppingBeforeExecutionException));
       }
    }
 }

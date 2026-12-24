@@ -56,9 +56,10 @@ public abstract partial class When_the_connection_that_carries_a_call_is_lost_be
          await AdvanceToEndOfTimeoutAsync(outcome, remaining: HandlerTimeout);
 
          var failure = await GetFailureAsync<TessageOutcomeUnknownException>(outcome);
-         var noHandler = failure.InnerException.Must().BeAssignableTo<NoHandlerForTypermediaTypeException>().Actual;
-         noHandler.Message.Must().Contain(ServerDeclaration.Id.ToString()).Contain("known and currently down");
-         failure.Message.Must().StartWith($"The connection to {_relay.Address.Uri} was lost").Contain(noHandler.Message);
+         var unavailable = failure.InnerException.Must().BeAssignableTo<HandlerUnavailableException>().Actual;
+         unavailable.Message.Must().Contain(ServerDeclaration.Id.ToString()).Contain("known but currently unavailable");
+         unavailable.InnerException.Must().BeAssignableTo<IOException>();
+         failure.Message.Must().StartWith($"The connection to {_relay.Address.Uri} was lost").Contain(unavailable.Message);
       }
 
       [PCTForEachCaller] public Task and_no_next_process_starts_an_asynchronous_tuery_fails_when_the_timeout_ends_saying_first_that_the_connection_was_lost_and_then_that_the_endpoint_is_down() =>
@@ -120,7 +121,7 @@ public abstract partial class When_the_connection_that_carries_a_call_is_lost_be
       {
          var outcome = await StartWaitingCallAsync(call);
          var stopping = Caller.StopAsync();
-         await GetFailureAsync<TessageOutcomeUnknownException>(outcome);
+         (await GetFailureAsync<TessageOutcomeUnknownException>(outcome)).InnerException.Must().BeAssignableTo<HandlerUnavailableException>();
          await stopping.WaitAsync(WaitTimeout);
       }
 

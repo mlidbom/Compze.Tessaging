@@ -63,12 +63,16 @@ public abstract class When_a_call_cannot_reach_the_endpoint_it_goes_to : Replace
          await Server.Endpoint.StopAsync();
       }
 
-      ///<summary>The Caller doesn't reconcile its connections with its registry meanwhile, so only the call has found that the process is gone.</summary>
-      [PCTForEachCaller] public async Task and_no_next_process_starts_the_calls_failure_has_the_reason_for_the_endpoints_address()
+      ///<summary>The Caller doesn't reconcile its connections with its registry meanwhile, so only the first call has found that the process is gone. Its next process may handle<br/>
+      /// the type that the second is of.</summary>
+      [PCTForEachCaller] public async Task a_call_of_a_type_that_no_discovered_endpoint_handles_then_fails_with_the_reason_for_the_endpoints_address()
       {
-         var outcome = await StartWaitingCallAsync(navigator => navigator.PostAsync(RecordNumberTommand.Create(1)));
-         await AdvanceToEndOfTimeoutAsync(outcome, remaining: HandlerTimeout);
-         var failure = await GetFailureAsync<NoHandlerForTypermediaTypeException>(outcome);
+         await StartWaitingCallAsync(navigator => navigator.PostAsync(RecordNumberTommand.Create(1)));
+         var waitsBefore = Clock.TimedWaitsBegun;
+         var unhandled = Navigator.GetAsync(new UnhandledTuery());
+         await AwaitWaitingForEndpointAsync(unhandled, waitsBefore);
+         Clock.Advance(HandlerTimeout);
+         var failure = await GetFailureAsync<NoHandlerForTypermediaTypeException>(unhandled);
          failure.FailedConnections.Keys.Must().SequenceEqual([_serversAddress]);
          failure.FailedConnections[_serversAddress].Must().BeAssignableTo<IOException>();
       }
@@ -81,8 +85,9 @@ public abstract class When_a_call_cannot_reach_the_endpoint_it_goes_to : Replace
       {
          var outcome = await StartWaitingCallAsync(call);
          await AdvanceToEndOfTimeoutAsync(outcome, remaining: HandlerTimeout);
-         (await GetFailureAsync<NoHandlerForTypermediaTypeException>(outcome)).Message.Must().Contain(ServerDeclaration.Id.ToString())
-                                                                              .Contain("known and currently down");
+         var failure = await GetFailureAsync<HandlerUnavailableException>(outcome);
+         failure.Message.Must().Contain(ServerDeclaration.Id.ToString()).Contain("known but currently unavailable").Contain("handler-availability timeout");
+         failure.InnerException.Must().BeAssignableTo<IOException>();
       }
 
       [PCTForEachCaller] public Task and_no_next_process_starts_an_asynchronous_call_fails_when_the_timeout_ends_saying_that_the_endpoint_is_down() =>
@@ -95,7 +100,7 @@ public abstract class When_a_call_cannot_reach_the_endpoint_it_goes_to : Replace
       {
          var outcome = await StartWaitingCallAsync(navigator => navigator.PostAsync(RecordNumberTommand.Create(1)));
          var stopping = Caller.StopAsync();
-         (await GetFailureAsync<TessageNotExecutedException>(outcome)).Message.Must().Contain("Could not send to");
+         (await GetFailureAsync<HandlerUnavailableException>(outcome)).InnerException.Must().BeAssignableTo<IOException>();
          await stopping.WaitAsync(WaitTimeout);
       }
    }
@@ -150,7 +155,7 @@ public abstract class When_a_call_cannot_reach_the_endpoint_it_goes_to : Replace
          await AwaitWaitingForEndpointAsync(outcome, waitsBefore);
 
          await AdvanceToEndOfTimeoutAsync(outcome, remaining: TimeSpan.FromSeconds(20));
-         await GetFailureAsync<NoHandlerForTypermediaTypeException>(outcome);
+         await GetFailureAsync<HandlerUnavailableException>(outcome);
       }
    }
 
@@ -188,9 +193,9 @@ public abstract class When_a_call_cannot_reach_the_endpoint_it_goes_to : Replace
          await ReconcileUntilAsync(() => _next.ConnectionCount >= 2);
 
          await AdvanceToEndOfTimeoutAsync(outcome, remaining: HandlerTimeout);
-         var failure = await GetFailureAsync<NoHandlerForTypermediaTypeException>(outcome);
+         var failure = await GetFailureAsync<HandlerUnavailableException>(outcome);
          failure.Message.Must().Contain($"{Relay.Address.Uri}: The endpoint speaks version {SimulatedNextVersionEndpoint.ProtocolVersion} of Compze's transport protocol");
-         failure.FailedConnections[Relay.Address].Must().BeAssignableTo<ProtocolVersionMismatchException>().Actual.EndpointProtocolVersion.Must().Be((int)SimulatedNextVersionEndpoint.ProtocolVersion);
+         failure.InnerException.Must().BeAssignableTo<ProtocolVersionMismatchException>().Actual.EndpointProtocolVersion.Must().Be((int)SimulatedNextVersionEndpoint.ProtocolVersion);
       }
    }
 }

@@ -4,6 +4,7 @@ using Compze.Tessaging._private.Transport;
 using Compze.Tessaging._private.Transport.Advertisement;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.Discovery;
+using Compze.Tessaging.Typermedia;
 using Compze.xUnitBDD;
 
 namespace Compze.Tessaging.InternalSpecifications.Routing;
@@ -33,7 +34,7 @@ public class Given_a_connection_whose_calls_are_suspended
 
    [XF] public void no_answer_resumes_them_once_the_process_has_rejected_a_call_because_it_is_stopping()
    {
-      _connection.CloseForCalls();
+      _connection.CloseForCalls(new PeerExchangeFailedException(new EndpointStoppingBeforeExecutionException("The endpoint is stopping.")));
       _connection.ResumeCalls(LastQuestion + 1);
       _connection.IsOpenForCalls.Must().BeFalse();
    }

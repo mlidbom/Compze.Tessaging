@@ -210,13 +210,24 @@ outcome, whatever ended it, since the tuery may have been executed the first tim
   composition declares otherwise (`EndpointBuilder.SetHandlerAvailabilityTimeout`). It covers all the waits of one call
   together. The time an endpoint has the call before it rejects it doesn't count; the time spent failing to connect does
   (`HandlerAvailabilityTimeout.Countdown`).
-- **The no-handler exception family says that waiting failed, or could not help**
-  (`NoHandlerForTessageTypeException` / `NoHandlerForTypermediaTypeException` /
-  `MultipleHandlersForTessageTypeException`, the last internal on purpose): it is thrown when the timeout expires, and
-  at once when the endpoint is stopping. The failure is classified from the same snapshot whose check ended the wait,
-  distinguishing **known-but-down** (naming the
-  known peer that serves the type and is down) from **never-seen** (nothing this endpoint has discovered
-  serves the type — naming the probable deployment error).
+- **When waiting failed, or could not help, the exception says which situation it is.** It is thrown when the timeout expires, and
+  at once when the endpoint is stopping:
+
+  | What the sender knows then | A tuery or typermedia tommand | An exactly-once tommand |
+  |---|---|---|
+  | An endpoint that it has discovered handles the type, but isn't available | `HandlerUnavailableException` | None: it is bound to that endpoint, and waits in the outbox |
+  | No endpoint that it has discovered handles the type | `NoHandlerForTypermediaTypeException` | `NoHandlerForTessageTypeException` |
+  | Several do, and it can't choose | `MultipleHandlersForTypermediaTypeException` | `MultipleHandlersForTessageTypeException`, internal on purpose |
+
+  Until 2026-12-24 `NoHandlerForTypermediaTypeException` was both of the first two, which only its message told apart. Magnus: "Us knowing perfectly well
+  which endpoint handles something, but it is currently unavailable, and us not knowing any handler for the tessage is dramatically different".
+- **The `InnerException` of a `HandlerUnavailableException` says why the endpoint isn't available,** as it was last found at its own address. The
+  first of these that there is: what discovery found there since a call failed, such as a process of another protocol version; what a call failed with there
+  (`ITypermediaRouter.FindReasonForNoCalls`), also when another call than this one found it; what this call itself failed with before the connection was
+  dropped; and that a client can't read its registry. Null when nothing has failed, as when the endpoint has left the registry, or is known only
+  from the database.
+- **Known means discovered by this sender,** or remembered in an exactly-once endpoint's database. So a client that was built while its server was down
+  throws `NoHandlerForTypermediaTypeException`: it can't know what the server handles. For a tessage that is addressed to one endpoint, only that endpoint counts.
 - What still throws immediately is *different exception types entirely*: programming-error-shaped failures
   (a non-remotable type, an unmapped type, a message-type-rule violation — waiting only delays the stack
   trace) and request/response sends once the endpoint has stopped.
@@ -231,7 +242,7 @@ outcome, whatever ended it, since the tuery may have been executed the first tim
   loopback: once the last work that it waits for has ended, or has outlived its final join.
 - **No send outwaits its own endpoint's stop.** From the moment the stop is requested
   (`ITessagingRouter.OnStopRequested`), a send that finds no route or receiver fails at once, also if it was already waiting.
-  A call that was sent in vain before fails with what it last failed with, whatever routes there are by then. The stop drains the handlers of the calls it
+  A call that was sent in vain before throws a `HandlerUnavailableException` with what it last failed with as the reason, whatever routes there are by then. The stop drains the handlers of the calls it
   has admitted before it stops the router, so a handler that waited for another endpoint would hold the stop up for as long
   as the timeout. The cost is that an endpoint that would have connected while the stop drains is not waited for.
 - **The exactly-once cold-start bind waits too**: a tommand sent before its handler was discovered waits for
@@ -243,8 +254,9 @@ outcome, whatever ended it, since the tuery may have been executed the first tim
   [how endpoints are discovered](how-endpoints-are-discovered.md#what-differs-between-an-endpoint-and-a-client).
 - **The timeout counts only once every registered address has been tried once.** An endpoint has done that when its start completes. A
   client is built at once, so its first calls wait for it first.
-- **A `NoHandlerForTypermediaTypeException` contains the registered addresses that couldn't be connected to,** each with the reason
-  (`NoHandlerForTypermediaTypeException.FailedConnections`), since the handler may be at one of them.
+- **A `NoHandlerForTypermediaTypeException` contains the registered addresses where no process can be reached,** each with the reason
+  (`NoHandlerForTypermediaTypeException.FailedConnections`), since the handler may be at one of them. A process that was connected, and that a call
+  couldn't reach, is among them: its next process may be the handler.
 - **A call goes out as soon as one connected endpoint handles it.** An ambiguity shows only between endpoints that are connected by then.
 
 ### Readiness — an explicit awaitable

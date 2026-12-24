@@ -12,7 +12,9 @@ sealed class SoleHandlerRouteWait : TypermediaRouteWait
    protected override IReadOnlyList<TypermediaRoute> SelectUsableRoutes(IReadOnlyList<TypermediaRoute> liveRoutes) => liveRoutes;
 
    protected override Exception CreateException(HandlerWaitEndReason waitEndReason) =>
-      LiveRoutes.Count == 0
-         ? NoHandlerForTypermediaTypeException.FromMissingRoute(TessageType, KnownHandlerIds, waitEndReason, Router.FailedConnections, Router.RegistryFailure)
-         : MultipleHandlersForTypermediaTypeException.FromAmbiguousRoutes(TessageType, [..LiveRoutes.Select(route => route.HandlerEndpointId)], waitEndReason);
+      LiveRoutes.Count != 0
+         ? MultipleHandlersForTypermediaTypeException.FromAmbiguousRoutes(TessageType, [..LiveRoutes.Select(route => route.HandlerEndpointId)], waitEndReason)
+         : KnownHandlerIds is { Count: > 0 } handlers
+            ? CreateHandlerUnavailableException(handlers, waitEndReason)
+            : NoHandlerForTypermediaTypeException.FromUnknownHandler(TessageType, waitEndReason, Router.FailedConnections, Router.RegistryFailure);
 }

@@ -112,7 +112,8 @@ public interface IEndpoint : IAsyncDisposable
    /// discover another. So let the endpoint discover the endpoints it sends to before stopping it: <see cref="AwaitReadinessAsync"/>.</remarks>
    ///<remarks>Work that the stop waits for outside a transaction, such as a tuery handler or a tevent observer, can still send tueries and<br/>
    /// typermedia tommands to the endpoints that are connected. The stop waits for their results. A call that none of them handles<br/>
-   /// throws a <see cref="Typermedia.Client.NoHandlerForTypermediaTypeException"/> at once. Once the stop has ended, every call to<br/>
+   /// throws at once: a <see cref="Typermedia.HandlerUnavailableException"/> when the endpoint has discovered a handler before, otherwise a<br/>
+   /// <see cref="Typermedia.Client.NoHandlerForTypermediaTypeException"/>. Once the stop has ended, every call to<br/>
    /// another endpoint throws an <see cref="InvalidOperationException"/>.</remarks>
    ///<remarks>Once its inbox has drained, the stop closes the endpoint to every unit of work that would begin publishing a tevent<br/>
    /// or sending a tommand through it, and waits for those that began before to commit or roll back: what they commit is observed,<br/>

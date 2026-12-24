@@ -27,7 +27,16 @@ class EndpointConnection
    long? _suspendedAfterQuestion;
 
    ///<summary>For good: the process has rejected a call because it is stopping.</summary>
-   internal void CloseForCalls() => _isClosedForCalls = true;
+   ///<param name="rejection">What that call failed with.</param>
+   internal void CloseForCalls(PeerExchangeFailedException rejection)
+   {
+      _isClosedForCalls = true;
+      _rejection = rejection.Cause;
+   }
+   Exception? _rejection;
+
+   ///<summary>Why the process gets no calls. Null while the connection is open for them.</summary>
+   internal Exception? ReasonForNoCalls => _rejection ?? CallFailure;
 
    ///<summary>Suspends calls until <see cref="ResumeCalls"/>: one couldn't reach the process.</summary>
    ///<param name="lastQuestion">The number of the last question that discovery has asked.</param>

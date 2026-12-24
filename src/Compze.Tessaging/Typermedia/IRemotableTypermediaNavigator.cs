@@ -18,7 +18,7 @@ namespace Compze.Tessaging.Typermedia;
 /// throws an execution outcome whose inner exception is a <see cref="TimeoutException"/>.</remarks>
 ///<remarks>The navigator of an endpoint and that of a <see cref="Client.TypermediaClient"/> behave the same. A call waits until an endpoint that handles its type is<br/>
 /// connected, also while a new process replaces that endpoint's current one, for as long as the handler-availability timeout of the endpoint or client allows. Then it<br/>
-/// throws a <see cref="Client.NoHandlerForTypermediaTypeException"/>. A call that certainly wasn't executed, since the endpoint was stopping or couldn't be reached, is<br/>
+/// throws a <see cref="HandlerUnavailableException"/> when it has discovered an endpoint that handles the type, and a <see cref="Client.NoHandlerForTypermediaTypeException"/> when it hasn't. A call that certainly wasn't executed, since the endpoint was stopping or couldn't be reached, is<br/>
 /// sent again within the same time.</remarks>
 ///<remarks>A call goes out as soon as one connected endpoint handles its type. So that several endpoints handle it, which throws a<br/>
 /// <see cref="Client.MultipleHandlersForTypermediaTypeException"/>, is noticed only once more than one of them is connected.</remarks>

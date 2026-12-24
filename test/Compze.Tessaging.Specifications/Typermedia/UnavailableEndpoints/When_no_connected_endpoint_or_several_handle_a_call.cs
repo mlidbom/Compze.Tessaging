@@ -1,5 +1,6 @@
 using Compze.Must;
 using Compze.Tessaging.Specifications.BestEffort;
+using Compze.Tessaging.Specifications.Typermedia.EndpointAddressed;
 using Compze.Tessaging.Typermedia;
 using Compze.Tessaging.Typermedia.Client;
 
@@ -38,7 +39,7 @@ public abstract class When_no_connected_endpoint_or_several_handle_a_call : Call
          var outcome = await StartWaitingCallAsync(call);
          await AdvanceToEndOfTimeoutAsync(outcome, remaining: HandlerTimeout);
          var failure = await GetFailureAsync<NoHandlerForTypermediaTypeException>(outcome);
-         failure.Message.Must().Contain(typeof(NumberTuery).FullName!).Contain("No endpoint discovered so far serves the type").Contain("handler-availability timeout");
+         failure.Message.Must().Contain(typeof(NumberTuery).FullName!).Contain("No endpoint discovered so far handles the typermedia type").Contain("handler-availability timeout");
          failure.FailedConnections.Count.Must().Be(0);
          failure.InnerException.Must().BeNull();
       }
@@ -59,6 +60,39 @@ public abstract class When_no_connected_endpoint_or_several_handle_a_call : Call
          await Caller.StopAsync();
          (await GetFailureAsync<InvalidOperationException>(Navigator.GetAsync(new NumberTuery()))).Message.Must().Contain("sends no tuery or typermedia tommand");
       }
+   }
+
+   public class because_the_one_that_does_has_left_the_registry : When_no_connected_endpoint_or_several_handle_a_call
+   {
+      protected override async Task InitializeAsyncInternal()
+      {
+         await base.InitializeAsyncInternal();
+         var server = await StartServerInstanceAsync();
+         await DiscoverAsync(new ControlledEndpointDiscovery.Peer(server.Endpoint, typeof(NumberTuery)));
+         await DiscoverAsync();
+      }
+
+      async Task<TException> GetFailureWhenTheTimeoutEndsAsync<TException>(Task call) where TException : Exception
+      {
+         await AdvanceToEndOfTimeoutAsync(call, remaining: HandlerTimeout);
+         return await GetFailureAsync<TException>(call);
+      }
+
+      async Task AssertSaysThatTheEndpointIsUnavailableAsync(Task call)
+      {
+         var failure = await GetFailureWhenTheTimeoutEndsAsync<HandlerUnavailableException>(call);
+         failure.Message.Must().Contain(ServerDeclaration.Id.ToString()).Contain("No process of it is connected now");
+         failure.InnerException.Must().BeNull(); //Nothing has failed.
+      }
+
+      [PCTForEachCaller] public Task a_call_of_its_type_says_that_the_endpoint_is_unavailable() => AssertSaysThatTheEndpointIsUnavailableAsync(Navigator.GetAsync(new NumberTuery()));
+      [PCTForEachCaller] public Task a_call_addressed_to_it_says_so_too() => AssertSaysThatTheEndpointIsUnavailableAsync(Navigator.GetAsync(new GetDocumentTuery(ServerDeclaration.Id, "a.md")));
+
+      [PCTForEachCaller] public Task a_call_of_a_type_that_it_does_not_handle_says_that_no_handler_is_known() =>
+         GetFailureWhenTheTimeoutEndsAsync<NoHandlerForTypermediaTypeException>(Navigator.GetAsync(new UnhandledTuery()));
+
+      [PCTForEachCaller] public Task a_call_of_its_type_that_is_addressed_to_an_endpoint_never_discovered_says_that_no_handler_is_known() =>
+         GetFailureWhenTheTimeoutEndsAsync<NoHandlerForTypermediaTypeException>(Navigator.GetAsync(new GetDocumentTuery(OtherServerDeclaration.Id, "a.md")));
    }
 
    public class because_two_are_connected : When_no_connected_endpoint_or_several_handle_a_call
