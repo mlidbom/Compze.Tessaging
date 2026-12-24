@@ -7,7 +7,7 @@ namespace Compze.Tessaging.Hosting.Testing._private;
 ///<summary>The processes that hold the files of a directory open, as Windows tells them.</summary>
 static partial class FileHolders
 {
-   //refactor: A copy of FileHolderDiagnostics in Compze.Tests.Infrastructure, which the specifications' own directories use. Compze and
+   //refactor: A copy of FileSystem.FileHolderDiagnostics in Compze.Tests.Infrastructure, which FileSystem.TemporaryDirectory uses. Compze and
    //   Compze.Threading have copies in their test infrastructure too. A package of Compze's could offer it to all of them.
    ///<summary>Each file still in <paramref name="directory"/>, with the processes that hold it open.</summary>
    internal static string Describe(DirectoryInfo directory) =>
