@@ -80,6 +80,37 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls : UniversalT
       finally { _server.ReleaseAll(); }
    }
 
+   [PCT] public async Task a_post_rejected_by_the_stopping_endpoint_executes_once_on_its_successor()
+   {
+      var running = _client.Navigator.GetAsync(new GreetingTuery { Name = "admitted" });
+      await _server.Call("admitted").Entered.Task.WaitAsync(CallTimeout);
+      var address = _endpoint.Address!;
+      _announcements.Registry.ServerEndpointAddresses.Contains(address).Must().BeTrue();
+      var stopping = _endpoint.StopAsync();
+      try
+      {
+         using var timeout = new CancellationTokenSource(CallTimeout);
+         while(_announcements.Registry.ServerEndpointAddresses.Contains(address))
+         {
+            timeout.Token.ThrowIfCancellationRequested();
+            _announcements.Registry.AwaitPossibleMembershipChange(TimeSpan.FromMilliseconds(100), timeout.Token);
+         }
+         var posting = _client.Navigator.PostAsync(RegisterGreeterTommand.Create("Greta"));
+         _server.ReleaseAll();
+         (await running.WaitAsync(CallTimeout)).Message.Must().Be("admitted");
+         await stopping.WaitAsync(CallTimeout);
+
+         await using var successorHost = MatrixEndpointHost.Create();
+         var successor = new Server(_announcements.Registry);
+         successorHost.RegisterEndpoint(successor);
+         await successorHost.StartAsync();
+         (await posting.WaitAsync(CallTimeout)).Name.Must().Be("Greta");
+         successor.Posts.Must().Be(1);
+         _server.Posts.Must().Be(0);
+      }
+      finally { _server.ReleaseAll(); }
+   }
+
    [PCT] public async Task a_handler_that_itself_reports_a_missing_handler_ran_once_and_reports_a_handler_failure()
    {
       _server.PostFailure = new Compze.Tessaging.Engine.Exceptions.NoHandlerException(typeof(GreetingTuery));

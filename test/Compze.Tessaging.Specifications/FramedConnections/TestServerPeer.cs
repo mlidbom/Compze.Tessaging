@@ -55,6 +55,12 @@ abstract class TestServerPeer : IAsyncDisposable
       await Connection.WriteAsync(acceptance, token);
    }
 
+   ///<summary>Tells the client that the peer is stopping, as an endpoint does. The client closes the connection once it has the reply to every request it has sent.</summary>
+   internal Task WriteStopNoticeAsync(CancellationToken token) => FramedConnectionWire.WriteStopNoticeAsync(Connection, token);
+
+   ///<summary>Reads the cancellation of a request, which must be the client's next frame, and returns the id of its exchange.</summary>
+   internal Task<ulong> ReadCancellationAsync(CancellationToken token) => FramedConnectionWire.ReadCancellationAsync(Connection, token);
+
    ///<summary>Reads the client's next request frame, and returns the id of the exchange it begins.</summary>
    internal Task<ulong> ReadRequestIdAsync(CancellationToken token) => FramedConnectionWire.ReadRequestIdAsync(Connection, token);
    internal Task<(ulong Id, string Text)> ReadRequestAsync(CancellationToken token) => FramedConnectionWire.ReadRequestAsync(Connection, token);

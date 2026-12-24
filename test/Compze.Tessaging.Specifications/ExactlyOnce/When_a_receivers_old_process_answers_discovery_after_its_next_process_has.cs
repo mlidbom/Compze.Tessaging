@@ -6,6 +6,7 @@ using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Specifications.BestEffort;
 using Compze.Tessaging.Specifications.Typermedia;
 using Compze.Tessaging.TessageBus;
+using Compze.Tests.Infrastructure.Clock;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using Microsoft.Extensions.Time.Testing;
@@ -44,10 +45,12 @@ public abstract class When_a_receivers_old_process_answers_discovery_after_its_n
       await using var sending = new Sender().Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment(discovery));
       await sending.StartAsync();
 
-      var oldReceiving = new UnsubscribedReceiver().Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment());
+      using var oldReceiversClock = new RunningFakeTimeProvider();
+      var oldReceiving = new UnsubscribedReceiver { Clock = oldReceiversClock }.Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment());
       await oldReceiving.StartAsync();
       await using var oldRelay = await DeliveryRelay.StartAsync(oldReceiving.Address!);
       var oldAnswer = await AskOldProcessAsync(oldRelay);
+      await oldReceiversClock.AdvanceUntilCompletedAsync(oldReceiving.StopAsync(), step: TimeSpan.FromSeconds(5)); //It waits that long for the Sender to get its answer.
       await oldReceiving.DisposeAsync();
 
       var redeployed = new SubscribedReceiver();
@@ -60,7 +63,8 @@ public abstract class When_a_receivers_old_process_answers_discovery_after_its_n
       await sending.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new NumberedExactlyOnceTevent(TeventNumber));
       await delivery.Arrived;
 
-      //The Sender asks the old address again only once it has used its old answer, or rejected it.
+      //The Sender asks the old address again only once it has used its old answer, or rejected it. Something has to listen there for it to be asked, but the question is held.
+      oldRelay.Destination = receiving.Address!;
       var askedAgain = oldRelay.Interrupt(DeliveryRelay.Exchange.Advertisement, DeliveryRelay.At.Request);
       oldAnswer.Forward();
       await discovery.ReconcileUntilCompletedAsync(askedAgain.Arrived);

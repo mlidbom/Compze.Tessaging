@@ -10,7 +10,7 @@ using Compze.Tessaging._internal.Transport;
 
 namespace Compze.Tessaging._private.Transport.FramedConnections;
 
-///<summary>Version 7 of the multiplexed protocol the framed-connection transports, named pipes and TCP, speak over their<br/>
+///<summary>Version 8 of the multiplexed protocol the framed-connection transports, named pipes and TCP, speak over their<br/>
 /// connections.<br/>
 /// The length of a frame includes its direction, kind or outcome,<br/>
 /// extension length, extensions and payload. The stream is reusable only after a complete exchange.</summary>
@@ -20,10 +20,14 @@ static partial class ExchangeFraming
 {
    ///<summary>The version of the protocol: the byte that ends each side's preface. Two peers of different versions reject<br/>
    /// each other, and each learns the other's version from its preface (<see cref="ReadPeerProtocolVersionAsync"/>).</summary>
-   internal const byte Version = 7;
+   internal const byte Version = 8;
    const byte RequestFrame = 1;
    const byte ResponseFrame = 2;
    const byte CancellationFrame = 3;
+   const byte StopNoticeFrame = 4;
+
+   ///<summary>The exchange id of a stop notice, which concerns the connection and no exchange.</summary>
+   const ulong NoExchangeId = 0;
    internal const ushort Window = 64;
    static readonly byte[] PrefacePrefix = [(byte)'C', (byte)'P', (byte)'Z', (byte)'E'];
    static readonly byte[] Preface = [..PrefacePrefix, Version];
@@ -171,6 +175,11 @@ static partial class ExchangeFraming
    internal static void WriteCancellation(Stream stream, ulong id) =>
       EncodeFrame(CancellationFrame, 0, budget: null, writer => writer.Write((ushort)0)).Write(stream, id);
 
+   ///<summary>Tells the client that the endpoint is stopping, which it does once on each connection: the client sends no more requests on the<br/>
+   /// connection, and closes it once it has the reply to every request it has sent. The endpoint goes on reading and replying until then.</summary>
+   internal static Task WriteStopNoticeAsync(Stream stream, CancellationToken token) =>
+      EncodeFrame(StopNoticeFrame, 0, budget: null, writer => writer.Write((ushort)0)).WriteAsync(stream, NoExchangeId, token);
+
    ///<summary>Reads the next frame a client sends: a request, sent by the client instance whose presence is <paramref name="sender"/>,<br/>
    /// or the cancellation of one, which has no request.</summary>
    internal static async Task<(ulong Id, TransportRequest? Request)> ReadRequestOrCancellationAsync(Stream stream, IClientInstancePresence sender, TimeProvider clock, CancellationToken token)
@@ -257,11 +266,20 @@ static partial class ExchangeFraming
          }
       });
 
-   internal static (ulong Id, TransportResponse Response) ReadResponse(Stream stream)
+   ///<summary>Reads the next frame the server sends: the response to a request, or its stop notice (<see cref="WriteStopNoticeAsync"/>), which<br/>
+   /// has no response.</summary>
+   internal static (ulong Id, TransportResponse? Response) ReadResponseOrStopNotice(Stream stream)
    {
       using var frame = CreateFrameReader(ReadFrame(stream));
-      if(frame.ReadByte() != ResponseFrame) throw new InvalidDataException("Expected a response.");
+      var direction = frame.ReadByte();
       var outcome = (TransportOutcome)frame.ReadByte();
+      if(direction == StopNoticeFrame)
+      {
+         if(outcome != 0 || frame.ReadUInt64() != NoExchangeId || frame.ReadUInt16() != 0) throw new InvalidDataException("Invalid stop notice.");
+         RequireEndOfFrame(frame);
+         return (NoExchangeId, null);
+      }
+      if(direction != ResponseFrame) throw new InvalidDataException("Expected a response or a stop notice.");
       var id = ReadExchangeId(frame);
       if(frame.ReadUInt16() != 0) throw new InvalidDataException("Unsupported response extensions.");
       var response = outcome switch

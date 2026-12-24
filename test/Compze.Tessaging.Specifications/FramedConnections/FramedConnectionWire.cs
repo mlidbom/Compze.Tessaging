@@ -14,11 +14,20 @@ static class FramedConnectionWire
    ///<summary>A request, as a frame's kind.</summary>
    internal const byte RequestFrame = 1;
 
+   ///<summary>The cancellation of a request, as a frame's kind.</summary>
+   internal const byte CancellationFrame = 3;
+
+   ///<summary>An endpoint's notice that it is stopping, as a frame's kind.</summary>
+   internal const byte StopNoticeFrame = 4;
+
    ///<summary>A typermedia tuery, as a request frame's code.</summary>
    internal const byte TypermediaTuery = 3;
 
    ///<summary>The handler returned successfully, as a response frame's code.</summary>
    internal const byte Success = 1;
+
+   ///<summary>The endpoint rejected the request because it is stopping, as a response frame's code.</summary>
+   internal const byte StoppingBeforeExecution = 3;
 
    ///<summary>The endpoint rejected the request before running a handler, as a response frame's code.</summary>
    internal const byte RejectedBeforeExecution = 5;
@@ -94,6 +103,21 @@ static class FramedConnectionWire
       var frame = await ReadFrameAsync(stream, token);
       frame[0].Must().Be((byte)2);
       return (BinaryPrimitives.ReadUInt64LittleEndian(frame.AsSpan(2)), frame[1]);
+   }
+
+   ///<summary>Tells the client that the peer is stopping, as an endpoint does.</summary>
+   internal static Task WriteStopNoticeAsync(Stream stream, CancellationToken token) => WriteFrameAsync(stream, StopNoticeFrame, 0, 0, writer => writer.Write((ushort)0), token);
+
+   ///<summary>Reads an endpoint's notice that it is stopping: a frame with no code, exchange id, extensions or payload.</summary>
+   internal static async Task ReadStopNoticeAsync(Stream stream, CancellationToken token) =>
+      (await ReadFrameAsync(stream, token)).Must().SequenceEqual((byte[])[StopNoticeFrame, 0, ..new byte[sizeof(ulong) + sizeof(ushort)]]);
+
+   ///<summary>Reads the cancellation of a request, and returns the id of its exchange.</summary>
+   internal static async Task<ulong> ReadCancellationAsync(Stream stream, CancellationToken token)
+   {
+      var frame = await ReadFrameAsync(stream, token);
+      frame[0].Must().Be(CancellationFrame);
+      return BinaryPrimitives.ReadUInt64LittleEndian(frame.AsSpan(2));
    }
 
    ///<summary>Reads a request frame, and returns the id of the exchange it begins.</summary>

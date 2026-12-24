@@ -9,6 +9,7 @@ using Compze.Tessaging._private.Transport;
 using Compze.Tessaging._private.Transport.Advertisement;
 using Compze.Tessaging._private.Transport.FramedConnections;
 using Compze.Tessaging._private.Transport.Tcp;
+using Compze.Tests.Infrastructure.Clock;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.TypeIdentifiers;
 
@@ -31,7 +32,7 @@ sealed class HostedTcpEndpoint<TConnection> : IAsyncDisposable where TConnection
    internal static async Task<HostedTcpEndpoint<TConnection>> StartAsync(Func<NetworkStream, TConnection> createFirstConnection)
    {
       var hosted = new HostedTcpEndpoint<TConnection>(createFirstConnection);
-      var endpoint = hosted._host.RegisterEndpoint(new TcpServerDeclaration(hosted.ReplaceFirstConnection));
+      var endpoint = hosted._host.RegisterEndpoint(new TcpServerDeclaration(hosted.ReplaceFirstConnection, hosted.Clock));
       await hosted._host.StartAsync();
       hosted.Address = endpoint.Address!;
       hosted._typeMap = endpoint.ServiceLocator.Resolve<ITypeMap>();
@@ -40,6 +41,9 @@ sealed class HostedTcpEndpoint<TConnection> : IAsyncDisposable where TConnection
    }
 
    internal EndpointAddress Address { get; private set; } = null!;
+
+   ///<summary>The endpoint's clock.</summary>
+   internal RunningFakeTimeProvider Clock { get; } = new();
    internal FatalFailures FatalFailures { get; private set; } = null!;
 
    ///<summary>The server's end of the first connection, once the endpoint has accepted it.</summary>
@@ -84,5 +88,9 @@ sealed class HostedTcpEndpoint<TConnection> : IAsyncDisposable where TConnection
       }
    }
 
-   public async ValueTask DisposeAsync() => await DisposeHostAsync();
+   public async ValueTask DisposeAsync()
+   {
+      await DisposeHostAsync();
+      Clock.Dispose();
+   }
 }

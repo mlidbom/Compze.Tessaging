@@ -58,6 +58,9 @@ sealed class TestClientConnection : IAsyncDisposable
    internal Task WriteFrameAsync(byte kind, byte code, ulong exchangeId, Action<BinaryWriter> extensionsAndPayload, CancellationToken token) =>
       FramedConnectionWire.WriteFrameAsync(Stream, kind, code, exchangeId, extensionsAndPayload, token);
 
+   ///<summary>Reads the endpoint's next frame, which must be its notice that it is stopping.</summary>
+   internal Task ReadStopNoticeAsync(CancellationToken token) => FramedConnectionWire.ReadStopNoticeAsync(Stream, token);
+
    ///<summary>Reads the endpoint's next response, and returns the id of the exchange it ends and the outcome it reports.</summary>
    internal Task<(ulong Id, byte Outcome)> ReadOutcomeAsync(CancellationToken token) => FramedConnectionWire.ReadOutcomeAsync(Stream, token);
 

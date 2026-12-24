@@ -10,6 +10,7 @@ using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Specifications.Typermedia;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.Typermedia;
+using Compze.Tests.Infrastructure.Clock;
 using Compze.Tests.Infrastructure.Matrix;
 
 namespace Compze.Tessaging.Specifications.BestEffort;
@@ -34,6 +35,7 @@ sealed class BaselineTopology : IAsyncDisposable
    internal Func<int, CancellationToken, Task>? DuringRead { get; set; }
 
    readonly TimeProvider? _publisherClock;
+   readonly RunningFakeTimeProvider _subscriberClock = new();
    readonly bool _queueWhileDown;
    readonly bool _registerOtherCallbacks;
    int _failNextBaselineTuery;
@@ -67,6 +69,10 @@ sealed class BaselineTopology : IAsyncDisposable
       await Receiving.StartAsync();
    }
 
+   ///<summary>Stops the subscriber while something that the specification holds keeps the publisher's connection from ending: advances the subscriber's clock past the<br/>
+   /// time that a stopping endpoint gives its callers to close their connections.</summary>
+   internal Task StopSubscriberWithoutWaitingForThePublisherAsync() => _subscriberClock.AdvanceUntilCompletedAsync(Receiving.StopAsync(), TimeSpan.FromSeconds(5));
+
    internal async Task StartAsync()
    {
       await Sending.StartAsync();
@@ -98,6 +104,7 @@ sealed class BaselineTopology : IAsyncDisposable
       await Sending.DisposeAsync();
       PublisherDiscovery.Dispose();
       SubscriberDiscovery.Dispose();
+      _subscriberClock.Dispose();
    }
 
    sealed class Publisher(BaselineTopology topology, bool queueWhileDown) : BestEffortEndpointDeclaration<Publisher>, IEndpointIdentity
@@ -131,7 +138,12 @@ sealed class BaselineTopology : IAsyncDisposable
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle.ForTuery((AddTuery it) => new NumberResource { Value = it.Left + it.Right });
       public static string Name => nameof(Subscriber);
       public static EndpointId Id { get; } = new(Guid.Parse("ce10717c-e6e2-41da-9a7e-2b2b13df7d4d"));
-      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
+      protected override void RegisterComponents(IComponentRegistrar registrar)
+      {
+         registrar.RequireTessagingSpecificationTypeMappings();
+         registrar.Register(Singleton.For<TimeProvider>().Instance(_topology._subscriberClock));
+      }
+
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) =>
          handle.ForTevent((ICountTevent.Published it) =>
          {

@@ -4,6 +4,22 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+- **Upgrade all of an application's processes together: this version changes what they send each other.** The transport's
+  protocol is at version 8, so a process with this version and one with 0.120.0-alpha or earlier can't call each other. A
+  call between them fails with a `TessageNotExecutedException`, and exactly-once tessages wait in the outbox. A pipe's name now begins
+  `Compze.v8.`. What is stored is unchanged, and so is the public API.
+- **Fixed: a tommand posted just as another endpoint finished its stop could fail with a `TessageOutcomeUnknownException`.** The endpoint closed
+  its connections without a word, so the caller couldn't know that the tommand had never been read. Over TCP, the result of one that had been executed
+  could be lost in the same way. Now a stopping endpoint tells its callers so. It finishes what it executes and rejects what arrives later, and each caller
+  closes the connection once it has every answer. A rejected call waits for the endpoint's next process, as before.
+  - **It's the same** for calls from an endpoint and from a `TypermediaClient`, over named pipes and TCP.
+  - **A call still fails so** when the endpoint's process crashes or is killed, when its stop is forced, such as when a handler still runs
+    after 30 seconds, and when the connection is lost.
+  - **A stop can take up to five seconds longer** when the process of a caller hangs. The endpoint then closes the connection itself, and logs a warning.
+- **An answer to discovery must say which instance of the endpoint gives it.** Every endpoint's does already.
+
 ## 0.119.1-alpha
 
 - **Fixed: a `TypermediaClient` no longer logs a warning when it gives up opening a connection,** as it does after 10 seconds when a process accepts the

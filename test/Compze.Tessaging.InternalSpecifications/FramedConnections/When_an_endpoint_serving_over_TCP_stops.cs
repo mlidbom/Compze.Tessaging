@@ -7,8 +7,8 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.InternalSpecifications.FramedConnections;
 
-///<summary>An endpoint that stops cancels its reads of the connections it serves, and its writes that accept them. Over TCP on Windows, one<br/>
-/// that is cancelled just as it begins can fail as on a broken connection, rather than as cancelled:<br/>
+///<summary>An endpoint that stops cancels its reads of the connections that it hasn't accepted, and once its clients have had their time to close<br/>
+/// those that it serves, whatever it still reads or writes. Over TCP on Windows, one that is cancelled just as it begins can fail as on a broken connection, rather than as cancelled:<br/>
 /// <see cref="AbortedOperationTcpConnection"/> makes it fail so every time. It fails because of the stop, which is a normal one all the<br/>
 /// same.</summary>
 public abstract class When_an_endpoint_serving_over_TCP_stops : UniversalTestBase
@@ -30,7 +30,9 @@ public abstract class When_an_endpoint_serving_over_TCP_stops : UniversalTestBas
       var serverSideConnection = await _endpoint.FirstConnection.WaitAsync(TestTimeout);
       await serverSideConnection.OperationAwaitingCancellation.WaitAsync(TestTimeout);
 
-      _hostDisposalException = await _endpoint.DisposeHostAsync();
+      var disposal = _endpoint.DisposeHostAsync();
+      await _endpoint.Clock.AdvanceUntilCompletedAsync(disposal, step: TimeSpan.FromSeconds(5)); //The time that the clients have to close their connections.
+      _hostDisposalException = await disposal;
    }
 
    protected override async Task DisposeAsyncInternal()

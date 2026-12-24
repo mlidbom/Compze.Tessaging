@@ -126,6 +126,9 @@ public interface IEndpoint : IAsyncDisposable
    ///<remarks>An exactly-once endpoint that hands itself over to another process stops itself, without this being called: there, stop that<br/>
    /// work in the work declared with <see cref="ExactlyOnceEndpointBuilder.OnHandoverRequested"/>, which the endpoint runs when<br/>
    /// requested to hand over, before it stops.</remarks>
+   ///<remarks>The stop loses no call of another endpoint or a <see cref="Typermedia.Client.TypermediaClient"/>. What has arrived when it begins is finished and answered. Every<br/>
+   /// later call is rejected, and waits for the endpoint's next process. The stop waits until each caller has its replies. A caller's process that hangs<br/>
+   /// can hold it up for five seconds more.</remarks>
    ///<remarks>The whole endpoint has 30 seconds to drain. Cancelling <paramref name="cancellationToken"/> or a fatal<br/>
    /// failure ends the grace period early, signals active calls and inbox handling attempts, and stops new inbox dispatch. If the work<br/>
    /// still owns resources five seconds later, the disposal of its container in a handover to another process included, the<br/>

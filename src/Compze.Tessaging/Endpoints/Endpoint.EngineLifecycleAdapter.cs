@@ -85,7 +85,7 @@ public abstract partial class Endpoint
             await stop.RunPhaseAsync("draining admitted remote executions", handlers.AwaitRemoteExecutionsAsync).caf();
             await stop.RunPhaseAsync("stopping outgoing delivery streams", () => endpoint.StopSendingAsync(stop.ReportPhase)).caf();
             await stop.RunPhaseAsync("stopping its outbox", endpoint.StopOutboxAsync).caf();
-            await stop.RunPhaseAsync("stopping its transport", endpoint.StopListeningAsync).caf();
+            await stop.RunPhaseAsync("stopping its transport, and waiting for its callers to close their connections", endpoint.StopListeningAsync).caf();
             await stop.RunPhaseAsync("draining its inbox", () => endpoint.DrainInboxAsync(stop.ForcedStopToken)).caf();
             //After the inbox, which publishes them, and before the engine's tevent observation, since an observer of administration
             //tevents may publish application tevents. What a handling attempt that outlived the inbox's drain publishes after this is dropped.

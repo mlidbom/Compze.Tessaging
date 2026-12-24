@@ -1,6 +1,6 @@
 # The wire protocol
 
-Compze's transports, named pipes and TCP, speak one wire, at version 7 (`ExchangeFraming.Version`). A connection carries
+Compze's transports, named pipes and TCP, speak one wire, at version 8 (`ExchangeFraming.Version`). A connection carries
 many calls at once: each request has an exchange id, a client writes its next request as soon as the preceding frame has
 been written, the server reads it even while earlier handlers run, and whichever handler finishes first sends its response
 first. The transport-neutral classes are in `Compze.Tessaging._private.Transport.FramedConnections`.
@@ -13,7 +13,7 @@ first. The transport-neutral classes are in `Compze.Tessaging._private.Transport
 - **The server's acceptance:** `CPZE`, its version byte and a positive uint16 little-endian maximum number of
   outstanding requests. The handshake completes before any application frame. A bad preface closes the connection without
   dispatch.
-- **A named pipe's name** is `Compze.v7.` and a GUID, made from the same constant as the version byte.
+- **A named pipe's name** is `Compze.v8.` and a GUID, made from the same constant as the version byte.
 - **The client instance id** identifies the lifetime of the transport client across reconnects, including a pure client
   with no `EndpointId`. It grants no authority.
 
@@ -22,11 +22,11 @@ first. The transport-neutral classes are in `Compze.Tessaging._private.Transport
 | Field in wire order | Encoding | Meaning |
 |---|---|---|
 | Remaining frame length | uint32 LE | Bytes following this field. The header, extensions and payload are checked against this length before they are used. |
-| Frame kind | byte | 1 request, 2 response, 3 cancellation. |
-| Code | byte | A request's kind (`TransportRequestKind`), a response's outcome (`TransportOutcome`), or 0 on a cancellation. |
-| Exchange id | uint64 LE | Nonzero and unique within this connection. The client assigns ids in write order. Responses and cancellations echo the request's id. |
+| Frame kind | byte | 1 request, 2 response, 3 cancellation, 4 stop notice. |
+| Code | byte | A request's kind (`TransportRequestKind`), a response's outcome (`TransportOutcome`), or 0 on a cancellation or a stop notice. |
+| Exchange id | uint64 LE | Nonzero and unique within this connection. The client assigns ids in write order. Responses and cancellations echo the request's id. A stop notice, which concerns no exchange, has 0. |
 | Extension length, then extension bytes | uint16 LE, then that many bytes | A typermedia request carries eight little-endian bytes of signed milliseconds remaining until the call's deadline. Other extensions are empty. |
-| Payload | The rest of the frame | The request's envelope, the outcome's data on a response, empty on a cancellation. |
+| Payload | The rest of the frame | The request's envelope, the outcome's data on a response, empty on a cancellation or a stop notice. |
 
 An id belongs to one attempt. Reconnecting starts another sequence on another connection. A connection is retired before
 its ids run out, and drained, without wrapping the counter.
@@ -112,10 +112,11 @@ in completion order.
   disconnect cancels the outstanding typermedia calls on that connection. Durable inbox receipt and admitted best-effort
   work continue under their own ownership.
 - **An endpoint's stop** closes the shared admission gate before retracting its address, rejecting newly decoded
-  requests, and queued unstarted ones it withdraws, with `StoppingBeforeExecution`. It drains admitted executions until
-  their replies are with the writer, while the reader still accepts cancellations. The retiring connection owns its
-  outstanding writes for up to two seconds, with immediate cancellation on a forced stop, and the stop doesn't join that
-  write tail: a partly transmitted rejection gives the caller an unknown outcome.
+  requests, and queued unstarted ones it withdraws, with `StoppingBeforeExecution`. It writes one stop notice on each connection
+  then, or as soon as it has accepted the connection. After it the client writes only cancellations, and closes the connection
+  once every request it has written has its reply. The reader goes on until then. The stop drains admitted executions, and waits up to five
+  seconds for the clients to close. A forced stop closes every connection at once. See
+  [how an endpoint stops serving its callers](how-an-endpoint-stops-serving-its-callers.md).
 
 ## Connection numbers: which connection of a client instance is served
 
@@ -173,8 +174,8 @@ An addition that older peers can ignore keeps the wire version. A peer advertise
 discovery; its absence means the capability is unavailable, and a caller sends the new requests only to a peer that has
 advertised it. Existing requests and results must work in both directions. A change to the meaning or framing of an
 existing exchange that an older peer can't interpret raises the wire version, on every transport together.
-[Subscription notifications](DONE/best-effort-delivery-signals.md) followed this rule when they came, in version 3. Every endpoint that speaks a later version
-advertises them, so an answer to discovery without them isn't valid any more.
+[Subscription notifications](DONE/best-effort-delivery-signals.md) followed this rule when they came, in version 3. Since version 8 an answer to discovery must have them, as every endpoint's
+does: they say which instance of the endpoint answers.
 
 ## How peers report protocol version mismatches
 

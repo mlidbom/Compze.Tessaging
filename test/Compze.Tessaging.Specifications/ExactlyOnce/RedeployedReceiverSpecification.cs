@@ -41,7 +41,16 @@ public abstract class RedeployedReceiverSpecification : UniversalTestBase
       readonly Channel<int> _commits = Channel.CreateUnbounded<int>();
       internal ChannelReader<int> Commits => _commits.Reader;
       internal Task<int> NextCommitAsync() => Commits.ReadAsync().AsTask().WaitAsync(TestTimeout);
-      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
+
+      ///<summary>The clock the receiver's container registers: null for the system clock.</summary>
+      internal TimeProvider? Clock { get; init; }
+
+      protected override void RegisterComponents(IComponentRegistrar registrar)
+      {
+         registrar.RequireTessagingSpecificationTypeMappings();
+         if(Clock != null) registrar.Register(Singleton.For<TimeProvider>().Instance(Clock));
+      }
+
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle.ForTuery((AddTuery it) => new NumberResource { Value = it.Left + it.Right });
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) =>
          handle.ForTommand((NumberedExactlyOnceTommand it, IUnitOfWorkResolver _) => RecordOnCommit(it.Number));

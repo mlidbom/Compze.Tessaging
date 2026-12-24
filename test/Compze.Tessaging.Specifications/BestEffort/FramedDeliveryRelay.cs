@@ -11,6 +11,9 @@ namespace Compze.Tessaging.Specifications.BestEffort;
 
 sealed class FramedDeliveryRelay : DeliveryRelay
 {
+   ///<summary>Connecting to a pipe that isn't there waits for one to come.</summary>
+   static readonly TimeSpan PipeConnectTimeout = TimeSpan.FromSeconds(2);
+
    readonly TcpListener? _tcp;
    readonly string? _pipe;
    readonly Task _listening;
@@ -83,15 +86,17 @@ sealed class FramedDeliveryRelay : DeliveryRelay
 #pragma warning disable CA1031 // Disposal ends the relay's pending connect, regardless of the socket exception.
             catch(Exception) when(IsEnding()) { return; }
 #pragma warning restore CA1031
+            catch(SocketException refused) when(refused.SocketErrorCode == SocketError.ConnectionRefused) { return; } //Nothing listens at the destination any more.
             await ForwardExchangesAsync(tcp.GetStream());
          }
          else
          {
             await using var pipe = new NamedPipeClientStream(".", destination.AbsolutePath.Trim('/'), PipeDirection.InOut, PipeOptions.Asynchronous);
-            try { await pipe.ConnectAsync(ending); }
+            try { await pipe.ConnectAsync(PipeConnectTimeout, ending); }
 #pragma warning disable CA1031 // Disposal ends the relay's pending connect, regardless of the pipe exception.
             catch(Exception) when(IsEnding()) { return; }
 #pragma warning restore CA1031
+            catch(TimeoutException) { return; } //Nothing listens at the destination any more.
             await ForwardExchangesAsync(pipe);
          }
       }
@@ -107,20 +112,51 @@ sealed class FramedDeliveryRelay : DeliveryRelay
          var serverPreface = await ForwardBytesAsync(server, client, FramedConnectionWire.Preface.Length, ending);
          if(serverPreface[^1] != TestTransportProtocol.Version) return; //An endpoint of another protocol version says no more.
          await ForwardBytesAsync(server, client, sizeof(ushort), ending);
-         while(true)
+
+         using var oneEnded = CancellationTokenSource.CreateLinkedTokenSource(ending);
+         using var forwardedReplies = new SemaphoreSlim(0);
+         var exchange = Exchange.Other;
+         var requestHeld = Task.FromResult(false);
+         var fromClient = ForwardFromClientAsync(oneEnded.Token);
+         var fromServer = ForwardFromServerAsync(oneEnded.Token);
+         var first = await Task.WhenAny(fromClient, fromServer);
+         if(first == fromServer) await requestHeld.WaitAsync(ending); //The client's connection lives on while its request is held, also when the server has closed its end.
+         await oneEnded.CancelAsync();
+         await Task.WhenAll(fromClient, fromServer).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+         await first;
+
+         //Forwards each request only once the reply to the one before it has been passed on, so that an interruption holds what comes after it too.
+         async Task ForwardFromClientAsync(CancellationToken ended)
          {
-            var request = await ReadFrameAsync(client, ending);
-            var kind = GetExchangeKind(request);
-            if(kind == Exchange.ExactlyOnceTessages && request[sizeof(int)] == FramedConnectionWire.RequestFrame)
-               foreach(var delivery in ReadExactlyOnceDeliveries(request)) Forwarding(delivery);
-            if(await DropAsync(kind, At.Request, ending)) return;
-            await server.WriteAsync(request, ending);
-            if(request[sizeof(int)] != FramedConnectionWire.RequestFrame) continue;
-            var reply = await ReadFrameAsync(server, ending);
-            if(await DropAsync(kind, At.Reply, ending)) return;
-            if(PartMissingFromAnswers is {} part && kind == Exchange.Advertisement && reply[5] == FramedConnectionWire.Success)
-               reply = CreateReplyWithout(part, reply);
-            await client.WriteAsync(reply, ending);
+            while(true)
+            {
+               var request = await ReadFrameAsync(client, ended);
+               exchange = GetExchangeKind(request);
+               if(exchange == Exchange.ExactlyOnceTessages && request[sizeof(int)] == FramedConnectionWire.RequestFrame)
+                  foreach(var delivery in ReadExactlyOnceDeliveries(request)) Forwarding(delivery);
+               requestHeld = DropAsync(exchange, At.Request, ended);
+               if(await requestHeld) return;
+               await server.WriteAsync(request, ended);
+               if(request[sizeof(int)] == FramedConnectionWire.RequestFrame) await forwardedReplies.WaitAsync(ended);
+            }
+         }
+
+         async Task ForwardFromServerAsync(CancellationToken ended)
+         {
+            while(true)
+            {
+               var frame = await ReadFrameAsync(server, ended);
+               if(frame[sizeof(int)] == FramedConnectionWire.StopNoticeFrame)
+               {
+                  await client.WriteAsync(frame, ended);
+                  continue;
+               }
+               if(await DropAsync(exchange, At.Reply, ended)) return;
+               if(PartMissingFromAnswers is {} part && exchange == Exchange.Advertisement && frame[5] == FramedConnectionWire.Success)
+                  frame = CreateReplyWithout(part, frame);
+               await client.WriteAsync(frame, ended);
+               forwardedReplies.Release();
+            }
          }
       }
    }

@@ -75,17 +75,21 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
    }
 
    ///<summary>Has <paramref name="peer"/> accept the client's connection, and answer the client's question which endpoint it is: one that handles <see cref="RegisterGreeterTommand"/>.</summary>
-   async Task AcceptConnectionAndAnswerDiscoveryAsync(TestServerPeer peer, ushort window, CancellationToken token)
+   ///<param name="peer">The endpoint's process.</param>
+   ///<param name="window">How many requests it accepts at once.</param>
+   ///<param name="token">Ends the waiting for the client.</param>
+   ///<param name="instance">Which process of the endpoint it is. Null for <see cref="_peersInstance"/>.</param>
+   async Task AcceptConnectionAndAnswerDiscoveryAsync(TestServerPeer peer, ushort window, CancellationToken token, Guid? instance = null)
    {
       await peer.AcceptExchangesAsync(window, token);
-      await AnswerDiscoveryAsync(peer, question: await peer.ReadRequestIdAsync(token), token);
+      await AnswerDiscoveryAsync(peer, question: await peer.ReadRequestIdAsync(token), token, instance);
    }
 
    readonly EndpointId _peersId = EndpointId.New();
    readonly Guid _peersInstance = Guid.CreateVersion7();
 
-   ///<summary>Has <paramref name="peer"/> answer <paramref name="question"/>, which endpoint it is, each time as the same process.</summary>
-   async Task AnswerDiscoveryAsync(TestServerPeer peer, ulong question, CancellationToken token)
+   ///<summary>Has <paramref name="peer"/> answer <paramref name="question"/>, which endpoint it is, each time as the same process, unless <paramref name="instance"/> is another.</summary>
+   async Task AnswerDiscoveryAsync(TestServerPeer peer, ulong question, CancellationToken token, Guid? instance = null)
    {
       var handledType = _endpoint.ServiceLocator.Resolve<ITypeMap>().GetId(typeof(RegisterGreeterTommand)).CanonicalString;
       await peer.WriteFrameAsync(2, FramedConnectionWire.Success, question, writer =>
@@ -93,7 +97,7 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
          writer.Write((ushort)0);
          FramedConnectionWire.WriteString(writer, JsonSerializer.Serialize(new
          {
-            SubscriptionNotifications = new { InstanceId = _peersInstance, PublishersOfInterest = Array.Empty<EndpointId>() },
+            SubscriptionNotifications = new { InstanceId = instance ?? _peersInstance, PublishersOfInterest = Array.Empty<EndpointId>() },
             Name = "Peer",
             Id = _peersId,
             HandledTessageTypes = new[] { handledType }

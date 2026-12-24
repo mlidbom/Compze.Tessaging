@@ -156,7 +156,7 @@ public class When_best_effort_delivery_is_interrupted
       var lastPublication = relay.Interrupt(Exchange.BestEffortTevent, At.Request);
       await topology.PublishAsync(1);
       await lastPublication.Arrived;
-      await topology.Receiving.StopAsync();
+      await topology.StopSubscriberWithoutWaitingForThePublisherAsync();
       await topology.RestartSubscriberAsync();
       relay.Destination = topology.Receiving.Address!;
       lastPublication.Drop();
@@ -193,6 +193,7 @@ public class When_best_effort_delivery_is_interrupted
       await retiredReply.Arrived;
       (await topology.NextReadAsync()).Must().Be(0);
 
+      await topology.StopSubscriberWithoutWaitingForThePublisherAsync();
       await topology.RestartSubscriberAsync();
       await using var successor = await DeliveryRelay.StartAsync(topology.Receiving.Address!);
       var newReply = successor.Interrupt(Exchange.DeliveryStartedOrResumedNotice, At.Reply);

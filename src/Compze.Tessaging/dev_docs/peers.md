@@ -202,8 +202,9 @@ connection's delivery streams, so exactly-once and best-effort delivery don't de
 A call whose outcome is unknown is never sent again, except a tuery whose connection was lost
 (`PeerExchangeFailedException.IsConnectionLost`), once for each call. `WaitingTypermediaSend` asks it again at once, and closes no
 route first: a lost connection doesn't say whether the process is gone, and asking again shows it. A process that is gone
-can't be reached, which is the second case above. A stopping process can't use up the one retry, since it negotiates no new
-connection once it has begun to close the ones it has. When the call then ends without an answer, it reports an unknown
+can't be reached, which is the second case above. A stopping process can't use up the one retry: a normal stop
+loses no connection, and when the process does close connections, it accepts no new one
+([how an endpoint stops serving its callers](how-an-endpoint-stops-serving-its-callers.md)). When the call then ends without an answer, it reports an unknown
 outcome, whatever ended it, since the tuery may have been executed the first time.
 
 - **The timeout is the endpoint's handler-availability timeout**: a flat 30 seconds unless the

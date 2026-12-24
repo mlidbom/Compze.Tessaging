@@ -20,6 +20,10 @@ namespace Compze.Tessaging._private.Transport.FramedConnections;
 /// only in how they wait for the reply: a synchronous caller (<see cref="ExchangeSynchronously"/>) with a blocking wait on the monitor,<br/>
 /// which the reader's update wakes; an asynchronous one (<see cref="ExchangeAsync"/>) by awaiting a task that the same update<br/>
 /// completes.</remarks>
+///<remarks>Once the server has said that it is stopping, the connection writes no more requests, and closes when every exchange in flight<br/>
+/// has its reply. The server closes it only if that takes too long. So nothing the client writes goes unread, and no reply is lost.<br/>
+/// The connection stays the one to its address until then: the server would close it under those exchanges if this client instance opened<br/>
+/// a newer one (<see cref="ServerPeer.TrySupersedeWith"/>).</remarks>
 sealed class ClientConnection : IAsyncDisposable
 {
    //review: Within a second of failing in the across-machines lab on 2026-12-02, with wire version 2, while the server's acceptance
@@ -45,6 +49,8 @@ sealed class ClientConnection : IAsyncDisposable
    Exception? _closed;
    ///<summary>Whether what ended the connection is this client's disposal.</summary>
    bool _closedByDisposal;
+   ///<summary>Whether the server has said that it is stopping.</summary>
+   bool _isServerStopping;
    int _threadsRunning;
 
    ///<param name="opener">Opens the connection's stream.</param>
@@ -91,8 +97,15 @@ sealed class ClientConnection : IAsyncDisposable
       return await exchange.Completion.caf();
    }
 
+   ///<summary>False when the connection has ended, so that a replacement can send the exchange's request. Once the server has said that it is<br/>
+   /// stopping, the exchange ends as rejected by it, also when the connection has closed since.</summary>
    bool TryEnqueue(Exchange exchange) => _state.Update(() =>
    {
+      if(_isServerStopping)
+      {
+         exchange.Complete(TransportResponse.Stopping);
+         return true;
+      }
       if(_closed != null) return false;
       exchange.WaitingNode = _writeQueue.AddLast(exchange);
       return true;
@@ -209,17 +222,35 @@ sealed class ClientConnection : IAsyncDisposable
       if(start) StartThread(WriteFrames, "writer");
    }
 
+   ///<summary>Reads until the server has said that it is stopping and has replied to every request written to it, and then closes the connection.</summary>
    void ReadReplies(Stream stream)
    {
-      while(true)
+      bool isFinished;
+      do
       {
-         var (id, reply) = ExchangeFraming.ReadResponse(stream);
-         _state.Update(() =>
+         var (id, reply) = ExchangeFraming.ReadResponseOrStopNotice(stream);
+         isFinished = _state.Update(() =>
          {
-            if(!_inFlight.Remove(id, out var exchange)) throw new InvalidDataException($"No outstanding request has exchange id {id}.");
-            exchange.Complete(reply);
+            if(reply == null) StopSendingRequests();
+            else CompleteExchange(id, reply);
+            return _isServerStopping && _inFlight.Count == 0;
          });
-      }
+      } while(!isFinished);
+      Close(new IOException($"The endpoint at {_address} is stopping, and has replied to every request sent to it."));
+   }
+
+   ///<summary>The server is stopping: ends every exchange that the writer hasn't claimed as rejected by it, since a request the server gets now would be.</summary>
+   void StopSendingRequests()
+   {
+      _isServerStopping = true;
+      foreach(var exchange in _writeQueue) exchange.Complete(TransportResponse.Stopping);
+      _writeQueue.Clear();
+   }
+
+   void CompleteExchange(ulong id, TransportResponse reply)
+   {
+      if(!_inFlight.Remove(id, out var exchange)) throw new InvalidDataException($"No outstanding request has exchange id {id}.");
+      exchange.Complete(reply);
    }
 
    void WriteFrames()

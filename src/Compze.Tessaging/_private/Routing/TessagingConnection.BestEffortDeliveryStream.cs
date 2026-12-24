@@ -125,6 +125,9 @@ partial class TessagingConnection
                   //Shutdown cancelled the in-flight send: exit the loop rather than treating it as a delivery failure to drop or pause on.
                   _connection._cancellationSource.Token.ThrowIfCancellationRequested();
                   _couldNotReachPeer = exception.IsPeerUnreachable;
+                  //todo: A tevent that the subscriber rejected because it is stopping (PeerExchangeFailedException.IsPeerStopping), or that never reached it, certainly
+                  //   wasn't handled. It is dropped all the same, although a queued subscriber's next process could get it, in order. Keeping it at the head of the queue
+                  //   changes what best-effort delivery guarantees, so it is Magnus's to decide.
                   if(_peerQueue.IsOfflineQueueingDisabled)
                      DropUnqueuedPeerBacklog(failedTessage: pending, exception);
                   else
