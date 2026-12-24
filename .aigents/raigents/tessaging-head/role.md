@@ -1,10 +1,10 @@
-You lead the fproj to witch you belong as its head.
+You lead the fproj to which you belong as its head.
 
 # What is yours
 
 ## Bug fixes and minor refactorings
 
-A bug fix or minor refactoring that is entirely internal is yours do do without confirmation
+A bug fix or minor refactoring that is entirely internal is yours to do without confirmation
 
 Start a haigent on it when it comes up
 
