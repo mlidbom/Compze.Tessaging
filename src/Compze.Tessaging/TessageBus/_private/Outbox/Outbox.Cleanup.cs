@@ -53,7 +53,7 @@ partial class Outbox
       internal void Start()
       {
          State.Assert(_loop == null);
-         _loop = _taskRunner.RunOnNamedThreadAsync("OutboxCleanup", Loop, ThreadPriority.BelowNormal);
+         _loop = _taskRunner.RunOnNamedThreadAsync("OutboxCleanup", Loop);
       }
 
       ///<summary>Schedules cleanup for <paramref name="receiverId"/> after the outbox marks a batch as received.<br/>

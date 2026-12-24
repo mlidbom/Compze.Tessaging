@@ -60,11 +60,11 @@ partial class TessagingConnection
 
          //Attached here, synchronously, before the loop's thread exists - the router adds this connection and starts its
          //delivery under one hold of its monitor, so by the time anything can route a publish to the peer its queue accepts.
-         //Attaching from inside the loop instead made the queue start accepting only once a freshly spawned BelowNormal thread
+         //Attaching from inside the loop instead made the queue start accepting only once a freshly spawned thread
          //got scheduled, and an unqueued peer's tevents published in that window were dropped with the connection live.
          _peerQueue.AttachDrainingStream();
          _attachment = _attachments.Attach(_connection.EndpointInformation, _connection.RemoteAddress, _connection._endpointDiscoveryQueryTransport, _connection._taskRunner, _connection._cancellationSource.Token);
-         _sendLoop = _connection._taskRunner.RunOnNamedThreadAsync($"BestEffortDelivery-{_connection.EndpointInformation.Id.Value:N}", SendLoop, ThreadPriority.BelowNormal);
+         _sendLoop = _connection._taskRunner.RunOnNamedThreadAsync($"BestEffortDelivery-{_connection.EndpointInformation.Id.Value:N}", SendLoop);
       }
 
       ///<summary>This connection stops being the peer's delivery path — called as delivery stops, so the queue stops accepting<br/>

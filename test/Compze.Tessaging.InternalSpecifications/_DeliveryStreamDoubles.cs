@@ -69,6 +69,9 @@ sealed class OutboxStorage : Outbox.ITessageStorage
    ///<summary>What of the outbox's own backlog a delivery stream loads as it starts.</summary>
    internal Func<IReadOnlyList<ITessagingSqlLayer.UndeliveredTessage>, IReadOnlyList<ITessagingSqlLayer.UndeliveredTessage>>? Backlog { get; init; }
 
+   ///<summary>Deletes received tessages in place of the outbox's own storage, and returns how many it deleted.</summary>
+   internal Func<Task<int>>? DeletingReceived { get; init; }
+
    public Task MarkAsReceivedAsync(IReadOnlyList<TessageId> ids, EndpointId peer) => MarkingAsReceived?.Invoke(ids, peer) ?? _inner.MarkAsReceivedAsync(ids, peer);
 
    public async Task<IReadOnlyList<ITessagingSqlLayer.UndeliveredTessage>> GetUndeliveredTessagesForEndpointAsync(EndpointId peer, CancellationToken cancellationToken)
@@ -77,7 +80,8 @@ sealed class OutboxStorage : Outbox.ITessageStorage
       return Backlog?.Invoke(backlog) ?? backlog;
    }
 
-   public Task<int> DeleteReceivedTessagesExceptRequiredPredecessorsAsync(EndpointId peer, int maxCount, CancellationToken cancellationToken) => _inner.DeleteReceivedTessagesExceptRequiredPredecessorsAsync(peer, maxCount, cancellationToken);
+   public Task<int> DeleteReceivedTessagesExceptRequiredPredecessorsAsync(EndpointId peer, int maxCount, CancellationToken cancellationToken) =>
+      DeletingReceived?.Invoke() ?? _inner.DeleteReceivedTessagesExceptRequiredPredecessorsAsync(peer, maxCount, cancellationToken);
    public Task<bool> TryMarkStrandedTessageAsReceivedAsync(EndpointId peer, long sequence, CancellationToken cancellationToken) => _inner.TryMarkStrandedTessageAsReceivedAsync(peer, sequence, cancellationToken);
    public Task<IReadOnlyList<(EndpointId PeerId, long Count)>> StartAsync() => _inner.StartAsync();
    public Task ResolveHeldTeventsAsync(KnownPeer peer, CancellationToken cancellationToken) => _inner.ResolveHeldTeventsAsync(peer, cancellationToken);

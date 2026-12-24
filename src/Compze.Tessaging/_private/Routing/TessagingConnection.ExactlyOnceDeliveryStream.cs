@@ -121,7 +121,7 @@ partial class TessagingConnection
          //numbered before is in the backlog.
          _registeredReceiverId = _connection.EndpointInformation.Id;
          _numbering.Register(_registeredReceiverId, this);
-         try { _sendLoop = _connection._taskRunner.RunOnNamedThreadAsync($"ExactlyOnceDelivery-{_connection.EndpointInformation.Id.Value:N}", SendLoop, ThreadPriority.BelowNormal); }
+         try { _sendLoop = _connection._taskRunner.RunOnNamedThreadAsync($"ExactlyOnceDelivery-{_connection.EndpointInformation.Id.Value:N}", SendLoop); }
          catch
          {
             _connection._tessagesInFlightTracker.ExactlyOnceBacklogLoadFinished();

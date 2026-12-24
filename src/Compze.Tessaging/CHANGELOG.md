@@ -10,6 +10,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 with the other packages released there.** Its package id, namespaces and code are those of 0.116.0-alpha. Raise it together with
 Compze's packages: those up to 0.116.0-alpha require it at exactly their own version.
 
+- **Fixed: on Windows, stopping an endpoint while other threads kept every processor busy could take seconds, and so fail with a
+  `TimeoutException`.** The threads that deliver tessages to other endpoints, and the one that deletes delivered tessages from the outbox, ran
+  at a lower than normal priority. Windows then gave each of them a processor only every few seconds, and the stop waited for them.
+  It happened above all when an endpoint was stopped just as it connected to another. The threads have normal priority now, so
+  delivery itself no longer stalls on a busy machine either.
+
 ## 0.116.0-alpha
 
 - **The package Compze.Tessaging.Testing is gone:** Compze.Serialization.Testing replaces it. It lists a tessage with `Sample(tessage)`. Its last release is 0.115.0-alpha. The

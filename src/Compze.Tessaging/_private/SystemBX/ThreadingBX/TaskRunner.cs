@@ -1,3 +1,4 @@
+using Compze.Internals.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
@@ -24,6 +25,9 @@ interface ITaskRunner
    /// completes when the thread ends, so the end can be awaited without holding a thread. The loop catches its own stop's<br/>
    /// cancellation; any exception that ends it, other than the interruption the task runner's disposal causes, is a fatal<br/>
    /// failure (<see cref="FatalFailures"/>), so the task always completes successfully.</summary>
+   ///<remarks>Requires a <paramref name="priority"/> of at least <see cref="ThreadPriority.Normal"/>. A stop waits for the thread to end,<br/>
+   /// and <see cref="Thread.Start()"/> for it to start. While threads of a higher priority keep every processor busy, Windows gives one of<br/>
+   /// a lower priority a processor only about every 2.5 seconds (measured 2026-12-24), so either wait can then last for seconds.</remarks>
    Task RunOnNamedThreadAsync(string threadName, ThreadStart threadLoop, ThreadPriority priority = ThreadPriority.Normal);
 }
 
@@ -75,6 +79,7 @@ static class TaskRunnerRegistrar
 
       public Task RunOnNamedThreadAsync(string threadName, ThreadStart threadLoop, ThreadPriority priority = ThreadPriority.Normal)
       {
+         Argument.Assert(priority >= ThreadPriority.Normal, $"The thread {threadName} can't have the priority {priority}: a stop waits for it to end, and while other threads keep every processor busy, a thread of lower than normal priority may not run for seconds.");
          //Continuations run asynchronously, so code awaiting the thread's end never runs on the ending thread itself.
          var threadEnded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
          var thread = new Thread(() =>
