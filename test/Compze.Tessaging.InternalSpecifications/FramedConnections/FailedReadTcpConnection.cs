@@ -2,17 +2,27 @@ using System.Net.Sockets;
 
 namespace Compze.Tessaging.InternalSpecifications.FramedConnections;
 
-///<summary>The server's end of a TCP connection whose reads fail, at once, although neither the server nor the client ended the<br/>
-/// connection: as when the operating system has no buffer space left.</summary>
+///<summary>The server's end of a TCP connection whose reads fail, at once, with a <see cref="SocketError"/> that a specification chose, as<br/>
+/// when the operating system ends the connection with that error.</summary>
 sealed class FailedReadTcpConnection : TcpConnectionDouble
 {
-   internal FailedReadTcpConnection(NetworkStream connection) : base(connection) {}
+   readonly SocketError _error;
+   readonly TaskCompletionSource _closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-   public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) => ValueTask.FromException<int>(CreateFailure());
+   internal FailedReadTcpConnection(NetworkStream connection, SocketError error) : base(connection) => _error = error;
 
-   internal static IOException CreateFailure()
+   ///<summary>Completes once the server has closed the connection.</summary>
+   internal Task Closed => _closed.Task;
+
+   public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
    {
-      var noBufferSpace = new SocketException((int)SocketError.NoBufferSpaceAvailable);
-      return new IOException($"Unable to transfer data on the transport connection: {noBufferSpace.Message}.", noBufferSpace);
+      var failure = new SocketException((int)_error);
+      return ValueTask.FromException<int>(new IOException($"Unable to read data from the transport connection: {failure.Message}.", failure));
+   }
+
+   protected override void Dispose(bool disposing)
+   {
+      base.Dispose(disposing);
+      if(disposing) _closed.TrySetResult();
    }
 }

@@ -12,6 +12,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   request]. The host stopped its other endpoints. The stop was also cut short: handlers that were still running were cancelled, and
   exactly-once tessages that waited to be handled went on waiting until the endpoint's next start. None was lost. A failure of a
   connection that isn't the stop's doing still stops the endpoint, also when it comes right before a stop.
+- **Fixed: on Linux over TCP, an endpoint could stop on a fatal failure when the machine of one of its clients vanished,** or the network
+  to it broke. Linux often reports that as "host unreachable" or "network unreachable" rather than as a timeout, and the endpoint took
+  that for a failure of its own. Now it ends its connection to that client and goes on serving the others.
 - **Fixed: a request that waited for a connection could fail when opening the connection took ten seconds, the longest it may
   take.** If the time ran out just as the endpoint accepted the connection, the request failed with a `TessageNotExecutedException`, or
   with a `TessageOutcomeUnknownException` although it had never been sent. Now it is sent over a new connection, as it already was when

@@ -1,6 +1,5 @@
 using Compze.Must;
 using Compze.Tessaging._private.Transport.FramedConnections;
-using Compze.Tessaging._private.Transport.Tcp;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 
@@ -27,8 +26,7 @@ public abstract class When_an_endpoint_serving_over_TCP_stops : UniversalTestBas
    {
       await base.InitializeAsyncInternal();
       _endpoint = await HostedTcpEndpoint<AbortedOperationTcpConnection>.StartAsync(connection => new AbortedOperationTcpConnection(connection, _aborted));
-      _client = new ClientConnection(new TcpConnectionOpener(), _endpoint.Address, new ExchangeFraming.ClientIntroduction(Guid.NewGuid(), connectionNumber: 1), retired: _ => {});
-      _client.Start();
+      _client = _endpoint.Connect(clientInstance: Guid.NewGuid(), number: 1);
       var serverSideConnection = await _endpoint.FirstConnection.WaitAsync(TestTimeout);
       await serverSideConnection.OperationAwaitingCancellation.WaitAsync(TestTimeout);
 

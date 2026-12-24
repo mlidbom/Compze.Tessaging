@@ -1,10 +1,16 @@
 using System.Net.Sockets;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
+using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Hosting.Testing;
 using Compze.Tessaging._private.SystemBX.ThreadingBX;
+using Compze.Tessaging._private.Transport;
+using Compze.Tessaging._private.Transport.Advertisement;
+using Compze.Tessaging._private.Transport.FramedConnections;
+using Compze.Tessaging._private.Transport.Tcp;
 using Compze.Tests.Infrastructure.Matrix;
+using Compze.TypeIdentifiers;
 
 namespace Compze.Tessaging.InternalSpecifications.FramedConnections;
 
@@ -18,6 +24,8 @@ sealed class HostedTcpEndpoint<TConnection> : IAsyncDisposable where TConnection
    readonly Func<NetworkStream, TConnection> _createFirstConnection;
    readonly TaskCompletionSource<TConnection> _firstConnection = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+   ITypeMap _typeMap = null!;
+
    HostedTcpEndpoint(Func<NetworkStream, TConnection> createFirstConnection) => _createFirstConnection = createFirstConnection;
 
    internal static async Task<HostedTcpEndpoint<TConnection>> StartAsync(Func<NetworkStream, TConnection> createFirstConnection)
@@ -26,17 +34,32 @@ sealed class HostedTcpEndpoint<TConnection> : IAsyncDisposable where TConnection
       var endpoint = hosted._host.RegisterEndpoint(new TcpServerDeclaration(hosted.ReplaceFirstConnection));
       await hosted._host.StartAsync();
       hosted.Address = endpoint.Address!;
-      hosted.ServiceLocator = endpoint.ServiceLocator;
+      hosted._typeMap = endpoint.ServiceLocator.Resolve<ITypeMap>();
       hosted.FatalFailures = endpoint.ServiceLocator.Resolve<FatalFailures>();
       return hosted;
    }
 
    internal EndpointAddress Address { get; private set; } = null!;
-   internal IRootResolver ServiceLocator { get; private set; } = null!;
    internal FatalFailures FatalFailures { get; private set; } = null!;
 
    ///<summary>The server's end of the first connection, once the endpoint has accepted it.</summary>
    internal Task<TConnection> FirstConnection => _firstConnection.Task;
+
+   ///<summary>Starts opening connection <paramref name="number"/> of the client instance <paramref name="clientInstance"/>, which the caller<br/>
+   /// disposes.</summary>
+   internal ClientConnection Connect(Guid clientInstance, ulong number)
+   {
+      var connection = new ClientConnection(new TcpConnectionOpener(), Address, new ExchangeFraming.ClientIntroduction(clientInstance, number), retired: _ => {});
+      connection.Start();
+      return connection;
+   }
+
+   ///<summary>Asks the endpoint about itself over <paramref name="connection"/>. Null when the request was certainly never written.</summary>
+   internal Task<TransportResponse?> QueryEndpointAsync(ClientConnection connection)
+   {
+      var query = new EndpointInformationQuery();
+      return connection.ExchangeAsync(new TransportRequest(TransportRequestKind.EndpointDiscoveryQuery, TessageId.New(), _typeMap.GetId(query.GetType()), EndpointInformationQuerySerializer.SerializeQuery(query)), CancellationToken.None);
+   }
 
    Stream ReplaceFirstConnection(Stream connection)
    {

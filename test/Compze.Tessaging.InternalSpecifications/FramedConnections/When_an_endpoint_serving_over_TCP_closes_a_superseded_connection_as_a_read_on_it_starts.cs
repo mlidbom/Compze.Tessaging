@@ -1,14 +1,8 @@
-using Compze.DependencyInjection;
-using Compze.DependencyInjection.Abstractions;
 using Compze.Must;
-using Compze.Tessaging.Endpoints;
 using Compze.Tessaging._private.Transport;
-using Compze.Tessaging._private.Transport.Advertisement;
 using Compze.Tessaging._private.Transport.FramedConnections;
-using Compze.Tessaging._private.Transport.Tcp;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
-using Compze.TypeIdentifiers;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -34,12 +28,12 @@ public class When_an_endpoint_serving_over_TCP_closes_a_superseded_connection_as
       await base.InitializeAsyncInternal();
       _endpoint = await HostedTcpEndpoint<CloseOnReadTcpConnection>.StartAsync(connection => new CloseOnReadTcpConnection(connection));
 
-      _olderConnection = CreateClientConnection(number: 1);
+      _olderConnection = _endpoint.Connect(_clientInstance, number: 1);
       var serverSideOlderConnection = await _endpoint.FirstConnection.WaitAsync(TestTimeout);
       await serverSideOlderConnection.ReadAwaitingClose.WaitAsync(TestTimeout);
 
-      _newerConnection = CreateClientConnection(number: 2);
-      _newerConnectionResponse = await _newerConnection.ExchangeAsync(EndpointDiscoveryQuery(), CancellationToken.None).WaitAsync(TestTimeout);
+      _newerConnection = _endpoint.Connect(_clientInstance, number: 2);
+      _newerConnectionResponse = await _endpoint.QueryEndpointAsync(_newerConnection).WaitAsync(TestTimeout);
 
       await DisposeConnectionsAsync();
       _hostDisposalException = await _endpoint.DisposeHostAsync();
@@ -55,19 +49,6 @@ public class When_an_endpoint_serving_over_TCP_closes_a_superseded_connection_as
    [PCT] public void the_endpoint_responds_to_a_request_on_the_newer_connection() => _newerConnectionResponse!.Outcome.Must().Be(TransportOutcome.Success);
    [PCT] public void no_fatal_failure_stops_the_endpoint() => _endpoint!.FatalFailures.Reported.Select(failure => failure.ToString()).ToList().Must().BeEmpty();
    [PCT] public void disposing_the_host_reports_no_failure() => _hostDisposalException.Must().BeNull();
-
-   ClientConnection CreateClientConnection(ulong number)
-   {
-      var connection = new ClientConnection(new TcpConnectionOpener(), _endpoint!.Address, new ExchangeFraming.ClientIntroduction(_clientInstance, number), retired: _ => {});
-      connection.Start();
-      return connection;
-   }
-
-   TransportRequest EndpointDiscoveryQuery()
-   {
-      var query = new EndpointInformationQuery();
-      return new TransportRequest(TransportRequestKind.EndpointDiscoveryQuery, TessageId.New(), _endpoint!.ServiceLocator.Resolve<ITypeMap>().GetId(query.GetType()), EndpointInformationQuerySerializer.SerializeQuery(query));
-   }
 
    async Task DisposeConnectionsAsync()
    {
