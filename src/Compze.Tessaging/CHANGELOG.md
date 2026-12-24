@@ -4,6 +4,15 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+- **Fixed: an exactly-once endpoint that was stopped or disposed normally could stop on a fatal failure instead, if the database picked its
+  transaction as a deadlock victim at that moment.** It could happen on every database, to an endpoint that declares required peers, when it
+  was stopped just as it had discovered one of them and was deciding which of the tevents that it held for that peer to deliver. The stop or
+  the disposal then threw an `AggregateException` which says that the endpoint "stopped on a fatal failure in its own machinery", around the
+  database's exception for the deadlock, and the host stopped its other endpoints. It took a deadlock and a stop at the same moment, so it
+  was very rare. Nothing was lost: the tevents stayed held until the endpoint discovered the peer again.
+
 ## 0.117.2-alpha
 
 - No changes of its own: every release publishes all the packages of Compze.Tessaging's repository.
