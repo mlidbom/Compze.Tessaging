@@ -1,4 +1,4 @@
-# Builds Compze.Tessaging.slnx and runs every specification, in each job on one combination of database, DI container and
+# Builds Compze.Tessaging.slnx and runs every specification, each job on one combination of database, DI container and
 # transport. Runs on pushes to main, except those that change only .aigents, the raigents' roles and memories, and by hand on any
 # branch: gh workflow run ci.yml --ref <branch>. A push to another branch starts nothing.
 #
@@ -8,7 +8,8 @@
 # only the combinations that pair it with each value of the others.
 #
 # Windows runs what differs there: named pipes, SqlClient's networking and Windows logins, paths and file locking. No MySQL on
-# Windows, as in Compze's CI.
+# Windows, as in Compze's CI. Each Windows combination has two jobs, one for Compze.Tessaging.Specifications and one for the other
+# test projects: in one job it was what a run waited for.
 name: CI
 
 on:
@@ -33,7 +34,7 @@ env:
 
 jobs:
   test:
-    name: ${{ matrix.combination }} on ${{ matrix.os }}, ${{ matrix.configuration }}
+    name: ${{ matrix.combination }} on ${{ matrix.os }}, ${{ matrix.configuration }}${{ matrix.part && format(', {0}', matrix.part) }}
     strategy:
       fail-fast: false
       matrix:
@@ -44,10 +45,14 @@ jobs:
           - { os: Linux, combination: 'PgSql:Autofac:Tcp', configuration: Debug }
           - { os: Linux, combination: 'MsSql:Microsoft:NamedPipes', configuration: Debug }
           - { os: Linux, combination: 'MsSql:Autofac:Tcp', configuration: Debug }
-          - { os: Windows, combination: 'PgSql:Microsoft:NamedPipes', configuration: Debug }
-          - { os: Windows, combination: 'PgSql:Autofac:Tcp', configuration: Debug }
-          - { os: Windows, combination: 'MsSql:Autofac:NamedPipes', configuration: Debug }
-          - { os: Windows, combination: 'MsSql:Microsoft:Tcp', configuration: Debug }
+          - { os: Windows, combination: 'PgSql:Microsoft:NamedPipes', configuration: Debug, part: 'only Compze.Tessaging.Specifications', filter: 'FullyQualifiedName~Compze.Tessaging.Specifications.' }
+          - { os: Windows, combination: 'PgSql:Microsoft:NamedPipes', configuration: Debug, part: 'without Compze.Tessaging.Specifications', filter: 'FullyQualifiedName!~Compze.Tessaging.Specifications.' }
+          - { os: Windows, combination: 'PgSql:Autofac:Tcp', configuration: Debug, part: 'only Compze.Tessaging.Specifications', filter: 'FullyQualifiedName~Compze.Tessaging.Specifications.' }
+          - { os: Windows, combination: 'PgSql:Autofac:Tcp', configuration: Debug, part: 'without Compze.Tessaging.Specifications', filter: 'FullyQualifiedName!~Compze.Tessaging.Specifications.' }
+          - { os: Windows, combination: 'MsSql:Autofac:NamedPipes', configuration: Debug, part: 'only Compze.Tessaging.Specifications', filter: 'FullyQualifiedName~Compze.Tessaging.Specifications.' }
+          - { os: Windows, combination: 'MsSql:Autofac:NamedPipes', configuration: Debug, part: 'without Compze.Tessaging.Specifications', filter: 'FullyQualifiedName!~Compze.Tessaging.Specifications.' }
+          - { os: Windows, combination: 'MsSql:Microsoft:Tcp', configuration: Debug, part: 'only Compze.Tessaging.Specifications', filter: 'FullyQualifiedName~Compze.Tessaging.Specifications.' }
+          - { os: Windows, combination: 'MsSql:Microsoft:Tcp', configuration: Debug, part: 'without Compze.Tessaging.Specifications', filter: 'FullyQualifiedName!~Compze.Tessaging.Specifications.' }
 
     runs-on: ${{ matrix.os == 'Linux' && 'ubuntu-latest' || 'windows-latest' }}
     # The backstop for a hang outside the tests: a hung test is ended after 10 minutes, below.
@@ -91,7 +96,7 @@ jobs:
         id: configure
         run: |
           "server=$(('${{ matrix.combination }}' -split ':')[0])" >> $env:GITHUB_OUTPUT
-          "results-artifact=test-results-${{ matrix.os }}-$('${{ matrix.combination }}' -replace ':', '-')" >> $env:GITHUB_OUTPUT
+          "results-artifact=test-results-${{ matrix.os }}-$('${{ matrix.combination }}${{ matrix.part && format('-{0}', matrix.part) }}' -replace '[: ]', '-')" >> $env:GITHUB_OUTPUT
           "COMPZE_TEST_DIAGNOSTICS_DIRECTORY=$(Join-Path $env:GITHUB_WORKSPACE TestResults diagnostics)" >> $env:GITHUB_ENV
 
       # The tests' databases come from it. The tag is the service's version, which may be newer than the packages'
@@ -103,13 +108,12 @@ jobs:
           servers: ${{ steps.configure.outputs.server }}
 
       # One test assembly at a time, as they share the runner's few processors with the database server. A test hung for 10
-      # minutes is dumped and ended, so that the run fails with a dump of where it hung. On Linux, the next step runs the
-      # specifications left out here.
+      # minutes is dumped and ended, so that the run fails with a dump of where it hung. A Windows job has its part's filter. A
+      # Linux job leaves out only the specifications that the next step runs.
       - name: Test
         run: |
           ./load-development-commands.ps1
-          $filter = $IsLinux ? 'FullyQualifiedName!~.WithEveryThreadPoolThreadHeld.' : ''
-          C-Test -NoBuild -Configuration ${{ matrix.configuration }} -Combinations '${{ matrix.combination }}' -Filter $filter -MaxParallelAssemblies 1 -DumpHungTestsAfterMinutes 10 -KeepResultsIn TestResults
+          C-Test -NoBuild -Configuration ${{ matrix.configuration }} -Combinations '${{ matrix.combination }}' -Filter '${{ matrix.filter || 'FullyQualifiedName!~.WithEveryThreadPoolThreadHeld.' }}' -MaxParallelAssemblies 1 -DumpHungTestsAfterMinutes 10 -KeepResultsIn TestResults
 
       # On Linux, a synchronous call to a database server can need a thread-pool thread to receive its reply, unless .NET completes
       # socket operations inline. These specifications hold every such thread, so they run with that setting, in a run of their own.
