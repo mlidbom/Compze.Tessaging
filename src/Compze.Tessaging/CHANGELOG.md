@@ -4,6 +4,19 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+- **Fixed: on Windows over TCP, an endpoint that was stopped or disposed normally could now and then stop on a fatal failure
+  instead.** The stop or the disposal then threw an `AggregateException` which says that the endpoint "stopped on a fatal failure in its
+  own machinery", around `SocketException` 995 [The I/O operation has been aborted because of either a thread exit or an application
+  request]. The host stopped its other endpoints. The stop was also cut short: handlers that were still running were cancelled, and
+  exactly-once tessages that waited to be handled went on waiting until the endpoint's next start. None was lost. A failure of a
+  connection that isn't the stop's doing still stops the endpoint, also when it comes right before a stop.
+- **Fixed: a request that waited for a connection could fail when opening the connection took ten seconds, the longest it may
+  take.** If the time ran out just as the endpoint accepted the connection, the request failed with a `TessageNotExecutedException`, or
+  with a `TessageOutcomeUnknownException` although it had never been sent. Now it is sent over a new connection, as it already was when
+  the time ran out at any other moment.
+
 ## 0.117.0-alpha
 
 - **No longer brings in Compze.Contracts,** which came with Compze.Threading, Compze.DependencyInjection and

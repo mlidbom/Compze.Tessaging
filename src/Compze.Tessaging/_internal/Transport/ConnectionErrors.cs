@@ -1,6 +1,7 @@
 using System.Net.Sockets;
+using Compze.Tessaging._private.Transport;
 
-namespace Compze.Tessaging._private.Transport.FramedConnections;
+namespace Compze.Tessaging._internal.Transport;
 
 ///<summary>Identifies I/O failures caused by disconnects. The server may close a superseded connection<br/>
 /// (<see cref="ServerClosedConnectionException"/>), or the client may close the connection or lose connectivity.<br/>
@@ -24,6 +25,10 @@ static class ConnectionErrors
       || failure.InnerException is SocketException socket && IsClientDisconnect(socket.SocketErrorCode);
 
    static bool IsClientDisconnect(SocketError error) => error is
+      //review: On Linux, a read whose client's machine vanished may fail with HostUnreachable or NetworkUnreachable instead of TimedOut:
+      //   as far as I know, when keepalive gives the connection up, the system reports the last network error it was told of, if any, such as
+      //   that nothing on the server's own network responds at the client's address. Neither is listed here, so it would stop the endpoint.
+      //   Never tried or seen. Try it between two machines, one of them on Linux.
       SocketError.ConnectionReset     //The client's process ended, or reset the connection. Seen.
       or SocketError.ConnectionAborted //The client's operating system, or this one, gave the connection up. Documented.
       or SocketError.TimedOut         //Keepalive received no response: the client's machine or the network to it vanished. Documented.

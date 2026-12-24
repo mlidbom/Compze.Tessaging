@@ -1,16 +1,20 @@
 using System.Net.Sockets;
 using Compze.Internals.Logging;
 using Compze.Threading.Tasks;
+using Compze.Tessaging._private.Transport;
+using Compze.Tessaging._private.Transport.FramedConnections;
 
-namespace Compze.Tessaging._private.Transport.FramedConnections;
+namespace Compze.Tessaging._internal.Transport;
 
 ///<summary>The server's end of a connection that a client opened: the byte stream the server reads what the client sends from, and<br/>
 /// writes what it sends the client to. A read or a write that the server itself ended says so, whatever the transport's stream<br/>
 /// threw: once the server has closed the connection, it fails with <see cref="ServerClosedConnectionException"/>, and once the server<br/>
-/// has cancelled its token, with an <see cref="OperationCanceledException"/>. Any other failure is the transport's stream's own.</summary>
+/// has cancelled its token, with an <see cref="OperationCanceledException"/>. Any other failure is the transport's stream's own.<br/>
+/// An endpoint's transport server serves its connections through it, and so does Compze.Hosting's registry server, which is why it is<br/>
+/// shared with that library.</summary>
 ///<remarks>What the transport's stream throws does not tell the server's own act from a failure:
-///<para>The server closes connections under reads and writes on other threads: one that a newer connection of its client instance<br/>
-/// supersedes (<see cref="ServerPeer.TrySupersedeWith"/>), one an exchange of which failed, and every one at a forced stop. A<br/>
+///<para>A transport server closes connections under reads and writes on other threads: one that a newer connection of its client<br/>
+/// instance supersedes (<see cref="ServerPeer.TrySupersedeWith"/>), one an exchange of which failed, and every one at a forced stop. A<br/>
 /// <see cref="NetworkStream"/> then fails a read under way with a <see cref="SocketException"/> for an aborted operation, a read<br/>
 /// begun after the close with an <see cref="ObjectDisposedException"/>, and a read that the close catches between its check that<br/>
 /// the stream is open and its call to the socket with an <see cref="IOException"/> wrapping the socket's<br/>

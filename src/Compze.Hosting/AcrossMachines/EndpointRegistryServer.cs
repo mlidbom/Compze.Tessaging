@@ -117,14 +117,14 @@ public sealed class EndpointRegistryServer : IAsyncDisposable
 
    async Task ServeParticipantAsync(Socket connectedSocket)
    {
-      var connection = new RegistryConnection(TcpConnection.CreateNetworkStream(connectedSocket));
+      var participant = new RegistryParticipant(TcpConnection.CreateNetworkStream(connectedSocket), _registries);
       try
       {
-         await new RegistryParticipant(connection, _registries).ServeConnectionAsync(_stopping.Token).caf();
+         await participant.ServeConnectionAsync(_stopping.Token).caf();
       }
       finally
       {
-         await connection.DisposeAsync().caf();
+         await participant.DisposeAsync().caf();
       }
    }
 }

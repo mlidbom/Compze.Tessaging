@@ -2,6 +2,7 @@ using Compze.Internals.Contracts;
 using Compze.Internals.Logging;
 using Compze.Threading.Tasks;
 using Compze.Tessaging.Endpoints.Discovery;
+using Compze.Tessaging._internal.Transport;
 using Compze.Tessaging._private.SystemBX.ThreadingBX;
 using Compze.Threading;
 

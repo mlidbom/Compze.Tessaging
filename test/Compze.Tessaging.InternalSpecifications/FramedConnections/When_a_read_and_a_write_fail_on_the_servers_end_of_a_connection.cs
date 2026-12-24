@@ -1,5 +1,6 @@
 using Compze.Must;
-using Compze.Tessaging._private.Transport.FramedConnections;
+using Compze.Tessaging._internal.Transport;
+using Compze.Tessaging._private.Transport;
 using Compze.Tests.Infrastructure;
 using Compze.xUnitBDD;
 using static Compze.Must.MustActions;

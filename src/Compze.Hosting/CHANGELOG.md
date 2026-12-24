@@ -4,6 +4,17 @@ All notable changes to Compze.Hosting will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+- **Fixed: on Windows over TCP, a host could now and then stop all its endpoints when one of them was stopped normally, and its own
+  disposal could throw although nothing had failed.** The endpoint's stop was taken for a fatal failure. The fix is in
+  Compze.Tessaging: see its changelog.
+- **Fixed: an `EndpointRegistryServer` could hide that it had failed to serve a participant.** If it couldn't read what the
+  participant announced, and its connection to the participant broke or was closed at the same moment, neither
+  `EndpointRegistryServer.Stopped` nor the disposal reported the failure. Now both do.
+- **An `EndpointRegistryServer` now logs a warning when a connection to a participant fails although neither end closed it,** such as
+  when the operating system has no buffer space left. It was silent about that before.
+
 ## 0.117.0-alpha
 
 - **No longer brings in Compze.Contracts,** which came with Compze.Threading, Compze.DependencyInjection and
