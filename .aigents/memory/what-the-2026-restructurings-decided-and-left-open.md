@@ -20,15 +20,16 @@ From the restructurings of July 2026, taken over from Compze on 2026-12-24 and c
 - **TessageBus and Typermedia don't depend on each other,** and hosting knows nothing of either.
 - **An endpoint declaration says what the endpoint is, the environment how it is deployed.** The reading order is
   `src/Compze.Hosting/dev_docs/hosting.md`, then `src/Compze.Tessaging/dev_docs/endpoint-declarations.md`.
+- **An unqueued peer misses what is published until the publisher can deliver to it,** also when it is discovered and not connected yet. In July 2026 it was
+  open whether the publisher should wait for the connection instead. The design that Magnus gave his go on 2026-12-04 covers it another way:
+  `OnDeliveryStartedOrResumedFrom` tells the subscriber when delivery starts, and it then reads the publisher's state again. See
+  [Compze tells a subscriber when delivery from a publisher starts or resumes](cloyt:topic?id=58d89563372f43d78778da4e6f35c529).
 
 **Left open. All of it is public API, so Magnus's:**
 - **The transaction markers contradict each other.** A strictly local tommand both must be sent within a transaction and can't be sent remotely from
   one, and `TessageTypeInspector` exempts it. Magnus: "papering over a design contradiction with an if clause. We will definitely not keep this, what
   we will do instead is up for debate".
 - **Names:** `EndpointBuilder` collides with ASP.NET Core's. `Declare`, the general override of an endpoint declaration, was a placeholder.
-- **Should `DoNotQueueTeventsFor` drop a tevent for a peer that is discovered, and not connected yet?** Or should the decision wait for the connection, as
-  it does for peers whose tevents are queued? The question was written down for Magnus in July 2026, and neither compze-head nor I know of an answer
-  (2026-12-24). The code drops it. The documents say "only while connected" and don't mention this case, so they don't settle it.
 - **`DoNotQueueTeventsFor` on the builder is `UnqueuedPeers` in the declaration:** two names for one thing.
 - **Parked ideas:** a description of what a system's endpoints exchange that is data alone and references no assembly with tessages, which Magnus
   required, and a model in which a declaration names its database and the environment says where it is.

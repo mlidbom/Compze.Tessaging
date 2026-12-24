@@ -17,8 +17,8 @@ is made reliable under any realistic conditions. Never fix one by tuning a timeo
 - **Our own close, taken for a failure.** Closing a TCP connection just as a read on it begins makes the read fail with an exception that nobody had
   listed, and the endpoint stopped fatally. Record that we close before closing. Never infer it from the shape of an exception.
 - **A peer known, and not yet connected.** Being discovered comes before being connected. A specification that waits for the first and needs the second
-  fails now and then: with `DoNotQueueTeventsFor` a tevent in between is dropped. Whether it should be is open:
-  [[what-the-2026-restructurings-decided-and-left-open]].
+  fails now and then: with `DoNotQueueTeventsFor` a tevent in between is dropped, and the
+  subscriber is told once delivery starts: [[what-the-2026-restructurings-decided-and-left-open]].
 - **A synchronous call within an asynchronous one.** Connecting a Windows named pipe is one, and holds a
   thread-pool thread while it waits.
 
