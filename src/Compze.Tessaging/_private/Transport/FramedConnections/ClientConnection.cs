@@ -30,6 +30,7 @@ sealed class ClientConnection : IAsyncDisposable
    readonly EndpointAddress _address;
    readonly ExchangeFraming.ClientIntroduction _introduction;
    readonly Action<ClientConnection> _retired;
+   readonly ConnectionLog _log;
    readonly TimeSpan _openAndNegotiateTimeout;
    readonly IAwaitableMonitor _state = IAwaitableMonitor.New();
    readonly CancellationTokenSource _closing = new();
@@ -50,14 +51,16 @@ sealed class ClientConnection : IAsyncDisposable
    ///<param name="address">Where the peer listens.</param>
    ///<param name="introduction">What this client says of itself and of this connection.</param>
    ///<param name="retired">Called once the connection has ended, before its stream is closed.</param>
+   ///<param name="log">Where it is logged that the connection could not be opened in time.</param>
    ///<param name="openAndNegotiateTimeout">How long opening the connection and negotiating may take together: by default<br/>
    /// <see cref="DefaultOpenAndNegotiateTimeout"/>.</param>
-   internal ClientConnection(IConnectionOpener opener, EndpointAddress address, ExchangeFraming.ClientIntroduction introduction, Action<ClientConnection> retired, TimeSpan? openAndNegotiateTimeout = null)
+   internal ClientConnection(IConnectionOpener opener, EndpointAddress address, ExchangeFraming.ClientIntroduction introduction, Action<ClientConnection> retired, ConnectionLog log, TimeSpan? openAndNegotiateTimeout = null)
    {
       _opener = opener;
       _address = address;
       _introduction = introduction;
       _retired = retired;
+      _log = log;
       _openAndNegotiateTimeout = openAndNegotiateTimeout ?? DefaultOpenAndNegotiateTimeout;
    }
 
@@ -173,10 +176,7 @@ sealed class ClientConnection : IAsyncDisposable
       catch(Exception cutShort) when(opening.IsCancellationRequested && !_closing.IsCancellationRequested)
       {
          var timeout = new TimeoutException($"Could not open and negotiate a connection to {_address} within {_openAndNegotiateTimeout.TotalSeconds:0} seconds: it waited for {operationDescription}.", cutShort);
-         //bug: A Client.TypermediaClient's connection logs this warning too, so it reaches the standard error of a program that hasn't chosen a logging backend.
-         //  Since 0.118.0-alpha a client logs its connection failures at debug level only, through Routing.ConnectionLog.OfClient. This class doesn't know whether
-         //  a client or an endpoint opened it, so whoever creates it must tell it which ConnectionLog to report to.
-         this.Log().Warning(timeout, "Gave up opening a connection. The requests that waited for it are sent over a new connection.");
+         _log.ReportFailure(this.Log(), timeout, "Gave up opening a connection. The requests that waited for it are sent over a new connection.");
          throw timeout;
       }
    }

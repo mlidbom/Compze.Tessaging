@@ -320,7 +320,8 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
                          Singleton.For<EndpointInstance>().CreatedBy((EndpointConfiguration configuration) => EndpointInstance.Create(configuration.Id)),
                          Singleton.For<AdministrationSettings>().Instance(_administration),
                          Singleton.For<InboxClock>().CreatedBy((TimeProvider clock) => new InboxClock(clock)),
-                         Singleton.For<HandlerAvailabilityTimeout>().Instance(_handlerAvailabilityTimeout));
+                         Singleton.For<HandlerAvailabilityTimeout>().Instance(_handlerAvailabilityTimeout),
+                         Singleton.For<ConnectionLog>().Instance(ConnectionLog.OfEndpoint));
 
       EndpointInformationQueryExecutor.RegisterWith(Registrar);
 

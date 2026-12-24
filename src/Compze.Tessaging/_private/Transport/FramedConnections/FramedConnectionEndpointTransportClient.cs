@@ -13,13 +13,18 @@ namespace Compze.Tessaging._private.Transport.FramedConnections;
 class FramedConnectionEndpointTransportClient : IEndpointTransportClient, IAsyncDisposable
 {
    readonly IConnectionOpener _opener;
+   readonly ConnectionLog _log;
    readonly IMonitor _monitor = IMonitor.New();
    readonly Guid _clientInstanceId = Guid.NewGuid();
    readonly Dictionary<EndpointAddress, ClientConnection> _connections = new();
    ulong _connectionsOpened;
    bool _disposed;
 
-   internal FramedConnectionEndpointTransportClient(IConnectionOpener opener) => _opener = opener;
+   internal FramedConnectionEndpointTransportClient(IConnectionOpener opener, ConnectionLog log)
+   {
+      _opener = opener;
+      _log = log;
+   }
 
    public async Task<string> SendAsync(TransportRequest request, EndpointAddress address, CancellationToken cancellationToken = default)
    {
@@ -74,7 +79,7 @@ class FramedConnectionEndpointTransportClient : IEndpointTransportClient, IAsync
       var connection = new ClientConnection(_opener, address, new ExchangeFraming.ClientIntroduction(_clientInstanceId, ++_connectionsOpened), retired => _monitor.Locked(() =>
       {
          if(_connections.GetValueOrDefault(address) == retired) _connections.Remove(address);
-      }));
+      }), _log);
       _connections[address] = connection;
       connection.Start();
       return connection;

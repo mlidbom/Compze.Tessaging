@@ -1,10 +1,11 @@
 using System.Runtime.CompilerServices;
 using Compze.Internals.Logging;
 
-namespace Compze.Tessaging._private.Routing;
+namespace Compze.Tessaging._private.Transport;
 
 ///<summary>Logs what happens to the connections over which an endpoint or a <see cref="Typermedia.Client.TypermediaClient"/> calls others: that a process can't be<br/>
 /// reached, rejects a call because it is stopping, or can be reached again.</summary>
+///<remarks>The container of an endpoint or a client has its own, for the code that is the same in both, such as the transport client.</remarks>
 abstract class ConnectionLog
 {
    ///<summary>An endpoint's: for whoever operates it.</summary>

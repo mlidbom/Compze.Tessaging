@@ -49,7 +49,7 @@ sealed class HostedTcpEndpoint<TConnection> : IAsyncDisposable where TConnection
    /// disposes.</summary>
    internal ClientConnection Connect(Guid clientInstance, ulong number)
    {
-      var connection = new ClientConnection(new TcpConnectionOpener(), Address, new ExchangeFraming.ClientIntroduction(clientInstance, number), retired: _ => {});
+      var connection = new ClientConnection(new TcpConnectionOpener(), Address, new ExchangeFraming.ClientIntroduction(clientInstance, number), retired: _ => {}, ConnectionLog.OfClient);
       connection.Start();
       return connection;
    }

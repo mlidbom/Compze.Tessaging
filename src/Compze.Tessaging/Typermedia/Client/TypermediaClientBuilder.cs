@@ -3,7 +3,7 @@ using Compze.Internals.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging._private.HandlerAvailability;
-using Compze.Tessaging._private.Routing;
+using Compze.Tessaging._private.Transport;
 using Compze.Tessaging._private.Transport.Advertisement;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Typermedia._private;
@@ -72,6 +72,7 @@ public sealed class TypermediaClientBuilder
       State.Assert(_registerTransportProtocol is not null,
                    () => "The client declares no transport protocol. Declare the transport-client strategy in the composition — e.g. client.ConfigureTransport(registrar => registrar.NamedPipeEndpointTransportClient()).");
 
+      Registrar.Register(Singleton.For<ConnectionLog>().Instance(ConnectionLog.OfClient));
       _registerTransportProtocol!(Registrar);
       TypermediaSerializer.RegisterWith(Registrar);
       _declareRequiredTypeMappings?.Invoke(Registrar);
@@ -81,8 +82,8 @@ public sealed class TypermediaClientBuilder
                .Register(Singleton.For<TypermediaClientRouter>()
                                   .CreatedBy((ITypeMap typeMap, IEndpointInformationQueryTransport transport, TimeProvider clock) => new TypermediaClientRouter(_registry, typeMap, transport, clock)),
                          Singleton.For<ITypermediaRouting>()
-                                  .CreatedBy((TypermediaClientRouter router, ITypermediaTransport transport, TimeProvider clock) =>
-                                                new RemoteTypermediaRouting(new TypermediaRouteWaits(router, timeout, clock, HandlerWaitEndReason.ClientDisposal).Create, transport, ConnectionLog.OfClient)))
+                                  .CreatedBy((TypermediaClientRouter router, ITypermediaTransport transport, TimeProvider clock, ConnectionLog log) =>
+                                                new RemoteTypermediaRouting(new TypermediaRouteWaits(router, timeout, clock, HandlerWaitEndReason.ClientDisposal).Create, transport, log)))
                .RemotableTypermediaNavigator();
 
       _composed = true;

@@ -4,6 +4,12 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+- **Fixed: a `TypermediaClient` no longer logs a warning when it gives up opening a connection,** as it does after 10 seconds when a process accepts the
+  connection and then hangs. The warning went to the standard error of a program that hasn't chosen a log backend, even when its calls succeeded. The client logs it at
+  debug level now, as its other connection failures, and a call that fails says why in its exception. An endpoint still logs the warning.
+
 ## 0.119.0-alpha
 
 - **Changed, and the compiler doesn't point it out: a tuery or typermedia tommand whose handler is known but unavailable throws the new

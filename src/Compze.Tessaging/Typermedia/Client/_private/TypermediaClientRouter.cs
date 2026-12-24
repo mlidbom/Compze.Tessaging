@@ -1,5 +1,6 @@
 using Compze.Internals.Logging;
 using Compze.Tessaging._private.Routing;
+using Compze.Tessaging._private.Transport;
 using Compze.Tessaging._private.Transport.Advertisement;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.Discovery;

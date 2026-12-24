@@ -1,15 +1,15 @@
-using System.Collections.Concurrent;
-using Compze.Internals.Logging;
 using Compze.Must;
 using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Specifications.BestEffort;
+using Xunit;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
 namespace Compze.Tessaging.Specifications.Typermedia.UnavailableEndpoints;
 
 ///<summary>The Caller's connection to the Server is lost, and the Server can't be reached until later. The Caller's call waits meanwhile, and then succeeds.</summary>
+[Collection(nameof(SpecificationsRecordingTheLog))]
 public class When_an_endpoint_cannot_be_reached_for_a_time : ReplacedServerSpecification
 {
    DeliveryRelay _relay = null!;
@@ -32,34 +32,5 @@ public class When_an_endpoint_cannot_be_reached_for_a_time : ReplacedServerSpeci
       await ReconcileUntilCompletedAsync(call);
 
       log.GetLinesAboveDebugLevel(about: _relay.Address).Any().Must().Be(Caller is CallingEndpoint);
-   }
-
-   ///<summary>Records what Compze logs in this process, at every level, and passes it on.</summary>
-   sealed class RecordedLog : ILogBackend, IDisposable
-   {
-      readonly ILogBackend _backend = CompzeLogger.Backend;
-      readonly LogLevel _level = CompzeLogger.LogLevel;
-      readonly ConcurrentQueue<LogLine> _lines = new();
-
-      internal RecordedLog()
-      {
-         CompzeLogger.LogLevel = LogLevel.Debug;
-         CompzeLogger.Backend = this;
-      }
-
-      public void Write(LogLine line)
-      {
-         _lines.Enqueue(line);
-         _backend.Write(line);
-      }
-
-      internal IEnumerable<LogLine> GetLinesAboveDebugLevel(EndpointAddress about) =>
-         _lines.Where(it => it.Level is not (LogLevel.Debug or LogLevel.Trace) && it.RenderedMessage().Contains(about.Uri.ToString(), StringComparison.Ordinal));
-
-      public void Dispose()
-      {
-         CompzeLogger.Backend = _backend;
-         CompzeLogger.LogLevel = _level;
-      }
    }
 }

@@ -43,7 +43,7 @@ public static class TcpEndpointTransportRegistrar
          //review-naming: TcpEndpointTransportClient parallels NamedPipeEndpointTransportClient.
          return @this.IsRegistered<IEndpointTransportClient>()
                    ? @this
-                   : @this.Register(Singleton.For<IEndpointTransportClient>().CreatedBy(() => new FramedConnectionEndpointTransportClient(new TcpConnectionOpener())));
+                   : @this.Register(Singleton.For<IEndpointTransportClient>().CreatedBy((ConnectionLog log) => new FramedConnectionEndpointTransportClient(new TcpConnectionOpener(), log)));
       }
    }
 

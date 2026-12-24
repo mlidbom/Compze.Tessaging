@@ -36,6 +36,13 @@ abstract class TestServerPeer : IAsyncDisposable
       await Connection.ReadExactlyAsync(new byte[FramedConnectionWire.Preface.Length + FramedConnectionWire.IntroductionLength], token);
    }
 
+   ///<summary>Waits until the client, which says nothing more on the connection, has closed it, and closes the peer's end of it too.</summary>
+   internal async Task AwaitConnectionClosedByClientAsync(CancellationToken token)
+   {
+      if(await Connection.ReadAsync(new byte[1], token) != 0) throw new InvalidOperationException("The client said more on the connection, where it was to close it.");
+      DropConnection();
+   }
+
    ///<summary><see cref="AcceptConnectionAndReadIntroductionAsync"/>, then accepts the connection on the wire, offering<br/>
    /// a window of <paramref name="window"/> outstanding requests: the client sends its requests from then on.</summary>
    internal async Task AcceptExchangesAsync(ushort window, CancellationToken token)
