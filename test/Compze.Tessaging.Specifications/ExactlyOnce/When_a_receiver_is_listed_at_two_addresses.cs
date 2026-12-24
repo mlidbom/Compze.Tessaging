@@ -16,7 +16,6 @@ namespace Compze.Tessaging.Specifications.ExactlyOnce;
 /// IP address. The Sender sends it only exactly-once tevents: no call shows whether the process can be reached.</summary>
 public class When_a_receiver_is_listed_at_two_addresses : RedeployedReceiverSpecification
 {
-   readonly FakeTimeProvider _registryClock = new();
    readonly SubscribedReceiver _receiver = new();
    readonly List<IAsyncDisposable> _disposables = [];
    ControlledEndpointDiscovery _discovery = null!;
@@ -31,7 +30,7 @@ public class When_a_receiver_is_listed_at_two_addresses : RedeployedReceiverSpec
       builder.Registrar.RegisterMatrixDbPoolIfNeeded();
       var root = builder.Build();
       _disposables.Insert(0, root);
-      _discovery = new ControlledEndpointDiscovery(_registryClock);
+      _discovery = new ControlledEndpointDiscovery(new FakeTimeProvider());
 
       var receiving = _receiver.Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment());
       _disposables.Insert(0, receiving);
@@ -44,7 +43,7 @@ public class When_a_receiver_is_listed_at_two_addresses : RedeployedReceiverSpec
       await _sending.StartAsync();
       //Announced under another id, since the registry lists only one address for each.
       _discovery.Registry.AnnounceEndpointAddress(EndpointId.New(), _second.Address);
-      await _discovery.DiscoverAsync(_sending, new ControlledEndpointDiscovery.Peer(receiving, typeof(AddTuery), _first.Address));
+      await _discovery.ReconcileUntilCompletedAsync(_discovery.DiscoverAsync(_sending, new ControlledEndpointDiscovery.Peer(receiving, typeof(AddTuery), _first.Address)));
    }
 
    protected override async Task DisposeAsyncInternal()
@@ -56,23 +55,12 @@ public class When_a_receiver_is_listed_at_two_addresses : RedeployedReceiverSpec
 
    Task PublishAsync(int number) => _sending.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new NumberedExactlyOnceTevent(number));
 
-   ///<summary>Has the Sender reconcile its connections with its registry, as it does every second, until <paramref name="condition"/> holds.</summary>
-   async Task ReconcileUntilAsync(Func<bool> condition)
-   {
-      using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-      while(!condition())
-      {
-         _registryClock.Advance(TimeSpan.FromSeconds(1));
-         await Task.Delay(TimeSpan.FromMilliseconds(10), timeout.Token);
-      }
-   }
-
    [PCT] public async Task the_sender_stays_connected_at_one_of_them_so_every_tevent_goes_there()
    {
       for(var number = 1; number <= 5; number++)
       {
          var questionsBefore = Relays.Sum(it => it.DiscoveryQuestions);
-         await ReconcileUntilAsync(() => Relays.Sum(it => it.DiscoveryQuestions) > questionsBefore);
+         await _discovery.ReconcileUntilAsync(() => Relays.Sum(it => it.DiscoveryQuestions) > questionsBefore);
          await PublishAsync(number);
          (await _receiver.NextCommitAsync()).Must().Be(number);
       }
@@ -89,7 +77,7 @@ public class When_a_receiver_is_listed_at_two_addresses : RedeployedReceiverSpec
 
       await PublishAsync(2);
       var handled = _receiver.NextCommitAsync();
-      await ReconcileUntilAsync(() => handled.IsCompleted);
+      await _discovery.ReconcileUntilCompletedAsync(handled);
       (await handled).Must().Be(2);
       Relays.Single(it => it != connected).ExactlyOnceDeliveries.Count.Must().Be(1);
    }

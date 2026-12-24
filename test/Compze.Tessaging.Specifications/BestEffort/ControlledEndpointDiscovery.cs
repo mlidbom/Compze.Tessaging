@@ -4,6 +4,7 @@ using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Endpoints.Exceptions;
 using Compze.Tessaging.Tests.Infrastructure.Hosting;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Compze.Tessaging.Specifications.BestEffort;
 
@@ -18,8 +19,34 @@ sealed class ControlledEndpointDiscovery : IDisposable
    internal ControlledEndpointDiscovery() : this(TimeProvider.System) {}
 
    ///<summary>The interval at which an endpoint reconciles its connections with the registry passes on <paramref name="clock"/>. Announcing<br/>
-   /// and retracting an address has it reconcile them at once, also while the clock stands still.</summary>
-   internal ControlledEndpointDiscovery(TimeProvider clock) => _registry = new TemporaryEndpointRegistry(clock);
+   /// and retracting an address usually has it reconcile them at once, also while the clock stands still. But it misses a change that comes just before it begins to wait<br/>
+   /// for one, until the interval has passed. So a specification whose clock stands still waits with <see cref="ReconcileUntilCompletedAsync"/>.</summary>
+   internal ControlledEndpointDiscovery(TimeProvider clock)
+   {
+      _registry = new TemporaryEndpointRegistry(clock);
+      _fakeClock = clock as FakeTimeProvider;
+   }
+
+   readonly FakeTimeProvider? _fakeClock;
+
+   ///<summary>Has every endpoint and client that discovers through the registry reconcile its connections with it, as they do every second, until<br/>
+   /// <paramref name="task"/> has completed. For a registry on a clock that stands still.</summary>
+   internal async Task ReconcileUntilCompletedAsync(Task task)
+   {
+      await ReconcileUntilAsync(() => task.IsCompleted);
+      await task;
+   }
+
+   ///<summary>As <see cref="ReconcileUntilCompletedAsync"/>, until <paramref name="condition"/> holds.</summary>
+   internal async Task ReconcileUntilAsync(Func<bool> condition)
+   {
+      using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+      while(!condition())
+      {
+         _fakeClock!.Advance(TimeSpan.FromSeconds(1));
+         await Task.Delay(TimeSpan.FromMilliseconds(10), timeout.Token);
+      }
+   }
 
    internal sealed class Peer(Endpoint endpoint, Type tuery, EndpointAddress? via = null)
    {

@@ -83,7 +83,8 @@ public abstract class When_a_registered_process_hangs : CallerSpecification
          var call = Navigator.GetAsync(new NumberTuery());
          var server = await StartServerInstanceAsync();
          Discovery.Registry.AnnounceEndpointAddress(ServerDeclaration.Id, server.Endpoint.Address!);
-         (await call.WaitAsync(WaitTimeout)).Value.Must().Be(1);
+         await ReconcileUntilCompletedAsync(call);
+         (await call).Value.Must().Be(1);
       }
 
       [PCTForEachCaller] public async Task the_next_process_of_an_endpoint_that_is_replaced_meanwhile_executes_a_waiting_call()
@@ -97,7 +98,7 @@ public abstract class When_a_registered_process_hangs : CallerSpecification
 
          var next = await StartServerInstanceAsync();
          Discovery.Registry.AnnounceEndpointAddress(ServerDeclaration.Id, next.Endpoint.Address!);
-         await call.WaitAsync(WaitTimeout);
+         await ReconcileUntilCompletedAsync(call);
          next.Executed.Must().SequenceEqual([nameof(RecordNumberTommand)]);
       }
 

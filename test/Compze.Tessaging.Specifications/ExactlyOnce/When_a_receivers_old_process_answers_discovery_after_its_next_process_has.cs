@@ -23,16 +23,15 @@ public abstract class When_a_receivers_old_process_answers_discovery_after_its_n
 
    ///<summary>Where the Sender finds the receiver's next process, whose address the relay gets only once that process listens.</summary>
    readonly DeliveryRelay _nextRelay = DeliveryRelay.StartWithoutDestination();
-   readonly FakeTimeProvider _registryClock = new();
-   ControlledEndpointDiscovery? _discovery;
+   ControlledEndpointDiscovery _discovery = null!;
 
    ///<summary>Has the Sender ask the old process, and returns its answer, which has arrived at <paramref name="oldRelay"/> and is held there.</summary>
    private protected virtual async Task<DeliveryRelay.Interruption> AskOldProcessAsync(DeliveryRelay oldRelay)
    {
       var oldAnswer = oldRelay.Interrupt(DeliveryRelay.Exchange.Advertisement, DeliveryRelay.At.Reply);
       //Announced under another id, since the registry lists only one address for each. So it lists the old process and the next one at the same time.
-      _discovery!.Registry.AnnounceEndpointAddress(EndpointId.New(), oldRelay.Address);
-      await oldAnswer.Arrived;
+      _discovery.Registry.AnnounceEndpointAddress(EndpointId.New(), oldRelay.Address);
+      await _discovery.ReconcileUntilCompletedAsync(oldAnswer.Arrived);
       return oldAnswer;
    }
 
@@ -41,7 +40,7 @@ public abstract class When_a_receivers_old_process_answers_discovery_after_its_n
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.RegisterMatrixDbPoolIfNeeded();
       await using var root = builder.Build();
-      using var discovery = _discovery = new ControlledEndpointDiscovery(_registryClock);
+      using var discovery = _discovery = new ControlledEndpointDiscovery(new FakeTimeProvider());
       await using var sending = new Sender().Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment(discovery));
       await sending.StartAsync();
 
@@ -55,7 +54,7 @@ public abstract class When_a_receivers_old_process_answers_discovery_after_its_n
       await using var receiving = redeployed.Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment());
       await receiving.StartAsync();
       _nextRelay.Destination = receiving.Address!;
-      await discovery.DiscoverAsync(sending, new ControlledEndpointDiscovery.Peer(receiving, typeof(AddTuery), _nextRelay.Address));
+      await discovery.ReconcileUntilCompletedAsync(discovery.DiscoverAsync(sending, new ControlledEndpointDiscovery.Peer(receiving, typeof(AddTuery), _nextRelay.Address)));
 
       var delivery = _nextRelay.Interrupt(DeliveryRelay.Exchange.ExactlyOnceTessages, DeliveryRelay.At.Request);
       await sending.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new NumberedExactlyOnceTevent(TeventNumber));
@@ -64,19 +63,9 @@ public abstract class When_a_receivers_old_process_answers_discovery_after_its_n
       //The Sender asks the old address again only once it has used its old answer, or rejected it.
       var askedAgain = oldRelay.Interrupt(DeliveryRelay.Exchange.Advertisement, DeliveryRelay.At.Request);
       oldAnswer.Forward();
-      await AdvanceRegistryClockUntilCompletedAsync(askedAgain.Arrived);
+      await discovery.ReconcileUntilCompletedAsync(askedAgain.Arrived);
       delivery.Drop(); //The Sender delivers it again, unless it has stranded it.
       _handled = await redeployed.NextCommitAsync();
-   }
-
-   async Task AdvanceRegistryClockUntilCompletedAsync(Task task)
-   {
-      while(!task.IsCompleted)
-      {
-         _registryClock.Advance(TimeSpan.FromSeconds(1));
-         await Task.Delay(TimeSpan.FromMilliseconds(10));
-      }
-      await task;
    }
 
    protected override async Task DisposeAsyncInternal()
@@ -95,8 +84,8 @@ public abstract class When_a_receivers_old_process_answers_discovery_after_its_n
    {
       private protected override async Task<DeliveryRelay.Interruption> AskOldProcessAsync(DeliveryRelay oldRelay)
       {
-         _discovery!.Registry.AnnounceEndpointAddress(ReceiverId, _nextRelay.Address);
-         await _nextRelay.Connected;
+         _discovery.Registry.AnnounceEndpointAddress(ReceiverId, _nextRelay.Address);
+         await _discovery.ReconcileUntilCompletedAsync(_nextRelay.Connected);
          return await base.AskOldProcessAsync(oldRelay);
       }
 

@@ -18,7 +18,7 @@ public class When_an_endpoint_answers_discovery_only_once_it_is_registered_no_mo
       Disposables.Add(relay);
       var answer = relay.Interrupt(DeliveryRelay.Exchange.Advertisement, DeliveryRelay.At.Reply);
       Discovery.Registry.AnnounceEndpointAddress(ServerDeclaration.Id, relay.Address);
-      await answer.Arrived;
+      await ReconcileUntilCompletedAsync(answer.Arrived);
 
       Discovery.Registry.RetractEndpointAddress(ServerDeclaration.Id, relay.Address);
       answer.Forward();
@@ -28,7 +28,8 @@ public class When_an_endpoint_answers_discovery_only_once_it_is_registered_no_mo
 
       var next = await StartServerInstanceAsync();
       Discovery.Registry.AnnounceEndpointAddress(ServerDeclaration.Id, next.Endpoint.Address!);
-      (await call.WaitAsync(WaitTimeout)).Value.Must().Be(1);
+      await ReconcileUntilCompletedAsync(call);
+      (await call).Value.Must().Be(1);
       next.Executed.Must().SequenceEqual([nameof(NumberTuery)]);
       server.Executed.Must().BeEmpty();
    }

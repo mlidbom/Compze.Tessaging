@@ -22,11 +22,9 @@ public abstract class CallerSpecification : UniversalTestBase
    ///<summary>The Caller's handler-availability timeout.</summary>
    private protected static TimeSpan HandlerTimeout => UnavailableEndpoints.Caller.HandlerTimeout;
 
-   readonly FakeTimeProvider _registryClock = new();
-
    private protected CallerSpecification()
    {
-      Discovery = new ControlledEndpointDiscovery(_registryClock);
+      Discovery = new ControlledEndpointDiscovery(new FakeTimeProvider());
       Caller = UnavailableEndpoints.Caller.Create(Clock, Discovery);
    }
 
@@ -73,21 +71,8 @@ public abstract class CallerSpecification : UniversalTestBase
    private protected Task DiscoverAsync(params ControlledEndpointDiscovery.Peer[] peers) => ReconcileUntilCompletedAsync(Discovery.DiscoverAsync(Caller.AwaitDiscoveredAsync, Caller.AwaitRetiredAsync, peers));
 
    ///<summary>Has the Caller reconcile its connections with its registry, as it does every second, until <paramref name="task"/> has completed.</summary>
-   private protected async Task ReconcileUntilCompletedAsync(Task task)
-   {
-      await ReconcileUntilAsync(() => task.IsCompleted);
-      await task;
-   }
-
-   private protected async Task ReconcileUntilAsync(Func<bool> condition)
-   {
-      using var timeout = new CancellationTokenSource(WaitTimeout);
-      while(!condition())
-      {
-         _registryClock.Advance(TimeSpan.FromSeconds(1));
-         await Task.Delay(TimeSpan.FromMilliseconds(10), timeout.Token);
-      }
-   }
+   private protected Task ReconcileUntilCompletedAsync(Task task) => Discovery.ReconcileUntilCompletedAsync(task);
+   private protected Task ReconcileUntilAsync(Func<bool> condition) => Discovery.ReconcileUntilAsync(condition);
 
    ///<summary>Starts a call to the Caller's own handler, which calls the Server once <see cref="AllowCallersHandlerToCallTheServer"/> lets it.</summary>
    private protected async Task<Task> StartCallToCallersHandlerAsync()

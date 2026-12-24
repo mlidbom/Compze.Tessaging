@@ -163,6 +163,9 @@ sealed partial class EndpointDiscovery : IAsyncDisposable
    void AwaitRegistryChangeOrAnswer(CancellationToken stopping)
    {
       using var wake = CancellationTokenSource.CreateLinkedTokenSource([stopping, .._questions.Values.Select(it => it.Answered)]);
+      //todo: An address that is announced or retracted between ReconcileAsync's read of the registry and this wait is noticed only once RegistryReadInterval has
+      //   passed, since our registries compare with what they list as the wait begins. To notice it at once, the wait must be given what was read last, which
+      //   IEndpointRegistry.AwaitPossibleMembershipChange can't be, and an interface of our own registries, such as ICancellableEndpointRegistry, could.
       try { _registry.AwaitPossibleMembershipChange(RegistryReadInterval, wake.Token); }
       catch(OperationCanceledException) when(wake.IsCancellationRequested) {} //A registry that throws when its token is cancelled, rather than return, has been woken all the same.
       if(!_questions.Values.Any(it => it.IsAnswered)) _recentlyAsked.Clear();
