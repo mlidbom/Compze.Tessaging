@@ -114,7 +114,11 @@ partial class Outbox
          });
          try
          {
-            //Shutdown waits for this round. Some engines report cancellation as a server error, which would be fatal.
+            //todo: The round could take the stop's token, _stopping's: the connection pools now report a cancelled command as an
+            //   OperationCanceledException on every database, which Loop takes for the stop. Without it, a stop waits for a statement of the
+            //   round that the database server holds, such as one that waits for a lock. To check first:
+            //   TessageStorage.RetryDeadlockVictimAsync doesn't retry once its token is cancelled, so a round that the database rolled back
+            //   as a deadlock victim during a stop would be a fatal failure. See the bug comment there.
 #pragma warning disable VSTHRD002 // Waiting on the dedicated numbering thread blocks no thread-pool thread.
             var round = _storage.NumberCommittedTessagesAsync(MaxRowsPerRound, CancellationToken.None).GetAwaiter().GetResult();
 #pragma warning restore VSTHRD002

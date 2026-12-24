@@ -51,6 +51,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **Fixed: a process that the registry lists at two addresses, such as by its machine's name and by its IP address, is no longer reconnected to every second.** It stays
   connected at one address for as long as it can be reached there.
 
+## 0.117.2-alpha
+
+- No changes of its own: every release publishes all the packages of Compze.Tessaging's repository.
+
 ## 0.117.1-alpha
 
 - **Fixed: on Windows over TCP, an endpoint that was stopped or disposed normally could now and then stop on a fatal failure

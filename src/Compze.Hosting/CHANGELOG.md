@@ -4,6 +4,12 @@ All notable changes to Compze.Hosting will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.117.2-alpha
+
+- **Fixed: on SQL Server, a host could now and then stop all its endpoints when one of them was stopped normally, and its own disposal
+  could throw although nothing had failed.** It could happen when the endpoint declares required peers, and its stop was taken for a
+  fatal failure. The fix is in Compze.Tessaging.MicrosoftSql: see its changelog.
+
 ## 0.117.1-alpha
 
 - **Fixed: on Windows over TCP, a host could now and then stop all its endpoints when one of them was stopped normally, and its own

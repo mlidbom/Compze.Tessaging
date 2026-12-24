@@ -7,3 +7,4 @@
 - [What a short-lived typermedia client costs](what-a-short-lived-typermedia-client-costs.md) — about 360 ms for one call; start-up time shapes no design until proven a real problem (Magnus 2026-12-24)
 - [Named pipe instances are unlimited](named-pipe-instances-are-unlimited.md) — never open all of them to make a listener fail; use the pipe's access control
 - [The lab for several machines runs on threadripper](the-lab-for-several-machines-runs-on-threadripper.md) — by default, by Magnus's wish; what cost time to find out about Hyper-V guests
+- [An approved change needs no separate approval to release](an-approved-change-needs-no-separate-approval-to-release.md) — just release it, also a breaking one; what he hasn't approved in it still needs a question first (Magnus 2026-12-24)

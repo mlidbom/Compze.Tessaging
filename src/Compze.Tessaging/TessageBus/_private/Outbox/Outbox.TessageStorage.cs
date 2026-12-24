@@ -179,6 +179,9 @@ partial class Outbox
             {
                return await attempt().caf();
             }
+            //bug: A deadlock victim whose token is already cancelled isn't retried, and its database exception goes on to the caller. From
+            //   ResolveHeldTeventsAsync it reaches TessagingRouter.ReconcileLoopAsync, which reports it as a fatal failure, although the
+            //   endpoint was only being stopped. It should become an OperationCanceledException. Found by reading, not seen.
             catch(Exception failure) when(number < MaxAttempts && !stopping.IsCancellationRequested && Transaction.Current == null
                                           && _databaseFailures.FirstOrDefault(it => it.IsDeadlockVictim(failure)) is {} database)
             {
