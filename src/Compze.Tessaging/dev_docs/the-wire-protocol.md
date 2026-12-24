@@ -1,5 +1,7 @@
 # The wire protocol
 
+Only Compze speaks this protocol. It isn't a public protocol, and we don't design it for other implementations.
+
 Compze's transports, named pipes and TCP, speak one wire, at version 8 (`ExchangeFraming.Version`). A connection carries
 many calls at once: each request has an exchange id, a client writes its next request as soon as the preceding frame has
 been written, the server reads it even while earlier handlers run, and whichever handler finishes first sends its response
@@ -170,12 +172,9 @@ waits for a connection.
 
 ## When to change the wire version
 
-An addition that older peers can ignore keeps the wire version. A peer advertises an optional capability through
-discovery; its absence means the capability is unavailable, and a caller sends the new requests only to a peer that has
-advertised it. Existing requests and results must work in both directions. A change to the meaning or framing of an
-existing exchange that an older peer can't interpret raises the wire version, on every transport together.
-[Subscription notifications](DONE/best-effort-delivery-signals.md) followed this rule when they came, in version 3. Since version 8 an answer to discovery must have them, as every endpoint's
-does: they say which instance of the endpoint answers.
+For now, during alpha, all processes that call each other are upgraded together. So any change to what they send each other
+raises the version, on every transport together. Nothing is optional, and no code handles what another version sends, except
+to recognise it and report the mismatch.
 
 ## How peers report protocol version mismatches
 

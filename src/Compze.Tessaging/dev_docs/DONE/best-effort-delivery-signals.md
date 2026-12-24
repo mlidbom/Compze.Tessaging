@@ -214,8 +214,9 @@ The fixed discovery exchange already carries a typed request and its matching re
 reuses the HTTP discovery route and the framed discovery request kind on named pipes and TCP. A capable endpoint advertises an optional `SubscriptionNotifications` object with its fresh instance ID
 and the publisher IDs requested by that subscriber. An empty set still advertises support for sending notices.
 Older endpoints omit the object and ignore it in an answer. Neither side sends notification traffic to a peer
-that has not advertised support. Ordinary delivery and tueries continue on wire version 3. The
-[wire-version rule](../the-wire-protocol.md#when-to-change-the-wire-version) applies to all three transports.
+that has not advertised support. Ordinary delivery and tueries continue on wire version 3. That was
+in version 3. Since version 8 an answer to discovery must have the object, and
+[any change to what is sent raises the version](../the-wire-protocol.md#when-to-change-the-wire-version).
 
 `BestEffortAttachments` tracks installed routes and assigns the publication attachment number. Installing an
 interested attachment follows queue attachment and advertisement recording. The sender advances its
