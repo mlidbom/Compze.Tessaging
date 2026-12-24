@@ -1,4 +1,5 @@
 using Compze.Internals.Contracts;
+using Compze.Internals.Testing.Utilities.Awaiting;
 using Compze.DbPool;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -56,6 +57,10 @@ public abstract partial class RestartedSenderSpecification : RestartedHostSpecif
    ///<summary>Awaits the Sender's outbox being cleaned up until it stores <paramref name="expected"/> for <paramref name="receiver"/>:<br/>
    /// see <see cref="StoredDeliveries"/>.</summary>
    protected Task AwaitOutboxCleanupLeavingAsync(ReceivingEndpoint receiver, params IReadOnlyList<string> expected) => Database.AwaitCleanupLeavingAsync(receiver.Id, _sendersClock, expected);
+
+   ///<summary>Awaits the Sender's outbox having given everything that is stored for <paramref name="receiver"/> its number in the delivery stream to it. A Sender<br/>
+   /// that is stopped before that leaves it to its next start, and what is stranded then never gets a number.</summary>
+   protected Task AwaitNumberedAsync(ReceivingEndpoint receiver) => Database.PollAwaitAsync(it => it.ReadDeliveriesTo(receiver.Id).All(delivery => char.IsAsciiDigit(delivery[0])));
 
    ///<summary>Awaits everything published and sent so far being received, acknowledged and handled.</summary>
    protected Task AwaitNoTessagesInFlightAsync() => Host.AwaitNoTessagesInFlightAsync(Timeout);
