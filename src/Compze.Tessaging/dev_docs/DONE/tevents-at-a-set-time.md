@@ -40,7 +40,7 @@ deadline. Some taggregate tevents also implement `IExactlyOnceTevent`. Reject th
 An internal member on `ITevent` expresses this requirement. `ITaggregateTevent` supplies the implementation
 that requires immediate publication. The caller supplies the bare tevent. Ordinary publication supplies its
 default publisher wrapper and routes it when due.
-[Taggregate tevent contract](../../../Compze.Teventive/Taggregates/Tevents/ITaggregateTevent.cs)
+[Taggregate tevent contract](https://github.com/mlidbom/Compze/blob/main/src/Compze.Teventive/Taggregates/Tevents/ITaggregateTevent.cs)
 
 ## Two commits, one publication
 

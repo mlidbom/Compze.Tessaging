@@ -12,7 +12,7 @@ public static class ChildServiceProcess
    /// <see cref="System.Net.Security.SslStream"/> on the socket event loop that had to complete the read.</remarks>
    public static Process Start(ProcessStartInfo startInfo)
    {
-      // The measurements and the scope of the client's switch are in dev_docs/synchronous-database-sockets-on-linux.md.
+      // The measurements and the scope of the client's switch are in https://github.com/mlidbom/Compze/blob/main/dev_docs/synchronous-database-sockets-on-linux.md.
       startInfo.Environment.Remove("DOTNET_SYSTEM_NET_SOCKETS_INLINE_COMPLETIONS");
       return Process.Start(startInfo)!;
    }
