@@ -4,6 +4,13 @@ All notable changes to Compze.Tessaging.MySql will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+- **Requires newer versions of the packages it is built on. Raise those that you reference yourself together with it:**
+  - Compze.Tessaging, at exactly this package's version, which requires Compze.DependencyInjection 0.76.0-alpha and Compze.UnitOfWork 0.84.0-alpha. With them, async
+    work passed to a synchronous unit of work or scope no longer compiles: see its changelog.
+  - Compze.Internals.TransactionsBX 0.82.0-alpha (was 0.81.0-alpha).
+
 ## 0.119.1-alpha
 
 - No changes of its own: every release publishes all the packages of Compze.Tessaging's repository.

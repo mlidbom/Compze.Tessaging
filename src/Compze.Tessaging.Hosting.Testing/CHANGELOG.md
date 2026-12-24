@@ -4,6 +4,16 @@ All notable changes to Compze.Tessaging.Hosting.Testing will be documented in th
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+- **Async work passed to `IScopeFactoryMI.ExecuteInIsolatedScope` no longer compiles,** as this version requires a newer
+  Compze.DependencyInjection. Such a call could dispose the scope while the work was still using it. The compile error, CS0619, names the async form
+  to use. Nothing changes at run time, and this package's own API is unchanged.
+- **Requires newer versions of the packages it is built on. Raise those that you reference yourself together with it:**
+  - Compze.DependencyInjection 0.76.0-alpha (was 0.75.0-alpha). Raise Compze.DependencyInjection.Microsoft or
+    Compze.DependencyInjection.Autofac, whichever you use, to that version too: each requires exactly its own version of
+    Compze.DependencyInjection.
+
 ## 0.119.1-alpha
 
 - No changes of its own: every release publishes all the packages of Compze.Tessaging's repository.

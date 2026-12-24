@@ -13,11 +13,11 @@ namespace Compze.Tessaging.IntegrationSpecifications.Given_a_backend_endpoint_wi
 public class Transaction_policies_internal : EndpointHostTestBase
 {
    [PCT] public async Task Calling_PostRemoteAsync_within_a_transaction_with_AtLeastOnceTommand_throws_TransactionPolicyViolationException() =>
-      await InvokingAsync(() => TransactionScopeBX.Execute(() => Navigator.PostAsync(MyAtMostOnceTypermediaTommandWithResult.Create())))
+      await InvokingAsync(() => TransactionScopeBX.ExecuteAsync(() => Navigator.PostAsync(MyAtMostOnceTypermediaTommandWithResult.Create())))
            .Must().ThrowAsync<TransactionPolicyViolationException>();
 
    [PCT] public async Task Calling_GetRemoteAsync_within_a_transaction_with_Tuery_throws_TransactionPolicyViolationException() =>
-      await InvokingAsync(() => TransactionScopeBX.Execute(() => Navigator.GetAsync(new MyTuery())))
+      await InvokingAsync(() => TransactionScopeBX.ExecuteAsync(() => Navigator.GetAsync(new MyTuery())))
            .Must().ThrowAsync<TransactionPolicyViolationException>();
 
    [PCT] public void Calling_PostRemoteAsync_within_a_transaction_AtLeastOnceTommand_throws_TransactionPolicyViolationException() =>
