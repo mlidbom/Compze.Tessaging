@@ -170,6 +170,8 @@ partial class Outbox
 
       ///<summary>A deadlock victim has a known rollback. Retry the whole round in a fresh transaction, or the same<br/>
       /// acknowledged ids without posting again. A caller's ambient transaction cannot be restarted here.</summary>
+      ///<remarks>Once <paramref name="stopping"/> is cancelled, a deadlock victim's failure is thrown as an <see cref="OperationCanceledException"/><br/>
+      /// for that token. The rollback left nothing half done, so the next start does the work, and the stop has no failure to report.</remarks>
       async Task<TResult> RetryDeadlockVictimAsync<TResult>(string operation, Func<Task<TResult>> attempt, CancellationToken stopping)
       {
          const int MaxAttempts = 5;
@@ -179,15 +181,18 @@ partial class Outbox
             {
                return await attempt().caf();
             }
-            //bug: A deadlock victim whose token is already cancelled isn't retried, and its database exception goes on to the caller. From
-            //   ResolveHeldTeventsAsync it reaches TessagingRouter.ReconcileLoopAsync, which reports it as a fatal failure, although the
-            //   endpoint was only being stopped. It should become an OperationCanceledException. Found by reading, not seen.
             catch(Exception failure) when(number < MaxAttempts && !stopping.IsCancellationRequested && Transaction.Current == null
-                                          && _databaseFailures.FirstOrDefault(it => it.IsDeadlockVictim(failure)) is {} database)
+                                          && FindDatabaseThatPickedDeadlockVictim(failure) is {} database)
             {
                this.Log().Warning(failure, $"{database.Engine} rolled back the transaction {operation} as a deadlock victim. Retrying, attempt {number + 1} of {MaxAttempts}.");
             }
+            catch(Exception failure) when(stopping.IsCancellationRequested && FindDatabaseThatPickedDeadlockVictim(failure) is {} database)
+            {
+               throw new OperationCanceledException($"{database.Engine} rolled back the transaction {operation} as a deadlock victim. It isn't retried, since it was cancelled meanwhile.", failure, stopping);
+            }
          }
+
+         ITessagingSqlLayer.IDomainDatabaseFailures? FindDatabaseThatPickedDeadlockVictim(Exception failure) => _databaseFailures.FirstOrDefault(it => it.IsDeadlockVictim(failure));
       }
 
       public async Task<IReadOnlyList<(EndpointId PeerId, long Count)>> StartAsync()

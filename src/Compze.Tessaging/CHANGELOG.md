@@ -50,6 +50,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   each time that a process has answered which endpoint it is, and the method is to return soon then. It can throw an `OperationCanceledException` instead.
 - **Fixed: a process that the registry lists at two addresses, such as by its machine's name and by its IP address, is no longer reconnected to every second.** It stays
   connected at one address for as long as it can be reached there.
+- **Fixed: an exactly-once endpoint that was stopped or disposed normally could stop on a fatal failure instead, if the database picked its
+  transaction as a deadlock victim at that moment.** It could happen on every database, to an endpoint that declares required peers, when it
+  was stopped just as it had discovered one of them and was deciding which of the tevents that it held for that peer to deliver. The stop or
+  the disposal then threw an `AggregateException` which says that the endpoint "stopped on a fatal failure in its own machinery", around the
+  database's exception for the deadlock, and the host stopped its other endpoints. It took a deadlock and a stop at the same moment, so it
+  was very rare. Nothing was lost: the tevents stayed held until the endpoint discovered the peer again.
 
 ## 0.117.2-alpha
 
