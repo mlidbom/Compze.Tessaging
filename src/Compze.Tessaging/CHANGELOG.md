@@ -4,6 +4,14 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+- **Requires Compze.Threading 0.33.0 (was 0.32.1) and Compze.Threading.Interprocess 0.34.0-alpha (was 0.33.2-alpha). If your
+  application references them itself, raise both together:** each version of Compze.Threading.Interprocess works with exactly one version of
+  Compze.Threading.
+- **Compze.Threading no longer brings in Compze.Contracts, nor does Compze.Threading.Interprocess.** If your code uses Compze.Contracts
+  and got it only through them, it no longer compiles: reference Compze.Contracts 0.8.0 yourself.
+
 ## 0.116.1-alpha
 
 **Compze.Tessaging is now released from [mlidbom/Compze.Tessaging](https://github.com/mlidbom/Compze.Tessaging), with a version that it shares
