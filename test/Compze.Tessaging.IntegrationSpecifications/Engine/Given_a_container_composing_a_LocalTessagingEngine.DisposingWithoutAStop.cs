@@ -1,4 +1,6 @@
+using System.Transactions;
 using Compze.DependencyInjection;
+using Compze.Internals.Contracts;
 using Compze.Must;
 using Compze.Tessaging.Engine;
 using Compze.Tessaging.TessageBus;
@@ -80,6 +82,93 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
          _failureAfterCommit.Message.Must().Contain("no observer will observe").Contain(nameof(MyNumberedTevent));
 
       [PCT] public void cleanup_registered_after_publishing_still_runs() => _cleanupRan.Must().BeTrue();
+   }
+
+   ///<summary>The caller began the transaction itself, so no unit of work's runner can throw what fails after the commit: only the commit can.</summary>
+   public class when_the_container_is_disposed_after_publishing_in_a_transaction_the_caller_began_and_before_its_commit : Given_a_container_composing_a_LocalTessagingEngine
+   {
+      readonly CompletionHandlerRegisteringParticipant _participant = new();
+      bool _handlerRegisteredAfterPublishingRan;
+      TransactionStatus _outcome;
+      InvalidOperationException _failureOfTheCommit = null!;
+
+      public when_the_container_is_disposed_after_publishing_in_a_transaction_the_caller_began_and_before_its_commit() => ComposeContainerWithEngine(_ => {});
+
+      protected override async Task InitializeAsyncInternal()
+      {
+         using var callersTransaction = new CommittableTransaction();
+         using(var ambient = new TransactionScope(callersTransaction, TransactionScopeAsyncFlowOption.Enabled))
+         {
+            await PublishAsync();
+            ambient.Complete();
+         }
+         callersTransaction.TransactionCompleted += (_, completion) =>
+         {
+            _handlerRegisteredAfterPublishingRan = true;
+            _outcome = completion.Transaction._assert().NotNull().TransactionInformation.Status;
+         };
+         _participant.EnlistIn(callersTransaction);
+         (await InvokingAsync(DisposeContainerAsync).Must().ThrowAsync<InvalidOperationException>()).Which.Message.Must().Contain("was disposed before it had stopped");
+         _failureOfTheCommit = Invoking(callersTransaction.Commit).Must().Throw<InvalidOperationException>().Which;
+      }
+
+      protected virtual async Task PublishAsync()
+      {
+         await using var scope = Container.ScopeFactory.BeginScope();
+         await scope.Resolver.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(new MyNumberedTevent(1));
+      }
+
+      [PCT] public void the_commit_throws_naming_the_committed_tevent_that_can_no_longer_be_observed() =>
+         _failureOfTheCommit.Message.Must().Contain("no observer will observe").Contain(nameof(MyNumberedTevent));
+
+      [PCT] public void the_transaction_has_committed() => _outcome.Must().Be(TransactionStatus.Committed);
+
+      [PCT] public void a_completion_handler_registered_after_publishing_still_runs() => _handlerRegisteredAfterPublishingRan.Must().BeTrue();
+
+      [PCT] public void a_completion_handler_registered_as_the_transaction_prepares_such_as_that_of_a_connection_opened_then_still_runs() =>
+         _participant.CompletionHandlerRan.Must().BeTrue();
+
+      public class having_published_in_a_dependent_clone_of_the_transaction_that_has_been_disposed : when_the_container_is_disposed_after_publishing_in_a_transaction_the_caller_began_and_before_its_commit
+      {
+         protected override async Task PublishAsync()
+         {
+            using var dependentClone = Transaction.Current._assert().NotNull().DependentClone(DependentCloneOption.BlockCommitUntilComplete);
+            using(var ambient = new TransactionScope(dependentClone, TransactionScopeAsyncFlowOption.Enabled))
+            {
+               await base.PublishAsync();
+               ambient.Complete();
+            }
+            dependentClone.Complete();
+         }
+
+         [PCT] public void the_commit_throws_all_the_same() => _failureOfTheCommit.Message.Must().Contain("no observer will observe");
+
+         [PCT] public void a_completion_handler_registered_after_publishing_still_runs_too() => _handlerRegisteredAfterPublishingRan.Must().BeTrue();
+      }
+   }
+
+   ///<summary>Registers a handler of the transaction's completion only as the transaction prepares, as a connection does that a participant<br/>
+   /// opens then, such as the outbox to write its rows.</summary>
+   sealed class CompletionHandlerRegisteringParticipant : IEnlistmentNotification
+   {
+      Transaction? _transaction;
+      internal bool CompletionHandlerRan { get; private set; }
+
+      internal void EnlistIn(Transaction transaction)
+      {
+         _transaction = transaction;
+         transaction.EnlistVolatile(this, EnlistmentOptions.EnlistDuringPrepareRequired);
+      }
+
+      public void Prepare(PreparingEnlistment preparingEnlistment)
+      {
+         _transaction._assert().NotNull().TransactionCompleted += (_, _) => CompletionHandlerRan = true;
+         preparingEnlistment.Prepared();
+      }
+
+      public void Commit(Enlistment enlistment) => enlistment.Done();
+      public void Rollback(Enlistment enlistment) => enlistment.Done();
+      public void InDoubt(Enlistment enlistment) => enlistment.Done();
    }
 
    public class when_an_idle_engine_has_not_stopped : Given_a_container_composing_a_LocalTessagingEngine

@@ -1,3 +1,5 @@
+using System.Runtime.ExceptionServices;
+using System.Transactions;
 using Compze.Internals.Contracts;
 using Compze.Internals.Contracts.Exceptions;
 using Compze.Tessaging._private.CommitOrder;
@@ -16,6 +18,11 @@ sealed partial class TeventObservationDispatcher
       readonly TeventObservationDispatcher _dispatcher;
       readonly List<IPublisherTevent<ITevent>> _tevents;
       readonly List<ObserverDispatchQueue.UnitOfWorkPosition> _positions = [];
+      ///<summary>The transaction of the unit of work: a clone of its own, since the ambient one can be a <see cref="DependentTransaction"/>, which<br/>
+      /// its owner can dispose before the unit of work commits.</summary>
+      readonly Transaction _transaction;
+      ///<summary>What failed after the commit of a transaction that the caller began, for the commit to throw to the caller.</summary>
+      StateAssertionFailedException? _failureForCommitToThrow;
       bool _isPrepared;
 
       internal UnitOfWorkBatch(TeventObservationDispatcher dispatcher, UnitOfWorkId unitOfWork, IPublisherTevent<ITevent> firstTevent)
@@ -23,6 +30,7 @@ sealed partial class TeventObservationDispatcher
          _dispatcher = dispatcher;
          UnitOfWork = unitOfWork;
          _tevents = [firstTevent];
+         _transaction = Transaction.Current._assert().NotNull().Clone();
       }
 
       internal UnitOfWorkId UnitOfWork { get; }
@@ -35,12 +43,19 @@ sealed partial class TeventObservationDispatcher
          _tevents.Add(tevent);
       }
 
-      protected override void EnqueuePendingPublications() => _dispatcher._uncommittedUnitsOfWork.Update(it =>
+      protected override void EnqueuePendingPublications()
       {
-         _isPrepared = true;
-         EnqueuePendingObservations(_dispatcher.GetAllQueues());
-         it.StartCommit(this);
-      });
+         _dispatcher._uncommittedUnitsOfWork.Update(it =>
+         {
+            _isPrepared = true;
+            EnqueuePendingObservations(_dispatcher.GetAllQueues());
+            it.StartCommit(this);
+         });
+         //Handlers of the completion run in the order they were registered, and an exception thrown by one skips the rest. Registered as the
+         //transaction prepares, after the participants that do their work then, such as the outbox, which can open a connection for
+         //it, this one runs after the handlers that dispose the connections, and skips none of them.
+         _transaction.TransactionCompleted += (_, _) => ThrowFailureToCommitCaller();
+      }
 
       ///<summary>Enqueues pending observations in matching <paramref name="queues"/> while the dispatcher holds<br/>
       /// the lock on uncommitted units of work. This also covers new queues created during commit.</summary>
@@ -71,11 +86,16 @@ sealed partial class TeventObservationDispatcher
          }
          catch(StateAssertionFailedException failure)
          {
-            //bug: When the caller owns the transaction there is no runner to report the failure after cleanup.
-            //   Throwing here skips later Transaction.TransactionCompleted handlers, including connection disposal.
-            if(!UnitOfWork.TryReportPostCommitFailure(failure)) throw;
+            if(!UnitOfWork.TryReportPostCommitFailure(failure)) _failureForCommitToThrow = failure;
             return false;
          }
+      }
+
+      ///<summary>Throws <see cref="_failureForCommitToThrow"/>, if any, out of the caller's commit, the only place to throw it when the caller<br/>
+      /// began the transaction itself, as no unit of work's runner can then throw it.</summary>
+      void ThrowFailureToCommitCaller()
+      {
+         if(_failureForCommitToThrow is {} failure) ExceptionDispatchInfo.Throw(failure);
       }
 
       protected override void OnTransactionNotCommitted()
@@ -96,6 +116,10 @@ sealed partial class TeventObservationDispatcher
             return _positions.ToList();
          });
 
-      void RemoveBatch() => _dispatcher._uncommittedUnitsOfWork.Update(it => it.Remove(UnitOfWork));
+      void RemoveBatch()
+      {
+         _dispatcher._uncommittedUnitsOfWork.Update(it => it.Remove(UnitOfWork));
+         _transaction.Dispose();
+      }
    }
 }

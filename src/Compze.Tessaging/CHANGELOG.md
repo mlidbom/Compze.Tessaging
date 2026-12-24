@@ -15,6 +15,11 @@ Compze's packages: those up to 0.116.0-alpha require it at exactly their own ver
   at a lower than normal priority. Windows then gave each of them a processor only every few seconds, and the stop waited for them.
   It happened above all when an endpoint was stopped just as it connected to another. The threads have normal priority now, so
   delivery itself no longer stalls on a busy machine either.
+- **Fixed: a commit that throws because the container was already disposed no longer leaves database connections open.** When you
+  publish a tevent in a transaction that you began yourself, and dispose the container before the engine has stopped and before the transaction
+  commits, the commit throws, since no observer can observe the tevent any more. It threw before the handlers of
+  `Transaction.TransactionCompleted` registered later had run, such as the one that disposes a connection. Now it throws the
+  same exception after them.
 
 ## 0.116.0-alpha
 
