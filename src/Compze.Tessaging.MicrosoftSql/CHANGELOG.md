@@ -4,7 +4,7 @@ All notable changes to Compze.Tessaging.MicrosoftSql will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 0.117.2-alpha
 
 - **Fixed: on SQL Server, an exactly-once endpoint that was stopped or disposed normally could now and then stop on a fatal failure
   instead.** It could happen to an endpoint that declares required peers, when it was stopped just as it had discovered one of them and

@@ -4,7 +4,7 @@ All notable changes to Compze.Tessaging.Hosting.Testing will be documented in th
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 0.117.2-alpha
 
 - **Fixed: on SQL Server, disposing a `TestingEndpointHost` could now and then throw although nothing had failed,** and so fail a test
   that had passed. It could happen when an endpoint declares required peers, and its normal stop was taken for a fatal failure. The fix

@@ -4,7 +4,7 @@ All notable changes to Compze.Tessaging.MySql will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 0.117.2-alpha
 
 - **Requires newer versions of the packages it is built on. Raise those that you reference yourself together with it:**
   - Compze.Internals.Sql.Common, Compze.Internals.Sql.MySql and Compze.Internals.Sql.SerializedData 0.86.1-alpha (was

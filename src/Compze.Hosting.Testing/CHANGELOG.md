@@ -4,6 +4,10 @@ All notable changes to Compze.Hosting.Testing will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.117.2-alpha
+
+- No changes of its own: every release publishes all the packages of Compze.Tessaging's repository.
+
 ## 0.117.1-alpha
 
 - No changes of its own: every release publishes all the packages of Compze.Tessaging's repository.

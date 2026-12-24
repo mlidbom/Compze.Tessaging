@@ -4,7 +4,7 @@ All notable changes to Compze.Tessaging.PostgreSql will be documented in this fi
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 0.117.2-alpha
 
 - **Fixed: on Windows, an endpoint that was stopped normally while it opened a PostgreSQL connection over TLS could, very rarely, take
   that for a fatal failure,** which the stop or the disposal then threw, around an `NpgsqlException`. Npgsql uses TLS by default when
