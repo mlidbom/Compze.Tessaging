@@ -1,7 +1,6 @@
 using Compze.Must;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Specifications.FramedConnections;
-using Compze.Tessaging.Tests.Infrastructure.Matrix;
 using Compze.Tessaging.Typermedia;
 using Compze.Tests.Infrastructure.XUnit;
 using static Compze.Must.MustActions;

@@ -1,7 +1,6 @@
 using Compze.DependencyInjection;
 using Compze.Internals.Testing;
 using Compze.Must;
-using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Specifications.BestEffort;
 using Compze.Tessaging.Specifications.Typermedia;
 using Compze.Tessaging.TessageBus;
@@ -39,7 +38,7 @@ public abstract class When_a_receiver_stops_while_a_delivery_or_its_acknowledgem
       using var discovery = new ControlledEndpointDiscovery();
 
       var stopped = new SubscribedReceiver { Clock = receiversClock };
-      await using var receiving = stopped.Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment());
+      var receiving = stopped.Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment());
       await receiving.StartAsync();
       await using var relay = await DeliveryRelay.StartAsync(receiving.Address!);
       await using var sending = new Sender().Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment(discovery));
