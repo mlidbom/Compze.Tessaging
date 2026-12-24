@@ -94,10 +94,13 @@ partial class Outbox
          }
       }
 
-      ///<summary>Completes one batch for <paramref name="receiverId"/> even during shutdown. Some engines report command<br/>
-      /// cancellation as a server error, which the endpoint would treat as fatal.</summary>
+      ///<summary>Completes one batch for <paramref name="receiverId"/> even during shutdown.</summary>
       void CleanUpReceiver(EndpointId receiverId)
       {
+         //todo: The batch could take the stop's token, _stopping's: the connection pools now report a cancelled command as an
+         //   OperationCanceledException on every database, which Loop takes for the stop. Without it, a stop waits for a statement of the
+         //   batch that the database server holds, such as one that waits for a lock. Check first what the same todo in Outbox.Numbering says of
+         //   a deadlock during a stop.
          if(WaitOnCleanupThread(_storage.DeleteReceivedTessagesExceptRequiredPredecessorsAsync(receiverId, MaxTessagesPerReceiverPerPass, CancellationToken.None)) == MaxTessagesPerReceiverPerPass) RequestCleanup(receiverId);
       }
 
