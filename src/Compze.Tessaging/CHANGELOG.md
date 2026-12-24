@@ -4,7 +4,7 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 0.119.1-alpha
 
 - **Fixed: a `TypermediaClient` no longer logs a warning when it gives up opening a connection,** as it does after 10 seconds when a process accepts the
   connection and then hangs. The warning went to the standard error of a program that hasn't chosen a log backend, even when its calls succeeded. The client logs it at
