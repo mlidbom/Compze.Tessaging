@@ -103,13 +103,17 @@ partial class Outbox
       /// PostgreSQL 65,535.</summary>
       const int MaxStrandedTessagesPerStatement = 500;
 
+      ///<remarks>The peer's previous connection can mark tessages as received meanwhile, and a round can number them. Each locks the peer's rows in an<br/>
+      /// order of its own, so any of them can be a deadlock's victim. A retry runs every statement again, and each leaves alone what has been<br/>
+      /// received by then.</remarks>
       public Task StrandUndeliveredTessagesAsync(EndpointId endpointId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken) =>
-         TransactionScopeBX.ExecuteAsync(async () =>
+         RetryDeadlockVictimAsync("stranding the tessages that a peer no longer handles", () => TransactionScopeBX.ExecuteAsync(async () =>
          {
             foreach(var ofStatement in tessageIds.Chunk(MaxStrandedTessagesPerStatement))
                await _sqlLayer.StrandUndeliveredTessagesAsync(endpointId, ofStatement, cancellationToken).caf();
             cancellationToken.ThrowIfCancellationRequested();
-         });
+            return tessageIds.Count;
+         }), cancellationToken);
 
       ///<summary>Reserved counter row locked first to serialize numbering rounds across endpoint processes.<br/>
       /// No receiver uses this identifier.</summary>

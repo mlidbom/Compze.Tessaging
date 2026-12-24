@@ -57,6 +57,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   `SqlException` which says "The incoming request has too many parameters". The endpoint stranded none of the tessages, so it stopped again
   each time that it started and discovered the peer. Now it strands them all, as it already did with fewer. PostgreSQL has a
   limit of the same kind, at 65,535, which no longer matters either.
+- **Fixed: an exactly-once endpoint could stop on a fatal failure when a peer came back without a subscription, or a tommand handler, that
+  it had before.** The endpoint then strands the tessages of those types that wait for the peer. If the database picked that transaction as
+  the victim of a deadlock, the endpoint stopped on the database's exception. It could happen while the endpoint was also recording what
+  the peer had received, or numbering new tessages to it. Now the endpoint runs the transaction again.
 - **Fixed: an exactly-once endpoint that was stopped or disposed normally could stop on a fatal failure instead, if the database picked its
   transaction as a deadlock victim at that moment.** It could happen on every database, to an endpoint that declares required peers, when it
   was stopped just as it had discovered one of them and was deciding which of the tevents that it held for that peer to deliver. The stop or
