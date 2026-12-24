@@ -26,7 +26,7 @@ the topic [Design: a TypermediaClient finds and waits for its servers as an endp
 - **Each question has a thread of its own,** so the loop never waits for a process. A question does nothing but get the
   answer. A process has 15 seconds to answer, on the container's clock, and the question then fails. It fails too if the answer isn't valid: that's the failure
   of the process that gave it, and concerns no other.
-- **An answer is valid as a whole or not at all.** It's not when a part is missing, a type id can't be read, or it advertises a type that no route can serve
+- **An answer is valid as a whole or not at all.** It's not when a required part is missing (all but `SubscriptionNotifications` are), a type id can't be read, or it advertises a type that no route can serve
   (`Question.AssertRoutable`). That is judged before the answer is used, so nothing of an invalid one is ever recorded. Were an answer without its
   `HandledTessageTypes` taken for one that handles nothing, every tessage that is still to be delivered to the endpoint would be stranded for good. What fails once
   a valid answer is used, such as recording it, is this endpoint's own failure, and fatal.

@@ -69,7 +69,7 @@ public class Given_an_open_transaction_that_wrote_the_domain_database : Universa
 
          //Awaited inside the still-open scope: a recording that queued behind the domain database's write path could never
          //complete before this scope does, so it would burn the whole timeout and fail the specification.
-         await peerRegistry.RecordAdvertisementAsync(new EndpointInformation("NeverMetPeer", UndiscoveredPeerId, [], new SubscriptionNotificationSupport(Guid.CreateVersion7(), [])), CancellationToken.None)
+         await peerRegistry.RecordAdvertisementAsync(new EndpointInformation("NeverMetPeer", UndiscoveredPeerId, []), CancellationToken.None)
                            .WaitWithTimeoutDumpAsync(TimeSpan.FromSeconds(10), "recording an undiscovered peer's advertisement inside an open transaction that wrote the domain database");
       });
 

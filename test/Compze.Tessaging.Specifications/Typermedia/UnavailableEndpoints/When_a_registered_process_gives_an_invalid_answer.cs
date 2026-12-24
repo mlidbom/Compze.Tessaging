@@ -92,11 +92,6 @@ public abstract class When_a_registered_process_gives_an_invalid_answer : Caller
       [PCTForEachCaller] public Task a_call_that_finds_no_handler_says_so() => AssertRecordedAsTheProcesssFailureAsync();
    }
 
-   public class without_the_endpoints_instance() : When_a_registered_process_gives_an_invalid_answer($$"""{"Name":"Process",{{Id}},{{NoTypes}}}""")
-   {
-      [PCTForEachCaller] public Task a_call_that_finds_no_handler_says_so() => AssertRecordedAsTheProcesssFailureAsync();
-   }
-
    public class with_a_type_id_that_cannot_be_read() : When_a_registered_process_gives_an_invalid_answer($$"""{"Name":"Process",{{Id}},{{Instance}},"HandledTessageTypes":["not a type id"]}""")
    {
       [PCTForEachCaller] public Task a_call_that_finds_no_handler_says_so() => AssertRecordedAsTheProcesssFailureAsync();
