@@ -4,6 +4,10 @@ All notable changes to Compze.Tessaging.MicrosoftSql will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.118.0-alpha
+
+- No changes of its own: every release publishes all the packages of Compze.Tessaging's repository.
+
 ## 0.117.2-alpha
 
 - **Fixed: on SQL Server, an exactly-once endpoint that was stopped or disposed normally could now and then stop on a fatal failure

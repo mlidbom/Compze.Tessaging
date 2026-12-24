@@ -4,7 +4,7 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 0.118.0-alpha
 
 - **Changed: a `TypermediaClient` finds the endpoints that it calls through a registry, and waits for them, as an endpoint does.** Until now it
   called the addresses that you connected it to, and a call failed as soon as the endpoint there stopped or was replaced. Now its

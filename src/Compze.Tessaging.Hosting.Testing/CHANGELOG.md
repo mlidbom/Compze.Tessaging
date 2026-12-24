@@ -4,6 +4,10 @@ All notable changes to Compze.Tessaging.Hosting.Testing will be documented in th
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.118.0-alpha
+
+- No changes of its own: every release publishes all the packages of Compze.Tessaging's repository.
+
 ## 0.117.2-alpha
 
 - **Fixed: on SQL Server, disposing a `TestingEndpointHost` could now and then throw although nothing had failed,** and so fail a test
