@@ -50,6 +50,7 @@ abstract class TestServerPeer : IAsyncDisposable
 
    ///<summary>Reads the client's next request frame, and returns the id of the exchange it begins.</summary>
    internal Task<ulong> ReadRequestIdAsync(CancellationToken token) => FramedConnectionWire.ReadRequestIdAsync(Connection, token);
+   internal Task<(ulong Id, string Text)> ReadRequestAsync(CancellationToken token) => FramedConnectionWire.ReadRequestAsync(Connection, token);
 
    internal Task WriteFrameAsync(byte kind, byte code, ulong exchangeId, Action<BinaryWriter> extensionsAndPayload, CancellationToken token) =>
       FramedConnectionWire.WriteFrameAsync(Connection, kind, code, exchangeId, extensionsAndPayload, token);

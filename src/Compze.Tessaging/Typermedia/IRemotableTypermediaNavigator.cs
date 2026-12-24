@@ -16,7 +16,13 @@ namespace Compze.Tessaging.Typermedia;
 ///<remarks>Each call accepts the caller's cancellation token and a deadline fixed when constructed. Omitting the deadline<br/>
 /// gives the call five minutes. Caller cancellation throws <see cref="RemoteCallCanceledException"/>. Deadline expiry<br/>
 /// throws an execution outcome whose inner exception is a <see cref="TimeoutException"/>.</remarks>
-///<remarks>When the connection to another endpoint is lost before a tuery's result arrives, an endpoint's navigator asks the tuery once<br/>
+///<remarks>The navigator of an endpoint and that of a <see cref="Client.TypermediaClient"/> behave the same. A call waits until an endpoint that handles its type is<br/>
+/// connected, also while a new process replaces that endpoint's current one, for as long as the handler-availability timeout of the endpoint or client allows. Then it<br/>
+/// throws a <see cref="Client.NoHandlerForTypermediaTypeException"/>. A call that certainly wasn't executed, since the endpoint was stopping or couldn't be reached, is<br/>
+/// sent again within the same time.</remarks>
+///<remarks>A call goes out as soon as one connected endpoint handles its type. So that several endpoints handle it, which throws a<br/>
+/// <see cref="Client.MultipleHandlersForTypermediaTypeException"/>, is noticed only once more than one of them is connected.</remarks>
+///<remarks>When the connection to another endpoint is lost before a tuery's result arrives, the navigator asks the tuery once<br/>
 /// more, of that endpoint's next process if the current one is gone, since a tuery only reads. It never sends a tommand again that may<br/>
 /// have been executed: the call throws a <see cref="TessageOutcomeUnknownException"/>.</remarks>
 ///<remarks>The synchronous members are synchronous throughout, not waits on the asynchronous ones: a call needs no thread-pool<br/>

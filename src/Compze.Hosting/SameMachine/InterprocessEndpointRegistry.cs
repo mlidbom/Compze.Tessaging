@@ -21,7 +21,7 @@ namespace Compze.Hosting.SameMachine;
 /// announcement records the <see cref="ProcessIdentity"/> of its announcing process, addresses whose announcing process is no longer running<br/>
 /// are invisible to readers, and each announcement prunes them from the file.</remarks>
 ///<remarks>An endpoint that stops for a successor (<see cref="IEndpoint.HandOverToSuccessorAsync"/>) leaves a mark of its handover in<br/>
-/// place of its address, until the successor announces the endpoint or the time it has for it has passed. A client that looks the endpoint<br/>
+/// place of its address, until the successor announces the endpoint or the time it has for it has passed. A program that looks the endpoint<br/>
 /// up meanwhile, with <see cref="GetAddressAsync"/>, waits for the successor.</remarks>
 ///<remarks>Each discovery format has its own registry. During a format-changing upgrade, endpoints using different formats cannot discover<br/>
 /// one another. Once they share the format again, exactly-once delivery resumes from their durable outbox and inbox positions.</remarks>
@@ -136,14 +136,12 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
       _sharedState.Update(state => state.RetractForSuccessor(endpointId.Value, address, ProcessIdentity.Current, successorAnnouncementDeadline, now));
    }
 
-   ///<summary>The address <paramref name="endpoint"/> is announced at, for a client that connects to one endpoint by its<br/>
-   /// <see cref="EndpointId"/>, such as one that navigates it with a <see cref="Compze.Tessaging.Typermedia.Client.TypermediaClient"/>.<br/>
-   /// While the endpoint is handed over to a successor (<see cref="IEndpoint.HandOverToSuccessorAsync"/>), it waits for the successor<br/>
+   ///<summary>The address <paramref name="endpoint"/> is announced at, for a program that needs to know whether that endpoint runs, such as one that starts it<br/>
+   /// when it doesn't. While the endpoint is handed over to a successor (<see cref="IEndpoint.HandOverToSuccessorAsync"/>), it waits for the successor<br/>
    /// to announce it, and returns the successor's address. Null when the endpoint isn't announced and isn't handed over, at once, or<br/>
    /// when the successor hasn't announced it by the time the handover was to end by.</summary>
-   ///<remarks>An endpoint that stops rejects calls only once it has retracted its address. So a client whose call it rejected, such as<br/>
-   /// with an <see cref="Compze.Tessaging.Typermedia.EndpointStoppingBeforeExecutionException"/>, looks it up again, and that waits for the<br/>
-   /// successor, if the endpoint stopped for one.</remarks>
+   ///<remarks>To call the endpoint, a program needs no address: a <see cref="Compze.Tessaging.Typermedia.Client.TypermediaClient"/> that is given this registry finds<br/>
+   /// the endpoint, and waits for its successor.</remarks>
    ///<param name="endpoint">The endpoint to look up.</param>
    ///<param name="cancellationToken">Ends the wait for a successor.</param>
    ///<exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled while it waited for a successor.</exception>

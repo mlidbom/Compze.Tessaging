@@ -97,11 +97,14 @@ static class FramedConnectionWire
    }
 
    ///<summary>Reads a request frame, and returns the id of the exchange it begins.</summary>
-   internal static async Task<ulong> ReadRequestIdAsync(Stream stream, CancellationToken token)
+   internal static async Task<ulong> ReadRequestIdAsync(Stream stream, CancellationToken token) => (await ReadRequestAsync(stream, token)).Id;
+
+   ///<summary>Reads a request frame, and returns the id of the exchange it begins, and the whole frame as UTF-8, in which the serialized tessage can be found.</summary>
+   internal static async Task<(ulong Id, string Text)> ReadRequestAsync(Stream stream, CancellationToken token)
    {
       var frame = await ReadFrameAsync(stream, token);
       frame[0].Must().Be(RequestFrame);
-      return BinaryPrimitives.ReadUInt64LittleEndian(frame.AsSpan(2));
+      return (BinaryPrimitives.ReadUInt64LittleEndian(frame.AsSpan(2)), Encoding.UTF8.GetString(frame));
    }
 
    static async Task<byte[]> ReadFrameAsync(Stream stream, CancellationToken token)

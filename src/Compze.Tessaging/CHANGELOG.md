@@ -6,6 +6,44 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## Unreleased
 
+- **Changed: a `TypermediaClient` finds the endpoints that it calls through a registry, and waits for them, as an endpoint does.** Until now it
+  called the addresses that you connected it to, and a call failed as soon as the endpoint there stopped or was replaced. Now its
+  navigator behaves as an endpoint's:
+  - **A call waits for an endpoint that isn't running yet,** or that is being replaced by its next process, for 30 seconds by default.
+  - **A call that certainly wasn't executed is sent again,** as when the endpoint was stopping. So is a tuery whose connection was lost,
+    once. A tommand that may have been executed is never sent again.
+  - **Disposing the client ends its waiting calls at once.**
+- **What you must change: `TypermediaClient.Build` takes the registry, and `TypermediaClient.ConnectAsync` and `TypermediaClient.Connect` are gone.** You connect to
+  nothing, and just call:
+
+  ```csharp
+  // Before
+  await using var client = TypermediaClient.Build(new MicrosoftContainerBuilder(), it => it.ConfigureTransport(...));
+  await client.ConnectAsync(address);
+
+  // Now, with the registry that the endpoints announce themselves in
+  await using var client = TypermediaClient.Build(new MicrosoftContainerBuilder(), registry, it => it.ConfigureTransport(...));
+
+  // Now, for endpoints at addresses that you know
+  await using var client = TypermediaClient.Build(new MicrosoftContainerBuilder(), IEndpointRegistry.FromAddresses(address), it => it.ConfigureTransport(...));
+  ```
+
+  - **If you counted on a call failing at once when no endpoint is there,** declare `SetHandlerAvailabilityTimeout(TimeSpan.Zero)` as you build
+    the client.
+  - **If you caught what `ConnectAsync` threw,** catch the call's `NoHandlerForTypermediaTypeException` instead. It's a `TessageNotExecutedException`, as
+    before. The reason, such as a `ProtocolVersionMismatchException`, is no longer its `InnerException`. It's in its `FailedConnections`, by the address.
+  - **If you connected again and repeated a call when an endpoint was replaced,** remove that code.
+  - **An endpoint must announce itself in the registry** for a client to find it there.
+- **Added: `TypermediaClientBuilder.SetHandlerAvailabilityTimeout`** declares how long a client's calls wait for an endpoint, as
+  `EndpointBuilder.SetHandlerAvailabilityTimeout` does for an endpoint's.
+- **Added: `IEndpointRegistry.FromAddresses`,** a registry that always lists the addresses that you give it. An endpoint can use it too, with
+  `EndpointBuilder.DiscoverEndpointsThrough`.
+- **Added: `NoHandlerForTypermediaTypeException.FailedConnections`:** the registered addresses that couldn't be connected to, each with the exception that says
+  why, for calls from an endpoint too. The message lists them as well.
+- **A client whose registry can't be read goes on** with the endpoints that it knows, and reads the registry again. A call that finds no handler meanwhile
+  has the registry's failure as the `InnerException` of its `NoHandlerForTypermediaTypeException`.
+- **Fixed: one process that hangs no longer keeps an endpoint from starting, or from finding other endpoints.** An endpoint asked the processes in its
+  registry one after another which endpoint they are, and waited without limit for each to answer. Now it asks them all at the same time, and each has 15 seconds.
 - **Requires Compze.Threading 0.33.0 (was 0.32.1) and Compze.Threading.Interprocess 0.34.0-alpha (was 0.33.2-alpha). If your
   application references them itself, raise both together:** each version of Compze.Threading.Interprocess works with exactly one version of
   Compze.Threading.

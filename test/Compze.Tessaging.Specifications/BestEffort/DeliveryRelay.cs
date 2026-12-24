@@ -6,7 +6,7 @@ namespace Compze.Tessaging.Specifications.BestEffort;
 
 ///<summary>A listener the publisher discovers in place of its subscriber. It forwards to the real listener until the
 /// specification drops a particular request or reply, preserving the advertised address for the next exchange.</summary>
-abstract class DeliveryRelay(EndpointAddress destination) : IAsyncDisposable
+abstract class DeliveryRelay : IAsyncDisposable
 {
    internal enum Exchange { Other, Advertisement, BestEffortTevent, DeliveryStartedOrResumedNotice, SubscriberConfirmation, ExactlyOnceTessages }
    internal enum At { Request, Reply }
@@ -18,7 +18,36 @@ abstract class DeliveryRelay(EndpointAddress destination) : IAsyncDisposable
    internal int LegacyAdvertisements => Volatile.Read(ref _legacyAdvertisements);
    int _notificationExchanges;
    internal int NotificationExchanges => Volatile.Read(ref _notificationExchanges);
-   internal EndpointAddress Destination { get; set; } = destination;
+
+   ///<summary>Where the relay forwards each connection to from now on.</summary>
+   internal EndpointAddress Destination
+   {
+      get => _destination!;
+      set
+      {
+         _destination = value;
+         _destinationSet.TrySetResult();
+      }
+   }
+   volatile EndpointAddress? _destination;
+   readonly TaskCompletionSource _destinationSet = new(TaskCreationOptions.RunContinuationsAsynchronously);
+   readonly TaskCompletionSource _connected = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+   ///<summary>Completes once a client has connected to the relay, whether it has a destination yet or not.</summary>
+   internal Task Connected => _connected.Task.WaitAsync(BaselineTopology.WaitTimeout);
+
+   ///<summary>Returns where to forward a new connection to, once the relay has a destination.</summary>
+   protected async Task<EndpointAddress> AwaitDestinationAsync(CancellationToken connectionEnding)
+   {
+      _connected.TrySetResult();
+      await _destinationSet.Task.WaitAsync(connectionEnding);
+      return Destination;
+   }
+
+   private protected DeliveryRelay(EndpointAddress? destination)
+   {
+      if(destination != null) Destination = destination;
+   }
 
    ///<summary>An exactly-once tessage's delivery that the relay forwarded: which tessage, and its position in the sender's<br/>
    /// delivery stream as the request declared it.</summary>
@@ -38,6 +67,9 @@ abstract class DeliveryRelay(EndpointAddress destination) : IAsyncDisposable
    internal abstract EndpointAddress Address { get; }
    internal static Task<DeliveryRelay> StartAsync(EndpointAddress destination, bool serveLegacyAdvertisement = false) =>
       Task.FromResult<DeliveryRelay>(new FramedDeliveryRelay(destination) { ServeLegacyAdvertisement = serveLegacyAdvertisement });
+
+   ///<summary>Starts a relay that holds the connections to it until <see cref="Destination"/> is set: for an endpoint that isn't listening yet.</summary>
+   internal static DeliveryRelay StartWithoutDestination() => new FramedDeliveryRelay(destination: null);
 
    protected static Exchange DiscoveryQuery(string wireType) =>
       wireType.Contains("e441c4e2-cc09-4331-9dd9-c9790e72987a", StringComparison.OrdinalIgnoreCase) ? Exchange.Advertisement

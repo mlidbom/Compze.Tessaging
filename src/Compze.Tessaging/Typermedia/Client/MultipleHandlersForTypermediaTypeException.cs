@@ -12,6 +12,8 @@ namespace Compze.Tessaging.Typermedia.Client;
 /// a rolling replacement resolves it the moment the retiring endpoint retracts. It throws this once the<br/>
 /// timeout has expired, or at once when the endpoint is stopping or the client is being disposed, since it then doesn't wait for the ambiguity to resolve.<br/>
 /// An <see cref="IEndpointAddressedTypermediaTessage"/> never causes it: it names the endpoint it goes to.</summary>
+///<remarks>Only endpoints that are connected count. The send goes out as soon as one endpoint that handles the type is connected, so a send made before the others<br/>
+/// are, such as just after the sender's start, goes to that one.</remarks>
 public class MultipleHandlersForTypermediaTypeException : TessageNotExecutedException
 {
    //review: This exception is public, while its TessageBus counterpart,

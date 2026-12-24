@@ -139,11 +139,10 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
       peer.DropConnection();
       await peer.AcceptExchangesAsync(window: 2, token);
 
-      var firstId = await peer.ReadRequestIdAsync(token);
-      var secondId = await peer.ReadRequestIdAsync(token);
-      (firstId != secondId).Must().BeTrue();
-      await AnswerAsync(peer, secondId, "second", token);
-      await AnswerAsync(peer, firstId, "first", token);
+      var requests = new[] { await peer.ReadRequestAsync(token), await peer.ReadRequestAsync(token) }; //In either order: neither call was sent before the other.
+      (requests[0].Id != requests[1].Id).Must().BeTrue();
+      foreach(var request in requests.Reverse())
+         await AnswerAsync(peer, request.Id, request.Text.Contains("\"first\"", StringComparison.Ordinal) ? "first" : "second", token);
       (await first.WaitAsync(token)).Name.Must().Be("first");
       (await second.WaitAsync(token)).Name.Must().Be("second");
    }

@@ -141,10 +141,12 @@ public interface IEndpoint : IAsyncDisposable
    ///<summary>Stops the endpoint for good, as <see cref="StopAsync"/> does, for a successor: a new instance of the endpoint, in this<br/>
    /// process or another, that announces it within <paramref name="successorAnnouncementTimeout"/>, as when an application restarts to<br/>
    /// update itself. The stop retracts the address notifying the registries the endpoint announced to that the successor is coming,<br/>
-   /// so a client that looks the endpoint up meanwhile waits for the successor rather than find the endpoint gone, such as a client<br/>
-   /// that connects a <see cref="Typermedia.Client.TypermediaClient"/> through <c>InterprocessEndpointRegistry.GetAddressAsync</c>.</summary>
+   /// so a program that looks the endpoint up meanwhile, with <c>InterprocessEndpointRegistry.GetAddressAsync</c>, waits for the successor rather than<br/>
+   /// find the endpoint gone.</summary>
+   ///<remarks>The endpoints and <see cref="Typermedia.Client.TypermediaClient"/>s that call the endpoint don't need it: they wait for its next process however it<br/>
+   /// was stopped.</remarks>
    ///<remarks>The handover ends when the successor announces the endpoint, or once <paramref name="successorAnnouncementTimeout"/> has<br/>
-   /// passed since the retraction: a successor that never comes, as when its process fails to start, keeps clients waiting that long<br/>
+   /// passed since the retraction: a successor that never comes, as when its process fails to start, keeps those that look it up waiting that long<br/>
    /// and no longer. Called once a stop has retracted the address, it joins that stop and notifies the registries of no successor.</remarks>
    ///<remarks>The same-machine registry, <c>InterprocessEndpointRegistry</c>, records that a successor is coming. Another registry, such as the<br/>
    /// across-machines one, has the address retracted as <see cref="StopAsync"/> does.</remarks>

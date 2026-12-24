@@ -30,7 +30,7 @@ public sealed class TypermediaClientBuilder
    internal IComponentRegistrar Registrar => _containerBuilder.Registrar;
 
    //todo: This just taking an IComponentRegistrar feels iffy. Can we make setting up the transport easier and safer to do?
-   ///<summary>Declares the client's transport protocol — the transport-client strategy only: a pure client runs no server.</summary>
+   ///<summary>Declares the transport over which the client calls endpoints: the one that they listen on. Only its client side, since a client runs no server.</summary>
    public TypermediaClientBuilder ConfigureTransport(Action<IComponentRegistrar> configure)
    {
       AssertCompositionOpen();
@@ -39,8 +39,8 @@ public sealed class TypermediaClientBuilder
       return this;
    }
 
-   ///<summary>Declares the type mappings the client requires — the assemblies whose type identity its conversations use<br/>
-   /// (<c>registrar.RequireMappedTypesFromAssemblyContaining&lt;T&gt;()</c>).</summary>
+   ///<summary>Declares the type mappings that the client requires: those of every assembly that has types that it sends or receives, with<br/>
+   /// <c>registrar.RequireMappedTypesFromAssemblyContaining&lt;T&gt;()</c>.</summary>
    public TypermediaClientBuilder DeclareRequiredTypeMappings(Action<IComponentRegistrar> declare)
    {
       AssertCompositionOpen();

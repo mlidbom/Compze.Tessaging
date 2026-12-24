@@ -189,10 +189,11 @@ executed, `WaitingTypermediaSend` has it wait for another route and sends it aga
 `PeerExchangeFailedException`:
 
 - **The endpoint rejected the call because it is stopping** (`PeerExchangeFailedException.IsPeerStopping`).
-  `ITessagingRouter.CloseTypermediaRoute` closes the route for good, since a stop is final.
+  `ITypermediaRouter.CloseTypermediaRoute` closes the route for good, since a stop is final.
 - **No process could be reached at the endpoint's address** (`PeerExchangeFailedException.IsPeerUnreachable`), such as
   during the second it can take until a reconciliation pass notices that a process has crashed.
-  `ITessagingRouter.SuspendTypermediaRoute` closes the route until the same process responds to discovery again.
+  `ITypermediaRouter.SuspendTypermediaRoute` closes the route until the same process answers a question of discovery's that was asked
+  after that.
 
 Both close the *connection* for calls, not the address, since the endpoint's next process can listen at the same address:
 while such a connection's address is registered, every reconciliation pass asks who listens there. Neither touches the
@@ -236,8 +237,15 @@ outcome, whatever ended it, since the tuery may have been executed the first tim
 - **The exactly-once cold-start bind waits too**: a tommand sent before its handler was discovered waits for
   the first contact and *then* binds — the wait strictly precedes the one bind-at-send, so the pair's
   single ordered receiver-deduped stream is untouched and exactly-once in-order holds unchanged.
-- **The pure client fails immediately**: `TypermediaClient`'s connections change only by its own
-  explicit connects, so there is nothing to wait for.
+- **A `TypermediaClient` waits in the same way,** with the same code: it finds endpoints through a registry as an endpoint does, and
+  has a handler-availability timeout of its own (`TypermediaClientBuilder.SetHandlerAvailabilityTimeout`, 30 seconds by default). Disposing it
+  ends its waiting calls at once, as stopping an endpoint does. See
+  [how endpoints are discovered](how-endpoints-are-discovered.md#what-differs-between-an-endpoint-and-a-client).
+- **The timeout counts only once every registered address has been tried once.** An endpoint has done that when its start completes. A
+  client is built at once, so its first calls wait for it first.
+- **A `NoHandlerForTypermediaTypeException` contains the registered addresses that couldn't be connected to,** each with the reason
+  (`NoHandlerForTypermediaTypeException.FailedConnections`), since the handler may be at one of them.
+- **A call goes out as soon as one connected endpoint handles it.** An ambiguity shows only between endpoints that are connected by then.
 
 ### Readiness — an explicit awaitable
 

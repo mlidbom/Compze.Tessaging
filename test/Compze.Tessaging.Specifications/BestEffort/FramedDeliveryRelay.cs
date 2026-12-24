@@ -16,7 +16,7 @@ sealed class FramedDeliveryRelay : DeliveryRelay
    readonly Task _listening;
    internal override EndpointAddress Address { get; }
 
-   internal FramedDeliveryRelay(EndpointAddress destination) : base(destination)
+   internal FramedDeliveryRelay(EndpointAddress? destination) : base(destination)
    {
       if(FramedConnectionWire.UsesNamedPipes)
       {
@@ -75,7 +75,7 @@ sealed class FramedDeliveryRelay : DeliveryRelay
       try
       {
          if(await AwaitEndOfBlockedConnectionAsync(relayStopping)) return;
-         var destination = Destination.Uri;
+         var destination = (await AwaitDestinationAsync(ending)).Uri;
          if(_tcp != null)
          {
             using var tcp = new TcpClient();

@@ -114,7 +114,7 @@ var frontend = host.RegisterEndpoint(new FrontendEndpointDeclaration(),
 
 Such an endpoint finds none of the host's other endpoints, and none of them finds it. `AwaitEndpointsHaveDiscoveredEachOtherAsync()` leaves it out: it awaits only the endpoints in the host's registry.
 
-A pure Typermedia client uses `TypermediaClient.Build` in its own container, the selected client transport (`NamedPipeEndpointTransportClient()` or `TcpEndpointTransportClient()`), and its own serializer and type mappings. Call `ConnectAsync(endpoint.Address!)` before navigating.
+A pure Typermedia client uses `TypermediaClient.Build` in its own container, with the selected client transport (`NamedPipeEndpointTransportClient()` or `TcpEndpointTransportClient()`), its own type mappings, and a registry that lists the endpoints it calls: `IEndpointRegistry.FromAddresses(endpoint.Address!)` for one endpoint. See [Calling endpoints from a pure Typermedia client in a test](Typermedia/README.md).
 
 ## Stand in for an endpoint whose connections fail
 

@@ -171,7 +171,7 @@ The whole set — including the remote-facing interfaces an endpoint adds — by
 | Execute strictly-local tueries/tommands in my session | `ILocalTypermediaNavigatorSession` | — |
 | Execute strictly-local tueries/tommands independently | `IIndependentLocalTypermediaNavigator` | — |
 | Navigate another endpoint's typermedia | `IRemotableTypermediaNavigator` | An endpoint (any tier) |
-| Navigate typermedia from outside any endpoint | `TypermediaClient` | An explicitly known address |
+| Navigate typermedia from outside any endpoint | `TypermediaClient` | A registry that lists the endpoints, or their addresses |
 
 ### Tevent observation
 
@@ -338,7 +338,9 @@ An endpoint also extends the set with the remote-facing interfaces: `IRemotableT
 navigating other endpoints' typermedia, and (on the exactly-once tier) the tommand senders.
 
 The third composed shape is the **pure client** — `TypermediaClient`: a navigator and a transport client
-with no server — an external application navigating an endpoint's typermedia at a known address.
+with no server, for a program that calls endpoints' typermedia and is no endpoint itself. It finds the endpoints through a
+registry, and its navigator behaves as an endpoint's: it waits for the endpoint that a call goes to, also while a new process
+replaces the current one.
 
 Each endpoint type is a plain composition root: it openly lists its parts, and composition choices are
 parameters filled through its builder (`ExactlyOnceEndpointBuilder` /
@@ -347,7 +349,7 @@ parameters filled through its builder (`ExactlyOnceEndpointBuilder` /
 
 ### One router, one advertisement
 
-Each endpoint runs one router (`TessagingRouter`). Connections are keyed by `EndpointId`; routes are
+Each endpoint runs one router (`TessagingRouter`), which adds delivery to the router of a `TypermediaClient` (`TypermediaRouter`). Connections are keyed by `EndpointId`; routes are
 derived from peers' advertisements — tevent subscriptions by type-assignability, single-handler kinds by
 exact type — with one route policy across all kinds: several known handlers for a single-handler type
 is a diagnosable send-time condition whose remedy is bringing the current handler up, never a crash and
@@ -426,7 +428,8 @@ wait where an application wants it paid, waiting sends absorb the churn windows,
 Topology is continuous convergence either way: every router continuously reconciles its connections
 against what its registry says now, so endpoints appearing, disappearing, and restarting are followed — at
 signal latency where the registry signals, at the reconcile interval where it cannot. A fixed address list
-converges once and stays. The same-machine story — the named-pipe transport, the interprocess registry, the
+converges once and stays, though a process that starts, or is replaced, at one of its addresses is found there. How that works, and keeps
+exactly-once delivery in order: [how endpoints are discovered](how-endpoints-are-discovered.md). The same-machine story — the named-pipe transport, the interprocess registry, the
 reconciliation — is
 [on one machine](https://compze.net/docs/tessaging/on-one-machine.html). An endpoint behaves
 identically whether its peers share its process, its machine, or neither.

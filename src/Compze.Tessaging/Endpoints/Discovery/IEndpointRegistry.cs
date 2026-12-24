@@ -9,9 +9,10 @@ namespace Compze.Tessaging.Endpoints.Discovery;
 /// an <see cref="IEndpointRegistryAndAnnouncer"/>): a same-machine
 /// suite participates in the shared interprocess registry, and the testing host runs every test's endpoints on
 /// one of its own. Declaring none means the endpoint only serves — nothing is discovered, so its
-/// router connects to no other endpoint.
+/// router connects to no other endpoint. A <see cref="Typermedia.Client.TypermediaClient"/> gets the registry that it finds
+/// endpoints through as it is built.
 ///
-/// The endpoint's router reconciles its connections against the declared registry's live membership, waiting between
+/// The router of the endpoint or client reconciles its connections against the declared registry's live membership, waiting between
 /// reconciliation passes in <see cref="AwaitPossibleMembershipChange"/>.
 ///</summary>
 public interface IEndpointRegistry
@@ -21,6 +22,7 @@ public interface IEndpointRegistry
     ///<remarks>An endpoint that isn't running yet at its address, or whose process is replaced by another at the same address, is found as soon as it can be connected to.</remarks>
     static IEndpointRegistry FromAddresses(params EndpointAddress[] addresses) => new FixedEndpointRegistry(addresses);
 
+    ///<summary>The addresses that endpoints listen at now, as far as the registry knows.</summary>
     IEnumerable<EndpointAddress> ServerEndpointAddresses { get; }
 
     ///<summary>Blocks until the registry's membership may have changed, <paramref name="timeout"/> elapses, or<br/>

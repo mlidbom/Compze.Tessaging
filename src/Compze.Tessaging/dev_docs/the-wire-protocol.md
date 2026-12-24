@@ -195,9 +195,8 @@ that isn't there by the versions before it.
     endpoint that responded first would wait for a client that waits for it; one that closed first would close with the
     client's words unread, which resets a TCP connection and can discard the response.
   - The endpoint logs a warning that names both versions, the address it listens at, and which process to upgrade.
-- **An endpoint that discovers such a peer** in its registry passes it over, logging the failure as a warning at each
-  reconciliation pass, with the versions. The router tracks each such address for as long as the registry lists it
-  (`TessagingRouter.ProtocolIncompatibleEndpoints`). A call that waited the full handler-availability timeout for a
-  typermedia handler and found none names them in its `NoHandlerForTypermediaTypeException`, with both versions and which
-  process to upgrade.
+- **An endpoint, or a `TypermediaClient`, that finds such a peer** in its registry passes it over, and tries it again every second. It logs a
+  warning with the versions, once until the failure changes. A call that waited the full handler-availability timeout for a
+  typermedia handler and found none names it in its `NoHandlerForTypermediaTypeException`, with both versions and which process to upgrade. The
+  exception's `FailedConnections` has the address, with the `ProtocolVersionMismatchException`.
 - **Not covered:** a version 2 endpoint closes a TCP connection without a word. No version 2 TCP transport was released.

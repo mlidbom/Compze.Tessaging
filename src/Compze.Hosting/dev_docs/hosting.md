@@ -55,7 +55,8 @@ tessage kinds, the consistency law, the engine — is
    durable vertical: inbox, outbox, durable peer registry, and the tommand senders). **Both serve all
    four tessage kinds, unconditionally.**
 3. **The pure client** — `TypermediaClient`: a navigator and a transport client with no server, for an
-   external application navigating endpoints' typermedia at explicitly known addresses.
+   external application that calls endpoints' typermedia. It finds them through a registry, as an endpoint does. For known
+   addresses, `IEndpointRegistry.FromAddresses` is one.
 
 An endpoint is a plain composition root: its choices are parameters, not plugins. Its declaration
 surface takes the transport protocol, the database (exactly-once tier), the topology

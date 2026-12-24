@@ -45,10 +45,13 @@ sealed partial class EndpointDiscovery : IAsyncDisposable
    /// process answers at once, or whose connection fails at once, would be asked without a pause.</summary>
    readonly HashSet<EndpointAddress> _recentlyAsked = [];
 
-   ///<summary>For each endpoint, the number of the last question whose answer was used. Kept for as long as discovery runs, also once the connection that<br/>
-   /// it led to is gone, so that an earlier process's late answer never comes after a later one's.</summary>
-   readonly Dictionary<EndpointId, long> _lastUsedQuestions = [];
+   ///<summary>For each endpoint, the number of the last question that had been asked, of any address, when an answer of the endpoint was last used. Kept for as<br/>
+   /// long as discovery runs, also once the connection that the answer led to is gone, so that an earlier process's answer is never used after a later one's.</summary>
+   readonly Dictionary<EndpointId, long> _lastQuestionsBeforeUse = [];
    long _lastQuestionNumber;
+
+   ///<summary>The addresses that were registered as discovery began, and still are, whose process hasn't been connected to yet, and hasn't failed to be.</summary>
+   readonly HashSet<EndpointAddress> _untriedAddresses = [];
 
    IReadOnlyDictionary<EndpointAddress, PeerExchangeFailedException> _failures = new Dictionary<EndpointAddress, PeerExchangeFailedException>();
    ///<summary>Reports the addresses that can't be connected to, once for each run of failures rather than each time one is tried.</summary>
@@ -79,13 +82,13 @@ sealed partial class EndpointDiscovery : IAsyncDisposable
       Volatile.Read(ref _failures).ToDictionary(it => it.Key, it => it.Value.Cause);
 
    ///<summary>Reads the registry, and completes once the process at every address it lists has answered and been connected to, or has failed to answer in<br/>
-   /// time. A failure to read the registry, or to connect to an endpoint that answered, is thrown.</summary>
+   /// time, or the address has left the registry. A failure to read the registry, or to connect to an endpoint that answered, is thrown.</summary>
    internal async Task ConnectToRegisteredEndpointsAsync(CancellationToken cancellationToken)
    {
       using var stopping = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _stopping.Token);
       await ReconcileAsync(stopping.Token).caf();
-      var firstQuestions = _questions.Values.ToList();
-      while(firstQuestions.Any(_questions.ContainsValue))
+      _untriedAddresses.UnionWith(_questions.Keys);
+      while(_untriedAddresses.Count > 0)
       {
          await _loopThread.SwitchToThread();
          AwaitRegistryChangeOrAnswer(stopping.Token);
@@ -117,6 +120,9 @@ sealed partial class EndpointDiscovery : IAsyncDisposable
          await _loopThread.SwitchToThread();
          AwaitRegistryChangeOrAnswer(_stopping.Token);
          if(_stopping.IsCancellationRequested) return;
+         //todo: Recording an advertisement in an exactly-once endpoint's database, and waiting for the send loops of a dropped connection, go on in
+         //   the thread pool. So a synchronous call from an endpoint to one it hasn't discovered yet can still need a free pool thread, though the call
+         //   itself waits without one. A client's never does. Accepted when synchronous calls were built, 2026-12-03: not designed.
          await ReconcileAsync(_stopping.Token).caf();
       }
    }
@@ -171,6 +177,7 @@ sealed partial class EndpointDiscovery : IAsyncDisposable
    {
       cancellationToken.ThrowIfCancellationRequested();
       var registeredAddresses = ReadRegisteredAddresses(cancellationToken);
+      _untriedAddresses.IntersectWith(registeredAddresses);
       ForgetFailuresOfUnregistered(registeredAddresses);
       await _endpoints.DropUnregisteredAsync(registeredAddresses).caf();
 
@@ -202,9 +209,10 @@ sealed partial class EndpointDiscovery : IAsyncDisposable
    }
 
    ///<summary>Has <see cref="_endpoints"/> connect to the endpoint that answered <paramref name="question"/>, or records the failure to get an answer.</summary>
-   ///<remarks>An answer is used only if no answer to a later question has been used for the same endpoint. An endpoint's old process can answer, and its next one<br/>
-   /// after it, before either answer is used. Used in the other order, the old process's advertisement would be recorded last, and tessages for what<br/>
-   /// only the next one handles stranded for good. The address is asked again instead, since nothing is connected there.</remarks>
+   ///<remarks>An answer is used only if its question was asked after the last use of an answer of the same endpoint. The process that answered it was then alive after the<br/>
+   /// one that gave the answer used last, so it's the same process or a later one. Otherwise it may be an earlier one, whichever was asked first: a question can wait at<br/>
+   /// an address until the endpoint's next process listens there. Were an earlier process's advertisement recorded last, tessages for what only the next one<br/>
+   /// handles would be stranded for good. So the address is asked again at once instead.</remarks>
    async Task UseOutcomeAsync(Question question, CancellationToken cancellationToken)
    {
       if(!question.TryGetAnswer(out var answer, out var failure))
@@ -213,8 +221,13 @@ sealed partial class EndpointDiscovery : IAsyncDisposable
          return;
       }
 
-      if(_lastUsedQuestions.GetValueOrDefault(answer.Endpoint.Id) > question.Number) return;
-      _lastUsedQuestions[answer.Endpoint.Id] = question.Number;
+      if(question.Number <= _lastQuestionsBeforeUse.GetValueOrDefault(answer.Endpoint.Id))
+      {
+         _questions.Add(question.Address, Ask(question.Address));
+         return;
+      }
+
+      _lastQuestionsBeforeUse[answer.Endpoint.Id] = _lastQuestionNumber;
       await _endpoints.ConnectAsync(answer, cancellationToken).caf();
       RecordSuccess(question.Address);
    }
@@ -223,12 +236,14 @@ sealed partial class EndpointDiscovery : IAsyncDisposable
    /// endpoint to handle. The address is tried again.</summary>
    void RecordFailure(EndpointAddress address, PeerExchangeFailedException failure)
    {
+      _untriedAddresses.Remove(address);
       _failureReporter.Report(address, failure);
       UpdateFailures(failures => failures[address] = failure);
    }
 
    void RecordSuccess(EndpointAddress address)
    {
+      _untriedAddresses.Remove(address);
       _failureReporter.ReportSuccess(address);
       if(_failures.ContainsKey(address)) UpdateFailures(failures => failures.Remove(address));
    }

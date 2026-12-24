@@ -1,5 +1,6 @@
-using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
+using Compze.Internals.Contracts;
+using Compze.Threading;
 
 namespace Compze.Tessaging._private.SystemBX.ThreadingBX;
 
@@ -9,11 +10,10 @@ namespace Compze.Tessaging._private.SystemBX.ThreadingBX;
 /// began, such as a database command that the method awaits.</remarks>
 sealed class OwnThread : IDisposable
 {
-#pragma warning disable CA2213 // The thread disposes it once it has taken the last continuation, which is after Dispose returns.
-   readonly BlockingCollection<Action> _continuations = [];
-#pragma warning restore CA2213
-   readonly Thread _thread;
+   readonly IAwaitableMonitor _monitor = IAwaitableMonitor.New();
+   readonly Queue<Action> _continuations = [];
    bool _disposed;
+   readonly Thread _thread;
 
    internal OwnThread(string name)
    {
@@ -23,18 +23,23 @@ sealed class OwnThread : IDisposable
 
    void RunContinuations()
    {
-      using(_continuations)
-         foreach(var continuation in _continuations.GetConsumingEnumerable()) continuation();
+      while(AwaitNextContinuation() is {} continuation) continuation();
    }
+
+   ///<summary>Returns null once the thread is to end.</summary>
+   Action? AwaitNextContinuation() => _monitor.UpdateWhen(() => _continuations.Count > 0 || _disposed, () => _continuations.TryDequeue(out var continuation) ? continuation : null);
+
+   void Enqueue(Action continuation) => _monitor.Update(() =>
+   {
+      State.NotDisposed(_disposed, this);
+      _continuations.Enqueue(continuation);
+   });
 
    ///<summary>Awaited, continues on this thread: at once if it is the current one.</summary>
    internal SwitchAwaitable SwitchToThread() => new(this);
 
    ///<summary>Ends the thread once it has run what it is running. No method can switch to it any more.</summary>
-   public void Dispose()
-   {
-      if(!Interlocked.Exchange(ref _disposed, true)) _continuations.CompleteAdding();
-   }
+   public void Dispose() => _monitor.Update(() => { _disposed = true; });
 
    internal readonly struct SwitchAwaitable : ICriticalNotifyCompletion
    {
@@ -46,7 +51,7 @@ sealed class OwnThread : IDisposable
       public void GetResult() {}
 
       //The compiler and the runtime flow the execution context of an async method themselves.
-      public void OnCompleted(Action continuation) => _thread._continuations.Add(continuation);
-      public void UnsafeOnCompleted(Action continuation) => _thread._continuations.Add(continuation);
+      public void OnCompleted(Action continuation) => _thread.Enqueue(continuation);
+      public void UnsafeOnCompleted(Action continuation) => _thread.Enqueue(continuation);
    }
 }

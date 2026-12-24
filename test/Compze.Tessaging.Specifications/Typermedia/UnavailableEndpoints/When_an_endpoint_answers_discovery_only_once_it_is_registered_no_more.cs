@@ -10,14 +10,15 @@ public class When_an_endpoint_answers_discovery_only_once_it_is_registered_no_mo
 {
    [PCTForEachCaller] public async Task a_waiting_call_does_not_go_to_it_but_to_its_next_process()
    {
+      var call = Navigator.GetAsync(new NumberTuery());
+      await Clock.AwaitTimedWaitAsync(HandlerTimeout);
+
       var server = await StartServerInstanceAsync();
       var relay = await DeliveryRelay.StartAsync(server.Endpoint.Address!);
       Disposables.Add(relay);
       var answer = relay.Interrupt(DeliveryRelay.Exchange.Advertisement, DeliveryRelay.At.Reply);
       Discovery.Registry.AnnounceEndpointAddress(ServerDeclaration.Id, relay.Address);
       await answer.Arrived;
-      var call = Navigator.GetAsync(new NumberTuery());
-      await Clock.AwaitTimedWaitAsync(HandlerTimeout);
 
       Discovery.Registry.RetractEndpointAddress(ServerDeclaration.Id, relay.Address);
       answer.Forward();

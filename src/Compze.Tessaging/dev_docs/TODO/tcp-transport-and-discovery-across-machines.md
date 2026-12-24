@@ -193,7 +193,7 @@ own listener, opener, address and registrars.
   operating system picks. The server's `Address` is then `compze.tcp://<that address>:<port>`, and it is
   announced as it is. An address that stands for every network interface is rejected when the endpoint is built.
   - The announced address must equal the server's `Address`, because the router removes its own address from
-    the registry's list by value (`TessagingRouter.ReconcileConnectionsAsync`). If they differ, the endpoint
+    the registry's list by value (`EndpointDiscovery`). If they differ, the endpoint
     connects to itself, and the assertion that an endpoint never discovers its own instance fails on every pass.
 - **Nothing replaces `CurrentUserOnly`.** TCP knows no caller identity. In the lab the protection is the
   isolated network and listening on one address only. What would be missing for production, named and not
@@ -218,9 +218,10 @@ What each of these looks like to a conversation was observed, not only reasoned:
 ### What is hard
 
 - **Connection death.** The kernel gives it to pipes for free. On TCP it is ours to handle, as above.
-- **The reconciliation pass connects to one address after another, with no cancellation**
-  (`TessagingRouter.ReconcileConnectionsAsync`, `TessagingConnection.InitAsync`). One unreachable address
-  delays the rest of the pass, and the endpoint's stop, by the connect timeout.
+- **An unreachable address holds up nobody** (since 2026-12-24). Until then the reconciliation pass connected to one address after another, with
+  no cancellation, so one unreachable address delayed the rest of the pass, and the endpoint's stop, by the connect timeout. Now every
+  address is asked at the same time, for 15 seconds at most, and a stop cancels the questions:
+  [how endpoints are discovered](../how-endpoints-are-discovered.md).
 - **Small writes** (handled). The framing wrote each field with a call of its own, which on a socket is a send
   per field. A frame is now one write, and Nagle's algorithm is off. What the small writes would have cost was
   not measured.
@@ -362,7 +363,7 @@ Besides the address it listens on:
     `TcpConnection` and `TcpConnectionOpener` use since the merge of main that brought it. So does the registry
     across machines, whose connect to its registry server had 10 seconds of its own until then.
   - Specified on one machine for both transports: a pure client's connect to an address no peer responds to
-    fails with `TessageNotExecutedException` within the five seconds
+    fails within the five seconds
     (`When_a_pure_client_connects_to_an_address_where_nothing_responds_to_the_connection_attempt`). Keepalive cannot be
     specified on one machine, whose operating system responds to the probes.
   - Run 2026-11-14 on .NET 10, against a server that accepts and never responds, and an address where no peer responds:

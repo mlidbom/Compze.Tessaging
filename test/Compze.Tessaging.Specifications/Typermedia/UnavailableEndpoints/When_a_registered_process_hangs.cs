@@ -50,6 +50,8 @@ public abstract class When_a_registered_process_hangs : CallerSpecification
       {
          var starting = Caller.StartAsync();
          await AwaitQuestionAsync();
+         var passes = 0;
+         await ReconcileUntilAsync(() => ++passes == 5); //The process fails to answer long after the endpoint last asked, so it's asked again at once.
          Clock.Advance(AnswerTimeout - TimeSpan.FromSeconds(1));
          starting.IsCompleted.Must().BeFalse();
          await AdvanceUntilCompletedAsync(starting);
