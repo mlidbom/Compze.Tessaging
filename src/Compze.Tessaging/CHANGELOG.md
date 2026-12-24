@@ -4,14 +4,14 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 0.117.1-alpha
 
 - **Fixed: on Windows over TCP, an endpoint that was stopped or disposed normally could now and then stop on a fatal failure
   instead.** The stop or the disposal then threw an `AggregateException` which says that the endpoint "stopped on a fatal failure in its
   own machinery", around `SocketException` 995 [The I/O operation has been aborted because of either a thread exit or an application
   request]. The host stopped its other endpoints. The stop was also cut short: handlers that were still running were cancelled, and
-  exactly-once tessages that waited to be handled went on waiting until the endpoint's next start. None was lost. A failure of a
-  connection that isn't the stop's doing still stops the endpoint, also when it comes right before a stop.
+  exactly-once tessages that waited to be handled went on waiting until the endpoint's next start. None was lost. A failure of the
+  endpoint's own is still reported, also when it comes right before a stop.
 - **Fixed: on Linux over TCP, an endpoint could stop on a fatal failure when the machine of one of its clients vanished,** or the network
   to it broke. Linux often reports that as "host unreachable" or "network unreachable" rather than as a timeout, and the endpoint took
   that for a failure of its own. Now it ends its connection to that client and goes on serving the others.

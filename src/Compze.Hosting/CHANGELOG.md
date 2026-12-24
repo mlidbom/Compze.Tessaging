@@ -4,11 +4,11 @@ All notable changes to Compze.Hosting will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 0.117.1-alpha
 
 - **Fixed: on Windows over TCP, a host could now and then stop all its endpoints when one of them was stopped normally, and its own
-  disposal could throw although nothing had failed.** The endpoint's stop was taken for a fatal failure. The fix is in
-  Compze.Tessaging: see its changelog.
+  disposal could throw although nothing had failed.** The endpoint's stop was taken for a fatal failure. On Linux over TCP, a host could
+  stop all its endpoints when the machine of a client of one of them vanished. Both are fixed in Compze.Tessaging: see its changelog.
 - **Fixed: an `EndpointRegistryServer` could hide that it had failed to serve a participant.** If it couldn't read what the
   participant announced, and its connection to the participant broke or was closed at the same moment, neither
   `EndpointRegistryServer.Stopped` nor the disposal reported the failure. Now both do.
