@@ -44,10 +44,12 @@ public class TestingEndpointHost : EndpointHost
    readonly IThreadShared<HashSet<Endpoint>> _observedFatalStops = IThreadShared.New(new HashSet<Endpoint>());
    readonly IDependencyInjectionContainer _rootContainer;
    readonly bool _ownsRootContainer;
-   readonly DirectoryInfo _endpointRegistryDirectory;
    readonly InterprocessEndpointRegistry _endpointRegistry;
    readonly TestingEnvironmentWithoutEndpointRegistry _environmentWithoutRegistry;
    readonly TestingEnvironmentWithEndpointRegistry _environmentWithRegistry;
+
+   ///<summary>The directory of the host's private endpoint registry, which the host deletes as it is disposed.</summary>
+   internal DirectoryInfo EndpointRegistryDirectory { get; }
 
    TestingEndpointHost(IDependencyInjectionContainer rootContainer, bool ownsRootContainer,
                        Action<IComponentRegistrar> registerTransport,
@@ -56,8 +58,8 @@ public class TestingEndpointHost : EndpointHost
       _rootContainer = rootContainer;
       _ownsRootContainer = ownsRootContainer;
 
-      _endpointRegistryDirectory = TestProcessDirectory.GetOrCreateSubdirectory("TestingHostEndpointRegistries").CreateSubdirectory(Guid.NewGuid().ToString("N"));
-      _endpointRegistry = InterprocessEndpointRegistry.OpenOrCreate(_endpointRegistryDirectory.Name, _endpointRegistryDirectory, rootContainer.RootResolver.Resolve<TimeProvider>());
+      EndpointRegistryDirectory = TestProcessDirectory.GetOrCreateSubdirectory("TestingHostEndpointRegistries").CreateSubdirectory(Guid.NewGuid().ToString("N"));
+      _endpointRegistry = InterprocessEndpointRegistry.OpenOrCreate(EndpointRegistryDirectory.Name, EndpointRegistryDirectory, rootContainer.RootResolver.Resolve<TimeProvider>());
       _environmentWithoutRegistry = new TestingEnvironmentWithoutEndpointRegistry(_tessagesInFlightTracker, registerTransport, configureDomainDatabase);
       _environmentWithRegistry = new TestingEnvironmentWithEndpointRegistry(_environmentWithoutRegistry, _endpointRegistry);
       Environment = _environmentWithRegistry;
@@ -242,13 +244,8 @@ public class TestingEndpointHost : EndpointHost
       {
          //After the endpoints are disposed: their retracting phase writes to the registry.
          _endpointRegistry.Dispose();
-         //bug: this delete failed once, in a full local run on Windows (2026-11-26, AccountManagement's
-         //   Login_with_the_correct_email_and_password_succeeds): "The process cannot access the file 'EndpointRegistry.mmf' because it is being
-         //   used by another process", just after the registry was disposed. Who held it is unknown: perhaps a virus scanner opening a file just
-         //   written, which Retried.WhileAnotherProgramHoldsTheFile retries for. Retry the same way, and name who uses the
-         //   file when giving up, as Windows reports through NtQueryInformationFile's FileProcessIdsUsingFileInformation, so the next failure
-         //   says who.
-         _endpointRegistryDirectory.Delete(recursive: true);
+         //On real time, whatever clock the root container has: a program lets go of a file in real time, and a test's fake clock can stand still.
+         await EndpointRegistryDirectory.DeleteOnceReleasedAsync(TimeProvider.System).caf();
       }
       catch(Exception e)
       {

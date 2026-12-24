@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 with the other packages released there.** Its package id, namespaces and code are those of 0.116.0-alpha. Raise it together with
 Compze's packages: those up to 0.116.0-alpha require it at exactly their own version.
 
+- **Fixed: disposing a `TestingEndpointHost` no longer fails because another program holds a file of its endpoint registry for a
+  moment,** as a virus scanner can on Windows. The host tries for up to 10 seconds to delete it. If a file is still held then, the
+  exception names the file and the processes that hold it.
+
 ## 0.116.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.
