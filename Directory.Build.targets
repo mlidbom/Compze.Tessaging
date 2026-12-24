@@ -22,7 +22,7 @@
        async methods, and live stack traces then show the real call chain. Every project that targets .NET compiles that
        way. Build with /p:CompzeRuntimeAsync=false to compile the state machines instead: dotnet-dump's dumpasync, as of
        version 10.0.750501, sees no async operation compiled with runtime async, so a flake hunt that needs dumpasync
-       turns it off (RUNTIME_ASYNC in .github/workflows/flake-hunt.yml). This runs in .targets, where the project's target
+       turns it off. This runs in .targets, where the project's target
        framework is known: netstandard2.0 has no runtime async. -->
   <PropertyGroup Condition="'$(CompzeRuntimeAsync)' != 'false' And '$(TargetFrameworkIdentifier)' == '.NETCoreApp'">
     <Features>$(Features);runtime-async=on</Features>
@@ -55,8 +55,7 @@
   </Target>
   <!-- Local Debug builds compile nothing that names the commit, so that making a commit, or checking out another, compiles no
        project again. The SDK's Source Link puts the commit in two places by default:
-       - In each assembly's informational version, as in 0.7.2+e53968abf…: C-Test skips a test assembly whose inputs are
-         unchanged since it passed, and the commit would change every assembly at every commit.
+       - In each assembly's informational version, as in 0.7.2+e53968abf…, which changes every assembly at every commit.
        - In the Source Link file it hands the compiler, obj\Debug\net11.0\X.sourcelink.json, whose URLs name the commit and
          which is an input of every compile: each commit made a build compile every project again, about 14 s against 5 s
          for a build that compiles nothing (2026-12-05).
@@ -77,16 +76,6 @@
   <PropertyGroup Condition="'$(ErrorLog)' == ''">
     <ErrorLog>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', '$(TargetName).sarif')),version=1</ErrorLog>
   </PropertyGroup>
-  <!-- C-Test skips the test assemblies that are unchanged since they passed: it names them in CompzeTestAssembliesToSkip,
-       joined with +, on the command line of the dotnet test it starts, and this target makes dotnet test pass over them.
-       dotnet test runs the tests of each project in the solution whose IsTestProject is true when its VSTest target runs. -->
-  <Target Name="CompzeSkipTestAssemblyUnchangedSinceItPassed"
-          BeforeTargets="VSTest"
-          Condition="'$(CompzeTestAssembliesToSkip)' != '' And $([System.String]::Copy('+$(CompzeTestAssembliesToSkip)+').ToLowerInvariant().Contains('+$(AssemblyName.ToLowerInvariant())+'))">
-    <PropertyGroup>
-      <IsTestProject>false</IsTestProject>
-    </PropertyGroup>
-  </Target>
   <!-- Every Compze package requires each Compze package it depends on at exactly its own version, [x.y.z]: every release
        publishes all of them at one version, and NuGet refuses (NU1107) a consumer's mix of versions that no release built
        together (Magnus, 2026-12-18, topic 8894a612a1464beda7969de9d18f8947). Its dependencies on the packages of other

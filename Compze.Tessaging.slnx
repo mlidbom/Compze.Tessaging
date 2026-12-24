@@ -22,11 +22,6 @@
   <Folder Name="/_Solution Items/Tests/">
     <File Path="src/TestUsingPluggableComponentCombinations.example" />
   </Folder>
-  <Folder Name="/~Solution Structure/">
-    <Project Path="src/msbuild/Solution.Build.csproj">
-      <Build Project="false" />
-    </Project>
-  </Folder>
   <Folder Name="/Compze.Hosting/">
     <Project Path="src/Compze.Hosting.Testing/Compze.Hosting.Testing.csproj" />
     <Project Path="src/Compze.Hosting/Compze.Hosting.csproj" />
