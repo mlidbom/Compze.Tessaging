@@ -41,14 +41,26 @@ public sealed class TemporaryEndpointRegistry : IDisposable
    /// the external failure of a file damaged by something else. Returns the file's bytes as damaged.</summary>
    public byte[] CorruptBackingFile()
    {
-      var file = BackingFile;
       using var mutex = OpenMutexIn(Directory);
       return mutex.Update(() =>
       {
-         using(var stream = file.Open(FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
-            stream.Write([1, 0, 0, 0, 0xff]);
+         OverwriteStartOfBackingFile([1, 0, 0, 0, 0xff]);
          return ReadBackingFile();
       });
+   }
+
+   ///<summary>Overwrites the registry's file with <paramref name="bytes"/>, as <see cref="ReadBackingFile"/> returned them before <see cref="CorruptBackingFile"/>,<br/>
+   /// under its mutex, so that the registry can be read again.</summary>
+   public void RestoreBackingFile(byte[] bytes)
+   {
+      using var mutex = OpenMutexIn(Directory);
+      mutex.Update(() => OverwriteStartOfBackingFile(bytes));
+   }
+
+   void OverwriteStartOfBackingFile(byte[] bytes)
+   {
+      using var stream = BackingFile.Open(FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+      stream.Write(bytes);
    }
 
    ///<summary>The bytes of the registry's file, read while the registry holds the file open, shared for reading and writing.</summary>
