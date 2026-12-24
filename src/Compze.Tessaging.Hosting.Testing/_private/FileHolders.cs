@@ -22,9 +22,7 @@ static partial class FileHolders
          var processIds = GetFileHolderProcessIds(file);
          return processIds.Count == 0 ? "no process" : string.Join(", ", processIds.Select(DescribeProcess));
       }
-#pragma warning disable CA1031 // The description goes into the message of the failure it explains, which must not be lost to a failure to describe it.
-      catch(Exception exception)
-#pragma warning restore CA1031
+      catch(IOException exception) //The description goes into the message of the failure it explains, which must not be lost to a failure to describe it.
       {
          return $"(couldn't identify file holders: {exception.Message})";
       }
@@ -38,7 +36,8 @@ static partial class FileHolders
          using var process = Process.GetProcessById(processId);
          return $"{processId} ({process.ProcessName})";
       }
-      catch(ArgumentException) //Process.GetProcessById throws this if and only if no process with the id is running.
+      //Process.GetProcessById throws the first if no process with the id is running, and Process.ProcessName the second if it has exited since.
+      catch(Exception exception) when(exception is ArgumentException or InvalidOperationException)
       {
          return $"{processId} (exited since)";
       }

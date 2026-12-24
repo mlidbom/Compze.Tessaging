@@ -30,6 +30,9 @@ public abstract partial class Endpoint
       public void OnStopRequested()
       {
          _endpoint._requestHandlers.CloseRemoteAdmission();
+         //review: This waits for the router's monitor on the thread that calls the stop, before the stop begins to count its time. So a wait
+         //   here is neither limited by the stop's timeout nor listed among its phases. The reconciliation pass holds the monitor while it
+         //   starts the send loops of a connection: about a second at most on a single processor kept busy (measured 2026-12-24).
          _endpoint._router.OnStopRequested();
       }
 

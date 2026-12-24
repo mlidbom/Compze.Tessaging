@@ -19,6 +19,10 @@ is made reliable under any realistic conditions. Never fix one by tuning a timeo
 - **A peer known, and not yet connected.** Being discovered comes before being connected. A specification that waits for the first and needs the second
   fails now and then: with `DoNotQueueTeventsFor` a tevent in between is dropped, and the
   subscriber is told once delivery starts: [[what-the-2026-restructurings-decided-and-left-open]].
+- **A thread of lower than normal priority, on a machine whose processors are all busy.** Windows then gives it a processor only about every
+  2.5 seconds, and `Thread.Start` waits until the new thread runs. Starting two send loops one after the other took 5 seconds, and a forced
+  stop that waited for them failed. To reproduce such a wait, pin the test process to one processor and keep that busy with a few
+  spinning threads. SQL Server's `system_health` session has the machine's processor load by the minute, and every deadlock, for days back.
 - **A synchronous call within an asynchronous one.** Connecting a Windows named pipe is one, and holds a
   thread-pool thread while it waits.
 
