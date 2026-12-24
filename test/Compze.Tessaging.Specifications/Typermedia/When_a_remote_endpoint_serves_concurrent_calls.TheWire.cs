@@ -78,16 +78,24 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
    async Task AcceptConnectionAndAnswerDiscoveryAsync(TestServerPeer peer, ushort window, CancellationToken token)
    {
       await peer.AcceptExchangesAsync(window, token);
-      var question = await peer.ReadRequestIdAsync(token);
+      await AnswerDiscoveryAsync(peer, question: await peer.ReadRequestIdAsync(token), token);
+   }
+
+   readonly EndpointId _peersId = EndpointId.New();
+   readonly Guid _peersInstance = Guid.CreateVersion7();
+
+   ///<summary>Has <paramref name="peer"/> answer <paramref name="question"/>, which endpoint it is, each time as the same process.</summary>
+   async Task AnswerDiscoveryAsync(TestServerPeer peer, ulong question, CancellationToken token)
+   {
       var handledType = _endpoint.ServiceLocator.Resolve<ITypeMap>().GetId(typeof(RegisterGreeterTommand)).CanonicalString;
       await peer.WriteFrameAsync(2, FramedConnectionWire.Success, question, writer =>
       {
          writer.Write((ushort)0);
          FramedConnectionWire.WriteString(writer, JsonSerializer.Serialize(new
          {
-            SubscriptionNotifications = new { InstanceId = Guid.CreateVersion7(), PublishersOfInterest = Array.Empty<EndpointId>() },
+            SubscriptionNotifications = new { InstanceId = _peersInstance, PublishersOfInterest = Array.Empty<EndpointId>() },
             Name = "Peer",
-            Id = EndpointId.New(),
+            Id = _peersId,
             HandledTessageTypes = new[] { handledType }
          }));
       }, token);
@@ -139,10 +147,17 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
       peer.DropConnection();
       await peer.AcceptExchangesAsync(window: 2, token);
 
-      var requests = new[] { await peer.ReadRequestAsync(token), await peer.ReadRequestAsync(token) }; //In either order: neither call was sent before the other.
-      (requests[0].Id != requests[1].Id).Must().BeTrue();
-      foreach(var request in requests.Reverse())
-         await AnswerAsync(peer, request.Id, request.Text.Contains("\"first\"", StringComparison.Ordinal) ? "first" : "second", token);
+      var calls = new List<(ulong Id, string Name)>();
+      while(calls.Count < 2) //In either order: neither call was sent before the other.
+      {
+         var request = await peer.ReadRequestAsync(token);
+         //When the client noticed only as it sent the first call that the lost connection was gone, that call has used up its one replacement connection on the one that
+         //was dropped. It then waits until discovery has found that the peer can be reached.
+         if(request.Text.Contains("EndpointInformationQuery", StringComparison.Ordinal)) await AnswerDiscoveryAsync(peer, request.Id, token);
+         else calls.Add((request.Id, request.Text.Contains("\"first\"", StringComparison.Ordinal) ? "first" : "second"));
+      }
+      calls.Select(it => it.Name).Order(StringComparer.Ordinal).Must().SequenceEqual(["first", "second"]);
+      foreach(var call in Enumerable.Reverse(calls)) await AnswerAsync(peer, call.Id, call.Name, token);
       (await first.WaitAsync(token)).Name.Must().Be("first");
       (await second.WaitAsync(token)).Name.Must().Be("second");
    }
