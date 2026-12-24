@@ -131,11 +131,12 @@ jobs:
         run: bash "${{ steps.dbpool-service.outputs.service-script }}" log | tail -n 200
 
       # Says in the log where each dumped process was, without downloading the dump: the thread pool, and every thread's stack.
+      # dotnet test leaves a second copy of each dump under In, which this and the upload leave out.
       - name: Analyze the dumps
         if: failure()
         shell: bash
         run: |
-          dumps=$(find TestResults -name '*.dmp' 2> /dev/null || true)
+          dumps=$(find TestResults -name '*.dmp' -not -path '*/In/*' 2> /dev/null || true)
           if [ -z "$dumps" ]; then echo "No dumps."; exit 0; fi
           dotnet tool install dotnet-dump --version 10.0.750501 --tool-path "$RUNNER_TEMP/dotnet-dump"
           while read -r dump; do
@@ -148,6 +149,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.configure.outputs.results-artifact }}
-          path: TestResults/**
+          path: |
+            TestResults/**
+            !TestResults/**/In/**
           if-no-files-found: ignore
           retention-days: 7

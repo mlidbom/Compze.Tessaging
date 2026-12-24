@@ -140,9 +140,9 @@ function C-Test {
 
     $failedRuns = @($runs | Where-Object ExitCode -ne 0)
     $failedTests = ($runs | Measure-Object -Property Failed -Sum).Sum
-    # A test process that crashes in the first test it runs reports no test, though the filter matched it.
-    $aTestProcessCrashed = [bool]($runs | ForEach-Object { $_.TestAssemblyRuns } | Where-Object TestProcessCrashed)
-    if ($Filter -and -not $aTestProcessCrashed -and ($runs | Measure-Object -Property Executed -Sum).Sum -eq 0) {
+    # A test process that crashes, or is ended for a hang, in the first test it runs reports no test, though the filter matched it.
+    $aTestProcessEndedEarly = [bool]($runs | Where-Object { $_.AbortedRuns -gt 0 -or ($_.TestAssemblyRuns | Where-Object TestProcessCrashed) })
+    if ($Filter -and -not $aTestProcessEndedEarly -and ($runs | Measure-Object -Property Executed -Sum).Sum -eq 0) {
         Write-CommandFailure -Command $PSCmdlet -Message "The filter $Filter matched no test."
     } elseif ($failedRuns.Count -gt 0) {
         Write-CommandFailure -Command $PSCmdlet -Message "$($failedRuns.Count) of $Iterations test run(s) failed, with $failedTests failed test(s)$(Get-FailuresWithNoFailedTestDescription -Runs $runs)."
