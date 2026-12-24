@@ -16,6 +16,9 @@ is made reliable under any realistic conditions. Never fix one by tuning a timeo
   which CI runs in a step of its own.
 - **Our own close, taken for a failure.** Closing a TCP connection just as a read on it begins makes the read fail with an exception that nobody had
   listed, and the endpoint stopped fatally. Record that we close before closing. Never infer it from the shape of an exception.
+- **Our own cancellation, taken for a failure.** On Windows, a read or a write of a socket that is cancelled just as it begins can fail as on a broken
+  connection, with `SocketException` 995, instead of an `OperationCanceledException`: about one in 7,000 of those cancelled at that moment. The endpoint
+  stopped fatally. Go by the token, never by the exception.
 - **A peer known, and not yet connected.** Being discovered comes before being connected. A specification that waits for the first and needs the second
   fails now and then: with `DoNotQueueTeventsFor` a tevent in between is dropped, and the
   subscriber is told once delivery starts: [[what-the-2026-restructurings-decided-and-left-open]].
@@ -27,4 +30,5 @@ is made reliable under any realistic conditions. Never fix one by tuning a timeo
   thread-pool thread while it waits.
 
 **How to apply:** read the failure and find the state that makes it possible, before anything else. Then write a specification that makes that state
-happen every time, as `When_an_endpoint_serving_over_TCP_closes_a_superseded_connection_as_a_read_on_it_starts` does.
+happen every time, as `When_an_endpoint_serving_over_TCP_closes_a_superseded_connection_as_a_read_on_it_starts` and
+`When_an_endpoint_serving_over_TCP_stops` do.
