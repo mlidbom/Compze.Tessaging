@@ -7,7 +7,7 @@ using Compze.Tessaging.TessageTypes;
 using Compze.TypeIdentifiers;
 using Compze.TypeIdentifiers.DependencyInjection;
 
-namespace Compze.Tessaging.TessageBus._internal;
+namespace Compze.Tessaging.TessageBus._private;
 
 ///<summary>The Tessaging pipeline's own serializer: the format of every <see cref="ITessage"/> the pipeline sends and<br/>
 /// receives. That format is both the wire body and what the inbox/outbox store, because the outbox persists the wire-ready body<br/>
