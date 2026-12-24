@@ -22,7 +22,7 @@ sealed class TypermediaClientRouter : TypermediaRouter<EndpointConnection>
    Exception? _discoveryFailure;
 
    internal TypermediaClientRouter(IEndpointRegistry registry, ITypeMap typeMap, IEndpointInformationQueryTransport endpointInformationQueryTransport, TimeProvider clock)
-      : base(typeMap, endpointInformationQueryTransport, clock)
+      : base(typeMap, endpointInformationQueryTransport, clock, ConnectionLog.OfClient)
    {
       _typeMap = typeMap;
       _registry = new RetryingEndpointRegistry(registry);

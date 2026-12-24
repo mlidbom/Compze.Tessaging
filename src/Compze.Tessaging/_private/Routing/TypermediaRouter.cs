@@ -19,6 +19,7 @@ abstract class TypermediaRouter<TConnection> : ITypermediaRouter, IDiscoveredEnd
    readonly ITypeMap _typeMap;
    readonly IEndpointInformationQueryTransport _endpointInformationQueryTransport;
    readonly TimeProvider _clock;
+   readonly ConnectionLog _log;
 
    //Multi-entry, deliberately: several live endpoints advertising one typermedia type is a diagnosable send-time condition
    //(MultipleHandlersForTypermediaTypeException), never a rebuild failure and never a silent pick.
@@ -27,11 +28,12 @@ abstract class TypermediaRouter<TConnection> : ITypermediaRouter, IDiscoveredEnd
    bool _stopRequested;
    bool _typermediaRoutesClosed;
 
-   private protected TypermediaRouter(ITypeMap typeMap, IEndpointInformationQueryTransport endpointInformationQueryTransport, TimeProvider clock)
+   private protected TypermediaRouter(ITypeMap typeMap, IEndpointInformationQueryTransport endpointInformationQueryTransport, TimeProvider clock, ConnectionLog log)
    {
       _typeMap = typeMap;
       _endpointInformationQueryTransport = endpointInformationQueryTransport;
       _clock = clock;
+      _log = log;
       Monitor = IAwaitableMonitor.New(clock);
    }
 
@@ -51,14 +53,23 @@ abstract class TypermediaRouter<TConnection> : ITypermediaRouter, IDiscoveredEnd
    EndpointDiscovery? _discovery;
 
    private protected EndpointDiscovery CreateDiscovery(IEndpointRegistry registry, IReadOnlySet<EndpointAddress> ignoredAddresses) =>
-      _discovery = new EndpointDiscovery(registry, ignoredAddresses, _endpointInformationQueryTransport, this, _clock);
+      _discovery = new EndpointDiscovery(registry, ignoredAddresses, _endpointInformationQueryTransport, this, _clock, _log);
 
    ///<summary>Records it in an update, which wakes the calls whose handler-availability timeout counts from now on.</summary>
    private protected void OnConnectedToRegisteredEndpoints() => Monitor.Update(() => Volatile.Write(ref _hasConnectedToRegisteredEndpoints, true));
 
    public bool HasConnectedToRegisteredEndpoints => Volatile.Read(ref _hasConnectedToRegisteredEndpoints);
 
-   public IReadOnlyDictionary<EndpointAddress, Exception> FailedConnections => _discovery?.FailedConnections ?? new Dictionary<EndpointAddress, Exception>();
+   public IReadOnlyDictionary<EndpointAddress, Exception> FailedConnections
+   {
+      get
+      {
+         var failures = Monitor.Read(() => _connections.Values.Where(it => it.CallFailure != null).ToDictionary(it => it.RemoteAddress, it => it.CallFailure._assert().NotNull()));
+         if(_discovery != null)
+            foreach(var (address, failure) in _discovery.FailedConnections) failures[address] = failure; //Discovery has tried the address since the call failed.
+         return failures;
+      }
+   }
 
    public abstract Exception? RegistryFailure { get; }
 
@@ -155,13 +166,13 @@ abstract class TypermediaRouter<TConnection> : ITypermediaRouter, IDiscoveredEnd
    public void CloseTypermediaRoute(TypermediaRoute route)
    {
       if(EndCallsOver(route.Connection, it => it.CloseForCalls()))
-         this.Log().Info($"Endpoint {route.HandlerEndpointId} at {route.Address.Uri} rejected a call because it is stopping. Calls to it wait for its next process from now on.");
+         _log.Report(this.Log(), $"Endpoint {route.HandlerEndpointId} at {route.Address.Uri} rejected a call because it is stopping. Calls to it wait for its next process from now on.");
    }
 
    public void SuspendTypermediaRoute(TypermediaRoute route, PeerExchangeFailedException failure)
    {
-      if(EndCallsOver(route.Connection, it => it.SuspendCalls(_discovery._assert().NotNull().LastQuestionNumber)))
-         this.Log().Warning(failure, $"A call could not reach endpoint {route.HandlerEndpointId} at {route.Address.Uri}. Calls to it wait, from now on, for its next process, or for this one to be reachable again.");
+      if(EndCallsOver(route.Connection, it => it.SuspendCalls(_discovery._assert().NotNull().LastQuestionNumber, failure)))
+         _log.ReportFailure(this.Log(), failure, $"A call could not reach endpoint {route.HandlerEndpointId} at {route.Address.Uri}. Calls to it wait, from now on, for its next process, or for this one to be reachable again.");
    }
 
    ///<summary>Runs <paramref name="end"/>, which ends the calls over <paramref name="connection"/>. Returns whether the connection was open for calls.</summary>
@@ -182,7 +193,7 @@ abstract class TypermediaRouter<TConnection> : ITypermediaRouter, IDiscoveredEnd
          connection.ResumeCalls(answeredQuestion);
          return connection.IsOpenForCalls;
       });
-      if(resumed) this.Log().Info($"Endpoint {connection.EndpointInformation.Id} at {connection.RemoteAddress.Uri} can be reached again, and gets calls again.");
+      if(resumed) _log.Report(this.Log(), $"Endpoint {connection.EndpointInformation.Id} at {connection.RemoteAddress.Uri} can be reached again, and gets calls again.");
    }
 
    public bool HasLiveConnectionTo(EndpointId endpointId) => Monitor.Read(() => _connections.TryGetValue(endpointId, out var connection) && connection.IsOpenForCalls);

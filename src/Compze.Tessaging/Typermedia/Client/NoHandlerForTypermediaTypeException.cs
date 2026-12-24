@@ -23,8 +23,10 @@ public class NoHandlerForTypermediaTypeException : TessageNotExecutedException
       : base(message + DescribeFailedConnections(failedConnections) + DescribeRegistryFailure(registryFailure), registryFailure) =>
       FailedConnections = failedConnections;
 
-   ///<summary>The addresses that the sender's registry lists and that it couldn't connect to, each with the reason. The handler may be at one of them. Empty when it<br/>
-   /// could connect to all.</summary>
+   ///<summary>The addresses that the sender's registry lists, and where it could reach no process when it last tried, each with the reason: connecting to it failed, the process<br/>
+   /// didn't answer in time which endpoint it is, or a call couldn't reach the process that was there before. The handler may be at one of them.</summary>
+   ///<remarks>Each address that was registered as the sender started has been tried, unless the sender was stopped or disposed before. An address that was registered later may not<br/>
+   /// have been tried yet as the call's time ran out, and is then not among these.</remarks>
    ///<remarks>A program that starts the endpoint it calls can act on a reason. With a <see cref="ProtocolVersionMismatchException"/>, the process there runs, and speaks<br/>
    /// another version of the transport's protocol: replace it with one that runs the same Compze packages. With an <see cref="IOException"/> or a<br/>
    /// <see cref="TimeoutException"/>, no process could be reached there.</remarks>

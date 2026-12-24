@@ -1,5 +1,6 @@
 using Compze.Must;
 using Compze.Tessaging._private.Routing;
+using Compze.Tessaging._private.Transport;
 using Compze.Tessaging._private.Transport.Advertisement;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.Discovery;
@@ -14,7 +15,7 @@ public class Given_a_connection_whose_calls_are_suspended
    const long LastQuestion = 5;
    readonly EndpointConnection _connection = new(new EndpointAddress(new Uri("compze.pipe://localhost/Suspended")), new EndpointInformation("Suspended", EndpointId.New(), []));
 
-   public Given_a_connection_whose_calls_are_suspended() => _connection.SuspendCalls(LastQuestion);
+   public Given_a_connection_whose_calls_are_suspended() => _connection.SuspendCalls(LastQuestion, PeerExchangeFailedException.FromUnreachablePeer("The process could not be reached.", new IOException()));
 
    [XF] public void it_is_not_open_for_calls() => _connection.IsOpenForCalls.Must().BeFalse();
 

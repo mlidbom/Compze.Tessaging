@@ -1,5 +1,6 @@
 using Compze.Internals.Logging;
 using Compze.Tessaging._private.HandlerAvailability;
+using Compze.Tessaging._private.Routing;
 using Compze.Tessaging._private.Transport;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Threading.Tasks;
@@ -17,12 +18,14 @@ sealed class WaitingTypermediaSend
    readonly Type _tessageType;
    readonly ITypermediaRouteWait _routeWait;
    readonly RemoteCallLifetime _call;
+   readonly ConnectionLog _log;
 
-   internal WaitingTypermediaSend(Type tessageType, ITypermediaRouteWait routeWait, RemoteCallLifetime call)
+   internal WaitingTypermediaSend(Type tessageType, ITypermediaRouteWait routeWait, RemoteCallLifetime call, ConnectionLog log)
    {
       _tessageType = tessageType;
       _routeWait = routeWait;
       _call = call;
+      _log = log;
    }
 
    ///<summary>Sends a tommand with <paramref name="send"/>, which is passed the address of the endpoint's process. Once the tommand may have been<br/>
@@ -96,7 +99,7 @@ sealed class WaitingTypermediaSend
 
    void PrepareToAskAgain(PeerExchangeFailedException lostConnection)
    {
-      this.Log().Info($"{lostConnection.Message} A tuery only reads, so {_tessageType.FullName} is to be asked once more.");
+      _log.Report(this.Log(), $"{lostConnection.Message} A tuery only reads, so {_tessageType.FullName} is to be asked once more.");
       _routeWait.ResumeAfterLostConnection(lostConnection);
    }
 

@@ -62,7 +62,8 @@ sealed partial class EndpointDiscovery : IAsyncDisposable
    ///<param name="transport">Asks the process at an address which endpoint it is.</param>
    ///<param name="endpoints">What discovery tells of the endpoints that it finds.</param>
    ///<param name="clock">Measures how long a process takes to answer.</param>
-   internal EndpointDiscovery(IEndpointRegistry registry, IReadOnlySet<EndpointAddress> ignoredAddresses, IEndpointInformationQueryTransport transport, IDiscoveredEndpoints endpoints, TimeProvider clock)
+   ///<param name="log">Logs the addresses that can't be connected to.</param>
+   internal EndpointDiscovery(IEndpointRegistry registry, IReadOnlySet<EndpointAddress> ignoredAddresses, IEndpointInformationQueryTransport transport, IDiscoveredEndpoints endpoints, TimeProvider clock, ConnectionLog log)
    {
       _registry = registry;
       _ignoredAddresses = ignoredAddresses;
@@ -70,8 +71,8 @@ sealed partial class EndpointDiscovery : IAsyncDisposable
       _endpoints = endpoints;
       _clock = clock;
       _failureReporter = IDeduplicatingFailureReporter.New<EndpointAddress>(
-         onFailure: (address, failure) => this.Log().Warning(failure, $"Connecting to registered endpoint address {address.Uri} failed. It is tried again every {RegistryReadInterval.TotalSeconds:0.#} s, and the log reports again only a failure that differs, and the connection that succeeds."),
-         onRecovery: address => this.Log().Info($"Connecting to registered endpoint address {address.Uri} succeeds again."));
+         onFailure: (address, failure) => log.ReportFailure(this.Log(), failure, $"Connecting to registered endpoint address {address.Uri} failed. It is tried again every {RegistryReadInterval.TotalSeconds:0.#} s, and the log reports again only a failure that differs, and the connection that succeeds."),
+         onRecovery: address => log.Report(this.Log(), $"Connecting to registered endpoint address {address.Uri} succeeds again."));
    }
 
    ///<summary>The number of the last question asked. A question asked later has a higher one.</summary>

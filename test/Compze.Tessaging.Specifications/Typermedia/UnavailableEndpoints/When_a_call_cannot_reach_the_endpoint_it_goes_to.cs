@@ -54,10 +54,23 @@ public abstract class When_a_call_cannot_reach_the_endpoint_it_goes_to : Replace
 
    public class because_the_endpoint_has_stopped : When_a_call_cannot_reach_the_endpoint_it_goes_to
    {
+      EndpointAddress _serversAddress = null!;
+
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
+         _serversAddress = Server.Endpoint.Address!;
          await Server.Endpoint.StopAsync();
+      }
+
+      ///<summary>The Caller doesn't reconcile its connections with its registry meanwhile, so only the call has found that the process is gone.</summary>
+      [PCTForEachCaller] public async Task and_no_next_process_starts_the_calls_failure_has_the_reason_for_the_endpoints_address()
+      {
+         var outcome = await StartWaitingCallAsync(navigator => navigator.PostAsync(RecordNumberTommand.Create(1)));
+         await AdvanceToEndOfTimeoutAsync(outcome, remaining: HandlerTimeout);
+         var failure = await GetFailureAsync<NoHandlerForTypermediaTypeException>(outcome);
+         failure.FailedConnections.Keys.Must().SequenceEqual([_serversAddress]);
+         failure.FailedConnections[_serversAddress].Must().BeAssignableTo<IOException>();
       }
 
       [PCTForEachCaller] public Task the_endpoints_next_process_executes_an_asynchronous_call_once() => AssertExecutedOnceByTheNextProcessAsync(navigator => navigator.GetAsync(new NumberTuery()));

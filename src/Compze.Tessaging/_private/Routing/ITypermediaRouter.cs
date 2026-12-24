@@ -50,7 +50,8 @@ interface ITypermediaRouter
    ///<summary>Returns every endpoint discovered so far, connected or not, whose last advertisement handles exactly <paramref name="tessageType"/>.</summary>
    IReadOnlyList<EndpointId> GetKnownHandlerIds(Type tessageType);
 
-   ///<summary>The registered addresses that can't be connected to at present, each with the reason. The handler that a call waits for may be at one of them.</summary>
+   ///<summary>The registered addresses where no process could be reached when that was last tried, by discovery or by a call, each with the reason. The handler that a<br/>
+   /// call waits for may be at one of them.</summary>
    IReadOnlyDictionary<EndpointAddress, Exception> FailedConnections { get; }
 
    ///<summary>Why the registry can't be read at present. Null when it can.</summary>

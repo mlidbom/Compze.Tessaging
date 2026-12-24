@@ -1,3 +1,4 @@
+using Compze.Tessaging._private.Transport;
 using Compze.Tessaging._private.Transport.Advertisement;
 using Compze.Tessaging.Endpoints.Discovery;
 
@@ -30,13 +31,23 @@ class EndpointConnection
 
    ///<summary>Suspends calls until <see cref="ResumeCalls"/>: one couldn't reach the process.</summary>
    ///<param name="lastQuestion">The number of the last question that discovery has asked.</param>
-   internal void SuspendCalls(long lastQuestion) => _suspendedAfterQuestion = lastQuestion;
+   ///<param name="failure">What that call failed with.</param>
+   internal void SuspendCalls(long lastQuestion, PeerExchangeFailedException failure)
+   {
+      _suspendedAfterQuestion = lastQuestion;
+      CallFailure = failure.Cause;
+   }
+
+   ///<summary>Why a call couldn't reach the process, while calls are suspended for that. Otherwise null.</summary>
+   internal Exception? CallFailure { get; private set; }
 
    ///<summary>Has calls go over the connection again, now that the process has answered question <paramref name="answeredQuestion"/>. An answer to a<br/>
    /// question that was asked before the calls were suspended says nothing of whether the process can be reached since, and changes nothing.</summary>
    internal void ResumeCalls(long answeredQuestion)
    {
-      if(answeredQuestion > _suspendedAfterQuestion) _suspendedAfterQuestion = null;
+      if(!(answeredQuestion > _suspendedAfterQuestion)) return;
+      _suspendedAfterQuestion = null;
+      CallFailure = null;
    }
 
    ///<summary>Whether the process couldn't be reached at <see cref="RemoteAddress"/> when something was last sent there. If it answers at another registered address, it's then<br/>

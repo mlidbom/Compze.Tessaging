@@ -12,6 +12,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   - **A call waits for an endpoint that isn't running yet,** or that is being replaced by its next process, for 30 seconds by default.
   - **A call that certainly wasn't executed is sent again,** as when the endpoint was stopping. So is a tuery whose connection was lost,
     once. A tommand that may have been executed is never sent again.
+  - **A tuery whose connection was lost, and that then finds no next process in time,** throws a `TessageOutcomeUnknownException` with the
+    `NoHandlerForTypermediaTypeException` as its `InnerException`, since it may have been executed the first time.
   - **Disposing the client ends its waiting calls at once.**
 - **What you must change: `TypermediaClient.Build` takes the registry, and `TypermediaClient.ConnectAsync` and `TypermediaClient.Connect` are gone.** You connect to
   nothing, and just call:
@@ -38,7 +40,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   `EndpointBuilder.SetHandlerAvailabilityTimeout` does for an endpoint's.
 - **Added: `IEndpointRegistry.FromAddresses`,** a registry that always lists the addresses that you give it. An endpoint can use it too, with
   `EndpointBuilder.DiscoverEndpointsThrough`.
-- **Added: `NoHandlerForTypermediaTypeException.FailedConnections`:** the registered addresses that couldn't be connected to, each with the exception that says
+- **Added: `NoHandlerForTypermediaTypeException.FailedConnections`:** the registered addresses where no process could be reached, each with the exception that says
   why, for calls from an endpoint too. The message lists them as well.
 - **A client whose registry can't be read goes on** with the endpoints that it knows, and reads the registry again. A call that finds no handler meanwhile
   has the registry's failure as the `InnerException` of its `NoHandlerForTypermediaTypeException`.

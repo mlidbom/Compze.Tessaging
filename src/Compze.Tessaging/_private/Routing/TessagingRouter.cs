@@ -67,7 +67,7 @@ class TessagingRouter : TypermediaRouter<TessagingConnection>, ITessagingRouter
                    TessagingConnection.BestEffortDeliveryStream.Factory bestEffortStreamFactory,
                    IEnumerable<TessagingConnection.ExactlyOnceDeliveryStream.Factory> exactlyOnceStreamFactory,
                    IPeerRegistry peerRegistry, EndpointConfiguration configuration, EndpointInstance instance,
-                   ITaskRunner taskRunner, FatalFailures fatalFailures, TimeProvider clock) : base(typeMap, endpointDiscoveryQueryTransport, clock)
+                   ITaskRunner taskRunner, FatalFailures fatalFailures, TimeProvider clock) : base(typeMap, endpointDiscoveryQueryTransport, clock, ConnectionLog.OfEndpoint)
    {
       _tessagesInFlightTracker = tessagesInFlightTracker;
       _transportMessagePoster = transportMessagePoster;

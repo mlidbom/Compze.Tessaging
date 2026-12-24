@@ -3,6 +3,7 @@ using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Threading.Tasks;
 using Compze.Tessaging._private.HandlerAvailability;
+using Compze.Tessaging._private.Routing;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Engine.HandlerRegistration;
@@ -27,7 +28,7 @@ class TypermediaRouting : ITypermediaRouting
    public static void RegisterWith(IComponentRegistrar registrar)
       => registrar.Register(Singleton.For<ITypermediaRouting>().CreatedBy(
             (EndpointId endpointId, IHandlerAvailability handlerAvailability, ITypermediaTransport transport, TypermediaLoopback loopback, TessageHandlerMap handlerMap)
-               => new TypermediaRouting(endpointId, new RemoteTypermediaRouting(handlerAvailability.CreateTypermediaRouteWait, transport), loopback, handlerMap)));
+               => new TypermediaRouting(endpointId, new RemoteTypermediaRouting(handlerAvailability.CreateTypermediaRouteWait, transport, ConnectionLog.OfEndpoint), loopback, handlerMap)));
 
    readonly EndpointId _endpointId;
    readonly RemoteTypermediaRouting _remote;

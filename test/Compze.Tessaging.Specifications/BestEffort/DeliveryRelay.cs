@@ -123,6 +123,10 @@ abstract class DeliveryRelay : IAsyncDisposable
       }
    }
 
+   ///<summary>How many connections clients have opened to the relay while it was blocked.</summary>
+   internal int ConnectionsWhileBlocked => Volatile.Read(ref _connectionsWhileBlocked);
+   int _connectionsWhileBlocked;
+
    ///<summary>While set, the destination can't be reached through the relay. See <see cref="Block"/>.</summary>
    volatile Blockade? _blockade;
    volatile CancellationTokenSource _connectionsEnding = new();
@@ -150,6 +154,7 @@ abstract class DeliveryRelay : IAsyncDisposable
    protected async Task<bool> AwaitEndOfBlockedConnectionAsync(CancellationToken stopping)
    {
       if(_blockade is not {} blockade) return false;
+      Interlocked.Increment(ref _connectionsWhileBlocked);
       await blockade.HoldConnectionAsync(stopping);
       return true;
    }

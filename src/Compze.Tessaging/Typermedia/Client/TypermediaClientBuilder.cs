@@ -3,6 +3,7 @@ using Compze.Internals.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging._private.HandlerAvailability;
+using Compze.Tessaging._private.Routing;
 using Compze.Tessaging._private.Transport.Advertisement;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Typermedia._private;
@@ -81,7 +82,7 @@ public sealed class TypermediaClientBuilder
                                   .CreatedBy((ITypeMap typeMap, IEndpointInformationQueryTransport transport, TimeProvider clock) => new TypermediaClientRouter(_registry, typeMap, transport, clock)),
                          Singleton.For<ITypermediaRouting>()
                                   .CreatedBy((TypermediaClientRouter router, ITypermediaTransport transport, TimeProvider clock) =>
-                                                new RemoteTypermediaRouting(new TypermediaRouteWaits(router, timeout, clock, HandlerWaitEndReason.ClientDisposal).Create, transport)))
+                                                new RemoteTypermediaRouting(new TypermediaRouteWaits(router, timeout, clock, HandlerWaitEndReason.ClientDisposal).Create, transport, ConnectionLog.OfClient)))
                .RemotableTypermediaNavigator();
 
       _composed = true;

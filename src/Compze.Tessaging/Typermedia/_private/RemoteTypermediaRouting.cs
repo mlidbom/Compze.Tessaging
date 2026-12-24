@@ -1,4 +1,5 @@
 using Compze.Tessaging._private.HandlerAvailability;
+using Compze.Tessaging._private.Routing;
 using Compze.Tessaging._private.Transport;
 using Compze.Tessaging.TessageTypes;
 using Compze.Threading.Tasks;
@@ -15,13 +16,16 @@ sealed class RemoteTypermediaRouting : ITypermediaRouting
 {
    readonly Func<ITypermediaTessage, ITypermediaRouteWait> _createRouteWait;
    readonly ITypermediaTransport _transport;
+   readonly ConnectionLog _log;
 
    ///<param name="createRouteWait">Creates the waiting, for one call, for the connected endpoint that its tessage goes to.</param>
    ///<param name="transport">Sends to the endpoint found.</param>
-   internal RemoteTypermediaRouting(Func<ITypermediaTessage, ITypermediaRouteWait> createRouteWait, ITypermediaTransport transport)
+   ///<param name="log">Logs that a connection was lost while a call was on its way.</param>
+   internal RemoteTypermediaRouting(Func<ITypermediaTessage, ITypermediaRouteWait> createRouteWait, ITypermediaTransport transport, ConnectionLog log)
    {
       _createRouteWait = createRouteWait;
       _transport = transport;
+      _log = log;
    }
 
    public async Task PostAsync(IRemotableTypermediaTommand tommand, RemoteCallLifetime call) =>
@@ -50,5 +54,5 @@ sealed class RemoteTypermediaRouting : ITypermediaRouting
    public TTueryResult Get<TTueryResult>(IRemotableTuery<TTueryResult> tuery, RemoteCallLifetime call) where TTueryResult : class =>
       CreateSend(tuery, call).SendTuery(address => _transport.Get(tuery, address, call));
 
-   WaitingTypermediaSend CreateSend(ITypermediaTessage tessage, RemoteCallLifetime call) => new(tessage.GetType(), _createRouteWait(tessage), call);
+   WaitingTypermediaSend CreateSend(ITypermediaTessage tessage, RemoteCallLifetime call) => new(tessage.GetType(), _createRouteWait(tessage), call, _log);
 }
