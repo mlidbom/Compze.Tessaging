@@ -24,12 +24,13 @@ sealed class ClientConnection : IAsyncDisposable
 {
    //review: Within a second of failing in the across-machines lab on 2026-12-02, with wire version 2, while the server's acceptance
    //   waited for a superseded connection's reader. Since version 3 the acceptance no longer waits for it, but the budget deserves a look.
-   static readonly TimeSpan OpenAndNegotiateTimeout = TimeSpan.FromSeconds(10);
+   static readonly TimeSpan DefaultOpenAndNegotiateTimeout = TimeSpan.FromSeconds(10);
 
    readonly IConnectionOpener _opener;
    readonly EndpointAddress _address;
    readonly ExchangeFraming.ClientIntroduction _introduction;
    readonly Action<ClientConnection> _retired;
+   readonly TimeSpan _openAndNegotiateTimeout;
    readonly IAwaitableMonitor _state = IAwaitableMonitor.New();
    readonly CancellationTokenSource _closing = new();
    readonly LinkedList<Exchange> _writeQueue = [];
@@ -39,15 +40,25 @@ sealed class ClientConnection : IAsyncDisposable
    ///<summary>How many exchanges may be in flight at once, as negotiated: zero until then, so nothing is written before.</summary>
    int _window;
    ulong _lastId;
+   ///<summary>What ended the connection: null until it has ended.</summary>
    Exception? _closed;
+   ///<summary>Whether what ended the connection is this client's disposal.</summary>
+   bool _closedByDisposal;
    int _threadsRunning;
 
-   internal ClientConnection(IConnectionOpener opener, EndpointAddress address, ExchangeFraming.ClientIntroduction introduction, Action<ClientConnection> retired)
+   ///<param name="opener">Opens the connection's stream.</param>
+   ///<param name="address">Where the peer listens.</param>
+   ///<param name="introduction">What this client says of itself and of this connection.</param>
+   ///<param name="retired">Called once the connection has ended, before its stream is closed.</param>
+   ///<param name="openAndNegotiateTimeout">How long opening the connection and negotiating may take together: by default<br/>
+   /// <see cref="DefaultOpenAndNegotiateTimeout"/>.</param>
+   internal ClientConnection(IConnectionOpener opener, EndpointAddress address, ExchangeFraming.ClientIntroduction introduction, Action<ClientConnection> retired, TimeSpan? openAndNegotiateTimeout = null)
    {
       _opener = opener;
       _address = address;
       _introduction = introduction;
       _retired = retired;
+      _openAndNegotiateTimeout = openAndNegotiateTimeout ?? DefaultOpenAndNegotiateTimeout;
    }
 
    internal void Start()
@@ -113,7 +124,7 @@ sealed class ClientConnection : IAsyncDisposable
    ///<summary>Whether a replacement connection to the same address could work where this one ended. Not when no server<br/>
    /// is at the address, when the server denies access, does not speak the protocol or speaks another version of it, or when<br/>
    /// this client was disposed.</summary>
-   internal bool CanReconnect => _state.Read(() => _closed is not (NoServerAtAddressException or UnauthorizedAccessException or InvalidDataException or ProtocolVersionMismatchException or ObjectDisposedException));
+   internal bool CanReconnect => _state.Read(() => !_closedByDisposal && _closed is not (NoServerAtAddressException or UnauthorizedAccessException or InvalidDataException or ProtocolVersionMismatchException));
 
    void StartThread(Action work, string role) =>
       new Thread(() => RunUntilClosed(work)) { IsBackground = true, Name = $"Compze.Tessaging connection to {_address}: {role}" }.Start();
@@ -137,15 +148,21 @@ sealed class ClientConnection : IAsyncDisposable
    Stream OpenAndNegotiate()
    {
       using var opening = CancellationTokenSource.CreateLinkedTokenSource(_closing.Token);
-      using var openingTimer = DedicatedThreadTimer.Schedule(OpenAndNegotiateTimeout, opening.Cancel);
+      using var openingTimer = DedicatedThreadTimer.Schedule(_openAndNegotiateTimeout, opening.Cancel);
       var stream = RunWithOpeningTimeout(opening, "the connect to complete", OpenStream);
-      //The stream is read and written with blocking calls, which only disposing it ends.
-      using(opening.Token.Register(stream.Dispose))
-      {
-         var window = RunWithOpeningTimeout(opening, "the endpoint to respond to the negotiation", _ => ExchangeFraming.NegotiateAsClient(stream, _introduction));
-         _state.Update(() => { _window = window; });
-      }
+      var window = RunWithOpeningTimeout(opening, "the endpoint to respond to the negotiation", token => Negotiate(stream, token));
+      _state.Update(() => { _window = window; });
       return stream;
+   }
+
+   ///<summary>Negotiates over <paramref name="stream"/>, and returns the window. The stream is read and written with blocking calls,<br/>
+   /// which only disposing it ends, so <paramref name="opening"/> disposes it when it is cancelled.</summary>
+   int Negotiate(Stream stream, CancellationToken opening)
+   {
+      int window;
+      using(opening.Register(stream.Dispose)) window = ExchangeFraming.NegotiateAsClient(stream, _introduction);
+      opening.ThrowIfCancellationRequested(); //Cancellation may have closed the stream just as the negotiation ended.
+      return window;
    }
 
    ///<summary>Runs one opening <paramref name="step"/> and converts a timeout into a <see cref="TimeoutException"/><br/>
@@ -155,7 +172,7 @@ sealed class ClientConnection : IAsyncDisposable
       try { return step(opening.Token); }
       catch(Exception cutShort) when(opening.IsCancellationRequested && !_closing.IsCancellationRequested)
       {
-         var timeout = new TimeoutException($"Could not open and negotiate a connection to {_address} within {OpenAndNegotiateTimeout.TotalSeconds:0} seconds: it waited for {operationDescription}.", cutShort);
+         var timeout = new TimeoutException($"Could not open and negotiate a connection to {_address} within {_openAndNegotiateTimeout.TotalSeconds:0} seconds: it waited for {operationDescription}.", cutShort);
          this.Log().Warning(timeout, "Gave up opening a connection. The requests that waited for it are sent over a new connection.");
          throw timeout;
       }
@@ -234,7 +251,7 @@ sealed class ClientConnection : IAsyncDisposable
    ///<summary>Closes the connection, and waits for its two threads to end.</summary>
    public async ValueTask DisposeAsync()
    {
-      Close(new ObjectDisposedException(nameof(FramedConnectionEndpointTransportClient)));
+      Close(new ObjectDisposedException(nameof(FramedConnectionEndpointTransportClient)), isDisposal: true);
       await _state.TryAwaitAsync(() => _threadsRunning == 0).caf();
       _closing.Dispose();
    }
@@ -242,13 +259,14 @@ sealed class ClientConnection : IAsyncDisposable
    ///<summary>Ends the connection for <paramref name="cause"/>, unless it has ended already. Every exchange waiting to be<br/>
    /// written ends as certainly never written, and every exchange in flight as missing a reply: it may have executed. Ending an<br/>
    /// opening under way, and disposing the stream, ends the reader's and writer's blocking calls.</summary>
-   void Close(Exception cause)
+   void Close(Exception cause, bool isDisposal = false)
    {
       Stream? stream = null;
       var closedNow = _state.Update(() =>
       {
          if(_closed != null) return false;
          _closed = cause;
+         _closedByDisposal = isDisposal;
          stream = _stream;
          foreach(var exchange in _writeQueue) exchange.Complete(reply: null);
          foreach(var exchange in _inFlight.Values) exchange.Fail(CreateMissingReplyFailure());
