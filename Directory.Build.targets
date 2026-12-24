@@ -82,9 +82,9 @@
        repositories, such as Compze.Threading, keep their minimum versions: they are package references.
        How: pack asks each referenced project for its version through NuGet's _GetProjectReferenceVersions target, and its
        pack task parses each item's ProjectVersion metadata as a version range. This target, after that one, puts each
-       version in brackets. Neither the target, the item nor the range parsing is documented NuGet behavior: see
-       dev_docs/DONE/exact-versions-on-internals.md. Nothing checks the packed ranges: were NuGet to change what this target
-       relies on, the exact versions would silently become minimum versions. It runs only in pack. -->
+       version in brackets. Neither the target, the item nor the range parsing is documented NuGet behavior. Were NuGet to change what this target
+       relies on, the exact versions would become minimum versions, and .github/scripts/check_the_release.py would stop the
+       release. It runs only in pack. -->
   <Target Name="CompzeRequireTheExactVersionsOfTheCompzePackagesThisPackageDependsOn"
           AfterTargets="_GetProjectReferenceVersions"
           Condition="'@(_ProjectReferencesWithVersions)' != ''">

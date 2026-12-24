@@ -4,6 +4,12 @@ All notable changes to Compze.Tessaging.MySql will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+**Compze.Tessaging.MySql is now released from [mlidbom/Compze.Tessaging](https://github.com/mlidbom/Compze.Tessaging), with a version that it shares
+with the other packages released there.** Its package id, namespaces and code are those of 0.116.0-alpha. Raise it together with
+Compze's packages: those up to 0.116.0-alpha require it at exactly their own version.
+
 ## 0.116.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.

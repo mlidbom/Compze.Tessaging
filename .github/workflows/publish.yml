@@ -1,0 +1,131 @@
+# Releases every package, at the version in CompzeVersion.props, from the approved commit on main, whose CI run passed. Run by
+# hand through C-Release. A version that a release has tagged already stops the run before upload. Once the shared feed serves
+# the release, each package gets a GitHub release with its own tag and notes.
+#
+# To the shared feed alone: nuget.org has locked the account since 2026-12-10. The publish.yml of mlidbom/Compze.Infrastructure
+# has the job that publishes there too, paused.
+name: Publish
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: The full SHA of the commit on main approved for release
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+# One release at a time: a run started while another runs waits for it, and then finds what that one released tagged.
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "true"
+
+jobs:
+  # The go is given on a commit whose CI run passed: this checks that one did, rather than running every specification again.
+  approved-commit:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    steps:
+      - name: Require main at the approved commit
+        env:
+          APPROVED_COMMIT: ${{ inputs.commit }}
+        run: |
+          if [ "$GITHUB_REF" != refs/heads/main ] || [ "$GITHUB_SHA" != "$APPROVED_COMMIT" ]; then
+            echo "::error::A release runs on main at the approved commit, $APPROVED_COMMIT. This run is on $GITHUB_REF at $GITHUB_SHA."
+            exit 1
+          fi
+
+      - name: Require a passed CI run of the commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # All of the commit's runs, filtered here: GitHub's status filter can leave out a passed workflow_dispatch run.
+          passed=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$GITHUB_SHA" --json conclusion --jq '[.[] | select(.conclusion == "success")] | length')
+          if [ "$passed" -eq 0 ]; then
+            echo "::error::No CI run of $GITHUB_SHA has passed: run ci.yml on it, then start the release again."
+            exit 1
+          fi
+
+  pack:
+    needs: approved-commit
+    runs-on: ubuntu-latest
+    outputs:
+      artifact: release-${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Pack every package
+        run: dotnet pack Compze.Tessaging.slnx --configuration Release --output packed
+
+      - name: Check the release, and lay it out
+        run: python3 .github/scripts/check_the_release.py packed release
+
+      # The packages alone, at the artifact's root, as the shared feed's workflows take them; the symbol packages and the
+      # release notes in an artifact of their own, for the GitHub releases.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ github.sha }}
+          path: release/packages/
+          if-no-files-found: error
+          compression-level: 0
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ github.sha }}-symbols-and-notes
+          path: release/symbols-and-notes/
+          if-no-files-found: error
+          compression-level: 0
+
+  # The shared feed, nuget.compze.net, serves the release within minutes.
+  shared-feed:
+    needs: pack
+    uses: mlidbom/nuget-feed/.github/workflows/publish.yml@1cb9ce40f2f24cf4eadf667a9ab8e50b4852a2b6
+    with:
+      artifact: ${{ needs.pack.outputs.artifact }}
+    secrets:
+      feed-key: ${{ secrets.NUGET_FEED_KEY }}
+
+  # Once the shared feed serves the release, consumers can restore it: the GitHub releases say so then.
+  # If interrupted, rerun this job against the same checked artifacts to finish creating the release's tags.
+  github-releases:
+    needs: [pack, shared-feed]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.pack.outputs.artifact }}
+          path: release
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.pack.outputs.artifact }}-symbols-and-notes
+          path: release
+
+      # A rerun of this job after a failure leaves out the releases the failed run created.
+      - name: Create each package's GitHub release, and its tag
+        working-directory: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          jq -c '.[]' release.json | while read -r github_release; do
+            tag=$(jq -r .tag <<< "$github_release")
+            if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+              echo "$tag was created earlier."
+              continue
+            fi
+            prerelease=$(jq -r 'if .prerelease then "--prerelease" else "" end' <<< "$github_release")
+            mapfile -t files < <(jq -r '.files[]' <<< "$github_release")
+            gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$(jq -r .title <<< "$github_release")" --notes-file "$(jq -r .notes <<< "$github_release")" --latest=false $prerelease
+          done

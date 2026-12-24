@@ -1,7 +1,7 @@
 <Project>
   <!-- Import root-level Directory.Build.props: what every project in the repository shares -->
   <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)..'))" />
-  <!-- Compze's one version, at which every package is released -->
+  <!-- The one version at which every package is released -->
   <Import Project="..\CompzeVersion.props" />
   <!-- Enable package validation for all projects -->
   <Import Project="msbuild\EnablePackageValidation.props" />
@@ -44,8 +44,8 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <Authors>Lidbom Solutions AB</Authors>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
-    <PackageProjectUrl>https://github.com/mlidbom/Compze</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/mlidbom/Compze.git</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/mlidbom/Compze.Tessaging</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/mlidbom/Compze.Tessaging.git</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageTags>compze;messaging;event-sourcing;cqrs</PackageTags>
     <Copyright>Copyright (c) Lidbom Solutions AB. All rights reserved.</Copyright>

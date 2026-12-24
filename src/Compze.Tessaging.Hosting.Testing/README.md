@@ -151,6 +151,11 @@ The tommand runner locks of its endpoints are the exception: every test process 
 dotnet add package Compze.Tessaging.Hosting.Testing
 ```
 
+## Source and releases
+
+Developed in [mlidbom/Compze.Tessaging](https://github.com/mlidbom/Compze.Tessaging), which releases it together with
+Compze's other packages for tessaging and hosting, all at one version.
+
 ## License
 
 Apache-2.0

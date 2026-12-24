@@ -16,6 +16,11 @@ endpoints, and disposes them.
 |---------|-------------|
 | [Compze.Tessaging](https://www.nuget.org/packages/Compze.Tessaging) | Tessaging - the endpoint types (`ExactlyOnceEndpoint` / `BestEffortEndpoint`), the LocalTessagingEngine, and the pure client |
 
+## Source and releases
+
+Developed in [mlidbom/Compze.Tessaging](https://github.com/mlidbom/Compze.Tessaging), which releases it together with
+Compze's other packages for tessaging and hosting, all at one version.
+
 ## License
 
 Apache-2.0

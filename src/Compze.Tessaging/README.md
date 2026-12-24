@@ -38,6 +38,11 @@ dotnet add package Compze.Tessaging
 | [Compze.Teventive.TeventStore](https://www.nuget.org/packages/Compze.Teventive.TeventStore) | The tevent store implementation |
 | [Compze.Tessaging.Hosting.Testing](https://www.nuget.org/packages/Compze.Tessaging.Hosting.Testing) | Testing support |
 
+## Source and releases
+
+Developed in [mlidbom/Compze.Tessaging](https://github.com/mlidbom/Compze.Tessaging), which releases it together with
+Compze's other packages for tessaging and hosting, all at one version.
+
 ## License
 
 Apache-2.0
