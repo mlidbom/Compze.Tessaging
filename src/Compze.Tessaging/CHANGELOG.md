@@ -4,7 +4,7 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 0.119.0-alpha
 
 - **Changed, and the compiler doesn't point it out: a tuery or typermedia tommand whose handler is known but unavailable throws the new
   `HandlerUnavailableException`,** where it threw a `NoHandlerForTypermediaTypeException`. That one now means only that no endpoint which the caller has
