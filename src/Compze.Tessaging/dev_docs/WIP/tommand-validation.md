@@ -332,7 +332,7 @@ topic.
 
 ## What it costs
 
-- **Compze's transport protocol goes from version 6 to 7:** a new kind of request, and a new outcome for a refusal.
+- **Compze's transport protocol gets a new version:** a new kind of request, and a new outcome for a refusal.
   Processes that speak different versions can't converse, so every process of an application takes the release together.
 - **Checking the declared rules costs about 0.7 µs and 1.9 kB for a tommand of three properties,** which doesn't show
   beside a network round trip and a transaction's commit. Measured with a stopwatch loop on a machine doing other work,
