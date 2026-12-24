@@ -108,7 +108,7 @@ Defined in `Compze.Tessaging.Abstractions` (`_TessageTypes..Interfaces.cs`):
 
 Every tevent is wrapped in `IPublisherTevent<out TTevent>` before routing (routing matches on the
 wrapper type; covariance makes a wrapper assignable to the wrapper-of every type its inner is assignable
-to — see the routing model in `src/TODO/type-assignability-routing-and-publisher-identifying-tevents.md`).
+to — see [the routing model](TODO/type-assignability-routing-and-publisher-identifying-tevents.md)).
 The wrapper carries **only publisher identity**. It declares no delivery-guarantee interfaces of its own:
 
 - The guarantee is read off the *inner* tevent through covariance — a wrapper whose inner is exactly-once is
