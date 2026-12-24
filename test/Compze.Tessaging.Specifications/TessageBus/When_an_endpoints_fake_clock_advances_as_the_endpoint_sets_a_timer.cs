@@ -145,7 +145,7 @@ public class When_an_endpoints_fake_clock_advances_as_the_endpoint_sets_a_timer 
       var advanced = _clock.AdvanceBeforeTimerCounts(NonTransactionalRetryDelay, NonTransactionalRetryDelay);
       await SendAsync(new KeyedOutsideStep(1, "key"));
       await AwaitAsync(advanced);
-      await AwaitPassedAsync(_tommandHandled);
+      await AwaitTommandHandledAsync();
    }
 
    [PCT] public async Task a_retry_in_its_ordering_partition_that_the_clock_comes_closer_to_is_made_at_the_very_tick_it_is_due()
@@ -155,7 +155,7 @@ public class When_an_endpoints_fake_clock_advances_as_the_endpoint_sets_a_timer 
       await SendAsync(new KeyedOutsideStep(1, "key"));
       await AwaitAsync(advanced);
       _clock.SetUtcNow(Start + NonTransactionalRetryDelay);
-      await AwaitPassedAsync(_tommandHandled);
+      await AwaitTommandHandledAsync();
    }
 
    [PCT] public async Task a_transactional_retry_whose_time_the_clock_reaches_is_made()
@@ -164,7 +164,7 @@ public class When_an_endpoints_fake_clock_advances_as_the_endpoint_sets_a_timer 
       var advanced = _clock.AdvanceBeforeTimerCounts(FirstTransactionalRetryDelay, FirstTransactionalRetryDelay);
       await SendAsync(new KeyedStep(1, key: null));
       await AwaitAsync(advanced);
-      await AwaitPassedAsync(_tommandHandled);
+      await AwaitTommandHandledAsync();
    }
 
    [PCT] public async Task a_transactional_retry_that_the_clock_comes_closer_to_is_made_at_the_very_tick_it_is_due()
@@ -174,7 +174,7 @@ public class When_an_endpoints_fake_clock_advances_as_the_endpoint_sets_a_timer 
       await SendAsync(new KeyedStep(1, key: null));
       await AwaitAsync(advanced);
       _clock.SetUtcNow(Start + FirstTransactionalRetryDelay);
-      await AwaitPassedAsync(_tommandHandled);
+      await AwaitTommandHandledAsync();
    }
 
    ///<summary>Publishes a tevent scheduled <see cref="SchedulingDelay"/> from <see cref="Start"/>.</summary>
@@ -194,6 +194,14 @@ public class When_an_endpoints_fake_clock_advances_as_the_endpoint_sets_a_timer 
       unitOfWork.Resolve<IUnitOfWorkTommandSender>().SendAsync(tommand, CancellationToken.None));
 
    static async Task AwaitAsync(Task task) => await task.WaitAsync(HandlingTimeout.Value);
+
+   ///<summary>Awaits the handler, and then the end of its handling: the handling attempt still runs as the handler passes its gate, and would<br/>
+   /// exceed its timeout when the specification's disposal advances the clock by a day.</summary>
+   async Task AwaitTommandHandledAsync()
+   {
+      await AwaitPassedAsync(_tommandHandled);
+      await _host.AwaitNoTessagesInFlightAsync();
+   }
 
    static async Task AwaitPassedAsync(IThreadGate gate) => await gate.AwaitPassedThroughCountEqualToAsync(1, timeout: HandlingTimeout);
 
