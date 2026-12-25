@@ -22,7 +22,7 @@ public class Given_an_applications_registry_that_throws_when_its_wait_is_cancell
    protected override async Task InitializeAsyncInternal() => _server = await ServerInstance.StartAsync();
    protected override async Task DisposeAsyncInternal() => await _server.DisposeAsync();
 
-   sealed class ApplicationsRegistry(EndpointAddress address, Func<CancellationToken, Exception> createException) : IEndpointRegistry
+   sealed class ApplicationRegistry(EndpointAddress address, Func<CancellationToken, Exception> createException) : IEndpointRegistry
    {
       readonly EndpointAddress _address = address;
       readonly Func<CancellationToken, Exception> _createException = createException;
@@ -35,8 +35,8 @@ public class Given_an_applications_registry_that_throws_when_its_wait_is_cancell
       }
    }
 
-   ApplicationsRegistry ThrowingThatItWasCancelled => new(_server.Endpoint.Address!, token => new OperationCanceledException(token));
-   ApplicationsRegistry ThrowingThatItFailed => new(_server.Endpoint.Address!, _ => new IOException("The connection to the registry's server was lost."));
+   ApplicationRegistry RegistryThrowingOperationCanceledException => new(_server.Endpoint.Address!, token => new OperationCanceledException(token));
+   ApplicationRegistry RegistryThrowingIOException => new(_server.Endpoint.Address!, _ => new IOException("The connection to the registry's server was lost."));
 
    static async Task<int> CallThroughClientAsync(IEndpointRegistry registry)
    {
@@ -45,14 +45,14 @@ public class Given_an_applications_registry_that_throws_when_its_wait_is_cancell
    }
 
    [PCT] public async Task a_pure_client_finds_the_endpoint() =>
-      (await CallThroughClientAsync(ThrowingThatItWasCancelled)).Must().Be(1);
+      (await CallThroughClientAsync(RegistryThrowingOperationCanceledException)).Must().Be(1);
 
    [PCT] public async Task a_pure_client_finds_the_endpoint_also_when_the_registry_fails_at_that_moment() =>
-      (await CallThroughClientAsync(ThrowingThatItFailed)).Must().Be(1);
+      (await CallThroughClientAsync(RegistryThrowingIOException)).Must().Be(1);
 
    [PCT] public async Task an_endpoint_starts_and_finds_the_endpoint()
    {
-      await using var caller = new CallerDeclaration(TimeProvider.System).Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), new DiscoveryEnvironment(ThrowingThatItWasCancelled));
+      await using var caller = new CallerDeclaration(TimeProvider.System).Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), new DiscoveryEnvironment(RegistryThrowingOperationCanceledException));
       await caller.StartAsync();
       (await caller.ServiceLocator.Resolve<IRemotableTypermediaNavigator>().GetAsync(new NumberTuery()).WaitAsync(CallTimeout)).Value.Must().Be(1);
    }

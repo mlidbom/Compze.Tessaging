@@ -74,32 +74,32 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
          await connection.Stream.WriteAsync(FramedConnectionWire.EncodeTueryFrame(id, typeId, nameof(GreetingTuery), JsonSerializer.Serialize(new GreetingTuery { Name = name })), token);
    }
 
-   async Task AcceptConnectionAndAnswerDiscoveryAsync(TestServerPeer peer, ushort window, CancellationToken token, Guid? instance = null)
+   async Task AcceptConnectionAndReplyToDiscoveryAsync(TestServerPeer peer, ushort window, CancellationToken token, Guid? instance = null)
    {
       await peer.AcceptExchangesAsync(window, token);
-      await AnswerDiscoveryAsync(peer, question: await peer.ReadRequestIdAsync(token), token, instance);
+      await ReplyToDiscoveryAsync(peer, queryId: await peer.ReadRequestIdAsync(token), token, instance);
    }
 
-   readonly EndpointId _peersId = EndpointId.New();
-   readonly Guid _peersInstance = Guid.CreateVersion7();
+   readonly EndpointId _peerId = EndpointId.New();
+   readonly Guid _peerInstance = Guid.CreateVersion7();
 
-   async Task AnswerDiscoveryAsync(TestServerPeer peer, ulong question, CancellationToken token, Guid? instance = null)
+   async Task ReplyToDiscoveryAsync(TestServerPeer peer, ulong queryId, CancellationToken token, Guid? instance = null)
    {
       var handledType = _endpoint.ServiceLocator.Resolve<ITypeMap>().GetId(typeof(RegisterGreeterTommand)).CanonicalString;
-      await peer.WriteFrameAsync(2, FramedConnectionWire.Success, question, writer =>
+      await peer.WriteFrameAsync(2, FramedConnectionWire.Success, queryId, writer =>
       {
          writer.Write((ushort)0);
          FramedConnectionWire.WriteString(writer, JsonSerializer.Serialize(new
          {
-            SubscriptionNotifications = new { InstanceId = instance ?? _peersInstance, PublishersOfInterest = Array.Empty<EndpointId>() },
+            SubscriptionNotifications = new { InstanceId = instance ?? _peerInstance, PublishersOfInterest = Array.Empty<EndpointId>() },
             Name = "Peer",
-            Id = _peersId,
+            Id = _peerId,
             HandledTessageTypes = new[] { handledType }
          }));
       }, token);
    }
 
-   static Task AnswerAsync(TestServerPeer peer, ulong exchangeId, string greeterName, CancellationToken token) => peer.WriteFrameAsync(2, FramedConnectionWire.Success, exchangeId, writer =>
+   static Task ReplyAsync(TestServerPeer peer, ulong exchangeId, string greeterName, CancellationToken token) => peer.WriteFrameAsync(2, FramedConnectionWire.Success, exchangeId, writer =>
    {
       writer.Write((ushort)0);
       FramedConnectionWire.WriteString(writer, JsonSerializer.Serialize(new GreeterRegistered { Name = greeterName }));
@@ -113,7 +113,7 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
       var token = timeout.Token;
 
       var written = client.Navigator.PostAsync(RegisterGreeterTommand.Create("written"), token);
-      await AcceptConnectionAndAnswerDiscoveryAsync(peer, window: 1, token);
+      await AcceptConnectionAndReplyToDiscoveryAsync(peer, window: 1, token);
       await peer.ReadRequestIdAsync(token);
       var waiting = client.Navigator.PostAsync(RegisterGreeterTommand.Create("waiting"), token);
       waiting.IsCompleted.Must().BeFalse();
@@ -121,7 +121,7 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
       await InvokingAsync(() => written.WaitAsync(token)).Must().ThrowAsync<TessageOutcomeUnknownException>();
 
       await peer.AcceptExchangesAsync(window: 1, token);
-      await AnswerAsync(peer, await peer.ReadRequestIdAsync(token), "answered over the replacement", token);
+      await ReplyAsync(peer, await peer.ReadRequestIdAsync(token), "answered over the replacement", token);
       (await waiting.WaitAsync(token)).Name.Must().Be("answered over the replacement");
    }
 
@@ -133,11 +133,11 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
       var token = timeout.Token;
 
       //Once a call has failed because its connection was lost, the client knows that the connection is gone, and opens another for the next call.
-      var lost = client.Navigator.PostAsync(RegisterGreeterTommand.Create("lost"), token);
-      await AcceptConnectionAndAnswerDiscoveryAsync(peer, window: 2, token);
+      var lostCall = client.Navigator.PostAsync(RegisterGreeterTommand.Create("lost"), token);
+      await AcceptConnectionAndReplyToDiscoveryAsync(peer, window: 2, token);
       await peer.ReadRequestIdAsync(token);
       peer.DropConnection();
-      await InvokingAsync(() => lost.WaitAsync(token)).Must().ThrowAsync<TessageOutcomeUnknownException>();
+      await InvokingAsync(() => lostCall.WaitAsync(token)).Must().ThrowAsync<TessageOutcomeUnknownException>();
 
       var first = client.Navigator.PostAsync(RegisterGreeterTommand.Create("first"), token);
       await peer.AcceptConnectionAndReadIntroductionAsync(token);
@@ -151,11 +151,11 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
          var request = await peer.ReadRequestAsync(token);
          //When the client noticed only as it sent the first call that the lost connection was gone, that call has used up its one replacement connection on the one that
          //was dropped. It then waits until discovery has found that the peer can be reached.
-         if(request.Text.Contains("EndpointInformationQuery", StringComparison.Ordinal)) await AnswerDiscoveryAsync(peer, request.Id, token);
+         if(request.Text.Contains("EndpointInformationQuery", StringComparison.Ordinal)) await ReplyToDiscoveryAsync(peer, request.Id, token);
          else calls.Add((request.Id, request.Text.Contains("\"first\"", StringComparison.Ordinal) ? "first" : "second"));
       }
       calls.Select(it => it.Name).Order(StringComparer.Ordinal).Must().SequenceEqual(["first", "second"]);
-      foreach(var call in Enumerable.Reverse(calls)) await AnswerAsync(peer, call.Id, call.Name, token);
+      foreach(var call in Enumerable.Reverse(calls)) await ReplyAsync(peer, call.Id, call.Name, token);
       (await first.WaitAsync(token)).Name.Must().Be("first");
       (await second.WaitAsync(token)).Name.Must().Be("second");
    }

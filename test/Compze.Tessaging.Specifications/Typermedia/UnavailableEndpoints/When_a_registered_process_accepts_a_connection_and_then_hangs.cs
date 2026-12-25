@@ -7,7 +7,7 @@ using Xunit;
 
 namespace Compze.Tessaging.Specifications.Typermedia.UnavailableEndpoints;
 
-[Collection(nameof(SpecificationsRecordingTheLog))]
+[Collection(nameof(LogRecordingSpecifications))]
 public class When_a_registered_process_accepts_a_connection_and_then_hangs : CallerSpecification
 {
    readonly TestServerPeer _hangingProcess = TestServerPeer.CreateForCurrentTransport();
@@ -22,6 +22,6 @@ public class When_a_registered_process_accepts_a_connection_and_then_hangs : Cal
       await _hangingProcess.AwaitConnectionClosedByClientAsync(timeout.Token);
       await _hangingProcess.AcceptConnectionAndReadIntroductionAsync(timeout.Token); //The Caller has logged what it logs of the first before it opens this one.
 
-      log.GetLinesAboveDebugLevel(about: _hangingProcess.Address).Any().Must().Be(Caller is CallingEndpoint);
+      log.GetLinesAboveDebugLevel(address: _hangingProcess.Address).Any().Must().Be(Caller is CallingEndpoint);
    }
 }

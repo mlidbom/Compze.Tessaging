@@ -14,56 +14,56 @@ public abstract class When_a_registered_process_gives_an_invalid_answer : Caller
    const string Instance = """ "SubscriptionNotifications":{"InstanceId":"01941f29-7c00-7b3a-9d5e-2f8c6a1b4e70","PublishersOfInterest":[]} """;
 
    readonly TestServerPeer _process = TestServerPeer.CreateForCurrentTransport();
-   readonly string _answer;
+   readonly string _reply;
    readonly CancellationTokenSource _stopping = new();
-   Task _answering = Task.CompletedTask;
-   int _answersSent;
+   Task _respondTask = Task.CompletedTask;
+   int _sentReplyCount;
 
-   private protected When_a_registered_process_gives_an_invalid_answer(string answer) => _answer = answer;
+   private protected When_a_registered_process_gives_an_invalid_answer(string reply) => _reply = reply;
 
    protected override async Task InitializeAsyncInternal()
    {
       await base.InitializeAsyncInternal();
-      _answering = AnswerEveryQuestionAsync();
+      _respondTask = RespondToQueriesAsync();
       Discovery.Registry.AnnounceEndpointAddress(EndpointId.New(), _process.Address);
-      await ReconcileUntilTheProcessAnswersAsync();
+      await ReconcileUntilProcessRespondsAsync();
    }
 
    protected override async Task DisposeAsyncInternal()
    {
       await base.DisposeAsyncInternal();
       await _stopping.CancelAsync();
-      await _answering;
+      await _respondTask;
       await _process.DisposeAsync();
       _stopping.Dispose();
    }
 
-   async Task AnswerEveryQuestionAsync()
+   async Task RespondToQueriesAsync()
    {
       try
       {
          await _process.AcceptExchangesAsync(window: 2, _stopping.Token);
          while(true)
          {
-            var question = await _process.ReadRequestIdAsync(_stopping.Token);
-            await _process.WriteFrameAsync(2, FramedConnectionWire.Success, question, writer =>
+            var queryId = await _process.ReadRequestIdAsync(_stopping.Token);
+            await _process.WriteFrameAsync(2, FramedConnectionWire.Success, queryId, writer =>
             {
                writer.Write((ushort)0);
-               FramedConnectionWire.WriteString(writer, _answer);
+               FramedConnectionWire.WriteString(writer, _reply);
             }, _stopping.Token);
-            Interlocked.Increment(ref _answersSent);
+            Interlocked.Increment(ref _sentReplyCount);
          }
       }
-      catch(Exception ended) when(ended is OperationCanceledException or IOException) {} //The fact has ended, and the Caller has closed its connection.
+      catch(Exception exception) when(exception is OperationCanceledException or IOException) {} //The fact has ended, and the Caller has closed its connection.
    }
 
-   Task ReconcileUntilTheProcessAnswersAsync()
+   Task ReconcileUntilProcessRespondsAsync()
    {
-      var sentBefore = Volatile.Read(ref _answersSent);
-      return ReconcileUntilAsync(() => Volatile.Read(ref _answersSent) > sentBefore);
+      var previousReplyCount = Volatile.Read(ref _sentReplyCount);
+      return ReconcileUntilAsync(() => Volatile.Read(ref _sentReplyCount) > previousReplyCount);
    }
 
-   async Task AssertRecordedAsTheProcesssFailureAsync()
+   async Task AssertRecordedAsProcessFailureAsync()
    {
       using var timeout = new CancellationTokenSource(WaitTimeout);
       while(true)
@@ -75,7 +75,7 @@ public abstract class When_a_registered_process_gives_an_invalid_answer : Caller
          if(!failure.FailedConnections.TryGetValue(_process.Address, out var reason)) continue; //The Caller hasn't read the answer yet.
          if(reason is TimeoutException) //Nor had it when its clock was advanced past the time that the process has to answer.
          {
-            await ReconcileUntilTheProcessAnswersAsync();
+            await ReconcileUntilProcessRespondsAsync();
             continue;
          }
 
@@ -86,7 +86,7 @@ public abstract class When_a_registered_process_gives_an_invalid_answer : Caller
 
    public class without_the_endpoints_id() : When_a_registered_process_gives_an_invalid_answer($$"""{"Name":"Process",{{NoTypes}},{{Instance}}}""")
    {
-      [PCTForEachCaller] public Task a_call_that_finds_no_handler_says_so() => AssertRecordedAsTheProcesssFailureAsync();
+      [PCTForEachCaller] public Task a_call_that_finds_no_handler_says_so() => AssertRecordedAsProcessFailureAsync();
 
       [PCTForEachCaller] public async Task the_caller_still_finds_and_calls_an_endpoint_that_starts_afterwards()
       {
@@ -100,21 +100,21 @@ public abstract class When_a_registered_process_gives_an_invalid_answer : Caller
 
    public class without_what_the_endpoint_handles() : When_a_registered_process_gives_an_invalid_answer($$"""{"Name":"Process",{{Id}},{{Instance}}}""")
    {
-      [PCTForEachCaller] public Task a_call_that_finds_no_handler_says_so() => AssertRecordedAsTheProcesssFailureAsync();
+      [PCTForEachCaller] public Task a_call_that_finds_no_handler_says_so() => AssertRecordedAsProcessFailureAsync();
    }
 
    public class without_the_endpoints_instance() : When_a_registered_process_gives_an_invalid_answer($$"""{"Name":"Process",{{Id}},{{NoTypes}}}""")
    {
-      [PCTForEachCaller] public Task a_call_that_finds_no_handler_says_so() => AssertRecordedAsTheProcesssFailureAsync();
+      [PCTForEachCaller] public Task a_call_that_finds_no_handler_says_so() => AssertRecordedAsProcessFailureAsync();
    }
 
    public class with_a_type_id_that_cannot_be_read() : When_a_registered_process_gives_an_invalid_answer($$"""{"Name":"Process",{{Id}},{{Instance}},"HandledTessageTypes":["not a type id"]}""")
    {
-      [PCTForEachCaller] public Task a_call_that_finds_no_handler_says_so() => AssertRecordedAsTheProcesssFailureAsync();
+      [PCTForEachCaller] public Task a_call_that_finds_no_handler_says_so() => AssertRecordedAsProcessFailureAsync();
    }
 
    public class that_is_no_JSON() : When_a_registered_process_gives_an_invalid_answer("an answer")
    {
-      [PCTForEachCaller] public Task a_call_that_finds_no_handler_says_so() => AssertRecordedAsTheProcesssFailureAsync();
+      [PCTForEachCaller] public Task a_call_that_finds_no_handler_says_so() => AssertRecordedAsProcessFailureAsync();
    }
 }

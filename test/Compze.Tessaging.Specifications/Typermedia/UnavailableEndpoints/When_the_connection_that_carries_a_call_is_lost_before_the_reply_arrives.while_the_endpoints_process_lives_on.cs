@@ -11,57 +11,57 @@ public abstract partial class When_the_connection_that_carries_a_call_is_lost_be
 {
    public class while_the_endpoints_process_lives_on : When_the_connection_that_carries_a_call_is_lost_before_the_reply_arrives
    {
-      async Task AssertAskedAgainAsync(Func<IRemotableTypermediaNavigator, Task<NumberResource>> call)
+      async Task AssertRetriedAsync(Func<IRemotableTypermediaNavigator, Task<NumberResource>> call)
       {
-         var started = await StartUntilReplyIsHeldAsync(call);
+         var started = await StartCallAndHoldReplyAsync(call);
          started.LoseConnection();
          (await started.Outcome.WaitAsync(WaitTimeout)).Value.Must().Be(1);
          Server.Executed.Must().SequenceEqual([nameof(NumberTuery), nameof(NumberTuery)]);
       }
 
-      [PCTForEachCaller] public Task the_same_process_is_asked_an_asynchronous_tuery_again_at_once() => AssertAskedAgainAsync(navigator => navigator.GetAsync(new NumberTuery()));
+      [PCTForEachCaller] public Task the_same_process_is_asked_an_asynchronous_tuery_again_at_once() => AssertRetriedAsync(navigator => navigator.GetAsync(new NumberTuery()));
 
-      [PCTForEachCaller] public Task the_same_process_is_asked_a_synchronous_tuery_again_at_once() => AssertAskedAgainAsync(navigator => CallSynchronously(() => navigator.Get(new NumberTuery())));
+      [PCTForEachCaller] public Task the_same_process_is_asked_a_synchronous_tuery_again_at_once() => AssertRetriedAsync(navigator => CallSynchronously(() => navigator.Get(new NumberTuery())));
 
       [PCTForEachCaller] public async Task the_same_process_is_asked_an_endpoint_addressed_tuery_again_at_once()
       {
-         var started = await StartUntilReplyIsHeldAsync(navigator => navigator.GetAsync(new GetDocumentTuery(ServerDeclaration.Id, "a.md")));
+         var started = await StartCallAndHoldReplyAsync(navigator => navigator.GetAsync(new GetDocumentTuery(ServerDeclaration.Id, "a.md")));
          started.LoseConnection();
          (await started.Outcome.WaitAsync(WaitTimeout)).Path.Must().Be("a.md");
          Server.Executed.Must().SequenceEqual([nameof(GetDocumentTuery), nameof(GetDocumentTuery)]);
       }
 
-      async Task AssertNotSentAgainAsync<TResult>(string tommandType, Func<IRemotableTypermediaNavigator, Task<TResult>> call)
+      async Task AssertNotRetriedAsync<TResult>(string tommandType, Func<IRemotableTypermediaNavigator, Task<TResult>> call)
       {
-         var started = await StartUntilReplyIsHeldAsync(call);
+         var started = await StartCallAndHoldReplyAsync(call);
          started.LoseConnection();
          await GetFailureAsync<TessageOutcomeUnknownException>(started.Outcome);
          Server.Executed.Must().SequenceEqual([tommandType]);
       }
 
       [PCTForEachCaller] public Task an_asynchronous_tommand_with_a_result_is_not_sent_again_and_its_outcome_is_unknown() =>
-         AssertNotSentAgainAsync(nameof(RecordNumberTommand), navigator => navigator.PostAsync(RecordNumberTommand.Create(1)));
+         AssertNotRetriedAsync(nameof(RecordNumberTommand), navigator => navigator.PostAsync(RecordNumberTommand.Create(1)));
 
       [PCTForEachCaller] public Task a_synchronous_tommand_with_a_result_is_not_sent_again_and_its_outcome_is_unknown() =>
-         AssertNotSentAgainAsync(nameof(RecordNumberTommand), navigator => CallSynchronously(() => navigator.Post(RecordNumberTommand.Create(1))));
+         AssertNotRetriedAsync(nameof(RecordNumberTommand), navigator => CallSynchronously(() => navigator.Post(RecordNumberTommand.Create(1))));
 
       [PCTForEachCaller] public Task an_asynchronous_tommand_without_a_result_is_not_sent_again_and_its_outcome_is_unknown() =>
-         AssertNotSentAgainAsync(nameof(RecordNumberVoidTommand), async navigator =>
+         AssertNotRetriedAsync(nameof(RecordNumberVoidTommand), async navigator =>
          {
             await navigator.PostAsync(RecordNumberVoidTommand.Create(1));
             return "posted";
          });
 
       [PCTForEachCaller] public Task a_synchronous_tommand_without_a_result_is_not_sent_again_and_its_outcome_is_unknown() =>
-         AssertNotSentAgainAsync(nameof(RecordNumberVoidTommand), navigator => CallSynchronously(() =>
+         AssertNotRetriedAsync(nameof(RecordNumberVoidTommand), navigator => CallSynchronously(() =>
          {
             navigator.Post(RecordNumberVoidTommand.Create(1));
             return "posted";
          }));
 
-      async Task AssertAskedOnlyTwiceAsync(Func<IRemotableTypermediaNavigator, Task<NumberResource>> call)
+      async Task AssertRetriedOnlyOnceAsync(Func<IRemotableTypermediaNavigator, Task<NumberResource>> call)
       {
-         var started = await StartUntilReplyIsHeldAsync(call);
+         var started = await StartCallAndHoldReplyAsync(call);
          var secondReply = HoldNextReply();
          started.LoseConnection();
          await secondReply.Arrived;
@@ -71,14 +71,14 @@ public abstract partial class When_the_connection_that_carries_a_call_is_lost_be
       }
 
       [PCTForEachCaller] public Task an_asynchronous_tuery_whose_connection_is_lost_a_second_time_is_not_asked_a_third_time_and_its_outcome_is_unknown() =>
-         AssertAskedOnlyTwiceAsync(navigator => navigator.GetAsync(new NumberTuery()));
+         AssertRetriedOnlyOnceAsync(navigator => navigator.GetAsync(new NumberTuery()));
 
       [PCTForEachCaller] public Task a_synchronous_tuery_whose_connection_is_lost_a_second_time_is_not_asked_a_third_time_and_its_outcome_is_unknown() =>
-         AssertAskedOnlyTwiceAsync(navigator => CallSynchronously(() => navigator.Get(new NumberTuery())));
+         AssertRetriedOnlyOnceAsync(navigator => CallSynchronously(() => navigator.Get(new NumberTuery())));
 
       [PCTForEachCaller] public async Task a_navigation_repeats_only_the_tuery_whose_connection_was_lost_and_no_step_before_it()
       {
-         var posted = await StartUntilReplyIsHeldAsync(navigator => navigator.NavigateAsync(NavigationSpecification.Post(RecordNumberTommand.Create(1)).Get(_ => new NumberTuery())));
+         var posted = await StartCallAndHoldReplyAsync(navigator => navigator.NavigateAsync(NavigationSpecification.Post(RecordNumberTommand.Create(1)).Get(_ => new NumberTuery())));
          var tueryReply = HoldNextReply();
          posted.ForwardReply();
          await tueryReply.Arrived;
@@ -90,7 +90,7 @@ public abstract partial class When_the_connection_that_carries_a_call_is_lost_be
 
       [PCTForEachCaller] public async Task a_tuery_whose_handler_fails_when_asked_again_fails_with_the_handlers_failure()
       {
-         var started = await StartUntilReplyIsHeldAsync(navigator => navigator.GetAsync(new NumberTuery()));
+         var started = await StartCallAndHoldReplyAsync(navigator => navigator.GetAsync(new NumberTuery()));
          Server.FailHandlersWith(new InvalidOperationException("The second execution fails."));
          started.LoseConnection();
          (await GetFailureAsync<TessageHandlerFailedException>(started.Outcome)).Message.Must().Contain("The second execution fails.");

@@ -9,21 +9,21 @@ sealed class CallerClock : FakeTimeProvider
 
    readonly IAwaitableMonitor _monitor = IAwaitableMonitor.New();
    readonly HashSet<TimedWait> _timedWaits = [];
-   int _timedWaitsBegun;
+   int _startedTimedWaitCount;
 
-   internal int TimedWaitsBegun => _monitor.Read(() => _timedWaitsBegun);
+   internal int StartedTimedWaitCount => _monitor.Read(() => _startedTimedWaitCount);
 
-   internal async Task AwaitTimedWaitAsync(int after, Task unlessEnded)
+   internal async Task AwaitTimedWaitAsync(int previousCount, Task call)
    {
-      _ = unlessEnded.ContinueWith(_ => _monitor.Update(() => {}), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
-      if(!await _monitor.TryAwaitAsync(() => _timedWaitsBegun > after || unlessEnded.IsCompleted, waitTimeout: TimedWaitTimeout))
+      _ = call.ContinueWith(_ => _monitor.Update(() => {}), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+      if(!await _monitor.TryAwaitAsync(() => _startedTimedWaitCount > previousCount || call.IsCompleted, waitTimeout: TimedWaitTimeout))
          throw new TimeoutException("The call neither waited for an endpoint nor ended.");
    }
 
-   internal async Task AwaitTimedWaitAsync(TimeSpan timeLeft)
+   internal async Task AwaitTimedWaitAsync(TimeSpan remaining)
    {
-      if(!await _monitor.TryAwaitAsync(() => _timedWaits.Any(it => it.EndsAt == GetUtcNow() + timeLeft), waitTimeout: TimedWaitTimeout))
-         throw new TimeoutException($"No wait with {timeLeft} left began on the Caller's clock.");
+      if(!await _monitor.TryAwaitAsync(() => _timedWaits.Any(it => it.EndsAt == GetUtcNow() + remaining), waitTimeout: TimedWaitTimeout))
+         throw new TimeoutException($"No wait with {remaining} left began on the Caller's clock.");
    }
 
    public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
@@ -35,7 +35,7 @@ sealed class CallerClock : FakeTimeProvider
       _monitor.Update(() =>
       {
          _timedWaits.Add(timedWait);
-         _timedWaitsBegun++;
+         _startedTimedWaitCount++;
       });
       return timedWait;
    }

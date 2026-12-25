@@ -17,7 +17,7 @@ public abstract partial class When_the_connection_that_carries_a_call_is_lost_be
 
    DeliveryRelay.Interruption HoldNextReply() => _relay.Interrupt(DeliveryRelay.Exchange.Other, DeliveryRelay.ExchangePhase.Reply);
 
-   async Task<CallAwaitingReply<TResult>> StartUntilReplyIsHeldAsync<TResult>(Func<IRemotableTypermediaNavigator, Task<TResult>> call)
+   async Task<CallAwaitingReply<TResult>> StartCallAndHoldReplyAsync<TResult>(Func<IRemotableTypermediaNavigator, Task<TResult>> call)
    {
       var reply = HoldNextReply();
       var outcome = call(Navigator);
@@ -27,10 +27,10 @@ public abstract partial class When_the_connection_that_carries_a_call_is_lost_be
 
    private protected override async Task<Task<TResult>> StartWaitingCallAsync<TResult>(Func<IRemotableTypermediaNavigator, Task<TResult>> call)
    {
-      var outcome = (await StartUntilReplyIsHeldAsync(call)).Outcome;
-      var waitsBefore = Clock.TimedWaitsBegun;
+      var outcome = (await StartCallAndHoldReplyAsync(call)).Outcome;
+      var previousTimedWaitCount = Clock.StartedTimedWaitCount;
       _relay.Block().EndConnections();
-      await AwaitWaitingForEndpointAsync(outcome, waitsBefore);
+      await AwaitCallWaitingForEndpointAsync(outcome, previousTimedWaitCount);
       AssertStillWaiting(outcome);
       return outcome;
    }

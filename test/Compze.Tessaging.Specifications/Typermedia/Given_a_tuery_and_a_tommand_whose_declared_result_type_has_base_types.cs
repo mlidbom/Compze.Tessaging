@@ -33,30 +33,30 @@ public abstract class Given_a_tuery_and_a_tommand_whose_declared_result_type_has
 
    protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync();
 
-   async Task AssertBothReturnTheTaxiAsync<TResult>(IRemotableTuery<TResult> tuery, IRemotableTypermediaTommand<TResult> tommand) where TResult : class
+   async Task AssertTueryAndTommandReturnTaxiAsync<TResult>(IRemotableTuery<TResult> tuery, IRemotableTypermediaTommand<TResult> tommand) where TResult : class
    {
-      AssertIsTheTaxi(await _navigator.GetAsync(tuery));
-      AssertIsTheTaxi(await _navigator.PostAsync(tommand));
+      AssertIsTaxi(await _navigator.GetAsync(tuery));
+      AssertIsTaxi(await _navigator.PostAsync(tommand));
    }
 
-   async Task AssertTheListHoldsTheTaxiAsync<TVehicle>(IRemotableTuery<IReadOnlyList<TVehicle>> tuery) where TVehicle : class =>
-      AssertIsTheTaxi((await _navigator.GetAsync(tuery)).Single());
+   async Task AssertListContainsTaxiAsync<TVehicle>(IRemotableTuery<IReadOnlyList<TVehicle>> tuery) where TVehicle : class =>
+      AssertIsTaxi((await _navigator.GetAsync(tuery)).Single());
 
-   void AssertSynchronousCallsThroughEachBaseTypeReturnTheTaxi()
+   void AssertSynchronousCallsReturnTaxiForEachBaseType()
    {
-      AssertBothReturnTheTaxi<CarResource>(new GetTaxiTuery(), new OrderTaxiTommand());
-      AssertBothReturnTheTaxi<VehicleResource>(new GetTaxiTuery(), new OrderTaxiTommand());
-      AssertBothReturnTheTaxi<IVehicleResource>(new GetTaxiTuery(), new OrderTaxiTommand());
-      AssertBothReturnTheTaxi<object>(new GetTaxiTuery(), new OrderTaxiTommand());
+      AssertTueryAndTommandReturnTaxi<CarResource>(new GetTaxiTuery(), new OrderTaxiTommand());
+      AssertTueryAndTommandReturnTaxi<VehicleResource>(new GetTaxiTuery(), new OrderTaxiTommand());
+      AssertTueryAndTommandReturnTaxi<IVehicleResource>(new GetTaxiTuery(), new OrderTaxiTommand());
+      AssertTueryAndTommandReturnTaxi<object>(new GetTaxiTuery(), new OrderTaxiTommand());
 
-      void AssertBothReturnTheTaxi<TResult>(IRemotableTuery<TResult> tuery, IRemotableTypermediaTommand<TResult> tommand) where TResult : class
+      void AssertTueryAndTommandReturnTaxi<TResult>(IRemotableTuery<TResult> tuery, IRemotableTypermediaTommand<TResult> tommand) where TResult : class
       {
-         AssertIsTheTaxi(_navigator.Get(tuery));
-         AssertIsTheTaxi(_navigator.Post(tommand));
+         AssertIsTaxi(_navigator.Get(tuery));
+         AssertIsTaxi(_navigator.Post(tommand));
       }
    }
 
-   static void AssertIsTheTaxi(object result) => result.Must().Satisfy(it => it is IVehicleResource { RegistrationNumber: "ABC 123" } and CarResource { Doors: 4 } and TaxiResource { Driver: "Ada" });
+   static void AssertIsTaxi(object result) => result.Must().Satisfy(it => it is IVehicleResource { RegistrationNumber: "ABC 123" } and CarResource { Doors: 4 } and TaxiResource { Driver: "Ada" });
 
    public class navigated_by_a_pure_client : Given_a_tuery_and_a_tommand_whose_declared_result_type_has_base_types
    {
@@ -74,26 +74,26 @@ public abstract class Given_a_tuery_and_a_tommand_whose_declared_result_type_has
          await base.DisposeAsyncInternal();
       }
 
-      [PCT] public async Task through_a_base_class_with_instances_of_its_own_both_return_the_declared_result() => await AssertBothReturnTheTaxiAsync<CarResource>(new GetTaxiTuery(), new OrderTaxiTommand());
-      [PCT] public async Task through_an_abstract_base_class_both_return_the_declared_result() => await AssertBothReturnTheTaxiAsync<VehicleResource>(new GetTaxiTuery(), new OrderTaxiTommand());
-      [PCT] public async Task through_an_interface_both_return_the_declared_result() => await AssertBothReturnTheTaxiAsync<IVehicleResource>(new GetTaxiTuery(), new OrderTaxiTommand());
-      [PCT] public async Task through_object_both_return_the_declared_result() => await AssertBothReturnTheTaxiAsync<object>(new GetTaxiTuery(), new OrderTaxiTommand());
-      [PCT] public void so_do_both_sent_synchronously_through_each_of_those_types() => AssertSynchronousCallsThroughEachBaseTypeReturnTheTaxi();
-      [PCT] public async Task a_list_navigated_through_a_list_of_a_base_class_with_instances_of_its_own_holds_the_declared_class() => await AssertTheListHoldsTheTaxiAsync<CarResource>(new ListTaxisTuery());
-      [PCT] public async Task a_list_navigated_through_a_list_of_an_abstract_base_class_holds_the_declared_class() => await AssertTheListHoldsTheTaxiAsync<VehicleResource>(new ListTaxisTuery());
+      [PCT] public async Task through_a_base_class_with_instances_of_its_own_both_return_the_declared_result() => await AssertTueryAndTommandReturnTaxiAsync<CarResource>(new GetTaxiTuery(), new OrderTaxiTommand());
+      [PCT] public async Task through_an_abstract_base_class_both_return_the_declared_result() => await AssertTueryAndTommandReturnTaxiAsync<VehicleResource>(new GetTaxiTuery(), new OrderTaxiTommand());
+      [PCT] public async Task through_an_interface_both_return_the_declared_result() => await AssertTueryAndTommandReturnTaxiAsync<IVehicleResource>(new GetTaxiTuery(), new OrderTaxiTommand());
+      [PCT] public async Task through_object_both_return_the_declared_result() => await AssertTueryAndTommandReturnTaxiAsync<object>(new GetTaxiTuery(), new OrderTaxiTommand());
+      [PCT] public void so_do_both_sent_synchronously_through_each_of_those_types() => AssertSynchronousCallsReturnTaxiForEachBaseType();
+      [PCT] public async Task a_list_navigated_through_a_list_of_a_base_class_with_instances_of_its_own_holds_the_declared_class() => await AssertListContainsTaxiAsync<CarResource>(new ListTaxisTuery());
+      [PCT] public async Task a_list_navigated_through_a_list_of_an_abstract_base_class_holds_the_declared_class() => await AssertListContainsTaxiAsync<VehicleResource>(new ListTaxisTuery());
    }
 
    public class navigated_by_the_endpoint_that_serves_them : Given_a_tuery_and_a_tommand_whose_declared_result_type_has_base_types
    {
       protected override Task<IRemotableTypermediaNavigator> CreateNavigatorAsync() => Task.FromResult(_endpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>());
 
-      [PCT] public async Task through_a_base_class_with_instances_of_its_own_both_return_the_declared_result() => await AssertBothReturnTheTaxiAsync<CarResource>(new GetTaxiTuery(), new OrderTaxiTommand());
-      [PCT] public async Task through_an_abstract_base_class_both_return_the_declared_result() => await AssertBothReturnTheTaxiAsync<VehicleResource>(new GetTaxiTuery(), new OrderTaxiTommand());
-      [PCT] public async Task through_an_interface_both_return_the_declared_result() => await AssertBothReturnTheTaxiAsync<IVehicleResource>(new GetTaxiTuery(), new OrderTaxiTommand());
-      [PCT] public async Task through_object_both_return_the_declared_result() => await AssertBothReturnTheTaxiAsync<object>(new GetTaxiTuery(), new OrderTaxiTommand());
-      [PCT] public void so_do_both_sent_synchronously_through_each_of_those_types() => AssertSynchronousCallsThroughEachBaseTypeReturnTheTaxi();
-      [PCT] public async Task a_list_navigated_through_a_list_of_a_base_class_with_instances_of_its_own_holds_the_declared_class() => await AssertTheListHoldsTheTaxiAsync<CarResource>(new ListTaxisTuery());
-      [PCT] public async Task a_list_navigated_through_a_list_of_an_abstract_base_class_holds_the_declared_class() => await AssertTheListHoldsTheTaxiAsync<VehicleResource>(new ListTaxisTuery());
+      [PCT] public async Task through_a_base_class_with_instances_of_its_own_both_return_the_declared_result() => await AssertTueryAndTommandReturnTaxiAsync<CarResource>(new GetTaxiTuery(), new OrderTaxiTommand());
+      [PCT] public async Task through_an_abstract_base_class_both_return_the_declared_result() => await AssertTueryAndTommandReturnTaxiAsync<VehicleResource>(new GetTaxiTuery(), new OrderTaxiTommand());
+      [PCT] public async Task through_an_interface_both_return_the_declared_result() => await AssertTueryAndTommandReturnTaxiAsync<IVehicleResource>(new GetTaxiTuery(), new OrderTaxiTommand());
+      [PCT] public async Task through_object_both_return_the_declared_result() => await AssertTueryAndTommandReturnTaxiAsync<object>(new GetTaxiTuery(), new OrderTaxiTommand());
+      [PCT] public void so_do_both_sent_synchronously_through_each_of_those_types() => AssertSynchronousCallsReturnTaxiForEachBaseType();
+      [PCT] public async Task a_list_navigated_through_a_list_of_a_base_class_with_instances_of_its_own_holds_the_declared_class() => await AssertListContainsTaxiAsync<CarResource>(new ListTaxisTuery());
+      [PCT] public async Task a_list_navigated_through_a_list_of_an_abstract_base_class_holds_the_declared_class() => await AssertListContainsTaxiAsync<VehicleResource>(new ListTaxisTuery());
    }
 
    class TaxiCompanyEndpointDeclaration : BestEffortEndpointDeclaration<TaxiCompanyEndpointDeclaration>, IEndpointIdentity

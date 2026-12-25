@@ -10,28 +10,28 @@ namespace Compze.Tessaging.Specifications.Typermedia.UnavailableEndpoints;
 
 public abstract class When_an_endpoint_stops_while_its_handler_calls_another_endpoint : CallerSpecification
 {
-   async Task<string> GetFailureOfCallThatWaitedSinceBeforeTheStopAsync<TException>()
+   async Task<string> GetFailureOfCallWaitingBeforeStopAsync<TException>()
    {
-      var callToHandler = await StartCallToCallersHandlerAsync();
-      AllowCallersHandlerToCallTheServer();
-      await AwaitCallersHandlerCallingTheServerAsync();
+      var callToHandler = await StartCallToCallerHandlerAsync();
+      AllowCallerHandlerToCallServer();
+      await AwaitCallerHandlerCallingServerAsync();
       AssertStillWaiting(callToHandler);
 
       await Caller.StopAsync().WaitAsync(WaitTimeout);
-      return await GetHandlersFailureAsync<TException>(callToHandler);
+      return await GetHandlerFailureAsync<TException>(callToHandler);
    }
 
-   async Task<string> GetFailureOfCallMadeDuringTheStopAsync<TException>()
+   async Task<string> GetFailureOfCallDuringStopAsync<TException>()
    {
-      var callToHandler = await StartCallToCallersHandlerAsync();
-      var stopping = Caller.StopAsync();
-      AllowCallersHandlerToCallTheServer();
+      var callToHandler = await StartCallToCallerHandlerAsync();
+      var stopTask = Caller.StopAsync();
+      AllowCallerHandlerToCallServer();
 
-      await stopping.WaitAsync(WaitTimeout);
-      return await GetHandlersFailureAsync<TException>(callToHandler);
+      await stopTask.WaitAsync(WaitTimeout);
+      return await GetHandlerFailureAsync<TException>(callToHandler);
    }
 
-   static async Task<string> GetHandlersFailureAsync<TException>(Task callToHandler)
+   static async Task<string> GetHandlerFailureAsync<TException>(Task callToHandler)
    {
       var message = (await GetFailureAsync<TessageHandlerFailedException>(callToHandler)).Message;
       message.Must().Contain(typeof(TException).FullName!);
@@ -41,10 +41,10 @@ public abstract class When_an_endpoint_stops_while_its_handler_calls_another_end
    public class that_the_endpoint_has_not_discovered : When_an_endpoint_stops_while_its_handler_calls_another_endpoint
    {
       [PCT] public async Task a_call_that_already_waited_fails_at_once_saying_that_the_endpoint_was_stopping() =>
-         (await GetFailureOfCallThatWaitedSinceBeforeTheStopAsync<NoHandlerForTypermediaTypeException>()).Must().Contain("the endpoint was stopping");
+         (await GetFailureOfCallWaitingBeforeStopAsync<NoHandlerForTypermediaTypeException>()).Must().Contain("the endpoint was stopping");
 
       [PCT] public async Task a_call_made_during_the_stop_fails_at_once_saying_that_the_endpoint_was_stopping() =>
-         (await GetFailureOfCallMadeDuringTheStopAsync<NoHandlerForTypermediaTypeException>()).Must().Contain("the endpoint was stopping");
+         (await GetFailureOfCallDuringStopAsync<NoHandlerForTypermediaTypeException>()).Must().Contain("the endpoint was stopping");
    }
 
    public class and_two_that_handle_the_calls_type_are_connected : When_an_endpoint_stops_while_its_handler_calls_another_endpoint
@@ -59,7 +59,7 @@ public abstract class When_an_endpoint_stops_while_its_handler_calls_another_end
       }
 
       [PCT] public async Task a_call_that_already_waited_fails_at_once_saying_that_the_endpoint_was_stopping() =>
-         (await GetFailureOfCallThatWaitedSinceBeforeTheStopAsync<MultipleHandlersForTypermediaTypeException>()).Must().Contain("the endpoint was stopping");
+         (await GetFailureOfCallWaitingBeforeStopAsync<MultipleHandlersForTypermediaTypeException>()).Must().Contain("the endpoint was stopping");
    }
 
    public class that_is_connected : When_an_endpoint_stops_while_its_handler_calls_another_endpoint
@@ -75,12 +75,12 @@ public abstract class When_an_endpoint_stops_while_its_handler_calls_another_end
 
       [PCT] public async Task a_call_made_during_the_stop_goes_through()
       {
-         var callToHandler = await StartCallToCallersHandlerAsync();
-         var stopping = Caller.StopAsync();
-         AllowCallersHandlerToCallTheServer();
+         var callToHandler = await StartCallToCallerHandlerAsync();
+         var stopTask = Caller.StopAsync();
+         AllowCallerHandlerToCallServer();
 
          await callToHandler.WaitAsync(WaitTimeout);
-         await stopping.WaitAsync(WaitTimeout);
+         await stopTask.WaitAsync(WaitTimeout);
          _server.Executed.Must().SequenceEqual([nameof(NumberTuery)]);
       }
    }

@@ -75,7 +75,7 @@ public class Given_a_pure_client_whose_registry_cannot_be_read : UniversalTestBa
       await client.Navigator.GetAsync(new NumberTuery()).WaitAsync(CallTimeout);
       _registry.Registry.RetractEndpointAddress(ServerDeclaration.Id, _server.Endpoint.Address!);
       using var timeout = new CancellationTokenSource(CallTimeout);
-      while(await IsAnsweredAsync()) await Task.Delay(TimeSpan.FromMilliseconds(10), timeout.Token);
+      while(await CanCallAsync()) await Task.Delay(TimeSpan.FromMilliseconds(10), timeout.Token);
       _registry.CorruptBackingFile();
       while((await GetFailureOfUnhandledCallAsync(client)).InnerException == null) await Task.Delay(TimeSpan.FromMilliseconds(10), timeout.Token);
 
@@ -83,7 +83,7 @@ public class Given_a_pure_client_whose_registry_cannot_be_read : UniversalTestBa
       failure.InnerException.Must().NotBeNull();
       failure.Message.Must().Contain("The registry of endpoints could not be read").Contain(failure.InnerException!.Message);
 
-      async Task<bool> IsAnsweredAsync()
+      async Task<bool> CanCallAsync()
       {
          try
          {

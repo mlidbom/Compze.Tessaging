@@ -11,7 +11,7 @@ public class When_an_endpoint_stops_while_a_client_is_connected : GreeterEndpoin
 
    readonly List<TestClientConnection> _connections = [];
    TestClientConnection _connection = null!;
-   Task _stopping = null!;
+   Task _stopTask = null!;
 
    protected override async Task InitializeAsyncInternal()
    {
@@ -19,8 +19,8 @@ public class When_an_endpoint_stops_while_a_client_is_connected : GreeterEndpoin
       _connection = await OpenConnectionAsync();
       await _connection.IntroduceAndAwaitAcceptanceAsync(clientInstance: Guid.NewGuid(), connectionNumber: 1, TimeoutToken);
       await SendTueryAsync(_connection, exchangeId: 1, HeldName);
-      await HeldGreetingBegun;
-      _stopping = Endpoint.StopAsync();
+      await HeldGreetingStarted;
+      _stopTask = Endpoint.StopAsync();
    }
 
    protected override async Task DisposeAsyncInternal()
@@ -39,7 +39,7 @@ public class When_an_endpoint_stops_while_a_client_is_connected : GreeterEndpoin
    [PCT] public async Task the_endpoint_tells_the_client_so_while_the_call_that_runs_goes_on()
    {
       await _connection.ReadStopNoticeAsync(TimeoutToken);
-      _stopping.IsCompleted.Must().BeFalse();
+      _stopTask.IsCompleted.Must().BeFalse();
    }
 
    [PCT] public async Task the_endpoint_rejects_a_call_sent_after_that_and_then_replies_to_the_one_that_ran()
@@ -66,12 +66,12 @@ public class When_an_endpoint_stops_while_a_client_is_connected : GreeterEndpoin
       {
          await base.InitializeAsyncInternal();
          _silentConnection = await OpenConnectionAsync();
-         var waitingForClients = Clock.AwaitTimerCreationAsync(ClientCloseTimeout);
+         var clientCloseTimerCreation = Clock.AwaitTimerCreationAsync(ClientCloseTimeout);
          await _connection.ReadStopNoticeAsync(TimeoutToken);
          ReleaseHeldGreeting();
          (await _connection.ReadOutcomeAsync(TimeoutToken)).Must().Be((1UL, FramedConnectionWire.Success));
-         await waitingForClients.WaitAsync(TimeoutToken);
-         _stopping.IsCompleted.Must().BeFalse();
+         await clientCloseTimerCreation.WaitAsync(TimeoutToken);
+         _stopTask.IsCompleted.Must().BeFalse();
       }
 
       [PCT] public async Task the_endpoint_still_rejects_a_call()
@@ -83,7 +83,7 @@ public class When_an_endpoint_stops_while_a_client_is_connected : GreeterEndpoin
       [PCT] public async Task the_stop_ends_once_the_client_has_closed_its_connection()
       {
          await _connection.DisposeAsync();
-         await _stopping.WaitAsync(TimeoutToken);
+         await _stopTask.WaitAsync(TimeoutToken);
       }
 
       [PCT] public async Task a_connection_on_which_the_client_has_said_nothing_is_closed_at_once() =>
@@ -92,7 +92,7 @@ public class When_an_endpoint_stops_while_a_client_is_connected : GreeterEndpoin
       [PCT] public async Task the_endpoint_closes_a_connection_that_the_client_has_not_closed_five_seconds_later()
       {
          Clock.Advance(ClientCloseTimeout);
-         await _stopping.WaitAsync(TimeoutToken);
+         await _stopTask.WaitAsync(TimeoutToken);
          (await _connection.CountBytesUntilDisconnectAsync(TimeoutToken)).Must().Be(0);
       }
    }

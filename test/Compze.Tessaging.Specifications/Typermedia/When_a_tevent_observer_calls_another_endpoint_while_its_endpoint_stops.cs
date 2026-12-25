@@ -33,7 +33,7 @@ public abstract class When_a_tevent_observer_calls_another_endpoint_while_its_en
 
    protected TestingEndpointHost Host => _host;
    protected BestEffortEndpoint Caller => _caller;
-   protected IRemotableTypermediaNavigator CallersNavigator { get; private set; } = null!;
+   protected IRemotableTypermediaNavigator CallerNavigator { get; private set; } = null!;
 
    IReadOnlyList<Exception> WaitingCallFailures { get; set; } = [];
 
@@ -41,24 +41,24 @@ public abstract class When_a_tevent_observer_calls_another_endpoint_while_its_en
 
    protected abstract Task CallAsync(IRemotableTypermediaNavigator navigator);
 
-   protected virtual Task OnCallersDiscoveryEndedAsync() => Task.CompletedTask;
+   protected virtual Task OnCallerDiscoveryStoppedAsync() => Task.CompletedTask;
 
    protected override async Task InitializeAsyncInternal()
    {
       await _host.StartAsync();
       await _host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
-      CallersNavigator = _caller.ServiceLocator.Resolve<IRemotableTypermediaNavigator>();
+      CallerNavigator = _caller.ServiceLocator.Resolve<IRemotableTypermediaNavigator>();
       await _caller.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new CountedPublication { Number = 1 });
       await _callingGate.AwaitQueueLengthEqualToAsync(1);
-      Task[] waitingCalls = [CallersNavigator.GetAsync(new UnhandledTuery()), Task.Run(() => CallersNavigator.Get(new UnhandledTuery()))];
+      Task[] waitingCalls = [CallerNavigator.GetAsync(new UnhandledTuery()), Task.Run(() => CallerNavigator.Get(new UnhandledTuery()))];
 
-      var stopping = _caller.StopAsync();
+      var stopTask = _caller.StopAsync();
       WaitingCallFailures = [await EndpointStop.GetInterruptedWaitFailureAsync(waitingCalls[0]), await EndpointStop.GetInterruptedWaitFailureAsync(waitingCalls[1])];
       await EndpointStop.AwaitDiscoveryStoppedAsync(_caller);
-      await OnCallersDiscoveryEndedAsync();
+      await OnCallerDiscoveryStoppedAsync();
       var callsStartedAt = Stopwatch.GetTimestamp();
       _callingGate.Open();
-      await stopping;
+      await stopTask;
       StopDurationFromCalls = Stopwatch.GetElapsedTime(callsStartedAt);
    }
 
@@ -76,7 +76,7 @@ public abstract class When_a_tevent_observer_calls_another_endpoint_while_its_en
 
    static async Task<Exception> GetCallFailureAsync(Func<Task> call) => (await InvokingAsync(call).Must().ThrowAsync<Exception>()).Which;
 
-   static void AssertSaysThatTheEndpointWasStopping<TException>(IReadOnlyList<Exception> failures, Type tessageType) where TException : Exception
+   static void AssertFailuresReportEndpointStopping<TException>(IReadOnlyList<Exception> failures, Type tessageType) where TException : Exception
    {
       failures.Must().NotBeEmpty();
       foreach(var failure in failures)
@@ -115,12 +115,12 @@ public abstract class When_a_tevent_observer_calls_another_endpoint_while_its_en
       [PCT] public void a_typermedia_tommand_is_handled() => _secondEditor.Handled.Must().SequenceEqual(["get a.md", "close a.md"]);
 
       [PCT] public async Task a_call_after_the_stop_has_ended_fails_saying_that_the_endpoint_has_stopped() =>
-         (await GetCallFailureAsync(() => CallersNavigator.GetAsync(new AddTuery()))).Message.Must().Contain("The endpoint has stopped");
+         (await GetCallFailureAsync(() => CallerNavigator.GetAsync(new AddTuery()))).Message.Must().Contain("The endpoint has stopped");
 
       [PCT] public async Task a_call_after_the_endpoint_is_disposed_fails_the_same_way()
       {
          await Caller.DisposeAsync();
-         (await GetCallFailureAsync(() => CallersNavigator.GetAsync(new AddTuery()))).Message.Must().Contain("The endpoint has stopped");
+         (await GetCallFailureAsync(() => CallerNavigator.GetAsync(new AddTuery()))).Message.Must().Contain("The endpoint has stopped");
       }
    }
 
@@ -138,13 +138,13 @@ public abstract class When_a_tevent_observer_calls_another_endpoint_while_its_en
       }
 
       [PCT] public void an_asynchronous_and_a_synchronous_tuery_fail_saying_that_the_endpoint_was_stopping() =>
-         AssertSaysThatTheEndpointWasStopping<NoHandlerForTypermediaTypeException>(_failures, typeof(AddTuery));
+         AssertFailuresReportEndpointStopping<NoHandlerForTypermediaTypeException>(_failures, typeof(AddTuery));
 
       [PCT] public void an_endpoint_addressed_tuery_fails_the_same_way() =>
-         AssertSaysThatTheEndpointWasStopping<NoHandlerForTypermediaTypeException>(_addressedFailures, typeof(GetDocumentTuery));
+         AssertFailuresReportEndpointStopping<NoHandlerForTypermediaTypeException>(_addressedFailures, typeof(GetDocumentTuery));
 
       [PCT] public void an_asynchronous_and_a_synchronous_tuery_that_already_waited_for_a_handler_fail_the_same_way_without_waiting_any_longer() =>
-         AssertSaysThatTheEndpointWasStopping<NoHandlerForTypermediaTypeException>(WaitingCallFailures, typeof(UnhandledTuery));
+         AssertFailuresReportEndpointStopping<NoHandlerForTypermediaTypeException>(WaitingCallFailures, typeof(UnhandledTuery));
    }
 
    public class and_two_that_handle_the_tueries_type_are_connected : When_a_tevent_observer_calls_another_endpoint_while_its_endpoint_stops
@@ -160,7 +160,7 @@ public abstract class When_a_tevent_observer_calls_another_endpoint_while_its_en
       protected override async Task CallAsync(IRemotableTypermediaNavigator navigator) => _failures.Add(await GetCallFailureAsync(() => navigator.GetAsync(new AddTuery())));
 
       [PCT] public void the_tuery_fails_saying_that_the_endpoint_was_stopping() =>
-         AssertSaysThatTheEndpointWasStopping<MultipleHandlersForTypermediaTypeException>(_failures, typeof(AddTuery));
+         AssertFailuresReportEndpointStopping<MultipleHandlersForTypermediaTypeException>(_failures, typeof(AddTuery));
    }
 
    public class that_has_stopped_in_the_meantime : When_a_tevent_observer_calls_another_endpoint_while_its_endpoint_stops
@@ -171,7 +171,7 @@ public abstract class When_a_tevent_observer_calls_another_endpoint_while_its_en
 
       public that_has_stopped_in_the_meantime() => _adder = Host.RegisterEndpoint(_adderDeclaration);
 
-      protected override async Task OnCallersDiscoveryEndedAsync() => await _adder.StopAsync();
+      protected override async Task OnCallerDiscoveryStoppedAsync() => await _adder.StopAsync();
 
       protected override async Task CallAsync(IRemotableTypermediaNavigator navigator)
       {

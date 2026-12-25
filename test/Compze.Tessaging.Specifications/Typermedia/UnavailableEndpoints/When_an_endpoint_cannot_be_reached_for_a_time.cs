@@ -8,7 +8,7 @@ using Xunit;
 
 namespace Compze.Tessaging.Specifications.Typermedia.UnavailableEndpoints;
 
-[Collection(nameof(SpecificationsRecordingTheLog))]
+[Collection(nameof(LogRecordingSpecifications))]
 public class When_an_endpoint_cannot_be_reached_for_a_time : ReplacedServerSpecification
 {
    DeliveryRelay _relay = null!;
@@ -24,11 +24,11 @@ public class When_an_endpoint_cannot_be_reached_for_a_time : ReplacedServerSpeci
       using var log = new RecordedLog();
       _relay.Block().EndConnections();
       var call = await StartWaitingCallAsync(navigator => navigator.GetAsync(new NumberTuery()));
-      var questionsBefore = _relay.BlockedConnectionCount;
-      await ReconcileUntilAsync(() => _relay.BlockedConnectionCount > questionsBefore + 1); //Discovery has failed to connect too.
+      var previousBlockedConnectionCount = _relay.BlockedConnectionCount;
+      await ReconcileUntilAsync(() => _relay.BlockedConnectionCount > previousBlockedConnectionCount + 1); //Discovery has failed to connect too.
       _relay.Unblock();
       await ReconcileUntilCompletedAsync(call);
 
-      log.GetLinesAboveDebugLevel(about: _relay.Address).Any().Must().Be(Caller is CallingEndpoint);
+      log.GetLinesAboveDebugLevel(address: _relay.Address).Any().Must().Be(Caller is CallingEndpoint);
    }
 }

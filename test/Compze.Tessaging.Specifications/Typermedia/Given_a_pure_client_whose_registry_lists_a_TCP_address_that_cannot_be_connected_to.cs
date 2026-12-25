@@ -15,12 +15,12 @@ namespace Compze.Tessaging.Specifications.Typermedia;
 public class Given_a_pure_client_whose_registry_lists_a_TCP_address_that_cannot_be_connected_to : UniversalTestBase
 {
    [PCT] public Task because_its_host_name_cannot_be_resolved_a_call_fails_with_an_IOException_that_names_the_address_and_the_reason() =>
-      AssertCallFailsWithAnIOExceptionThatNamesTheAddressAndTheReasonAsync("compze.tcp://no-such-host.invalid:8080/");
+      AssertCallFailsWithIOExceptionNamingAddressAndReasonAsync("compze.tcp://no-such-host.invalid:8080/");
 
    [PCT] public Task because_it_is_a_multicast_address_a_call_fails_with_an_IOException_that_names_the_address_and_the_reason() =>
-      AssertCallFailsWithAnIOExceptionThatNamesTheAddressAndTheReasonAsync("compze.tcp://224.0.0.1:8080/");
+      AssertCallFailsWithIOExceptionNamingAddressAndReasonAsync("compze.tcp://224.0.0.1:8080/");
 
-   static async Task AssertCallFailsWithAnIOExceptionThatNamesTheAddressAndTheReasonAsync(string uri)
+   static async Task AssertCallFailsWithIOExceptionNamingAddressAndReasonAsync(string uri)
    {
       Xunit.Assert.SkipWhen(TestEnv.Transport == Compze.Tests.Infrastructure.Matrix.Transport.NamedPipes, "A named pipe's address has neither a host name to resolve nor a network to reach it over.");
       var address = new EndpointAddress(new Uri(uri));

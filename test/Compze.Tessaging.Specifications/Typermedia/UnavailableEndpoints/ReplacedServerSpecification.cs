@@ -27,13 +27,13 @@ public abstract class ReplacedServerSpecification : CallerSpecification
       return relay;
    }
 
-   private protected Task DiscoverNextProcessAsync(ServerInstance next) => DiscoverAsync(new ControlledEndpointDiscovery.Peer(next.Endpoint, typeof(NumberTuery)));
+   private protected Task DiscoverSuccessorAsync(ServerInstance successor) => DiscoverAsync(new ControlledEndpointDiscovery.Peer(successor.Endpoint, typeof(NumberTuery)));
 
    private protected virtual async Task<Task<TResult>> StartWaitingCallAsync<TResult>(Func<IRemotableTypermediaNavigator, Task<TResult>> call)
    {
-      var waitsBefore = Clock.TimedWaitsBegun;
+      var previousTimedWaitCount = Clock.StartedTimedWaitCount;
       var outcome = call(Navigator);
-      await AwaitWaitingForEndpointAsync(outcome, waitsBefore);
+      await AwaitCallWaitingForEndpointAsync(outcome, previousTimedWaitCount);
       AssertStillWaiting(outcome);
       return outcome;
    }

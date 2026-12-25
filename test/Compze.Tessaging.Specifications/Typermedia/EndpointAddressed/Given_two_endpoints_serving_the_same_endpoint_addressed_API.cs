@@ -47,7 +47,7 @@ public abstract class Given_two_endpoints_serving_the_same_endpoint_addressed_AP
 
    protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync();
 
-   async Task AssertTueriesAndTommandsReachTheEditorTheyWereTakenFromAsync()
+   async Task AssertTueriesAndTommandsReachSourceEditorAsync()
    {
       (await Navigator.GetAsync(First.Document("a.md"))).Editor.Must().Be(FirstEditor.Name);
       var opened = await Navigator.PostAsync(Second.OpenDocument("b.md"));
@@ -58,7 +58,7 @@ public abstract class Given_two_endpoints_serving_the_same_endpoint_addressed_AP
       AssertHandled();
    }
 
-   void AssertTueriesAndTommandsReachTheEditorTheyWereTakenFrom()
+   void AssertTueriesAndTommandsReachSourceEditor()
    {
       Navigator.Get(First.Document("a.md")).Editor.Must().Be(FirstEditor.Name);
       var opened = Navigator.Post(Second.OpenDocument("b.md"));
@@ -75,7 +75,7 @@ public abstract class Given_two_endpoints_serving_the_same_endpoint_addressed_AP
       _secondEditor.Handled.Must().SequenceEqual(["open b.md", "show b.md", "print b.md", "close b.md"]);
    }
 
-   async Task AssertANavigationFromTheDirectoryReachesTheEditorItChoosesAsync()
+   async Task AssertDirectoryNavigationReachesChosenEditorAsync()
    {
       var openInSecondEditor = NavigationSpecification.Get(new ListRunningEditorsTuery())
                                                       .Post(running => running.Editor(SecondEditor.Name).OpenDocument("c.md"))
@@ -90,9 +90,9 @@ public abstract class Given_two_endpoints_serving_the_same_endpoint_addressed_AP
    {
       protected override Task<IRemotableTypermediaNavigator> CreateNavigatorAsync() => Task.FromResult(_directoryEndpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>());
 
-      [PCT] public async Task each_tuery_and_tommand_is_handled_only_by_the_editor_it_was_taken_from() => await AssertTueriesAndTommandsReachTheEditorTheyWereTakenFromAsync();
-      [PCT] public void so_is_each_sent_synchronously() => AssertTueriesAndTommandsReachTheEditorTheyWereTakenFrom();
-      [PCT] public async Task a_navigation_from_the_directory_reaches_the_editor_it_chooses_without_naming_an_endpoint() => await AssertANavigationFromTheDirectoryReachesTheEditorItChoosesAsync();
+      [PCT] public async Task each_tuery_and_tommand_is_handled_only_by_the_editor_it_was_taken_from() => await AssertTueriesAndTommandsReachSourceEditorAsync();
+      [PCT] public void so_is_each_sent_synchronously() => AssertTueriesAndTommandsReachSourceEditor();
+      [PCT] public async Task a_navigation_from_the_directory_reaches_the_editor_it_chooses_without_naming_an_endpoint() => await AssertDirectoryNavigationReachesChosenEditorAsync();
 
       [PCT] public async Task readiness_for_its_types_does_not_wait_for_all_but_one_of_the_endpoints_to_stop() =>
          await _directoryEndpoint.AwaitReadinessAsync(ReadinessTypes.From(typeof(GetDocumentTuery), typeof(OpenDocumentTommand)));
@@ -102,9 +102,9 @@ public abstract class Given_two_endpoints_serving_the_same_endpoint_addressed_AP
    {
       protected override Task<IRemotableTypermediaNavigator> CreateNavigatorAsync() => Task.FromResult(_firstEditorEndpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>());
 
-      [PCT] public async Task each_tuery_and_tommand_is_handled_only_by_the_editor_it_was_taken_from() => await AssertTueriesAndTommandsReachTheEditorTheyWereTakenFromAsync();
-      [PCT] public void so_is_each_sent_synchronously() => AssertTueriesAndTommandsReachTheEditorTheyWereTakenFrom();
-      [PCT] public async Task a_navigation_from_the_directory_reaches_the_editor_it_chooses_without_naming_an_endpoint() => await AssertANavigationFromTheDirectoryReachesTheEditorItChoosesAsync();
+      [PCT] public async Task each_tuery_and_tommand_is_handled_only_by_the_editor_it_was_taken_from() => await AssertTueriesAndTommandsReachSourceEditorAsync();
+      [PCT] public void so_is_each_sent_synchronously() => AssertTueriesAndTommandsReachSourceEditor();
+      [PCT] public async Task a_navigation_from_the_directory_reaches_the_editor_it_chooses_without_naming_an_endpoint() => await AssertDirectoryNavigationReachesChosenEditorAsync();
    }
 
    public class navigated_by_a_pure_client_whose_registry_lists_all_the_endpoints : Given_two_endpoints_serving_the_same_endpoint_addressed_API
@@ -131,9 +131,9 @@ public abstract class Given_two_endpoints_serving_the_same_endpoint_addressed_AP
          _registry.Dispose();
       }
 
-      [PCT] public async Task each_tuery_and_tommand_is_handled_only_by_the_editor_it_was_taken_from() => await AssertTueriesAndTommandsReachTheEditorTheyWereTakenFromAsync();
-      [PCT] public void so_is_each_sent_synchronously() => AssertTueriesAndTommandsReachTheEditorTheyWereTakenFrom();
-      [PCT] public async Task a_navigation_from_the_directory_reaches_the_editor_it_chooses_without_naming_an_endpoint() => await AssertANavigationFromTheDirectoryReachesTheEditorItChoosesAsync();
+      [PCT] public async Task each_tuery_and_tommand_is_handled_only_by_the_editor_it_was_taken_from() => await AssertTueriesAndTommandsReachSourceEditorAsync();
+      [PCT] public void so_is_each_sent_synchronously() => AssertTueriesAndTommandsReachSourceEditor();
+      [PCT] public async Task a_navigation_from_the_directory_reaches_the_editor_it_chooses_without_naming_an_endpoint() => await AssertDirectoryNavigationReachesChosenEditorAsync();
 
       [PCT] public async Task a_tommand_taken_from_an_editor_before_it_restarts_reaches_it_at_its_new_address()
       {

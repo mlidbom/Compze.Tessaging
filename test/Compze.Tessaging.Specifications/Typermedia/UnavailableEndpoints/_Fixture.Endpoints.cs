@@ -22,7 +22,7 @@ sealed class ServerDeclaration(TimeProvider clock) : BestEffortEndpointDeclarati
 
    internal IReadOnlyList<string> Executed => [.._executed];
 
-   internal TaskCompletionSource GreetingBegun { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+   internal TaskCompletionSource GreetingStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
    internal TaskCompletionSource GreetingRelease { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
    int _greetingExecutions;
@@ -43,7 +43,7 @@ sealed class ServerDeclaration(TimeProvider clock) : BestEffortEndpointDeclarati
       .ForTuery(async (GreetingTuery tuery) =>
        {
           Interlocked.Increment(ref _greetingExecutions);
-          GreetingBegun.TrySetResult();
+          GreetingStarted.TrySetResult();
           await GreetingRelease.Task;
           return new Greeting { Message = tuery.Name };
        });
@@ -89,7 +89,7 @@ sealed class ServerInstance : IAsyncDisposable
 
    readonly ServerDeclaration _declaration;
    ExternalCall? _admittedCall;
-   Task _stopping = Task.CompletedTask;
+   Task _stopTask = Task.CompletedTask;
 
    ServerInstance(TimeProvider clock)
    {
@@ -100,7 +100,7 @@ sealed class ServerInstance : IAsyncDisposable
    internal BestEffortEndpoint Endpoint { get; }
    internal IReadOnlyList<string> Executed => _declaration.Executed;
    internal int GreetingExecutions => _declaration.GreetingExecutions;
-   internal Task GreetingBegun => _declaration.GreetingBegun.Task.WaitAsync(WaitTimeout);
+   internal Task GreetingStarted => _declaration.GreetingStarted.Task.WaitAsync(WaitTimeout);
    internal void ReleaseGreeting() => _declaration.GreetingRelease.TrySetResult();
    internal void FailHandlersWith(Exception failure) => _declaration.HandlerFailure = failure;
 
@@ -111,18 +111,18 @@ sealed class ServerInstance : IAsyncDisposable
       return instance;
    }
 
-   internal async Task BeginStopAsync()
+   internal async Task StartStoppingAsync()
    {
       _admittedCall = ExternalCall.Start(Endpoint, navigator => navigator.GetAsync(new GreetingTuery { Name = "admitted before the stop" }));
-      await GreetingBegun;
-      _stopping = Endpoint.StopAsync();
+      await GreetingStarted;
+      _stopTask = Endpoint.StopAsync();
    }
 
    internal async Task CompleteStopAsync()
    {
       ReleaseGreeting();
       if(_admittedCall != null) await _admittedCall.Outcome.WaitAsync(WaitTimeout);
-      await _stopping.WaitAsync(WaitTimeout);
+      await _stopTask.WaitAsync(WaitTimeout);
    }
 
    public async ValueTask DisposeAsync()
@@ -140,7 +140,7 @@ sealed class CallerDeclaration(TimeProvider clock) : BestEffortEndpointDeclarati
 
    readonly TimeProvider _clock = clock;
 
-   internal TaskCompletionSource HandlerBegun { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+   internal TaskCompletionSource HandlerStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
    internal TaskCompletionSource ServerCallAllowed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
    internal TaskCompletionSource ServerCallStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -156,7 +156,7 @@ sealed class CallerDeclaration(TimeProvider clock) : BestEffortEndpointDeclarati
    protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) =>
       handle.ForTuery(async (AddTuery _, IScopeResolver scope) =>
       {
-         HandlerBegun.TrySetResult();
+         HandlerStarted.TrySetResult();
          await ServerCallAllowed.Task;
          var serverCall = scope.Resolve<IRemotableTypermediaNavigator>().GetAsync(new NumberTuery());
          ServerCallStarted.TrySetResult();

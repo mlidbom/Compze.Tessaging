@@ -14,7 +14,7 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
       await using var peer = TestServerPeer.CreateForCurrentTransport();
       await using var client = MatrixTypermediaClient.Build(peer.Address, registrar => registrar.RequireTessagingSpecificationTypeMappings());
       using var timeout = new CancellationTokenSource(CallTimeout);
-      await AcceptConnectionAndAnswerDiscoveryAsync(peer, window: 1, timeout.Token);
+      await AcceptConnectionAndReplyToDiscoveryAsync(peer, window: 1, timeout.Token);
 
       await peer.WriteStopNoticeAsync(timeout.Token);
       await peer.AwaitConnectionClosedByClientAsync(timeout.Token);
@@ -28,24 +28,24 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
       var token = timeout.Token;
 
       var first = client.Navigator.PostAsync(RegisterGreeterTommand.Create("first"), token);
-      await AcceptConnectionAndAnswerDiscoveryAsync(peer, window: 2, token);
+      await AcceptConnectionAndReplyToDiscoveryAsync(peer, window: 2, token);
       var firstId = await peer.ReadRequestIdAsync(token);
       var second = client.Navigator.PostAsync(RegisterGreeterTommand.Create("second"), token);
       var secondId = await peer.ReadRequestIdAsync(token);
       var waitingForCapacity = client.Navigator.PostAsync(RegisterGreeterTommand.Create("waiting for capacity"), token);
 
       await peer.WriteStopNoticeAsync(token);
-      await AnswerAsync(peer, firstId, "answered", token);
+      await ReplyAsync(peer, firstId, "answered", token);
       (await first.WaitAsync(token)).Name.Must().Be("answered"); //The client reads in order, so it has read the notice.
-      var madeLater = client.Navigator.PostAsync(RegisterGreeterTommand.Create("made later"), token);
-      await AnswerAsync(peer, secondId, "answered too", token);
+      var laterCall = client.Navigator.PostAsync(RegisterGreeterTommand.Create("made later"), token);
+      await ReplyAsync(peer, secondId, "answered too", token);
       (await second.WaitAsync(token)).Name.Must().Be("answered too");
       await peer.AwaitConnectionClosedByClientAsync(token); //Having sent neither of the other two.
 
-      await AcceptConnectionAndAnswerDiscoveryAsync(peer, window: 2, token, instance: Guid.CreateVersion7());
-      for(var call = 0; call < 2; call++) await AnswerAsync(peer, await peer.ReadRequestIdAsync(token), "answered by the next process", token);
+      await AcceptConnectionAndReplyToDiscoveryAsync(peer, window: 2, token, instance: Guid.CreateVersion7());
+      for(var call = 0; call < 2; call++) await ReplyAsync(peer, await peer.ReadRequestIdAsync(token), "answered by the next process", token);
       (await waitingForCapacity.WaitAsync(token)).Name.Must().Be("answered by the next process");
-      (await madeLater.WaitAsync(token)).Name.Must().Be("answered by the next process");
+      (await laterCall.WaitAsync(token)).Name.Must().Be("answered by the next process");
    }
 
    [PCT] public async Task a_call_that_was_never_sent_since_the_endpoint_is_stopping_says_so_when_it_waits_for_no_next_process()
@@ -56,15 +56,15 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
       var token = timeout.Token;
 
       var inFlight = client.Navigator.PostAsync(RegisterGreeterTommand.Create("in flight"), token);
-      await AcceptConnectionAndAnswerDiscoveryAsync(peer, window: 1, token);
+      await AcceptConnectionAndReplyToDiscoveryAsync(peer, window: 1, token);
       var inFlightId = await peer.ReadRequestIdAsync(token);
-      var neverSent = client.Navigator.PostAsync(RegisterGreeterTommand.Create("never sent"), token);
+      var unsentCall = client.Navigator.PostAsync(RegisterGreeterTommand.Create("never sent"), token);
 
       await peer.WriteStopNoticeAsync(token);
-      var failure = (await InvokingAsync(() => neverSent.WaitAsync(token)).Must().ThrowAsync<HandlerUnavailableException>()).Which;
+      var failure = (await InvokingAsync(() => unsentCall.WaitAsync(token)).Must().ThrowAsync<HandlerUnavailableException>()).Which;
       (failure.InnerException is EndpointStoppingBeforeExecutionException).Must().BeTrue();
 
-      await AnswerAsync(peer, inFlightId, "answered", token);
+      await ReplyAsync(peer, inFlightId, "answered", token);
       (await inFlight.WaitAsync(token)).Name.Must().Be("answered");
       await peer.AwaitConnectionClosedByClientAsync(token);
    }
@@ -78,18 +78,18 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
 
       using var caller = new CancellationTokenSource();
       var cancelled = client.Navigator.PostAsync(RegisterGreeterTommand.Create("cancelled"), caller.Token);
-      await AcceptConnectionAndAnswerDiscoveryAsync(peer, window: 2, token);
+      await AcceptConnectionAndReplyToDiscoveryAsync(peer, window: 2, token);
       var cancelledId = await peer.ReadRequestIdAsync(token);
       var answered = client.Navigator.PostAsync(RegisterGreeterTommand.Create("answered"), token);
       var answeredId = await peer.ReadRequestIdAsync(token);
       await peer.WriteStopNoticeAsync(token);
-      await AnswerAsync(peer, answeredId, "answered", token);
+      await ReplyAsync(peer, answeredId, "answered", token);
       await answered.WaitAsync(token);
 
       await caller.CancelAsync();
       (await peer.ReadCancellationAsync(token)).Must().Be(cancelledId);
       await InvokingAsync(() => cancelled.WaitAsync(token)).Must().ThrowAsync<RemoteCallCanceledException>();
-      await AnswerAsync(peer, cancelledId, "answered in vain", token);
+      await ReplyAsync(peer, cancelledId, "answered in vain", token);
       await peer.AwaitConnectionClosedByClientAsync(token);
    }
 }

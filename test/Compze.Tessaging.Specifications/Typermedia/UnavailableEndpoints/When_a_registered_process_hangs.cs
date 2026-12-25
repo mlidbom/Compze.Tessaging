@@ -12,7 +12,7 @@ namespace Compze.Tessaging.Specifications.Typermedia.UnavailableEndpoints;
 
 public abstract class When_a_registered_process_hangs : CallerSpecification
 {
-   static readonly TimeSpan AnswerTimeout = TimeSpan.FromSeconds(15);
+   static readonly TimeSpan ResponseTimeout = TimeSpan.FromSeconds(15);
 
    readonly TestServerPeer _hangingProcess = TestServerPeer.CreateForCurrentTransport();
 
@@ -22,7 +22,7 @@ public abstract class When_a_registered_process_hangs : CallerSpecification
       Discovery.Registry.AnnounceEndpointAddress(EndpointId.New(), _hangingProcess.Address);
    }
 
-   static async Task AwaitQuestionAsync(TestServerPeer process)
+   static async Task AwaitDiscoveryQueryAsync(TestServerPeer process)
    {
       using var timeout = new CancellationTokenSource(WaitTimeout);
       await process.AcceptExchangesAsync(window: 2, timeout.Token);
@@ -37,12 +37,12 @@ public abstract class When_a_registered_process_hangs : CallerSpecification
       {
          var server = await StartServerInstanceAsync();
          Discovery.Registry.AnnounceEndpointAddress(ServerDeclaration.Id, server.Endpoint.Address!);
-         var starting = Caller.StartAsync();
-         await AwaitQuestionAsync(_hangingProcess);
+         var startTask = Caller.StartAsync();
+         await AwaitDiscoveryQueryAsync(_hangingProcess);
 
          //An endpoint calls nobody before it has started, which it has once the process has used up its time to answer.
-         if(Caller is CallingEndpoint) Clock.Advance(AnswerTimeout);
-         await starting.WaitAsync(WaitTimeout);
+         if(Caller is CallingEndpoint) Clock.Advance(ResponseTimeout);
+         await startTask.WaitAsync(WaitTimeout);
          var call = Navigator.GetAsync(new NumberTuery());
          await ReconcileUntilCompletedAsync(call); //The server's time to answer passed too, if it hadn't answered yet as the clock was advanced. It's then asked again.
          (await call).Value.Must().Be(1);
@@ -50,14 +50,14 @@ public abstract class When_a_registered_process_hangs : CallerSpecification
 
       [PCT] public async Task an_endpoint_starts_once_the_process_has_used_up_its_time_to_answer()
       {
-         var starting = Caller.StartAsync();
-         await AwaitQuestionAsync(_hangingProcess);
+         var startTask = Caller.StartAsync();
+         await AwaitDiscoveryQueryAsync(_hangingProcess);
          var passes = 0;
          await ReconcileUntilAsync(() => ++passes == 5); //The process fails to answer long after the endpoint last asked, so it's asked again at once.
-         Clock.Advance(AnswerTimeout - TimeSpan.FromSeconds(1));
-         starting.IsCompleted.Must().BeFalse();
+         Clock.Advance(ResponseTimeout - TimeSpan.FromSeconds(1));
+         startTask.IsCompleted.Must().BeFalse();
          Clock.Advance(TimeSpan.FromSeconds(1));
-         await starting.WaitAsync(WaitTimeout);
+         await startTask.WaitAsync(WaitTimeout);
       }
    }
 
@@ -70,7 +70,7 @@ public abstract class When_a_registered_process_hangs : CallerSpecification
          await base.InitializeAsyncInternal();
          Disposables.Add(_hangingProcess);
          Discovery.Registry.AnnounceEndpointAddress(EndpointId.New(), _hangingProcess.Address);
-         await ReconcileUntilCompletedAsync(AwaitQuestionAsync(_hangingProcess));
+         await ReconcileUntilCompletedAsync(AwaitDiscoveryQueryAsync(_hangingProcess));
       }
 
       [PCTForEachCaller] public async Task an_endpoint_that_starts_meanwhile_is_found_and_called()
@@ -86,20 +86,20 @@ public abstract class When_a_registered_process_hangs : CallerSpecification
       {
          var server = await StartServerInstanceAsync();
          await DiscoverAsync(new ControlledEndpointDiscovery.Peer(server.Endpoint, typeof(NumberTuery)));
-         await server.BeginStopAsync();
-         var waitsBefore = Clock.TimedWaitsBegun;
+         await server.StartStoppingAsync();
+         var previousTimedWaitCount = Clock.StartedTimedWaitCount;
          var call = Navigator.PostAsync(RecordNumberTommand.Create(1));
-         await AwaitWaitingForEndpointAsync(call, waitsBefore);
+         await AwaitCallWaitingForEndpointAsync(call, previousTimedWaitCount);
 
-         var next = await StartServerInstanceAsync();
-         Discovery.Registry.AnnounceEndpointAddress(ServerDeclaration.Id, next.Endpoint.Address!);
+         var successor = await StartServerInstanceAsync();
+         Discovery.Registry.AnnounceEndpointAddress(ServerDeclaration.Id, successor.Endpoint.Address!);
          await ReconcileUntilCompletedAsync(call);
-         next.Executed.Must().SequenceEqual([nameof(RecordNumberTommand)]);
+         successor.Executed.Must().SequenceEqual([nameof(RecordNumberTommand)]);
       }
 
       [PCTForEachCaller] public async Task a_call_that_no_endpoint_handles_fails_when_the_timeout_ends_and_names_the_process_once_its_time_to_answer_is_up()
       {
-         Clock.Advance(AnswerTimeout);
+         Clock.Advance(ResponseTimeout);
          await AwaitFailedConnectionAsync();
          var call = Navigator.GetAsync(new NumberTuery());
          await AdvanceToEndOfTimeoutAsync(call, remaining: HandlerTimeout);

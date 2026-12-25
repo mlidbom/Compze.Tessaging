@@ -41,12 +41,12 @@ public class When_two_endpoints_whose_tevent_observers_call_each_other_stop : Un
       await _callingGate.AwaitQueueLengthEqualToAsync(2);
       var waitingCalls = _endpoints.Select(it => it.ServiceLocator.Resolve<IRemotableTypermediaNavigator>().GetAsync(new UnhandledTuery())).ToList();
 
-      var stopping = Task.WhenAll(_endpoints.Select(it => it.StopAsync()));
+      var stopTask = Task.WhenAll(_endpoints.Select(it => it.StopAsync()));
       foreach(var waitingCall in waitingCalls) await EndpointStop.GetInterruptedWaitFailureAsync(waitingCall);
       foreach(var endpoint in _endpoints) await EndpointStop.AwaitDiscoveryStoppedAsync(endpoint);
       var callsStartedAt = Stopwatch.GetTimestamp();
       _callingGate.Open();
-      await stopping;
+      await stopTask;
       _stopDurationFromCalls = Stopwatch.GetElapsedTime(callsStartedAt);
    }
 

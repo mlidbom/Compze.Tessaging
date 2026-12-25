@@ -12,16 +12,16 @@ public abstract class When_no_connected_endpoint_or_several_handle_a_call : Call
 {
    async Task<Task<NumberResource>> StartWaitingCallAsync(Func<IRemotableTypermediaNavigator, Task<NumberResource>> call)
    {
-      var waitsBefore = Clock.TimedWaitsBegun;
+      var previousTimedWaitCount = Clock.StartedTimedWaitCount;
       var outcome = call(Navigator);
-      await AwaitWaitingForEndpointAsync(outcome, waitsBefore);
+      await AwaitCallWaitingForEndpointAsync(outcome, previousTimedWaitCount);
       AssertStillWaiting(outcome);
       return outcome;
    }
 
    public class because_none_has_been_discovered : When_no_connected_endpoint_or_several_handle_a_call
    {
-      async Task AssertExecutedOnceDiscoveredAsync(Func<IRemotableTypermediaNavigator, Task<NumberResource>> call)
+      async Task AssertExecutedAfterDiscoveryAsync(Func<IRemotableTypermediaNavigator, Task<NumberResource>> call)
       {
          var outcome = await StartWaitingCallAsync(call);
          var server = await StartServerInstanceAsync();
@@ -30,10 +30,10 @@ public abstract class When_no_connected_endpoint_or_several_handle_a_call : Call
          server.Executed.Must().SequenceEqual([nameof(NumberTuery)]);
       }
 
-      [PCTForEachCaller] public Task an_asynchronous_call_waits_until_one_is_discovered_which_executes_it() => AssertExecutedOnceDiscoveredAsync(navigator => navigator.GetAsync(new NumberTuery()));
-      [PCTForEachCaller] public Task a_synchronous_call_waits_until_one_is_discovered_which_executes_it() => AssertExecutedOnceDiscoveredAsync(navigator => CallSynchronously(() => navigator.Get(new NumberTuery())));
+      [PCTForEachCaller] public Task an_asynchronous_call_waits_until_one_is_discovered_which_executes_it() => AssertExecutedAfterDiscoveryAsync(navigator => navigator.GetAsync(new NumberTuery()));
+      [PCTForEachCaller] public Task a_synchronous_call_waits_until_one_is_discovered_which_executes_it() => AssertExecutedAfterDiscoveryAsync(navigator => CallSynchronously(() => navigator.Get(new NumberTuery())));
 
-      async Task AssertFailsWhenTheTimeoutEndsAsync(Func<IRemotableTypermediaNavigator, Task<NumberResource>> call)
+      async Task AssertFailsOnTimeoutAsync(Func<IRemotableTypermediaNavigator, Task<NumberResource>> call)
       {
          var outcome = await StartWaitingCallAsync(call);
          await AdvanceToEndOfTimeoutAsync(outcome, remaining: HandlerTimeout);
@@ -43,15 +43,15 @@ public abstract class When_no_connected_endpoint_or_several_handle_a_call : Call
          failure.InnerException.Must().BeNull();
       }
 
-      [PCTForEachCaller] public Task an_asynchronous_call_fails_when_the_timeout_ends_saying_that_no_endpoint_ever_served_its_type() => AssertFailsWhenTheTimeoutEndsAsync(navigator => navigator.GetAsync(new NumberTuery()));
-      [PCTForEachCaller] public Task a_synchronous_call_fails_when_the_timeout_ends_saying_that_no_endpoint_ever_served_its_type() => AssertFailsWhenTheTimeoutEndsAsync(navigator => CallSynchronously(() => navigator.Get(new NumberTuery())));
+      [PCTForEachCaller] public Task an_asynchronous_call_fails_when_the_timeout_ends_saying_that_no_endpoint_ever_served_its_type() => AssertFailsOnTimeoutAsync(navigator => navigator.GetAsync(new NumberTuery()));
+      [PCTForEachCaller] public Task a_synchronous_call_fails_when_the_timeout_ends_saying_that_no_endpoint_ever_served_its_type() => AssertFailsOnTimeoutAsync(navigator => CallSynchronously(() => navigator.Get(new NumberTuery())));
 
       [PCTForEachCaller] public async Task stopping_the_caller_ends_the_calls_wait_at_once()
       {
          var outcome = await StartWaitingCallAsync(navigator => navigator.GetAsync(new NumberTuery()));
-         var stopping = Caller.StopAsync();
+         var stopTask = Caller.StopAsync();
          (await GetFailureAsync<NoHandlerForTypermediaTypeException>(outcome)).Message.Must().Contain("did not wait any longer");
-         await stopping.WaitAsync(WaitTimeout);
+         await stopTask.WaitAsync(WaitTimeout);
       }
 
       [PCTForEachCaller] public async Task a_call_made_once_the_caller_has_stopped_fails_at_once()
@@ -71,27 +71,27 @@ public abstract class When_no_connected_endpoint_or_several_handle_a_call : Call
          await DiscoverAsync();
       }
 
-      async Task<TException> GetFailureWhenTheTimeoutEndsAsync<TException>(Task call) where TException : Exception
+      async Task<TException> GetFailureOnTimeoutAsync<TException>(Task call) where TException : Exception
       {
          await AdvanceToEndOfTimeoutAsync(call, remaining: HandlerTimeout);
          return await GetFailureAsync<TException>(call);
       }
 
-      async Task AssertSaysThatTheEndpointIsUnavailableAsync(Task call)
+      async Task AssertFailureReportsEndpointUnavailableAsync(Task call)
       {
-         var failure = await GetFailureWhenTheTimeoutEndsAsync<HandlerUnavailableException>(call);
+         var failure = await GetFailureOnTimeoutAsync<HandlerUnavailableException>(call);
          failure.Message.Must().Contain(ServerDeclaration.Id.ToString()).Contain("No process of it is connected now");
          failure.InnerException.Must().BeNull(); //Nothing has failed.
       }
 
-      [PCTForEachCaller] public Task a_call_of_its_type_says_that_the_endpoint_is_unavailable() => AssertSaysThatTheEndpointIsUnavailableAsync(Navigator.GetAsync(new NumberTuery()));
-      [PCTForEachCaller] public Task a_call_addressed_to_it_says_so_too() => AssertSaysThatTheEndpointIsUnavailableAsync(Navigator.GetAsync(new GetDocumentTuery(ServerDeclaration.Id, "a.md")));
+      [PCTForEachCaller] public Task a_call_of_its_type_says_that_the_endpoint_is_unavailable() => AssertFailureReportsEndpointUnavailableAsync(Navigator.GetAsync(new NumberTuery()));
+      [PCTForEachCaller] public Task a_call_addressed_to_it_says_so_too() => AssertFailureReportsEndpointUnavailableAsync(Navigator.GetAsync(new GetDocumentTuery(ServerDeclaration.Id, "a.md")));
 
       [PCTForEachCaller] public Task a_call_of_a_type_that_it_does_not_handle_says_that_no_handler_is_known() =>
-         GetFailureWhenTheTimeoutEndsAsync<NoHandlerForTypermediaTypeException>(Navigator.GetAsync(new UnhandledTuery()));
+         GetFailureOnTimeoutAsync<NoHandlerForTypermediaTypeException>(Navigator.GetAsync(new UnhandledTuery()));
 
       [PCTForEachCaller] public Task a_call_of_its_type_that_is_addressed_to_an_endpoint_never_discovered_says_that_no_handler_is_known() =>
-         GetFailureWhenTheTimeoutEndsAsync<NoHandlerForTypermediaTypeException>(Navigator.GetAsync(new GetDocumentTuery(OtherServerDeclaration.Id, "a.md")));
+         GetFailureOnTimeoutAsync<NoHandlerForTypermediaTypeException>(Navigator.GetAsync(new GetDocumentTuery(OtherServerDeclaration.Id, "a.md")));
    }
 
    public class because_two_are_connected : When_no_connected_endpoint_or_several_handle_a_call

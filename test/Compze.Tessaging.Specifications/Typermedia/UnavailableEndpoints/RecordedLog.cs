@@ -23,8 +23,8 @@ sealed class RecordedLog : ILogBackend, IDisposable
       _backend.Write(line);
    }
 
-   internal IEnumerable<LogLine> GetLinesAboveDebugLevel(EndpointAddress about) =>
-      _lines.Where(it => it.Level is not (LogLevel.Debug or LogLevel.Trace) && $"{it.RenderedMessage()} {it.Exception}".Contains(about.Uri.ToString(), StringComparison.Ordinal));
+   internal IEnumerable<LogLine> GetLinesAboveDebugLevel(EndpointAddress address) =>
+      _lines.Where(it => it.Level is not (LogLevel.Debug or LogLevel.Trace) && $"{it.RenderedMessage()} {it.Exception}".Contains(address.Uri.ToString(), StringComparison.Ordinal));
 
    public void Dispose()
    {
@@ -33,7 +33,7 @@ sealed class RecordedLog : ILogBackend, IDisposable
    }
 }
 
-[CollectionDefinition(nameof(SpecificationsRecordingTheLog))]
+[CollectionDefinition(nameof(LogRecordingSpecifications))]
 #pragma warning disable CA1711 // Identifiers should not have incorrect suffix
-public class SpecificationsRecordingTheLog;
+public class LogRecordingSpecifications;
 #pragma warning restore CA1711 // Identifiers should not have incorrect suffix

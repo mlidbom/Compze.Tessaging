@@ -15,63 +15,63 @@ public abstract class When_a_call_cannot_reach_the_endpoint_it_goes_to : Replace
 {
    private protected override async Task<Task<TResult>> StartWaitingCallAsync<TResult>(Func<IRemotableTypermediaNavigator, Task<TResult>> call)
    {
-      var outcome = await StartUntilConnectionIsKnownToHaveEndedAsync(call, AwaitWaitingForEndpointAsync);
+      var outcome = await StartCallAfterConnectionLossDetectedAsync(call, AwaitCallWaitingForEndpointAsync);
       AssertStillWaiting(outcome);
       return outcome;
    }
 
-   async Task<Task<TResult>> StartUntilConnectionIsKnownToHaveEndedAsync<TResult>(Func<IRemotableTypermediaNavigator, Task<TResult>> call, Func<Task, int, Task> progress)
+   async Task<Task<TResult>> StartCallAfterConnectionLossDetectedAsync<TResult>(Func<IRemotableTypermediaNavigator, Task<TResult>> call, Func<Task, int, Task> awaitProgress)
    {
       while(true)
       {
-         var waitsBefore = Clock.TimedWaitsBegun;
+         var previousTimedWaitCount = Clock.StartedTimedWaitCount;
          var outcome = call(Navigator);
-         await progress(outcome, waitsBefore);
+         await awaitProgress(outcome, previousTimedWaitCount);
          if(outcome.Exception?.InnerException is not TessageOutcomeUnknownException) return outcome;
       }
    }
 
-   static async Task AwaitEndAsync(Task call, int waitsBefore) => await call.WaitAsync(WaitTimeout).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+   static async Task AwaitEndAsync(Task call, int previousTimedWaitCount) => await call.WaitAsync(WaitTimeout).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
 
-   async Task AssertExecutedOnceByTheNextProcessAsync(Func<IRemotableTypermediaNavigator, Task<NumberResource>> call)
+   async Task AssertSuccessorExecutesOnceAsync(Func<IRemotableTypermediaNavigator, Task<NumberResource>> call)
    {
       var outcome = await StartWaitingCallAsync(call);
-      var next = await StartServerInstanceAsync();
-      await DiscoverNextProcessAsync(next);
+      var successor = await StartServerInstanceAsync();
+      await DiscoverSuccessorAsync(successor);
 
       await outcome.WaitAsync(WaitTimeout);
-      next.Executed.Must().SequenceEqual([nameof(NumberTuery)]);
+      successor.Executed.Must().SequenceEqual([nameof(NumberTuery)]);
       Server.Executed.Must().BeEmpty();
    }
 
    public class because_the_endpoint_has_stopped : When_a_call_cannot_reach_the_endpoint_it_goes_to
    {
-      EndpointAddress _serversAddress = null!;
+      EndpointAddress _serverAddress = null!;
 
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         _serversAddress = Server.Endpoint.Address!;
+         _serverAddress = Server.Endpoint.Address!;
          await Server.Endpoint.StopAsync();
       }
 
       [PCTForEachCaller] public async Task a_call_of_a_type_that_no_discovered_endpoint_handles_then_fails_with_the_reason_for_the_endpoints_address()
       {
          await StartWaitingCallAsync(navigator => navigator.PostAsync(RecordNumberTommand.Create(1)));
-         var waitsBefore = Clock.TimedWaitsBegun;
+         var previousTimedWaitCount = Clock.StartedTimedWaitCount;
          var unhandled = Navigator.GetAsync(new UnhandledTuery());
-         await AwaitWaitingForEndpointAsync(unhandled, waitsBefore);
+         await AwaitCallWaitingForEndpointAsync(unhandled, previousTimedWaitCount);
          Clock.Advance(HandlerTimeout);
          var failure = await GetFailureAsync<NoHandlerForTypermediaTypeException>(unhandled);
-         failure.FailedConnections.Keys.Must().SequenceEqual([_serversAddress]);
-         failure.FailedConnections[_serversAddress].Must().BeAssignableTo<IOException>();
+         failure.FailedConnections.Keys.Must().SequenceEqual([_serverAddress]);
+         failure.FailedConnections[_serverAddress].Must().BeAssignableTo<IOException>();
       }
 
-      [PCTForEachCaller] public Task the_endpoints_next_process_executes_an_asynchronous_call_once() => AssertExecutedOnceByTheNextProcessAsync(navigator => navigator.GetAsync(new NumberTuery()));
+      [PCTForEachCaller] public Task the_endpoints_next_process_executes_an_asynchronous_call_once() => AssertSuccessorExecutesOnceAsync(navigator => navigator.GetAsync(new NumberTuery()));
 
-      [PCTForEachCaller] public Task the_endpoints_next_process_executes_a_synchronous_call_once() => AssertExecutedOnceByTheNextProcessAsync(navigator => CallSynchronously(() => navigator.Get(new NumberTuery())));
+      [PCTForEachCaller] public Task the_endpoints_next_process_executes_a_synchronous_call_once() => AssertSuccessorExecutesOnceAsync(navigator => CallSynchronously(() => navigator.Get(new NumberTuery())));
 
-      async Task AssertFailsWhenTheTimeoutEndsAsync(Func<IRemotableTypermediaNavigator, Task<NumberResource>> call)
+      async Task AssertFailsOnTimeoutAsync(Func<IRemotableTypermediaNavigator, Task<NumberResource>> call)
       {
          var outcome = await StartWaitingCallAsync(call);
          await AdvanceToEndOfTimeoutAsync(outcome, remaining: HandlerTimeout);
@@ -81,17 +81,17 @@ public abstract class When_a_call_cannot_reach_the_endpoint_it_goes_to : Replace
       }
 
       [PCTForEachCaller] public Task and_no_next_process_starts_an_asynchronous_call_fails_when_the_timeout_ends_saying_that_the_endpoint_is_down() =>
-         AssertFailsWhenTheTimeoutEndsAsync(navigator => navigator.PostAsync(RecordNumberTommand.Create(1)));
+         AssertFailsOnTimeoutAsync(navigator => navigator.PostAsync(RecordNumberTommand.Create(1)));
 
       [PCTForEachCaller] public Task and_no_next_process_starts_a_synchronous_call_fails_when_the_timeout_ends_saying_that_the_endpoint_is_down() =>
-         AssertFailsWhenTheTimeoutEndsAsync(navigator => CallSynchronously(() => navigator.Post(RecordNumberTommand.Create(1))));
+         AssertFailsOnTimeoutAsync(navigator => CallSynchronously(() => navigator.Post(RecordNumberTommand.Create(1))));
 
       [PCTForEachCaller] public async Task stopping_the_caller_ends_the_calls_wait_saying_that_the_call_was_not_executed()
       {
          var outcome = await StartWaitingCallAsync(navigator => navigator.PostAsync(RecordNumberTommand.Create(1)));
-         var stopping = Caller.StopAsync();
+         var stopTask = Caller.StopAsync();
          (await GetFailureAsync<HandlerUnavailableException>(outcome)).InnerException.Must().BeAssignableTo<IOException>();
-         await stopping.WaitAsync(WaitTimeout);
+         await stopTask.WaitAsync(WaitTimeout);
       }
    }
 
@@ -105,7 +105,7 @@ public abstract class When_a_call_cannot_reach_the_endpoint_it_goes_to : Replace
          return Relay.Address;
       }
 
-      async Task AssertExecutedOnceByTheSameProcessAsync(Func<IRemotableTypermediaNavigator, Task<NumberResource>> call)
+      async Task AssertSameProcessExecutesOnceAsync(Func<IRemotableTypermediaNavigator, Task<NumberResource>> call)
       {
          Relay.Block().EndConnections();
          var outcome = await StartWaitingCallAsync(call);
@@ -116,32 +116,32 @@ public abstract class When_a_call_cannot_reach_the_endpoint_it_goes_to : Replace
       }
 
       [PCTForEachCaller] public Task the_same_process_executes_an_asynchronous_call_once_it_can_be_reached_again() =>
-         AssertExecutedOnceByTheSameProcessAsync(navigator => navigator.GetAsync(new NumberTuery()));
+         AssertSameProcessExecutesOnceAsync(navigator => navigator.GetAsync(new NumberTuery()));
 
       [PCTForEachCaller] public Task the_same_process_executes_a_synchronous_call_once_it_can_be_reached_again() =>
-         AssertExecutedOnceByTheSameProcessAsync(navigator => CallSynchronously(() => navigator.Get(new NumberTuery())));
+         AssertSameProcessExecutesOnceAsync(navigator => CallSynchronously(() => navigator.Get(new NumberTuery())));
 
       [PCTForEachCaller] public async Task the_endpoints_next_process_executes_the_call_once()
       {
          Relay.Block().EndConnections();
          var outcome = await StartWaitingCallAsync(navigator => navigator.GetAsync(new NumberTuery()));
-         var next = await StartServerInstanceAsync();
-         Relay.Destination = next.Endpoint.Address!;
+         var successor = await StartServerInstanceAsync();
+         Relay.Destination = successor.Endpoint.Address!;
          Relay.Unblock();
 
          await ReconcileUntilCompletedAsync(outcome);
-         next.Executed.Must().SequenceEqual([nameof(NumberTuery)]);
+         successor.Executed.Must().SequenceEqual([nameof(NumberTuery)]);
          Server.Executed.Must().BeEmpty();
       }
 
       [PCTForEachCaller] public async Task the_time_the_call_spends_failing_to_connect_counts_against_the_timeout()
       {
          var blockade = Relay.Block();
-         var outcome = await StartUntilConnectionIsKnownToHaveEndedAsync(navigator => navigator.PostAsync(RecordNumberTommand.Create(1)), (it, _) => Task.WhenAny(it, blockade.ConnectionHeld));
+         var outcome = await StartCallAfterConnectionLossDetectedAsync(navigator => navigator.PostAsync(RecordNumberTommand.Create(1)), (it, _) => Task.WhenAny(it, blockade.ConnectionHeld));
          Clock.Advance(TimeSpan.FromSeconds(40));
-         var waitsBefore = Clock.TimedWaitsBegun;
+         var previousTimedWaitCount = Clock.StartedTimedWaitCount;
          blockade.EndConnections();
-         await AwaitWaitingForEndpointAsync(outcome, waitsBefore);
+         await AwaitCallWaitingForEndpointAsync(outcome, previousTimedWaitCount);
 
          await AdvanceToEndOfTimeoutAsync(outcome, remaining: TimeSpan.FromSeconds(20));
          await GetFailureAsync<HandlerUnavailableException>(outcome);
@@ -164,7 +164,7 @@ public abstract class When_a_call_cannot_reach_the_endpoint_it_goes_to : Replace
          Relay.Destination = _next.Address;
          Relay.Unblock();
 
-         var outcome = await StartUntilConnectionIsKnownToHaveEndedAsync(navigator => navigator.PostAsync(RecordNumberTommand.Create(1)),
+         var outcome = await StartCallAfterConnectionLossDetectedAsync(navigator => navigator.PostAsync(RecordNumberTommand.Create(1)),
                                                                          AwaitEndAsync);
          var mismatch = (await GetFailureAsync<TessageNotExecutedException>(outcome)).InnerException.Must().BeAssignableTo<ProtocolVersionMismatchException>().Actual;
          mismatch.EndpointProtocolVersion.Must().Be((int)SimulatedNextVersionEndpoint.ProtocolVersion);

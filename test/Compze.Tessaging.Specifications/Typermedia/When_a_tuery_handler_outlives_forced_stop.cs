@@ -35,10 +35,10 @@ public class When_a_tuery_handler_outlives_forced_stop
       try
       {
          var graceful = endpoint.StopAsync();
-         var stopping = endpoint.StopAsync(new CancellationToken(canceled: true));
+         var stopTask = endpoint.StopAsync(new CancellationToken(canceled: true));
          await declaration.Cancelled.Task.WaitAsync(timeout);
          await InvokingAsync(() => call.WaitAsync(timeout)).Must().ThrowAsync<TessageOutcomeUnknownException>();
-         failure = (await InvokingAsync(() => stopping.WaitAsync(timeout)).Must().ThrowAsync<TimeoutException>()).Which;
+         failure = (await InvokingAsync(() => stopTask.WaitAsync(timeout)).Must().ThrowAsync<TimeoutException>()).Which;
          failure.Message.Must().Contain(Receiver.Name).Contain("remote executions").Contain("releases its resources");
          endpoint.Stopped.IsCompleted.Must().BeFalse();
          (await InvokingAsync(() => graceful).Must().ThrowAsync<TimeoutException>()).Which.Must().Be(failure);
@@ -104,7 +104,7 @@ public class When_a_tuery_handler_outlives_forced_stop
       component.Failure = failure;
       var call = endpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>().GetAsync(new NumberTuery());
       var waitTimeout = TimeSpan.FromSeconds(15);
-      Task joining;
+      Task laterDisposal;
       try
       {
          await declaration.Entered.Task.WaitAsync(waitTimeout);
@@ -112,13 +112,13 @@ public class When_a_tuery_handler_outlives_forced_stop
          var stop = endpoint.StopAsync(new CancellationToken(canceled: true));
          var timeout = (await InvokingAsync(() => stop.WaitAsync(waitTimeout)).Must().ThrowAsync<TimeoutException>()).Which;
          (await InvokingAsync(() => disposal).Must().ThrowAsync<TimeoutException>()).Which.Must().Be(timeout);
-         joining = endpoint.DisposeAsync().AsTask();
-         joining.IsCompleted.Must().BeFalse();
+         laterDisposal = endpoint.DisposeAsync().AsTask();
+         laterDisposal.IsCompleted.Must().BeFalse();
       }
       finally { declaration.Release.TrySetResult(); }
 
       await InvokingAsync(() => call.WaitAsync(waitTimeout)).Must().ThrowAsync<TessageOutcomeUnknownException>();
-      (await InvokingAsync(() => joining.WaitAsync(waitTimeout)).Must().ThrowAsync<InvalidOperationException>()).Which.Must().Be(failure);
+      (await InvokingAsync(() => laterDisposal.WaitAsync(waitTimeout)).Must().ThrowAsync<InvalidOperationException>()).Which.Must().Be(failure);
       var reported = (await InvokingAsync(host.DisposeWithoutAwaitingTessagesInFlightAsync).Must().ThrowAsync<AggregateException>()).Which;
       reported.Flatten().InnerExceptions.Must().SequenceEqual([failure]);
    }

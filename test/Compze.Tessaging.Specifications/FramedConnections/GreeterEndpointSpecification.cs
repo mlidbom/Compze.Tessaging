@@ -29,7 +29,7 @@ public abstract class GreeterEndpointSpecification : UniversalTestBase
 
    protected BestEffortEndpoint Endpoint { get; private set; } = null!;
 
-   protected Task HeldGreetingBegun => _greeter.HeldGreetingBegun.Task.WaitAsync(TimeoutToken);
+   protected Task HeldGreetingStarted => _greeter.HeldGreetingStarted.Task.WaitAsync(TimeoutToken);
    protected void ReleaseHeldGreeting() => _greeter.HeldGreetingReleased.TrySetResult();
 
    protected CancellationToken TimeoutToken => _timeout.Token;
@@ -67,7 +67,7 @@ public abstract class GreeterEndpointSpecification : UniversalTestBase
    sealed class Greeter(TimeProvider clock) : BestEffortEndpointDeclaration<Greeter>, IEndpointIdentity
    {
       readonly TimeProvider _clock = clock;
-      internal TaskCompletionSource HeldGreetingBegun { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+      internal TaskCompletionSource HeldGreetingStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
       internal TaskCompletionSource HeldGreetingReleased { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
       public static string Name => nameof(Greeter);
@@ -84,7 +84,7 @@ public abstract class GreeterEndpointSpecification : UniversalTestBase
          {
             if(tuery.Name == HeldName)
             {
-               HeldGreetingBegun.TrySetResult();
+               HeldGreetingStarted.TrySetResult();
                await HeldGreetingReleased.Task;
             }
             return new Greeting { Message = tuery.Name };

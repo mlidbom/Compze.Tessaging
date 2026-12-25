@@ -69,7 +69,7 @@ sealed class CallingClient : Caller
    internal override IRemotableTypermediaNavigator Navigator => _client.Navigator;
    internal override Task StartAsync() => Task.CompletedTask;
 
-   internal override Task AwaitFirstDiscoveryAsync() => IsAnsweredAsync(isServer: true, CancellationToken.None);
+   internal override Task AwaitFirstDiscoveryAsync() => CanCallAsync(isServer: true, CancellationToken.None);
 
    internal override async Task AwaitDiscoveredAsync(ControlledEndpointDiscovery.Peer peer, CancellationToken cancellationToken)
    {
@@ -82,22 +82,22 @@ sealed class CallingClient : Caller
    internal override async Task AwaitRouteRetiredAsync(Type tuery, CancellationToken cancellationToken)
    {
       _discovered.Clear();
-      while(await IsAnsweredAsync(isServer: tuery != typeof(SecondEndpointOnlyTuery), cancellationToken)) {}
+      while(await CanCallAsync(isServer: tuery != typeof(SecondEndpointOnlyTuery), cancellationToken)) {}
    }
 
-   async Task<bool> IsAnsweredAsync(bool isServer, CancellationToken cancellationToken)
+   async Task<bool> CanCallAsync(bool isServer, CancellationToken cancellationToken)
    {
-      using var call = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-      var waits = _clock.TimedWaitsBegun;
-      var answer = CallAsync(isServer, call.Token);
-      await _clock.AwaitTimedWaitAsync(after: waits, unlessEnded: answer);
-      if(answer.IsCompleted)
+      using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+      var previousTimedWaitCount = _clock.StartedTimedWaitCount;
+      var call = CallAsync(isServer, cancellation.Token);
+      await _clock.AwaitTimedWaitAsync(previousTimedWaitCount, call);
+      if(call.IsCompleted)
       {
-         await answer;
+         await call;
          return true;
       }
-      await call.CancelAsync();
-      await ((Task)answer).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+      await cancellation.CancelAsync();
+      await ((Task)call).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
       return false;
    }
 

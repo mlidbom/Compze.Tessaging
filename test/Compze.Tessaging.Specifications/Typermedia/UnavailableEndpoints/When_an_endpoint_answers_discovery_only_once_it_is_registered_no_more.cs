@@ -15,21 +15,21 @@ public class When_an_endpoint_answers_discovery_only_once_it_is_registered_no_mo
       var server = await StartServerInstanceAsync();
       var relay = await DeliveryRelay.StartAsync(server.Endpoint.Address!);
       Disposables.Add(relay);
-      var answer = relay.Interrupt(DeliveryRelay.Exchange.Advertisement, DeliveryRelay.ExchangePhase.Reply);
+      var advertisementReply = relay.Interrupt(DeliveryRelay.Exchange.Advertisement, DeliveryRelay.ExchangePhase.Reply);
       Discovery.Registry.AnnounceEndpointAddress(ServerDeclaration.Id, relay.Address);
-      await ReconcileUntilCompletedAsync(answer.Arrived);
+      await ReconcileUntilCompletedAsync(advertisementReply.Arrived);
 
       Discovery.Registry.RetractEndpointAddress(ServerDeclaration.Id, relay.Address);
-      answer.Forward();
+      advertisementReply.Forward();
       var passes = 0;
       await ReconcileUntilAsync(() => ++passes == 5 || call.IsCompleted);
       AssertStillWaiting(call);
 
-      var next = await StartServerInstanceAsync();
-      Discovery.Registry.AnnounceEndpointAddress(ServerDeclaration.Id, next.Endpoint.Address!);
+      var successor = await StartServerInstanceAsync();
+      Discovery.Registry.AnnounceEndpointAddress(ServerDeclaration.Id, successor.Endpoint.Address!);
       await ReconcileUntilCompletedAsync(call);
       (await call).Value.Must().Be(1);
-      next.Executed.Must().SequenceEqual([nameof(NumberTuery)]);
+      successor.Executed.Must().SequenceEqual([nameof(NumberTuery)]);
       server.Executed.Must().BeEmpty();
    }
 }

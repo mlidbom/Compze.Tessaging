@@ -14,8 +14,8 @@ namespace Compze.Tessaging.Specifications.Typermedia;
 
 public class When_an_endpoint_is_replaced_again_and_again_while_tommands_are_posted_without_a_pause
 {
-   const int Callers = 8;
-   const int Replacements = 5;
+   const int CallerCount = 8;
+   const int ReplacementCount = 5;
    static readonly TimeSpan WaitTimeout = TimeSpan.FromSeconds(60);
 
    [PCT] public async Task every_tommand_is_executed_exactly_once_and_no_post_fails()
@@ -23,20 +23,20 @@ public class When_an_endpoint_is_replaced_again_and_again_while_tommands_are_pos
       using var announcements = new TemporaryEndpointRegistry();
       var executed = new ConcurrentQueue<int>();
       var posted = 0;
-      using var replaced = new CancellationTokenSource();
+      using var replacementsCompleted = new CancellationTokenSource();
 
       var process = await StartProcessAsync(announcements.Registry, executed);
       await using(var client = MatrixTypermediaClient.Build(announcements.Registry, registrar => registrar.RequireTessagingSpecificationTypeMappings()))
       {
-         var callers = Enumerable.Range(0, Callers).Select(_ => Task.Run(() => PostUntilReplacedAsync(client.Navigator))).ToArray();
-         for(var replacement = 0; replacement < Replacements; replacement++)
+         var callers = Enumerable.Range(0, CallerCount).Select(_ => Task.Run(() => PostUntilReplacedAsync(client.Navigator))).ToArray();
+         for(var replacement = 0; replacement < ReplacementCount; replacement++)
          {
-            var executedBefore = executed.Count;
-            while(executed.Count < executedBefore + Callers && !callers.Any(it => it.IsCompleted)) await Task.Delay(1);
+            var previousExecutedCount = executed.Count;
+            while(executed.Count < previousExecutedCount + CallerCount && !callers.Any(it => it.IsCompleted)) await Task.Delay(1);
             await process.DisposeAsync();
             process = await StartProcessAsync(announcements.Registry, executed);
          }
-         await replaced.CancelAsync();
+         await replacementsCompleted.CancelAsync();
          await Task.WhenAll(callers).WaitAsync(WaitTimeout);
       }
       await process.DisposeAsync();
@@ -45,7 +45,7 @@ public class When_an_endpoint_is_replaced_again_and_again_while_tommands_are_pos
 
       async Task PostUntilReplacedAsync(IRemotableTypermediaNavigator navigator)
       {
-         while(!replaced.IsCancellationRequested) await navigator.PostAsync(RecordNumberTommand.Create(Interlocked.Increment(ref posted)));
+         while(!replacementsCompleted.IsCancellationRequested) await navigator.PostAsync(RecordNumberTommand.Create(Interlocked.Increment(ref posted)));
       }
    }
 

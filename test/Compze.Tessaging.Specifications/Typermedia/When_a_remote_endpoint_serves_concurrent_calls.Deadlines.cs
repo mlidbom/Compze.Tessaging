@@ -100,13 +100,13 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
 
    [PCT] public async Task an_omitted_deadline_is_five_minutes_from_the_callers_entry()
    {
-      var before = DateTimeOffset.UtcNow.AddMinutes(5).ToUnixTimeMilliseconds();
+      var earliestExpectedDeadline = DateTimeOffset.UtcNow.AddMinutes(5).ToUnixTimeMilliseconds();
       var call = _client.Navigator.GetAsync(new GreetingTuery { Name = "default" });
       var held = _server.Call("default");
       try
       {
          var instant = (await held.Entered.Task.WaitAsync(CallTimeout)).Instant.ToUnixTimeMilliseconds();
-         (instant >= before && instant <= DateTimeOffset.UtcNow.AddMinutes(5).ToUnixTimeMilliseconds()).Must().BeTrue();
+         (instant >= earliestExpectedDeadline && instant <= DateTimeOffset.UtcNow.AddMinutes(5).ToUnixTimeMilliseconds()).Must().BeTrue();
       }
       finally { held.Release.TrySetResult(); }
       await call.WaitAsync(CallTimeout);

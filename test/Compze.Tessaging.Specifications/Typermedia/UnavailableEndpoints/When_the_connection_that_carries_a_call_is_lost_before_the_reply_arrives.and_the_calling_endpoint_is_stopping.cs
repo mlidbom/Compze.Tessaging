@@ -12,14 +12,14 @@ public abstract partial class When_the_connection_that_carries_a_call_is_lost_be
    {
       [PCT] public async Task a_tuery_from_a_handler_that_the_stop_waits_for_is_not_asked_again_and_its_outcome_is_unknown()
       {
-         var callToHandler = await StartCallToCallersHandlerAsync();
+         var callToHandler = await StartCallToCallerHandlerAsync();
          var reply = HoldNextReply();
-         AllowCallersHandlerToCallTheServer();
+         AllowCallerHandlerToCallServer();
          await reply.Arrived;
-         var stopping = Caller.StopAsync();
+         var stopTask = Caller.StopAsync();
          reply.Drop();
 
-         await stopping.WaitAsync(WaitTimeout);
+         await stopTask.WaitAsync(WaitTimeout);
          (await GetFailureAsync<TessageHandlerFailedException>(callToHandler)).Message.Must().Contain(nameof(TessageOutcomeUnknownException));
          Server.Executed.Must().SequenceEqual([nameof(NumberTuery)]);
       }
