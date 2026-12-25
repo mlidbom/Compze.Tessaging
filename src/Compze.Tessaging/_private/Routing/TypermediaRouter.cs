@@ -66,11 +66,11 @@ abstract class TypermediaRouter<TConnection> : ITypermediaRouter, IDiscoveredEnd
 
    public abstract IReadOnlyList<EndpointId> GetKnownHandlerIds(Type tessageType);
 
-   IReadOnlyList<EndpointAddress> IDiscoveredEndpoints.SelectAddressesToAsk(IReadOnlyList<EndpointAddress> candidates, IReadOnlySet<EndpointAddress> failedAddresses) => Monitor.Read<IReadOnlyList<EndpointAddress>>(() =>
+   IReadOnlyList<EndpointAddress> IDiscoveredEndpoints.SelectAddressesToQuery(IReadOnlyList<EndpointAddress> candidates, IReadOnlySet<EndpointAddress> failedAddresses) => Monitor.Read<IReadOnlyList<EndpointAddress>>(() =>
    {
       if(IsStopped) return [];
-      var byAddress = _connections.Values.ToDictionary(it => it.RemoteAddress);
-      return [..candidates.Where(it => !byAddress.TryGetValue(it, out var connection) || connection.RequiresRediscovery() || failedAddresses.Contains(it))];
+      var connectionsByAddress = _connections.Values.ToDictionary(it => it.RemoteAddress);
+      return [..candidates.Where(it => !connectionsByAddress.TryGetValue(it, out var connection) || connection.RequiresRediscovery() || failedAddresses.Contains(it))];
    });
 
    async Task IDiscoveredEndpoints.DropUnregisteredAsync(IReadOnlySet<EndpointAddress> registeredAddresses)
@@ -79,23 +79,23 @@ abstract class TypermediaRouter<TConnection> : ITypermediaRouter, IDiscoveredEnd
          await DropConnectionAsync(connection).caf();
    }
 
-   async Task IDiscoveredEndpoints.ConnectAsync(EndpointDiscovery.Answer answer, CancellationToken cancellationToken)
+   async Task IDiscoveredEndpoints.ConnectAsync(EndpointDiscovery.QueryResult queryResult, CancellationToken cancellationToken)
    {
-      var (isStopped, atAddress, toProcess) = Monitor.Read(() => (IsStopped, _connections.Values.SingleOrDefault(it => it.RemoteAddress == answer.Address), FindConnectionToProcess(answer.Endpoint)));
+      var (isStopped, connectionAtAddress, connectionToProcess) = Monitor.Read(() => (IsStopped, _connections.Values.SingleOrDefault(it => it.RemoteAddress == queryResult.Address), FindConnectionToProcess(queryResult.Endpoint)));
       if(isStopped) return;
 
-      if(toProcess != null && toProcess == atAddress)
-         ResumeCallsOver(toProcess, answer.QuestionNumber);
-      else if(toProcess == null || toProcess.CouldNotReachProcess)
-         await ConnectAsync(answer, atAddress, cancellationToken).caf();
-      else if(atAddress != null) //Another endpoint's process listened there before.
-         await DropConnectionAsync(atAddress).caf();
+      if(connectionToProcess != null && connectionToProcess == connectionAtAddress)
+         ResumeCalls(connectionToProcess, queryResult.QueryNumber);
+      else if(connectionToProcess == null || connectionToProcess.IsProcessUnreachable)
+         await ConnectAsync(queryResult, connectionAtAddress, cancellationToken).caf();
+      else if(connectionAtAddress != null) //Another endpoint's process listened there before.
+         await DropConnectionAsync(connectionAtAddress).caf();
    }
 
    TConnection? FindConnectionToProcess(EndpointInformation process) =>
       _connections.GetValueOrDefault(process.Id) is {} connection && connection.EndpointInformation.HasSameAdvertisedIdentityAs(process) ? connection : null;
 
-   private protected abstract Task ConnectAsync(EndpointDiscovery.Answer answer, TConnection? installedAtAddress, CancellationToken cancellationToken);
+   private protected abstract Task ConnectAsync(EndpointDiscovery.QueryResult queryResult, TConnection? connectionAtAddress, CancellationToken cancellationToken);
 
    private protected abstract Task DropConnectionAsync(TConnection connection);
 
@@ -135,36 +135,36 @@ abstract class TypermediaRouter<TConnection> : ITypermediaRouter, IDiscoveredEnd
 
    public void CloseTypermediaRoutes() => Monitor.Update(() => _typermediaRoutesClosed = true);
 
-   public Exception? FindReasonForNoCalls(EndpointId endpointId) => Monitor.Read(() =>
+   public Exception? FindCallBlockingFailure(EndpointId endpointId) => Monitor.Read(() =>
       _connections.GetValueOrDefault(endpointId) is {} connection
-         ? _discovery?.FailedConnections.GetValueOrDefault(connection.RemoteAddress) ?? connection.ReasonForNoCalls //Discovery has tried the address since a call failed.
+         ? _discovery?.FailedConnections.GetValueOrDefault(connection.RemoteAddress) ?? connection.CallBlockingFailure //Discovery has tried the address since a call failed.
          : null);
 
    public void CloseTypermediaRoute(TypermediaRoute route, PeerExchangeFailedException rejection)
    {
-      if(EndCallsOver(route.Connection, it => it.CloseForCalls(rejection)))
+      if(StopCalls(route.Connection, it => it.CloseForCalls(rejection)))
          _log.Report(this.Log(), $"Endpoint {route.HandlerEndpointId} at {route.Address.Uri} rejected a call because it is stopping. Calls to it wait for its next process from now on.");
    }
 
    public void SuspendTypermediaRoute(TypermediaRoute route, PeerExchangeFailedException failure)
    {
-      if(EndCallsOver(route.Connection, it => it.SuspendCalls(_discovery._assert().NotNull().LastQuestionNumber, failure)))
+      if(StopCalls(route.Connection, it => it.SuspendCalls(_discovery._assert().NotNull().LastQueryNumber, failure)))
          _log.ReportFailure(this.Log(), failure, $"A call could not reach endpoint {route.HandlerEndpointId} at {route.Address.Uri}. Calls to it wait, from now on, for its next process, or for this one to be reachable again.");
    }
 
-   bool EndCallsOver(EndpointConnection connection, Action<EndpointConnection> end) => Monitor.Update(() =>
+   bool StopCalls(EndpointConnection connection, Action<EndpointConnection> stop) => Monitor.Update(() =>
    {
       var wasOpen = connection.IsOpenForCalls;
-      end(connection);
+      stop(connection);
       return wasOpen;
    });
 
-   void ResumeCallsOver(EndpointConnection connection, long answeredQuestion)
+   void ResumeCalls(EndpointConnection connection, long answeredQueryNumber)
    {
       if(Monitor.Read(() => connection.IsOpenForCalls)) return;
       var resumed = Monitor.Update(() =>
       {
-         connection.ResumeCalls(answeredQuestion);
+         connection.ResumeCalls(answeredQueryNumber);
          return connection.IsOpenForCalls;
       });
       if(resumed) _log.Report(this.Log(), $"Endpoint {connection.EndpointInformation.Id} at {connection.RemoteAddress.Uri} can be reached again, and gets calls again.");

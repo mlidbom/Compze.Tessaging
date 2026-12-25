@@ -25,7 +25,7 @@ public abstract class When_a_numbering_round_numbers_a_tessage_for_a_peer : Univ
 
    readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
    readonly ExactlyOnceEndpoint _sender;
-   Outbox.NumberingRoundResult _round = Outbox.NumberingRoundResult.Nothing;
+   Outbox.NumberingRoundResult _round = Outbox.NumberingRoundResult.Empty;
 
    protected When_a_numbering_round_numbers_a_tessage_for_a_peer() => _sender = _host.RegisterEndpoint(new Sender());
 

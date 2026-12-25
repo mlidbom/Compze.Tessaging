@@ -4,9 +4,9 @@ using Compze.Tessaging._private.SystemBX.ReflectionBX;
 
 namespace Compze.Tessaging._internal.SqlLayer.StoredTessageTypes;
 
-sealed class GoneType(int internedId, string lastKnownName)
+sealed class RemovedType(int internedId, string lastKnownName)
 {
-   internal static string SqlListOfInternedIds(IEnumerable<GoneType> types) => string.Join(", ", types.Select(it => it.InternedId.ToString(CultureInfo.InvariantCulture)));
+   internal static string FormatInternedIdList(IEnumerable<RemovedType> types) => string.Join(", ", types.Select(it => it.InternedId.ToString(CultureInfo.InvariantCulture)));
 
    readonly string _lastKnownName = lastKnownName;
 

@@ -76,7 +76,7 @@ sealed class TransportRequestHandlerMap : IDisposable
    {
       if(!_loopback.TryAdmit()) return TransportResponse.Stopping;
       try { return Execute(request, execute, abandoned); }
-      finally { _loopback.FinishedExecution(); }
+      finally { _loopback.OnExecutionFinished(); }
    }
 
    TransportResponse Execute(TransportRequest request, SynchronousTransportRequestHandler handler, CancellationToken abandoned)
@@ -109,18 +109,18 @@ sealed class TransportRequestHandlerMap : IDisposable
          return;
       }
 
-      Task writing;
+      Task replyTask;
       try
       {
          var response = admission == _loopback
                            ? await Task.Run(() => ExecuteAsync(request, abandoned), CancellationToken.None).caf()
                            : await ExecuteAsync(request, abandoned).caf();
-         writing = reply(response);
+         replyTask = reply(response);
       }
-      finally { admission.FinishedExecution(); }
+      finally { admission.OnExecutionFinished(); }
 
       //The transport owns the write to completion or disconnect. A suspended reader cannot hold the endpoint drain.
-      await writing.caf();
+      await replyTask.caf();
    }
 
    async Task<TransportResponse> ExecuteAsync(TransportRequest request, CancellationToken abandoned)

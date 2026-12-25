@@ -57,20 +57,20 @@ sealed class NonTransactionalTommandExecution(NonTransactionalTommandRunner runn
       finally { await lifetime.DisposeAsync().caf(); }
    }
 
-   async Task<Outcome> SettleTimeoutAsync(AttemptState begun, Task invocation, TommandHandlingAttemptLifetime lifetime, CancellationToken stopping)
+   async Task<Outcome> SettleTimeoutAsync(AttemptState startedAttempt, Task invocation, TommandHandlingAttemptLifetime lifetime, CancellationToken stopping)
    {
-      var timeout = new TimeoutException($"Attempt {begun.Number} of tommand {_input.TessageId} exceeded {_registration.HandlingAttemptTimeout}. The endpoint is joining the cancelled handler before any new attempt.");
+      var timeout = new TimeoutException($"Attempt {startedAttempt.Number} of tommand {_input.TessageId} exceeded {_registration.HandlingAttemptTimeout}. The endpoint is joining the cancelled handler before any new attempt.");
       this.Log().Warning(timeout, timeout.Message);
       AttemptState failure;
-      try { failure = await RecordFailureAsync(begun, timeout, lifetime, timedOut: true).caf(); }
+      try { failure = await RecordFailureAsync(startedAttempt, timeout, lifetime, timedOut: true).caf(); }
       finally { await invocation.caf(ConfigureAwaitOptions.SuppressThrowing); }
       return await DecideAfterFailureAsync(failure, timeout, stopping).caf();
    }
 
-   async Task<AttemptState> RecordFailureAsync(AttemptState begun, Exception exception, TommandHandlingAttemptLifetime lifetime, bool timedOut)
+   async Task<AttemptState> RecordFailureAsync(AttemptState startedAttempt, Exception exception, TommandHandlingAttemptLifetime lifetime, bool timedOut)
    {
-      var failure = begun.WithFailure(HandlingFailure.FromException(exception), lifetime.Elapsed, lifetime.EndedUtc, timedOut);
-      await _runner.Journal.RecordFailureAsync(_input.TessageId, begun, failure).caf();
+      var failure = startedAttempt.WithFailure(HandlingFailure.FromException(exception), lifetime.Elapsed, lifetime.EndedUtc, timedOut);
+      await _runner.Journal.RecordFailureAsync(_input.TessageId, startedAttempt, failure).caf();
       _runner.Administration.PublishTessageHandlingAttemptFailed(CreateFailureDescription(failure), exception);
       return failure;
    }

@@ -40,23 +40,23 @@ static class TransportTessage
          return _tessage;
       }
 
-      internal Exception? DeserializeAndCacheOrReturnFailure() => ReadOrReturnFailure(() => GetOrDeserializeTessage());
+      internal Exception? DeserializeAndCacheOrReturnFailure() => CaptureFailure(() => GetOrDeserializeTessage());
 
       internal bool TryReadApplicationTessageWithoutCaching([NotNullWhen(true)] out ITessage? applicationTessage)
       {
          var read = DeserializedApplicationTessage;
-         if(read == null && ReadOrReturnFailure(() => read = GetApplicationTessage(DeserializeTessage())) != null) read = null;
+         if(read == null && CaptureFailure(() => read = GetApplicationTessage(DeserializeTessage())) != null) read = null;
          applicationTessage = read;
          return read != null;
       }
 
       static ITessage GetApplicationTessage(ITessage deserialized) => deserialized is IPublisherTevent<IExactlyOnceTevent> wrapper ? wrapper.Tevent : deserialized;
 
-      static Exception? ReadOrReturnFailure(Action read)
+      static Exception? CaptureFailure(Action deserialize)
       {
          try
          {
-            read();
+            deserialize();
             return null;
          }
 #pragma warning disable CA1031 //Whatever deserializing the body fails with, the inbox marks the tessage failed with it: see HandlerExecutionTask.MarkFailedOnFirstHandlingAttemptAsync.

@@ -3,14 +3,14 @@ using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging._private.HandlerAvailability;
 
-sealed class TypermediaRouteWaits
+sealed class TypermediaRouteWaitFactory
 {
    readonly ITypermediaRouter _router;
    readonly HandlerAvailabilityTimeout _timeout;
    readonly TimeProvider _clock;
    readonly HandlerWaitEndReason _stopReason;
 
-   internal TypermediaRouteWaits(ITypermediaRouter router, HandlerAvailabilityTimeout timeout, TimeProvider clock, HandlerWaitEndReason stopReason)
+   internal TypermediaRouteWaitFactory(ITypermediaRouter router, HandlerAvailabilityTimeout timeout, TimeProvider clock, HandlerWaitEndReason stopReason)
    {
       _router = router;
       _timeout = timeout;
@@ -19,7 +19,7 @@ sealed class TypermediaRouteWaits
    }
 
    internal ITypermediaRouteWait Create(ITypermediaTessage tessage) =>
-      tessage is IEndpointAddressedTypermediaTessage addressed
-         ? new AddressedEndpointRouteWait(addressed, _router, _timeout, _clock, _stopReason)
+      tessage is IEndpointAddressedTypermediaTessage addressedTessage
+         ? new AddressedEndpointRouteWait(addressedTessage, _router, _timeout, _clock, _stopReason)
          : new SoleHandlerRouteWait(tessage.GetType(), _router, _timeout, _clock, _stopReason);
 }

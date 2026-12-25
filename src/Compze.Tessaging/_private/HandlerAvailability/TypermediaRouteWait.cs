@@ -15,7 +15,7 @@ abstract class TypermediaRouteWait : ITypermediaRouteWait
 
    HandlerAvailabilityTimeout.Countdown? _countdown;
    bool _isStopping;
-   bool _hasLookedForRoutes;
+   bool _hasUpdatedLiveRoutes;
    PeerExchangeFailedException? _lastFailure;
 
    private protected TypermediaRouteWait(Type tessageType, ITypermediaRouter router, HandlerAvailabilityTimeout timeout, TimeProvider clock, HandlerWaitEndReason stopReason)
@@ -67,10 +67,10 @@ abstract class TypermediaRouteWait : ITypermediaRouteWait
       Router.SuspendTypermediaRoute(route, failure);
    }
 
-   public void ResumeAfterLostConnection(PeerExchangeFailedException lostConnection)
+   public void ResumeAfterLostConnection(PeerExchangeFailedException connectionLoss)
    {
       _countdown!.Resume();
-      RecordFailure(lostConnection);
+      RecordFailure(connectionLoss);
    }
 
    void RecordFailure(PeerExchangeFailedException failure)
@@ -84,13 +84,13 @@ abstract class TypermediaRouteWait : ITypermediaRouteWait
       _isStopping = Router.IsStopRequested;
       //A call that has waited, or was sent in vain, looks no more once its endpoint is stopping: by the time it is woken, the stop may
       //have ended, and the router then rejects every look-up.
-      if(!_isStopping || !_hasLookedForRoutes) LookForRoutes();
+      if(!_isStopping || !_hasUpdatedLiveRoutes) UpdateLiveRoutes();
       return LiveRoutes.Count == 1 || _isStopping;
    }
 
-   protected virtual void LookForRoutes()
+   protected virtual void UpdateLiveRoutes()
    {
-      _hasLookedForRoutes = true;
+      _hasUpdatedLiveRoutes = true;
       LiveRoutes = SelectUsableRoutes(Router.GetTypermediaRoutes(TessageType));
    }
 
@@ -106,6 +106,6 @@ abstract class TypermediaRouteWait : ITypermediaRouteWait
 
    private protected HandlerUnavailableException CreateHandlerUnavailableException(IReadOnlyList<EndpointId> handlers, HandlerWaitEndReason waitEndReason) =>
       HandlerUnavailableException.Create(TessageType, handlers, waitEndReason,
-                                         reason: handlers.Select(Router.FindReasonForNoCalls).FirstOrDefault(it => it != null) ?? _lastFailure?.Cause,
+                                         reason: handlers.Select(Router.FindCallBlockingFailure).FirstOrDefault(it => it != null) ?? _lastFailure?.Cause,
                                          Router.FailedConnections, Router.RegistryFailure);
 }

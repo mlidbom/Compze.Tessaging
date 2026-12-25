@@ -47,18 +47,18 @@ partial class Outbox
       public TransportTessage.Outgoing CreateWireRepresentation(ITessage tessage, TessageId deduplicationId) =>
          TransportTessage.Outgoing.Create(tessage, deduplicationId, _typeMap, _serializer);
 
-      public void SaveTessage(TransportTessage.Outgoing tessage, IReadOnlyList<EndpointId> receiverEndpointIds, ITessagingSqlLayer.HeldDeliveries? heldFor = null)
+      public void SaveTessage(TransportTessage.Outgoing tessage, IReadOnlyList<EndpointId> receiverEndpointIds, ITessagingSqlLayer.HeldDeliveries? heldDeliveries = null)
       {
-         if(heldFor != null) PrepareToHold(heldFor);
+         if(heldDeliveries != null) PrepareHeldDeliveries(heldDeliveries);
          using var save = new TransactionScope();
-         _sqlLayer.SaveTessage(new ITessagingSqlLayer.OutboxTessageWithReceivers(tessage.Body, tessage.Type, tessage.TessageId, receiverEndpointIds, heldFor));
+         _sqlLayer.SaveTessage(new ITessagingSqlLayer.OutboxTessageWithReceivers(tessage.Body, tessage.Type, tessage.TessageId, receiverEndpointIds, heldDeliveries));
          save.Complete();
       }
 
-      public async Task SaveTessageAsync(TransportTessage.Outgoing tessage, IReadOnlyList<EndpointId> receiverEndpointIds, ITessagingSqlLayer.HeldDeliveries? heldFor = null)
+      public async Task SaveTessageAsync(TransportTessage.Outgoing tessage, IReadOnlyList<EndpointId> receiverEndpointIds, ITessagingSqlLayer.HeldDeliveries? heldDeliveries = null)
       {
-         if(heldFor != null) PrepareToHold(heldFor);
-         await TransactionScopeBX.ExecuteAsync(async () => await _sqlLayer.SaveTessageAsync(new ITessagingSqlLayer.OutboxTessageWithReceivers(tessage.Body, tessage.Type, tessage.TessageId, receiverEndpointIds, heldFor), CancellationToken.None).caf()).caf();
+         if(heldDeliveries != null) PrepareHeldDeliveries(heldDeliveries);
+         await TransactionScopeBX.ExecuteAsync(async () => await _sqlLayer.SaveTessageAsync(new ITessagingSqlLayer.OutboxTessageWithReceivers(tessage.Body, tessage.Type, tessage.TessageId, receiverEndpointIds, heldDeliveries), CancellationToken.None).caf()).caf();
       }
 
       public async Task<long> GetDeliveryStreamPredecessorSequenceNumberAsync(EndpointId receiverId, long sequenceNumber, CancellationToken cancellationToken) =>
@@ -101,11 +101,11 @@ partial class Outbox
 
       const int MaxStrandedTessagesPerStatement = 500;
 
-      public Task StrandUndeliveredTessagesAsync(EndpointId endpointId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken) =>
+      public Task MarkUndeliveredTessagesAsStrandedAsync(EndpointId endpointId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken) =>
          RetryDeadlockVictimAsync("stranding the tessages that a peer no longer handles", () => TransactionScopeBX.ExecuteAsync(async () =>
          {
-            foreach(var ofStatement in tessageIds.Chunk(MaxStrandedTessagesPerStatement))
-               await _sqlLayer.StrandUndeliveredTessagesAsync(endpointId, ofStatement, cancellationToken).caf();
+            foreach(var chunk in tessageIds.Chunk(MaxStrandedTessagesPerStatement))
+               await _sqlLayer.MarkUndeliveredTessagesAsStrandedAsync(endpointId, chunk, cancellationToken).caf();
             cancellationToken.ThrowIfCancellationRequested();
             return tessageIds.Count;
          }), cancellationToken);
@@ -124,16 +124,16 @@ partial class Outbox
          {
             await _sqlLayer.LockDeliveryStreamCounterAsync(NumberingLockId, cancellationToken).caf();
             var bound = await _sqlLayer.GetUnnumberedUpperBoundAsync(cancellationToken).caf();
-            if(bound == 0) return (NumberingRoundResult.Nothing, (IReadOnlyCollection<HeldTeventResolution>)[]);
-            var (unnumbered, hasMore) = await ReadRowsOfWholeTessagesAsync(bound, maxCount, cancellationToken).caf();
+            if(bound == 0) return (NumberingRoundResult.Empty, (IReadOnlyCollection<HeldTeventResolution>)[]);
+            var (unnumbered, hasMore) = await ReadCompleteTessageRowsAsync(bound, maxCount, cancellationToken).caf();
             var numbered = new List<(EndpointId ReceiverId, TransportTessage.Outgoing Tessage)>();
-            var stillHeld = new HashSet<(EndpointId ReceiverId, TessageId TessageId)>();
+            var unresolvedHeldTevents = new HashSet<(EndpointId ReceiverId, TessageId TessageId)>();
             var resolutions = new List<HeldTeventResolution>();
             //Each receiver's counter in the order of the receivers' ids: the one order every round locks them in.
             foreach(var receiverTessages in unnumbered.GroupBy(it => it.ReceiverId).OrderBy(it => it.Key.Value))
             {
                IReadOnlyList<ITessagingSqlLayer.UnnumberedTessage> rows = [..receiverTessages];
-               if(await GetHeldAmongAsync(receiverTessages.Key, rows, cancellationToken).caf() is { Count: > 0 } held)
+               if(await FindHeldTeventsAsync(receiverTessages.Key, rows, cancellationToken).caf() is { Count: > 0 } held)
                {
                   //Looked up while the round holds the numbering's lock, which ResolveHeldTeventsAsync relies on. What is held for a peer
                   //that hasn't advertised is numbered with the rest, and resolved when it has.
@@ -145,7 +145,7 @@ partial class Outbox
                      if(rows.Count == 0) continue;
                   } else
                   {
-                     stillHeld.UnionWith(held.Select(it => (receiverTessages.Key, it.TessageId)));
+                     unresolvedHeldTevents.UnionWith(held.Select(it => (receiverTessages.Key, it.TessageId)));
                   }
                }
 
@@ -154,19 +154,19 @@ partial class Outbox
                await _sqlLayer.NumberAsync(receiverTessages.Key, [..numberedReceiverTessages.Select(it => (it.TessageId, it.DeliveryStreamSequenceNumber._assert().NotNull().Value))], lastAssigned + numberedReceiverTessages.Count, cancellationToken).caf();
                numbered.AddRange(numberedReceiverTessages.Select(it => (receiverTessages.Key, it)));
             }
-            return (new NumberingRoundResult(numbered, stillHeld, hasMore), resolutions);
+            return (new NumberingRoundResult(numbered, unresolvedHeldTevents, hasMore), resolutions);
          });
 
-      async Task<(IReadOnlyList<ITessagingSqlLayer.UnnumberedTessage> Rows, bool HasMore)> ReadRowsOfWholeTessagesAsync(long bound, int maxCount, CancellationToken cancellationToken)
+      async Task<(IReadOnlyList<ITessagingSqlLayer.UnnumberedTessage> Rows, bool HasMore)> ReadCompleteTessageRowsAsync(long bound, int maxCount, CancellationToken cancellationToken)
       {
          for(var limit = maxCount;; limit *= 2)
          {
             var rows = await _sqlLayer.GetUnnumberedTessagesUpToAsync(bound, limit + 1, cancellationToken).caf();
             if(rows.Count <= limit) return (rows, HasMore: false);
 
-            var firstBeyondLimit = rows[limit].TessageId;
-            var rowsOfWholeTessages = rows.TakeWhile(it => it.TessageId != firstBeyondLimit).ToList();
-            if(rowsOfWholeTessages.Count > 0) return (rowsOfWholeTessages, HasMore: true);
+            var truncatedTessageId = rows[limit].TessageId;
+            var completeTessageRows = rows.TakeWhile(it => it.TessageId != truncatedTessageId).ToList();
+            if(completeTessageRows.Count > 0) return (completeTessageRows, HasMore: true);
          }
       }
 
@@ -180,24 +180,24 @@ partial class Outbox
                return await attempt().caf();
             }
             catch(Exception failure) when(number < MaxAttempts && !stopping.IsCancellationRequested && Transaction.Current == null
-                                          && FindDatabaseThatPickedDeadlockVictim(failure) is {} database)
+                                          && FindDeadlockReportingDatabase(failure) is {} database)
             {
                this.Log().Warning(failure, $"{database.Engine} rolled back the transaction {operation} as a deadlock victim. Retrying, attempt {number + 1} of {MaxAttempts}.");
             }
-            catch(Exception failure) when(stopping.IsCancellationRequested && FindDatabaseThatPickedDeadlockVictim(failure) is {} database)
+            catch(Exception failure) when(stopping.IsCancellationRequested && FindDeadlockReportingDatabase(failure) is {} database)
             {
                throw new OperationCanceledException($"{database.Engine} rolled back the transaction {operation} as a deadlock victim. It isn't retried, since it was cancelled meanwhile.", failure, stopping);
             }
          }
 
-         ITessagingSqlLayer.IDomainDatabaseFailures? FindDatabaseThatPickedDeadlockVictim(Exception failure) => _databaseFailures.FirstOrDefault(it => it.IsDeadlockVictim(failure));
+         ITessagingSqlLayer.IDomainDatabaseFailures? FindDeadlockReportingDatabase(Exception failure) => _databaseFailures.FirstOrDefault(it => it.IsDeadlockVictim(failure));
       }
 
       public async Task<IReadOnlyList<(EndpointId PeerId, long Count)>> StartAsync()
       {
          await _sqlLayer.InitAsync().caf();
          var heldCounts = await _sqlLayer.CountHeldTeventsAsync(CancellationToken.None).caf();
-         if(heldCounts.Count > 0) _canHaveHeldTevents = true;
+         if(heldCounts.Count > 0) _mayHaveHeldTevents = true;
          return heldCounts;
       }
    }

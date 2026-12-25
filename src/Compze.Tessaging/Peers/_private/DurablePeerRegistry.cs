@@ -51,7 +51,7 @@ namespace Compze.Tessaging.Peers._private;
          }).caf();
       }).caf();
       _knownPeers.AddOrUpdate(peer);
-      await TransactionScopeBX.SuppressAmbientAsync(async () => await _lifecycleObservers.NotifyAdvertisementInEffectAsync(peer, cancellationToken).caf()).caf();
+      await TransactionScopeBX.SuppressAmbientAsync(async () => await _lifecycleObservers.NotifyAdvertisementAppliedAsync(peer, cancellationToken).caf()).caf();
    }
 
    public IReadOnlyList<KnownPeer> Peers => _knownPeers.Peers;

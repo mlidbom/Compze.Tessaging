@@ -26,7 +26,7 @@ partial class Outbox
             this.Log().Info($"{count} exactly-once tevent(s) are held from before this start for the peer {peerId}, which this endpoint no longer requires. Once it is discovered, those it subscribes to are delivered, and the rest are deleted.");
       }
 
-      internal void ReportHeld(EndpointId peerId, int count)
+      internal void ReportHeldTevents(EndpointId peerId, int count)
       {
          var (before, after) = _countsByPeer.Locked(counts =>
          {

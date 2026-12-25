@@ -22,23 +22,23 @@ partial class Outbox
       readonly IThreadShared<HashSet<Guid>> _storedTypeClosureIds = IThreadShared.New(new HashSet<Guid>());
       readonly ConcurrentDictionary<Guid, TeventTypeClosure> _typeClosures = new();
 
-      volatile bool _canHaveHeldTevents;
+      volatile bool _mayHaveHeldTevents;
 
-      void PrepareToHold(ITessagingSqlLayer.HeldDeliveries heldFor)
+      void PrepareHeldDeliveries(ITessagingSqlLayer.HeldDeliveries heldDeliveries)
       {
-         _canHaveHeldTevents = true;
+         _mayHaveHeldTevents = true;
          _storedTypeClosureIds.Locked(stored =>
          {
-            if(stored.Contains(heldFor.TypeClosure.Id)) return;
-            TransactionScopeBX.SuppressAmbient(() => _sqlLayer.StoreTypeClosure(heldFor.TypeClosure));
-            stored.Add(heldFor.TypeClosure.Id);
+            if(stored.Contains(heldDeliveries.TypeClosure.Id)) return;
+            TransactionScopeBX.SuppressAmbient(() => _sqlLayer.StoreTypeClosure(heldDeliveries.TypeClosure));
+            stored.Add(heldDeliveries.TypeClosure.Id);
          });
       }
 
       public async Task ResolveHeldTeventsAsync(KnownPeer peer, CancellationToken cancellationToken)
       {
          //No lock for this read: a mark commits with its row, so the mark of every row that a round has numbered is there to be read.
-         if(!_canHaveHeldTevents || (await _sqlLayer.GetHeldTeventsAsync(peer.Id, maxCount: 1, cancellationToken).caf()).Count == 0) return;
+         if(!_mayHaveHeldTevents || (await _sqlLayer.GetHeldTeventsAsync(peer.Id, maxCount: 1, cancellationToken).caf()).Count == 0) return;
 
          var resolutions = new List<HeldTeventResolution>();
          do
@@ -59,29 +59,29 @@ partial class Outbox
       async Task<HeldTeventResolution> ResolveAsync(KnownPeer peer, IReadOnlyList<ITessagingSqlLayer.HeldTevent> heldTevents, CancellationToken cancellationToken)
       {
          var resolution = new HeldTeventResolution(peer);
-         foreach(var ofType in heldTevents.GroupBy(it => (it.TypeId, it.TypeClosureId)))
+         foreach(var teventsOfType in heldTevents.GroupBy(it => (it.TypeId, it.TypeClosureId)))
          {
-            var typeClosure = await GetTypeClosureAsync(ofType.Key.TypeClosureId, cancellationToken).caf();
-            var outcome = HeldTeventResolution.Decide(peer, ofType.Key.TypeId.Type, typeClosure, _typeMap);
-            foreach(var tevent in ofType) resolution.Add(tevent, outcome);
+            var typeClosure = await GetTypeClosureAsync(teventsOfType.Key.TypeClosureId, cancellationToken).caf();
+            var outcome = HeldTeventResolution.Decide(peer, teventsOfType.Key.TypeId.Type, typeClosure, _typeMap);
+            foreach(var tevent in teventsOfType) resolution.Add(tevent, outcome);
          }
 
          await _sqlLayer.DeleteUndeliveredTessagesAsync(peer.Id, resolution.GetTessageIds(HeldTeventResolution.Outcome.Deleted), cancellationToken).caf();
-         await _sqlLayer.StrandUndeliveredTessagesAsync(peer.Id, resolution.GetTessageIds(HeldTeventResolution.Outcome.Stranded), cancellationToken).caf();
+         await _sqlLayer.MarkUndeliveredTessagesAsStrandedAsync(peer.Id, resolution.GetTessageIds(HeldTeventResolution.Outcome.Stranded), cancellationToken).caf();
          await _sqlLayer.DeleteHeldTeventMarksAsync(peer.Id, resolution.GetTessageIds(), cancellationToken).caf();
          return resolution;
       }
 
       async Task<TeventTypeClosure> GetTypeClosureAsync(Guid typeClosureId, CancellationToken cancellationToken)
       {
-         if(_typeClosures.TryGetValue(typeClosureId, out var known)) return known;
+         if(_typeClosures.TryGetValue(typeClosureId, out var cached)) return cached;
 
          var stored = new TeventTypeClosure(await _sqlLayer.GetTypeClosureTypeIdsAsync(typeClosureId, cancellationToken).caf());
          State.Assert(stored.Id == typeClosureId, $"The outbox holds tevents published with the type closure {typeClosureId}, which is not stored as it was. Without it, nothing can tell whether the peer they are held for subscribes to them.");
          return _typeClosures.GetOrAdd(typeClosureId, stored);
       }
 
-      async Task<IReadOnlyList<ITessagingSqlLayer.HeldTevent>> GetHeldAmongAsync(EndpointId receiverId, IReadOnlyList<ITessagingSqlLayer.UnnumberedTessage> rows, CancellationToken cancellationToken) =>
-         _canHaveHeldTevents ? await _sqlLayer.GetHeldTeventsAmongAsync(receiverId, [..rows.Select(it => it.TessageId)], cancellationToken).caf() : [];
+      async Task<IReadOnlyList<ITessagingSqlLayer.HeldTevent>> FindHeldTeventsAsync(EndpointId receiverId, IReadOnlyList<ITessagingSqlLayer.UnnumberedTessage> rows, CancellationToken cancellationToken) =>
+         _mayHaveHeldTevents ? await _sqlLayer.GetHeldTeventsByIdsAsync(receiverId, [..rows.Select(it => it.TessageId)], cancellationToken).caf() : [];
    }
 }

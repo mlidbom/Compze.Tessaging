@@ -14,15 +14,15 @@ sealed class ServerConnectionStream : Stream
    public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
    {
       try { return await _connection.ReadAsync(buffer, cancellationToken).caf(); }
-      catch(Exception interrupted) when(_closedByServer) { throw new ServerClosedConnectionException(interrupted); }
-      catch(Exception interrupted) when(IsUnreportedCancellation(interrupted, cancellationToken)) { throw CreateCancellation(interrupted, cancellationToken); }
+      catch(Exception exception) when(_closedByServer) { throw new ServerClosedConnectionException(exception); }
+      catch(Exception exception) when(IsUnreportedCancellation(exception, cancellationToken)) { throw CreateCancellation(exception, cancellationToken); }
    }
 
    public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
    {
       try { await _connection.WriteAsync(buffer, cancellationToken).caf(); }
-      catch(Exception interrupted) when(_closedByServer) { throw new ServerClosedConnectionException(interrupted); }
-      catch(Exception interrupted) when(IsUnreportedCancellation(interrupted, cancellationToken)) { throw CreateCancellation(interrupted, cancellationToken); }
+      catch(Exception exception) when(_closedByServer) { throw new ServerClosedConnectionException(exception); }
+      catch(Exception exception) when(IsUnreportedCancellation(exception, cancellationToken)) { throw CreateCancellation(exception, cancellationToken); }
    }
 
    static bool IsUnreportedCancellation(Exception failure, CancellationToken cancellationToken) => cancellationToken.IsCancellationRequested && failure is not OperationCanceledException;

@@ -13,5 +13,5 @@ interface ITypermediaRouteWait
 
    void SuspendRoute(TypermediaRoute route, PeerExchangeFailedException failure);
 
-   void ResumeAfterLostConnection(PeerExchangeFailedException lostConnection);
+   void ResumeAfterLostConnection(PeerExchangeFailedException connectionLoss);
 }

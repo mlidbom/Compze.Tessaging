@@ -9,7 +9,7 @@ using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging._private.EndpointCatalog;
 using Compze.Tessaging._internal.SystemBX.TransactionsBX;
 using Compze.Tessaging.Engine._private;
-using Compze.Tessaging.TessageBus._private.GoneTypes;
+using Compze.Tessaging.TessageBus._private.RemovedTypes;
 using Compze.Tessaging.TessageBus._private.Inbox;
 using Compze.Tessaging.TessageBus._private.Outbox;
 using Compze.Tessaging.Typermedia;
@@ -34,7 +34,7 @@ public class ExactlyOnceEndpoint : Endpoint
 {
    readonly IInbox _inbox;
    readonly IOutbox _outbox;
-   readonly GoneTypesGuard _goneTypesGuard;
+   readonly RemovedTypesGuard _removedTypesGuard;
    readonly EndpointProcessLock _processLock;
    readonly IReadOnlyList<Func<IRootResolver, CancellationToken, Task>> _claimCallbacks;
    readonly IReadOnlyList<Func<IRootResolver, CancellationToken, Task>> _handoverRequestCallbacks;
@@ -45,7 +45,7 @@ public class ExactlyOnceEndpoint : Endpoint
 
    Exception? _handoverCallbackFailure;
 
-   bool _writersJoined;
+   bool _allWritersStopped;
 
    internal ExactlyOnceEndpoint(IDependencyInjectionContainer container,
                                 EndpointConfiguration configuration,
@@ -57,7 +57,7 @@ public class ExactlyOnceEndpoint : Endpoint
    {
       _inbox = ServiceLocator.Resolve<IInbox>();
       _outbox = ServiceLocator.Resolve<IOutbox>();
-      _goneTypesGuard = ServiceLocator.Resolve<GoneTypesGuard>();
+      _removedTypesGuard = ServiceLocator.Resolve<RemovedTypesGuard>();
       _processLock = ServiceLocator.Resolve<EndpointProcessLock>();
       _claimCallbacks = claimCallbacks;
       _handoverRequestCallbacks = handoverRequestCallbacks;
@@ -75,19 +75,19 @@ public class ExactlyOnceEndpoint : Endpoint
    {
       _handoverMonitoringCancellation = new CancellationTokenSource();
       _handoverCallbackCancellation = new CancellationTokenSource();
-      var stopWatching = _handoverMonitoringCancellation.Token;
+      var monitoringCancellation = _handoverMonitoringCancellation.Token;
       //Never cancelled before it runs, which would fault the stop's join of it: it ends by its own token.
-      _handoverMonitor = Task.RunOutsideTransactionScopeAsync(() => HandOverOnRequestAsync(stopWatching));
+      _handoverMonitor = Task.RunOutsideTransactionScopeAsync(() => HandOverOnRequestAsync(monitoringCancellation));
    }
 
-   async Task HandOverOnRequestAsync(CancellationToken stopWatching)
+   async Task HandOverOnRequestAsync(CancellationToken monitoringCancellation)
    {
       string requester;
       try
       {
-         requester = await _processLock.AwaitHandoverRequestAsync(stopWatching).caf();
+         requester = await _processLock.AwaitHandoverRequestAsync(monitoringCancellation).caf();
       }
-      catch(OperationCanceledException) when(stopWatching.IsCancellationRequested)
+      catch(OperationCanceledException) when(monitoringCancellation.IsCancellationRequested)
       {
          return;
       }
@@ -97,7 +97,7 @@ public class ExactlyOnceEndpoint : Endpoint
       if(TryHandOverDuringStartup()) return;
       try
       {
-         _handoverCallbackFailure = await RunHandoverRequestCallbacksAsync(stopWatching).caf();
+         _handoverCallbackFailure = await RunHandoverRequestCallbacksAsync(monitoringCancellation).caf();
       }
       finally
       {
@@ -105,13 +105,13 @@ public class ExactlyOnceEndpoint : Endpoint
       }
    }
 
-   async Task<Exception?> RunHandoverRequestCallbacksAsync(CancellationToken stopWatching)
+   async Task<Exception?> RunHandoverRequestCallbacksAsync(CancellationToken monitoringCancellation)
    {
       if(_handoverRequestCallbacks.Count == 0) return null;
       var callbackCancellation = _handoverCallbackCancellation._assert().NotNull();
       //Handover callbacks and polling run concurrently. Collect failures from both.
       ConcurrentQueue<Exception> failures = [];
-      using var pollCancellation = CancellationTokenSource.CreateLinkedTokenSource(stopWatching);
+      using var pollCancellation = CancellationTokenSource.CreateLinkedTokenSource(monitoringCancellation);
       await Task.WhenAll(RunCallbacksAndStopPollingAsync(),
                          CollectFailureAsync(() => CancelCallbacksOnRequestEndAsync(callbackCancellation, pollCancellation.Token))).caf();
 
@@ -159,9 +159,9 @@ public class ExactlyOnceEndpoint : Endpoint
 
    private protected override async Task StopHandoverMonitoringAsync(LocalTessagingEngine.StopOperation stop)
    {
-      if(_handoverMonitoringCancellation is not {} stopWatching) return;
+      if(_handoverMonitoringCancellation is not {} monitoringCancellation) return;
       var callbackCancellation = _handoverCallbackCancellation._assert().NotNull();
-      await stopWatching.CancelAsync().caf();
+      await monitoringCancellation.CancelAsync().caf();
       var forcedStopRegistration = stop.ForcedStopToken.Register(callbackCancellation.Cancel);
       //refactor: A handover callback that awaits IEndpoint.StopAsync or endpoint disposal waits for a stop
       //   that is itself waiting for the callback. Only the stop timeout breaks the deadlock, after the 30-second
@@ -171,7 +171,7 @@ public class ExactlyOnceEndpoint : Endpoint
       await forcedStopRegistration.DisposeAsync().caf();
       if(_handoverCallbackFailure is {} failure) stop.RecordFailureWithoutForcingStop(failure);
       await _handoverMonitor.caf();
-      stopWatching.Dispose();
+      monitoringCancellation.Dispose();
       callbackCancellation.Dispose();
    }
 
@@ -180,27 +180,27 @@ public class ExactlyOnceEndpoint : Endpoint
       foreach(var work in _claimCallbacks) await work(ServiceLocator, cancellationToken).caf();
    }
 
-   private protected override async Task FinishProcessOwnershipAsync(bool writersJoined, Action<string> reportStopPhase)
+   private protected override async Task FinishProcessOwnershipAsync(bool allWritersStopped, Action<string> reportStopPhase)
    {
       reportStopPhase("joining the admissions of the tessages it sent itself");
       await _inbox.CloseSelfSendAdmissionAsync(unitsOfWork => reportStopPhase(DescribePendingApplicationUnitsOfWork(unitsOfWork))).caf();
-      if(!writersJoined) return;
+      if(!allWritersStopped) return;
 
       reportStopPhase("closing its tommand runner");
-      await _inbox.CloseTommandRunnerAfterJoiningAsync().caf();
-      _writersJoined = true;
+      await _inbox.CloseTommandRunnerAfterStopAsync().caf();
+      _allWritersStopped = true;
    }
 
    private protected override async Task HandOverAsync(Action<string> reportStopPhase)
    {
-      if(!_writersJoined) return;
+      if(!_allWritersStopped) return;
       reportStopPhase("disposing its container, to hand the endpoint over");
       await DisposeContainerOnceAsync(reportStopPhase).caf();
    }
 
    private protected override async Task ReleaseProcessLockAsync(Action<string> reportStep)
    {
-      if(!_writersJoined) return;
+      if(!_allWritersStopped) return;
       reportStep("releasing its process lock");
       await _processLock.ReleaseAsync().caf();
    }
@@ -214,9 +214,9 @@ public class ExactlyOnceEndpoint : Endpoint
    private protected override async Task OpenInboxAndStartOutboxAsync(CancellationToken cancellationToken)
    {
       await _inbox.OpenAsync(cancellationToken).caf();
-      var unhandled = await _inbox.GetUnhandledTessagesAsync(cancellationToken).caf();
-      await _goneTypesGuard.AssertNoPendingTessageTypeIsGoneAsync(unhandled, cancellationToken).caf();
-      _inbox.Recover(unhandled);
+      var unhandledTessages = await _inbox.GetUnhandledTessagesAsync(cancellationToken).caf();
+      await _removedTypesGuard.AssertNoPendingTessagesOfRemovedTypesAsync(unhandledTessages, cancellationToken).caf();
+      _inbox.Recover(unhandledTessages);
       await _outbox.StartAsync().caf();
    }
 
@@ -226,5 +226,5 @@ public class ExactlyOnceEndpoint : Endpoint
 
    private protected override async Task DrainInboxAsync(CancellationToken cancellationToken) => await _inbox.DrainAndStopHandlingAsync(cancellationToken).caf();
 
-   private protected override CancellationTokenRegistration RegisterInboxStopOnCancellation(CancellationToken cancellationToken) => _inbox.StopHandlingWhenCancelled(cancellationToken);
+   private protected override CancellationTokenRegistration RegisterInboxStopOnCancellation(CancellationToken cancellationToken) => _inbox.RegisterHandlingStopOnCancellation(cancellationToken);
 }

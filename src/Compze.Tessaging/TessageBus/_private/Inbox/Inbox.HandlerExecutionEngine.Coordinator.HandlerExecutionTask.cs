@@ -42,7 +42,7 @@ partial class Inbox
 
             HandlingFailureHistory _failureHistory;
 
-            long _failingClockStartedAt;
+            long _failingDurationStartTimestamp;
 
             DateTime _failureRecordedUtc;
 
@@ -69,7 +69,7 @@ partial class Inbox
 
             internal void OnHeldOffline()
             {
-               _accumulatedFailingDuration += _coordinator._clock.ElapsedSince(_failingClockStartedAt);
+               _accumulatedFailingDuration += _coordinator._clock.ElapsedSince(_failingDurationStartTimestamp);
                Step.StartStep("held outside the ready queue because its ordering partition is offline");
             }
 
@@ -80,7 +80,7 @@ partial class Inbox
                   await RunNonTransactionalHandlingAttemptsAsync(registration).caf();
                   return;
                }
-               _failingClockStartedAt = _coordinator._clock.Timestamp();
+               _failingDurationStartTimestamp = _coordinator._clock.Timestamp();
                try
                {
                   await HandleTransactionallyWithRetriesAsync().caf();
@@ -88,7 +88,7 @@ partial class Inbox
                catch(OperationCanceledException) when(_stopping.IsCancellationRequested)
                {
                   this.Log().Info($"Leaving tessage {TessageId} unhandled: the endpoint stopped handling while the tessage was being handled, or waited to be retried. The recovery scan at the endpoint's next start enqueues it again, ahead of the tessages behind it.");
-                  _coordinator.LeftUnhandledAtStop(this);
+                  _coordinator.OnLeftUnhandledAtStop(this);
                }
             }
 
@@ -103,8 +103,8 @@ partial class Inbox
                      var outcome = await _coordinator._tommandRunner!.ExecuteAsync(TransportTessage, Sender, registration, stopHandlingAttempts).caf();
                      if(outcome.RetryAt is not {} retryAt)
                      {
-                        if(outcome.TerminalFailure is {} failure) _coordinator.Failed(this, failure);
-                        else _coordinator.Succeeded(this);
+                        if(outcome.TerminalFailure is {} failure) _coordinator.OnFailed(this, failure);
+                        else _coordinator.OnSucceeded(this);
                         return;
                      }
 
@@ -121,15 +121,15 @@ partial class Inbox
                }
                catch(OperationCanceledException) when(stopHandlingAttempts.IsCancellationRequested || _stopping.IsCancellationRequested)
                {
-                  _coordinator.LeftUnhandledAtStop(this);
+                  _coordinator.OnLeftUnhandledAtStop(this);
                }
             }
 
             async Task HandleTransactionallyWithRetriesAsync()
             {
-               if(FindDeserializationFailure() is {} unreadable && _retryPolicy.GivesUpOnPermanentFailure)
+               if(FindDeserializationFailure() is {} deserializationFailure && _retryPolicy.GivesUpOnPermanentFailure)
                {
-                  await MarkFailedOnFirstHandlingAttemptAsync(unreadable).caf();
+                  await MarkFailedOnFirstHandlingAttemptAsync(deserializationFailure).caf();
                   return;
                }
 
@@ -139,7 +139,7 @@ partial class Inbox
 
                   if(await RunTransactionalHandlingAttemptAsync().caf() is not {} failure)
                   {
-                     _coordinator.Succeeded(this);
+                     _coordinator.OnSucceeded(this);
                      return;
                   }
 
@@ -148,7 +148,7 @@ partial class Inbox
 
                   if(!await TryRecordFailedHandlingAttemptAsync(failure).caf())
                   {
-                     _coordinator.Succeeded(this);
+                     _coordinator.OnSucceeded(this);
                      return;
                   }
 
@@ -169,7 +169,7 @@ partial class Inbox
                      _coordinator.ScheduleRetry(this);
                      return;
                   }
-                  var failureRecordedAt = _failingClockStartedAt;
+                  var failureRecordedAt = _failingDurationStartTimestamp;
                   if(!await WaitForRetryAsync(() => delay - _coordinator._clock.ElapsedSince(failureRecordedAt)).caf()) return;
                }
             }
@@ -184,7 +184,7 @@ partial class Inbox
             {
                if(!await TryRecordFailedHandlingAttemptAsync(permanentFailure).caf())
                {
-                  _coordinator.Succeeded(this);
+                  _coordinator.OnSucceeded(this);
                   return;
                }
 
@@ -233,7 +233,7 @@ partial class Inbox
 
             async Task<bool> TryRecordFailedHandlingAttemptAsync(Exception failure)
             {
-               var updatedHistory = _failureHistory.WithFailedHandlingAttempt(_failureHistory.FailingDuration + _accumulatedFailingDuration + _coordinator._clock.ElapsedSince(_failingClockStartedAt));
+               var updatedHistory = _failureHistory.WithFailedHandlingAttempt(_failureHistory.FailingDuration + _accumulatedFailingDuration + _coordinator._clock.ElapsedSince(_failingDurationStartTimestamp));
                var details = HandlingFailure.FromException(failure);
                _stopping.ThrowIfCancellationRequested();
                Step.StartStep("recording a failed handling attempt");
@@ -241,7 +241,7 @@ partial class Inbox
 
                _failureHistory = updatedHistory;
                _accumulatedFailingDuration = TimeSpan.Zero;
-               _failingClockStartedAt = _coordinator._clock.Timestamp();
+               _failingDurationStartTimestamp = _coordinator._clock.Timestamp();
                _failureRecordedUtc = _coordinator.UtcNow;
                _coordinator.OnHandlingAttemptFailed(this, failure);
                _administrationTevents.PublishTessageHandlingAttemptFailed(AsFailingTessage(), failure);
@@ -288,7 +288,7 @@ partial class Inbox
                   Step.StartStep("marking it failed");
                   var markedFailedUtc = await _tessageStorage.MarkAsFailedAsync(TransportTessage, _stopping).caf();
                   this.Log().Error(lastFailure, $"Marked tessage {TessageId}, sent by endpoint {Sender}, failed: {reason}. It isn't handled again until it is retried, and the endpoint goes on with the tessages behind it.");
-                  _coordinator.Failed(this, lastFailure);
+                  _coordinator.OnFailed(this, lastFailure);
                   _administrationTevents.PublishTessageMarkedFailed(AsFailingTessage(), markedFailedUtc, lastFailure);
                });
             }

@@ -66,7 +66,7 @@ partial class Outbox
          try
          {
             if(_pendingWrites.Any(it => it.HasReceivers)) _outbox._numbering.OnCommitted();
-            foreach(var heldForPeer in _pendingWrites.SelectMany(it => it.HeldForPeerIds).GroupBy(it => it)) _outbox._heldTeventLog.ReportHeld(heldForPeer.Key, heldForPeer.Count());
+            foreach(var peerDeliveries in _pendingWrites.SelectMany(it => it.HeldDeliveryPeerIds).GroupBy(it => it)) _outbox._heldTeventLog.ReportHeldTevents(peerDeliveries.Key, peerDeliveries.Count());
          }
          finally { RemoveBatch(); }
       }
@@ -78,23 +78,23 @@ partial class Outbox
    {
       readonly IReadOnlyList<EndpointId> _receivers;
 
-      readonly ITessagingSqlLayer.HeldDeliveries? _heldFor;
+      readonly ITessagingSqlLayer.HeldDeliveries? _heldDeliveries;
 
-      internal PendingWrite(TransportTessage.Outgoing tessage, IReadOnlyList<EndpointId> receivers, ITessagingSqlLayer.HeldDeliveries? heldFor = null)
+      internal PendingWrite(TransportTessage.Outgoing tessage, IReadOnlyList<EndpointId> receivers, ITessagingSqlLayer.HeldDeliveries? heldDeliveries = null)
       {
          Tessage = tessage;
          _receivers = receivers;
-         _heldFor = heldFor;
+         _heldDeliveries = heldDeliveries;
       }
 
       internal TransportTessage.Outgoing Tessage { get; }
 
-      internal bool HasReceivers => _receivers.Count > 0 || _heldFor != null;
+      internal bool HasReceivers => _receivers.Count > 0 || _heldDeliveries != null;
 
-      internal IReadOnlyList<EndpointId> HeldForPeerIds => _heldFor?.PeerIds ?? [];
+      internal IReadOnlyList<EndpointId> HeldDeliveryPeerIds => _heldDeliveries?.PeerIds ?? [];
 
-      internal void Write(ITessageStorage storage) => storage.SaveTessage(Tessage, _receivers, _heldFor);
+      internal void Write(ITessageStorage storage) => storage.SaveTessage(Tessage, _receivers, _heldDeliveries);
 
-      internal async Task WriteAsync(ITessageStorage storage) => await storage.SaveTessageAsync(Tessage, _receivers, _heldFor).caf();
+      internal async Task WriteAsync(ITessageStorage storage) => await storage.SaveTessageAsync(Tessage, _receivers, _heldDeliveries).caf();
    }
 }

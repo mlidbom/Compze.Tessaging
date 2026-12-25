@@ -76,10 +76,10 @@ sealed class OutboxStorage : Outbox.ITessageStorage
    public Task<IReadOnlyList<(EndpointId PeerId, long Count)>> StartAsync() => _inner.StartAsync();
    public Task ResolveHeldTeventsAsync(KnownPeer peer, CancellationToken cancellationToken) => _inner.ResolveHeldTeventsAsync(peer, cancellationToken);
    public TransportTessage.Outgoing CreateWireRepresentation(ITessage tessage, TessageId deduplicationId) => _inner.CreateWireRepresentation(tessage, deduplicationId);
-   public void SaveTessage(TransportTessage.Outgoing tessage, IReadOnlyList<EndpointId> peers, ITessagingSqlLayer.HeldDeliveries? heldFor = null) => _inner.SaveTessage(tessage, peers, heldFor);
-   public Task SaveTessageAsync(TransportTessage.Outgoing tessage, IReadOnlyList<EndpointId> peers, ITessagingSqlLayer.HeldDeliveries? heldFor = null) => _inner.SaveTessageAsync(tessage, peers, heldFor);
+   public void SaveTessage(TransportTessage.Outgoing tessage, IReadOnlyList<EndpointId> peers, ITessagingSqlLayer.HeldDeliveries? heldDeliveries = null) => _inner.SaveTessage(tessage, peers, heldDeliveries);
+   public Task SaveTessageAsync(TransportTessage.Outgoing tessage, IReadOnlyList<EndpointId> peers, ITessagingSqlLayer.HeldDeliveries? heldDeliveries = null) => _inner.SaveTessageAsync(tessage, peers, heldDeliveries);
    public Task<long> GetDeliveryStreamPredecessorSequenceNumberAsync(EndpointId peer, long sequence, CancellationToken cancellationToken) => _inner.GetDeliveryStreamPredecessorSequenceNumberAsync(peer, sequence, cancellationToken);
    public Task RecordDeliveryFailureAsync(TessageId id, EndpointId peer, Exception? failure, CancellationToken cancellationToken) => _inner.RecordDeliveryFailureAsync(id, peer, failure, cancellationToken);
-   public Task StrandUndeliveredTessagesAsync(EndpointId peer, IReadOnlyList<TessageId> ids, CancellationToken cancellationToken) => _inner.StrandUndeliveredTessagesAsync(peer, ids, cancellationToken);
+   public Task MarkUndeliveredTessagesAsStrandedAsync(EndpointId peer, IReadOnlyList<TessageId> ids, CancellationToken cancellationToken) => _inner.MarkUndeliveredTessagesAsStrandedAsync(peer, ids, cancellationToken);
    public Task<Outbox.NumberingRoundResult> NumberCommittedTessagesAsync(int maxCount, CancellationToken cancellationToken) => _inner.NumberCommittedTessagesAsync(maxCount, cancellationToken);
 }

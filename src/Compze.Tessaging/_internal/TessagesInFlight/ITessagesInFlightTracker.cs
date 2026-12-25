@@ -18,15 +18,15 @@ interface ITessagesInFlightTracker
 
     void ConnectionInstallationFinished(EndpointId peerId);
 
-    void OutboxNumberingDue();
+    void OutboxNumberingRoundRequested();
 
-    void OutboxNumberingRan();
+    void OutboxNumberingRoundEnded();
 
-    void QueuedForBestEffortDelivery(TransportTessage.Outgoing transportTessage, EndpointId remoteEndpointId);
+    void BestEffortDeliveryQueued(TransportTessage.Outgoing transportTessage, EndpointId remoteEndpointId);
 
     void BestEffortDeliveryEnded(TransportTessage.Outgoing transportTessage, EndpointId remoteEndpointId);
 
-    void QueuedForExactlyOnceDelivery(TransportTessage.Outgoing transportTessage, EndpointId receiverId, TessageHolderStep deliveryStreamStep);
+    void ExactlyOnceDeliveryQueued(TransportTessage.Outgoing transportTessage, EndpointId receiverId, TessageHolderStep deliveryStreamStep);
 
     void ExactlyOnceDeliveryCompleted(TransportTessage.Outgoing transportTessage, EndpointId receiverId);
 

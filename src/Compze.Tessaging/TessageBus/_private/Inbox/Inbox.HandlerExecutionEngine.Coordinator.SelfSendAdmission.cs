@@ -49,9 +49,9 @@ partial class Inbox
             {
                try
                {
-                  senderTransaction.TransactionCompleted += (_, ended) =>
+                  senderTransaction.TransactionCompleted += (_, completion) =>
                   {
-                     if(ended.Transaction._assert().NotNull().TransactionInformation.Status == TransactionStatus.Committed) OnSenderCommitted();
+                     if(completion.Transaction._assert().NotNull().TransactionInformation.Status == TransactionStatus.Committed) OnSenderCommitted();
                      else OnSenderNotCommitted();
                   };
                }

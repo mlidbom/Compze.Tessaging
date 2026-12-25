@@ -8,7 +8,7 @@ namespace Compze.Tessaging.Engine._private;
 
 sealed class UnitOfWorkAdmission
 {
-   readonly IAwaitableThreadShared<NonThreadSafeState> _state = IAwaitableThreadShared.New(new NonThreadSafeState());
+   readonly IAwaitableThreadShared<AdmissionState> _state = IAwaitableThreadShared.New(new AdmissionState());
 
    internal UnitOfWorkAdmission() {}
 
@@ -50,7 +50,7 @@ sealed class UnitOfWorkAdmission
       Rejected
    }
 
-   class NonThreadSafeState
+   class AdmissionState
    {
       readonly Dictionary<UnitOfWorkId, ITessage> _firstTessageByUnitOfWork = [];
 

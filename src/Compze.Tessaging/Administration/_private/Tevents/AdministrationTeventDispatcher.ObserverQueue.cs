@@ -24,19 +24,19 @@ sealed partial class AdministrationTeventDispatcher
          _queue = new DroppingDispatchQueue<IAdministrationTevent>("Administration tevent observation", capacity, (tevent, _) => ObserveAsync(tevent), NotifyTeventsDroppedAsync, backgroundExceptionReporter, taskRunner);
       }
 
-      internal bool Observes(IAdministrationTevent tevent) => _observer.Observes(tevent);
+      internal bool CanObserve(IAdministrationTevent tevent) => _observer.CanObserve(tevent);
 
-      internal bool TryEnqueue(IAdministrationTevent tevent, DateTime readFromUtc) => _queue.TryEnqueue(tevent, readFromUtc);
+      internal bool TryEnqueue(IAdministrationTevent tevent, DateTime occurredUtc) => _queue.TryEnqueue(tevent, occurredUtc);
 
       internal Task AwaitDrainedAsync(WaitTimeout timeout) => _queue.AwaitDrainedAsync(timeout);
 
       async Task ObserveAsync(IAdministrationTevent tevent) =>
          await _scopeFactory.ExecuteInIsolatedScopeAsync(scope => _observer.ObserveAsync(tevent, scope)).caf();
 
-      async Task NotifyTeventsDroppedAsync(DateTime readFromUtc)
+      async Task NotifyTeventsDroppedAsync(DateTime earliestDroppedUtc)
       {
-         var teventsDropped = new AdministrationTeventsDropped(_endpointId, readFromUtc);
-         if(Observes(teventsDropped)) await ObserveAsync(teventsDropped).caf();
+         var teventsDropped = new AdministrationTeventsDropped(_endpointId, earliestDroppedUtc);
+         if(CanObserve(teventsDropped)) await ObserveAsync(teventsDropped).caf();
       }
    }
 }

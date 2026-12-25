@@ -16,7 +16,7 @@ sealed partial class EndpointDiscovery : IAsyncDisposable
 {
    static readonly TimeSpan RegistryReadInterval = TimeSpan.FromSeconds(1);
 
-   static readonly TimeSpan AnswerTimeout = TimeSpan.FromSeconds(15);
+   static readonly TimeSpan QueryTimeout = TimeSpan.FromSeconds(15);
 
    readonly IEndpointRegistry _registry;
    readonly IReadOnlySet<EndpointAddress> _ignoredAddresses;
@@ -25,17 +25,17 @@ sealed partial class EndpointDiscovery : IAsyncDisposable
    readonly IDiscoveredEndpoints _endpoints;
    readonly TimeProvider _clock;
    readonly CancellationTokenSource _stopping = new();
-   readonly OwnThread _loopThread = new("Compze.Tessaging endpoint discovery");
+   readonly DedicatedThread _loopThread = new("Compze.Tessaging endpoint discovery");
    readonly IMonitor _disposalLock = IMonitor.New();
    Task? _stopped;
    Task _loop = Task.CompletedTask;
 
-   readonly Dictionary<EndpointAddress, Question> _questions = [];
+   readonly Dictionary<EndpointAddress, Query> _pendingQueries = [];
 
-   readonly HashSet<EndpointAddress> _recentlyAsked = [];
+   readonly HashSet<EndpointAddress> _recentlyQueriedAddresses = [];
 
-   readonly Dictionary<EndpointId, long> _lastQuestionsBeforeUse = [];
-   long _lastQuestionNumber;
+   readonly Dictionary<EndpointId, long> _lastStaleQueryNumbers = [];
+   long _lastQueryNumber;
 
    readonly HashSet<EndpointAddress> _untriedAddresses = [];
 
@@ -55,7 +55,7 @@ sealed partial class EndpointDiscovery : IAsyncDisposable
          onRecovery: address => log.Report(this.Log(), $"Connecting to registered endpoint address {address.Uri} succeeds again."));
    }
 
-   internal long LastQuestionNumber => Volatile.Read(ref _lastQuestionNumber);
+   internal long LastQueryNumber => Volatile.Read(ref _lastQueryNumber);
 
    internal IReadOnlyDictionary<EndpointAddress, Exception> FailedConnections =>
       Volatile.Read(ref _failures).ToDictionary(it => it.Key, it => it.Value.Cause);
@@ -64,11 +64,11 @@ sealed partial class EndpointDiscovery : IAsyncDisposable
    {
       using var stopping = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _stopping.Token);
       await ReconcileAsync(stopping.Token).caf();
-      _untriedAddresses.UnionWith(_questions.Keys);
+      _untriedAddresses.UnionWith(_pendingQueries.Keys);
       while(_untriedAddresses.Count > 0)
       {
          await _loopThread.SwitchToThread();
-         AwaitRegistryChangeOrAnswer(stopping.Token);
+         AwaitRegistryChangeOrQueryOutcome(stopping.Token);
          stopping.Token.ThrowIfCancellationRequested();
          await ReconcileAsync(stopping.Token).caf();
       }
@@ -89,7 +89,7 @@ sealed partial class EndpointDiscovery : IAsyncDisposable
       while(true)
       {
          await _loopThread.SwitchToThread();
-         AwaitRegistryChangeOrAnswer(_stopping.Token);
+         AwaitRegistryChangeOrQueryOutcome(_stopping.Token);
          if(_stopping.IsCancellationRequested) return;
          //todo: Recording an advertisement in an exactly-once endpoint's database, and waiting for the send loops of a dropped connection, go on in
          //   the thread pool. So a synchronous call from an endpoint to one it hasn't discovered yet can still need a free pool thread, though the call
@@ -121,18 +121,18 @@ sealed partial class EndpointDiscovery : IAsyncDisposable
    {
       await _stopping.CancelAsync().caf();
       await _loop.caf();
-      await Task.WhenAll(_questions.Values.Select(it => it.Ended)).caf();
+      await Task.WhenAll(_pendingQueries.Values.Select(it => it.Ended)).caf();
    }
 
-   void AwaitRegistryChangeOrAnswer(CancellationToken stopping)
+   void AwaitRegistryChangeOrQueryOutcome(CancellationToken stopping)
    {
-      using var wake = CancellationTokenSource.CreateLinkedTokenSource([stopping, .._questions.Values.Select(it => it.Answered)]);
+      using var wakeCancellation = CancellationTokenSource.CreateLinkedTokenSource([stopping, .._pendingQueries.Values.Select(it => it.OutcomeAvailable)]);
       //todo: An address that is announced or retracted between ReconcileAsync's read of the registry and this wait is noticed only once RegistryReadInterval has
       //   passed, since our registries compare with what they list as the wait begins. To notice it at once, the wait must be given what was read last, which
       //   IEndpointRegistry.AwaitPossibleMembershipChange can't be, and an interface of our own registries, such as ICancellableEndpointRegistry, could.
-      try { _registry.AwaitPossibleMembershipChange(RegistryReadInterval, wake.Token); }
-      catch(OperationCanceledException) when(wake.IsCancellationRequested) {} //A registry that throws when its token is cancelled, rather than return, has been woken all the same.
-      if(!_questions.Values.Any(it => it.IsAnswered)) _recentlyAsked.Clear();
+      try { _registry.AwaitPossibleMembershipChange(RegistryReadInterval, wakeCancellation.Token); }
+      catch(OperationCanceledException) when(wakeCancellation.IsCancellationRequested) {} //A registry that throws when its token is cancelled, rather than return, has been woken all the same.
+      if(!_pendingQueries.Values.Any(it => it.IsOutcomeAvailable)) _recentlyQueriedAddresses.Clear();
    }
 
    async Task ReconcileAsync(CancellationToken cancellationToken)
@@ -140,20 +140,20 @@ sealed partial class EndpointDiscovery : IAsyncDisposable
       cancellationToken.ThrowIfCancellationRequested();
       var registeredAddresses = ReadRegisteredAddresses(cancellationToken);
       _untriedAddresses.IntersectWith(registeredAddresses);
-      ForgetFailuresOfUnregistered(registeredAddresses);
+      RemoveFailuresOfUnregisteredAddresses(registeredAddresses);
       await _endpoints.DropUnregisteredAsync(registeredAddresses).caf();
 
-      foreach(var question in _questions.Values.Where(it => it.IsAnswered).OrderBy(it => it.Number).ToList())
+      foreach(var query in _pendingQueries.Values.Where(it => it.IsOutcomeAvailable).OrderBy(it => it.Number).ToList())
       {
-         _questions.Remove(question.Address);
-         if(registeredAddresses.Contains(question.Address)) await UseOutcomeAsync(question, cancellationToken).caf();
+         _pendingQueries.Remove(query.Address);
+         if(registeredAddresses.Contains(query.Address)) await ProcessOutcomeAsync(query, cancellationToken).caf();
       }
 
-      var candidates = registeredAddresses.Where(it => !_questions.ContainsKey(it) && !_recentlyAsked.Contains(it)).ToList();
-      foreach(var address in _endpoints.SelectAddressesToAsk(candidates, failedAddresses: _failures.Keys.ToHashSet()))
+      var candidates = registeredAddresses.Where(it => !_pendingQueries.ContainsKey(it) && !_recentlyQueriedAddresses.Contains(it)).ToList();
+      foreach(var address in _endpoints.SelectAddressesToQuery(candidates, failedAddresses: _failures.Keys.ToHashSet()))
       {
-         _questions.Add(address, Ask(address));
-         _recentlyAsked.Add(address);
+         _pendingQueries.Add(address, StartQuery(address));
+         _recentlyQueriedAddresses.Add(address);
       }
    }
 
@@ -163,30 +163,30 @@ sealed partial class EndpointDiscovery : IAsyncDisposable
       return [..addresses.Where(it => !_ignoredAddresses.Contains(it))];
    }
 
-   Question Ask(EndpointAddress address)
+   Query StartQuery(EndpointAddress address)
    {
-      var number = _lastQuestionNumber + 1;
-      Volatile.Write(ref _lastQuestionNumber, number);
-      return Question.Ask(address, number, _transport, _typeMap, new RemoteCallBudget(new RemoteCallDeadline(AnswerTimeout, _clock), _clock), _stopping.Token);
+      var number = _lastQueryNumber + 1;
+      Volatile.Write(ref _lastQueryNumber, number);
+      return Query.Start(address, number, _transport, _typeMap, new RemoteCallBudget(new RemoteCallDeadline(QueryTimeout, _clock), _clock), _stopping.Token);
    }
 
-   async Task UseOutcomeAsync(Question question, CancellationToken cancellationToken)
+   async Task ProcessOutcomeAsync(Query query, CancellationToken cancellationToken)
    {
-      if(!question.TryGetAnswer(out var answer, out var failure))
+      if(!query.TryGetResult(out var result, out var failure))
       {
-         RecordFailure(question.Address, failure);
+         RecordFailure(query.Address, failure);
          return;
       }
 
-      if(question.Number <= _lastQuestionsBeforeUse.GetValueOrDefault(answer.Endpoint.Id))
+      if(query.Number <= _lastStaleQueryNumbers.GetValueOrDefault(result.Endpoint.Id))
       {
-         _questions.Add(question.Address, Ask(question.Address));
+         _pendingQueries.Add(query.Address, StartQuery(query.Address));
          return;
       }
 
-      _lastQuestionsBeforeUse[answer.Endpoint.Id] = _lastQuestionNumber;
-      await _endpoints.ConnectAsync(answer, cancellationToken).caf();
-      RecordSuccess(question.Address);
+      _lastStaleQueryNumbers[result.Endpoint.Id] = _lastQueryNumber;
+      await _endpoints.ConnectAsync(result, cancellationToken).caf();
+      RecordSuccess(query.Address);
    }
 
    void RecordFailure(EndpointAddress address, PeerExchangeFailedException failure)
@@ -203,7 +203,7 @@ sealed partial class EndpointDiscovery : IAsyncDisposable
       if(_failures.ContainsKey(address)) UpdateFailures(failures => failures.Remove(address));
    }
 
-   void ForgetFailuresOfUnregistered(IReadOnlySet<EndpointAddress> registeredAddresses)
+   void RemoveFailuresOfUnregisteredAddresses(IReadOnlySet<EndpointAddress> registeredAddresses)
    {
       foreach(var address in _failures.Keys.Where(it => !registeredAddresses.Contains(it)).ToList())
       {

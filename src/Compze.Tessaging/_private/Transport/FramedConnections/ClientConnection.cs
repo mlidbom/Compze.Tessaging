@@ -17,7 +17,7 @@ sealed class ClientConnection : IAsyncDisposable
    readonly IConnectionOpener _opener;
    readonly EndpointAddress _address;
    readonly ExchangeFraming.ClientIntroduction _introduction;
-   readonly Action<ClientConnection> _retired;
+   readonly Action<ClientConnection> _onRetired;
    readonly ConnectionLog _log;
    readonly TimeSpan _openAndNegotiateTimeout;
    readonly IAwaitableMonitor _state = IAwaitableMonitor.New();
@@ -31,21 +31,21 @@ sealed class ClientConnection : IAsyncDisposable
    Exception? _closed;
    bool _closedByDisposal;
    bool _isServerStopping;
-   int _threadsRunning;
+   int _runningThreadCount;
 
-   internal ClientConnection(IConnectionOpener opener, EndpointAddress address, ExchangeFraming.ClientIntroduction introduction, Action<ClientConnection> retired, ConnectionLog log, TimeSpan? openAndNegotiateTimeout = null)
+   internal ClientConnection(IConnectionOpener opener, EndpointAddress address, ExchangeFraming.ClientIntroduction introduction, Action<ClientConnection> onRetired, ConnectionLog log, TimeSpan? openAndNegotiateTimeout = null)
    {
       _opener = opener;
       _address = address;
       _introduction = introduction;
-      _retired = retired;
+      _onRetired = onRetired;
       _log = log;
       _openAndNegotiateTimeout = openAndNegotiateTimeout ?? DefaultOpenAndNegotiateTimeout;
    }
 
    internal void Start()
    {
-      _state.Update(() => { _threadsRunning = 1; });
+      _state.Update(() => { _runningThreadCount = 1; });
       StartThread(RunReader, "reader");
    }
 
@@ -74,17 +74,17 @@ sealed class ClientConnection : IAsyncDisposable
          return true;
       }
       if(_closed != null) return false;
-      exchange.WaitingNode = _writeQueue.AddLast(exchange);
+      exchange.QueueNode = _writeQueue.AddLast(exchange);
       return true;
    });
 
    void Abandon(Exchange exchange, CancellationToken token) => _state.Update(() =>
    {
       if(exchange.HasEnded) return;
-      var claimed = exchange.Id != 0;
-      if(!claimed) _writeQueue.Remove(exchange.WaitingNode!);
+      var mayHaveBeenSent = exchange.Id != 0;
+      if(!mayHaveBeenSent) _writeQueue.Remove(exchange.QueueNode!);
       else if(exchange.IsTypermedia) _cancellations.Enqueue(exchange.Id);
-      exchange.Fail(new RemoteCallCanceledException(claimed, token));
+      exchange.Fail(new RemoteCallCanceledException(mayHaveBeenSent, token));
    });
 
    internal PeerExchangeFailedException CreatePreSendFailure() => _state.Read(() =>
@@ -107,8 +107,8 @@ sealed class ClientConnection : IAsyncDisposable
    void RunUntilClosed(Action work)
    {
       try { work(); }
-      catch(Exception ended) { Close(ended); }
-      finally { _state.Update(() => { _threadsRunning--; }); }
+      catch(Exception exception) { Close(exception); }
+      finally { _state.Update(() => { _runningThreadCount--; }); }
    }
 #pragma warning restore CA1031
 
@@ -140,9 +140,9 @@ sealed class ClientConnection : IAsyncDisposable
    T RunWithOpeningTimeout<T>(CancellationTokenSource opening, string operationDescription, Func<CancellationToken, T> step)
    {
       try { return step(opening.Token); }
-      catch(Exception cutShort) when(opening.IsCancellationRequested && !_closing.IsCancellationRequested)
+      catch(Exception exception) when(opening.IsCancellationRequested && !_closing.IsCancellationRequested)
       {
-         var timeout = new TimeoutException($"Could not open and negotiate a connection to {_address} within {_openAndNegotiateTimeout.TotalSeconds:0} seconds: it waited for {operationDescription}.", cutShort);
+         var timeout = new TimeoutException($"Could not open and negotiate a connection to {_address} within {_openAndNegotiateTimeout.TotalSeconds:0} seconds: it waited for {operationDescription}.", exception);
          _log.ReportFailure(this.Log(), timeout, "Gave up opening a connection. The requests that waited for it are sent over a new connection.");
          throw timeout;
       }
@@ -151,13 +151,13 @@ sealed class ClientConnection : IAsyncDisposable
    Stream OpenStream(CancellationToken opening)
    {
       var stream = _opener.OpenConnection(_address, opening);
-      var closedWhileOpening = _state.Update(() =>
+      var isAlreadyClosed = _state.Update(() =>
       {
          if(_closed != null) return true;
          _stream = stream;
          return false;
       });
-      if(!closedWhileOpening) return stream;
+      if(!isAlreadyClosed) return stream;
 
       stream.Dispose();
       throw new OperationCanceledException("The connection was closed while it was being opened.");
@@ -168,7 +168,7 @@ sealed class ClientConnection : IAsyncDisposable
       var start = _state.Update(() =>
       {
          if(_closed != null) return false;
-         _threadsRunning++;
+         _runningThreadCount++;
          return true;
       });
       if(start) StartThread(WriteFrames, "writer");
@@ -222,7 +222,7 @@ sealed class ClientConnection : IAsyncDisposable
       if(_lastId == ulong.MaxValue) throw new IOException("The connection exhausted its exchange ids and drained its outstanding replies.");
       var next = _writeQueue.First!.Value;
       _writeQueue.RemoveFirst();
-      next.WaitingNode = null;
+      next.QueueNode = null;
       next.Id = checked(++_lastId);
       _inFlight.Add(next.Id, next);
       return (next.Id, next.Frame);
@@ -231,14 +231,14 @@ sealed class ClientConnection : IAsyncDisposable
    public async ValueTask DisposeAsync()
    {
       Close(new ObjectDisposedException(nameof(FramedConnectionEndpointTransportClient)), isDisposal: true);
-      await _state.TryAwaitAsync(() => _threadsRunning == 0).caf();
+      await _state.TryAwaitAsync(() => _runningThreadCount == 0).caf();
       _closing.Dispose();
    }
 
    void Close(Exception cause, bool isDisposal = false)
    {
       Stream? stream = null;
-      var closedNow = _state.Update(() =>
+      var isFirstClose = _state.Update(() =>
       {
          if(_closed != null) return false;
          _closed = cause;
@@ -251,9 +251,9 @@ sealed class ClientConnection : IAsyncDisposable
          _cancellations.Clear();
          return true;
       });
-      if(!closedNow) return;
+      if(!isFirstClose) return;
 
-      _retired(this);
+      _onRetired(this);
       _closing.Cancel();
       stream?.Dispose();
    }
@@ -266,7 +266,7 @@ sealed class ClientConnection : IAsyncDisposable
 
       internal ExchangeFraming.EncodedFrame Frame { get; } = frame;
       internal bool IsTypermedia { get; } = isTypermedia;
-      internal LinkedListNode<Exchange>? WaitingNode { get; set; }
+      internal LinkedListNode<Exchange>? QueueNode { get; set; }
       internal ulong Id { get; set; }
       internal bool HasEnded { get; private set; }
 

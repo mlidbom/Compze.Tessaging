@@ -7,14 +7,14 @@ sealed class FailedTessagesCursor
 {
    internal static FailedTessagesCursor First { get; } = new(null, 0);
 
-   internal static FailedTessagesCursor MarkedSince(DateTime utc)
+   internal static FailedTessagesCursor StartAt(DateTime markedFailedUtc)
    {
-      Argument.Assert(utc.Kind == DateTimeKind.Utc);
-      var storedPrecision = utc.TruncateToMicroseconds();
-      return new(storedPrecision, utc == storedPrecision ? 0 : long.MaxValue);
+      Argument.Assert(markedFailedUtc.Kind == DateTimeKind.Utc);
+      var storedPrecision = markedFailedUtc.TruncateToMicroseconds();
+      return new(storedPrecision, markedFailedUtc == storedPrecision ? 0 : long.MaxValue);
    }
 
-   internal static FailedTessagesCursor After(ITessagingSqlLayer.FailedTessage last) => new(last.MarkedFailedUtc, last.GeneratedId);
+   internal static FailedTessagesCursor StartAfter(ITessagingSqlLayer.FailedTessage lastTessage) => new(lastTessage.MarkedFailedUtc, lastTessage.GeneratedId);
 
    FailedTessagesCursor(DateTime? markedFromUtc, long afterGeneratedId)
    {

@@ -8,16 +8,16 @@ abstract class TessageHandlerWithResult<TTessage, TContext, TResult>
 {
    TessageHandlerWithResult(IReadOnlyList<Type> dependencies) => Dependencies = dependencies;
 
-   internal static TessageHandlerWithResult<TTessage, TContext, TResult> Synchronous(Func<TTessage, TContext, TResult> handler) => new SynchronousForm(handler, []);
+   internal static TessageHandlerWithResult<TTessage, TContext, TResult> Synchronous(Func<TTessage, TContext, TResult> handler) => new SynchronousHandler(handler, []);
 
-   internal static TessageHandlerWithResult<TTessage, TContext, TResult> Synchronous(BoundHandler<Func<TTessage, TContext, TResult>> handler) => new SynchronousForm(handler.Handler, handler.Dependencies);
+   internal static TessageHandlerWithResult<TTessage, TContext, TResult> Synchronous(BoundHandler<Func<TTessage, TContext, TResult>> handler) => new SynchronousHandler(handler.Handler, handler.Dependencies);
 
-   internal static TessageHandlerWithResult<TTessage, TContext, TResult> Asynchronous(Func<TTessage, TContext, CancellationToken, Task<TResult>> handler) => new AsynchronousForm(handler, []);
+   internal static TessageHandlerWithResult<TTessage, TContext, TResult> Asynchronous(Func<TTessage, TContext, CancellationToken, Task<TResult>> handler) => new AsynchronousHandler(handler, []);
 
-   internal static TessageHandlerWithResult<TTessage, TContext, TResult> Asynchronous(BoundHandler<Func<TTessage, TContext, CancellationToken, Task<TResult>>> handler) => new AsynchronousForm(handler.Handler, handler.Dependencies);
+   internal static TessageHandlerWithResult<TTessage, TContext, TResult> Asynchronous(BoundHandler<Func<TTessage, TContext, CancellationToken, Task<TResult>>> handler) => new AsynchronousHandler(handler.Handler, handler.Dependencies);
 
    internal static TessageHandlerWithResult<TTessage, TContext, TResult> Asynchronous(BoundHandler<Func<TTessage, TContext, Task<TResult>>> handler) =>
-      new AsynchronousForm((tessage, context, _) => handler.Handler(tessage, context), handler.Dependencies);
+      new AsynchronousHandler((tessage, context, _) => handler.Handler(tessage, context), handler.Dependencies);
 
    internal IReadOnlyList<Type> Dependencies { get; }
 
@@ -29,11 +29,11 @@ abstract class TessageHandlerWithResult<TTessage, TContext, TResult>
 
    internal abstract TessageHandlerWithResult<TOther, TContext, TOtherResult> Adapt<TOther, TOtherResult>(Func<TOther, TTessage> convert, Func<TTessage, TResult, TOtherResult> convertResult);
 
-   sealed class SynchronousForm : TessageHandlerWithResult<TTessage, TContext, TResult>
+   sealed class SynchronousHandler : TessageHandlerWithResult<TTessage, TContext, TResult>
    {
       readonly Func<TTessage, TContext, TResult> _handler;
 
-      internal SynchronousForm(Func<TTessage, TContext, TResult> handler, IReadOnlyList<Type> dependencies) : base(dependencies) => _handler = handler;
+      internal SynchronousHandler(Func<TTessage, TContext, TResult> handler, IReadOnlyList<Type> dependencies) : base(dependencies) => _handler = handler;
 
       internal override bool IsSynchronous => true;
 
@@ -42,18 +42,18 @@ abstract class TessageHandlerWithResult<TTessage, TContext, TResult>
       internal override Task<TResult> RunAsync(TTessage tessage, TContext context, CancellationToken cancellationToken) => Task.FromResult(_handler(tessage, context));
 
       internal override TessageHandlerWithResult<TOther, TContext, TOtherResult> Adapt<TOther, TOtherResult>(Func<TOther, TTessage> convert, Func<TTessage, TResult, TOtherResult> convertResult) =>
-         new TessageHandlerWithResult<TOther, TContext, TOtherResult>.SynchronousForm((other, context) =>
+         new TessageHandlerWithResult<TOther, TContext, TOtherResult>.SynchronousHandler((other, context) =>
          {
             var tessage = convert(other);
             return convertResult(tessage, _handler(tessage, context));
          }, Dependencies);
    }
 
-   sealed class AsynchronousForm : TessageHandlerWithResult<TTessage, TContext, TResult>
+   sealed class AsynchronousHandler : TessageHandlerWithResult<TTessage, TContext, TResult>
    {
       readonly Func<TTessage, TContext, CancellationToken, Task<TResult>> _handler;
 
-      internal AsynchronousForm(Func<TTessage, TContext, CancellationToken, Task<TResult>> handler, IReadOnlyList<Type> dependencies) : base(dependencies) => _handler = handler;
+      internal AsynchronousHandler(Func<TTessage, TContext, CancellationToken, Task<TResult>> handler, IReadOnlyList<Type> dependencies) : base(dependencies) => _handler = handler;
 
       internal override bool IsSynchronous => false;
 
@@ -63,7 +63,7 @@ abstract class TessageHandlerWithResult<TTessage, TContext, TResult>
       internal override Task<TResult> RunAsync(TTessage tessage, TContext context, CancellationToken cancellationToken) => _handler(tessage, context, cancellationToken);
 
       internal override TessageHandlerWithResult<TOther, TContext, TOtherResult> Adapt<TOther, TOtherResult>(Func<TOther, TTessage> convert, Func<TTessage, TResult, TOtherResult> convertResult) =>
-         new TessageHandlerWithResult<TOther, TContext, TOtherResult>.AsynchronousForm(async (other, context, cancellationToken) =>
+         new TessageHandlerWithResult<TOther, TContext, TOtherResult>.AsynchronousHandler(async (other, context, cancellationToken) =>
          {
             var tessage = convert(other);
             return convertResult(tessage, await _handler(tessage, context, cancellationToken).caf());

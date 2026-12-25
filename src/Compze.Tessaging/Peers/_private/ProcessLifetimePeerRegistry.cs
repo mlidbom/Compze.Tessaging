@@ -29,7 +29,7 @@ namespace Compze.Tessaging.Peers._private;
       var previous = _knownPeers.Find(peer.Id);
       await _lifecycleObservers.NotifyAdvertisementRecordedAsync(previous, peer, cancellationToken).caf();
       _knownPeers.AddOrUpdate(peer);
-      await _lifecycleObservers.NotifyAdvertisementInEffectAsync(peer, cancellationToken).caf();
+      await _lifecycleObservers.NotifyAdvertisementAppliedAsync(peer, cancellationToken).caf();
    }
 
    public IReadOnlyList<KnownPeer> Peers => _knownPeers.Peers;

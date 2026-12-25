@@ -74,43 +74,43 @@ sealed class DeliveringPublisherInstances : IDisposable
    {
       readonly EndpointId _endpoint = endpoint;
       readonly DeliveringPublisherInstances _owner = owner;
-      Instance? _delivering;
-      Instance? _previous;
+      Instance? _deliveringInstance;
+      Instance? _previousInstance;
       bool _isHandlingTevent;
 
       internal void OnInstanceActivity(EndpointInstance instance, IClientInstancePresence sender)
       {
-         if(_delivering == null) _delivering = new Instance(instance, sender, requestStartHandlersOnHandover: false);
-         else if(_delivering.Is(instance)) _delivering.Sender = sender;
-         else if(_previous?.Is(instance) == true) UpdatePreviousInstanceConnection(sender);
-         else if(instance.IsNewerThan(_delivering.Identity)) HandOverTo(new Instance(instance, sender, requestStartHandlersOnHandover: false));
+         if(_deliveringInstance == null) _deliveringInstance = new Instance(instance, sender, invokeStartHandlersOnHandover: false);
+         else if(_deliveringInstance.HasIdentity(instance)) _deliveringInstance.Sender = sender;
+         else if(_previousInstance?.HasIdentity(instance) == true) UpdatePreviousInstanceConnection(sender);
+         else if(instance.IsNewerThan(_deliveringInstance.Identity)) HandOverTo(new Instance(instance, sender, invokeStartHandlersOnHandover: false));
          else if(IsDeliveringInstanceDisconnectedAndIdle)
          {
-            _owner.Log().Info($"{_delivering.Identity} delivers no more: its connection has ended. Best-effort tevents of the earlier {instance} are handled again, from now on.");
-            HandOverTo(new Instance(instance, sender, requestStartHandlersOnHandover: true));
+            _owner.Log().Info($"{_deliveringInstance.Identity} delivers no more: its connection has ended. Best-effort tevents of the earlier {instance} are handled again, from now on.");
+            HandOverTo(new Instance(instance, sender, invokeStartHandlersOnHandover: true));
          }
       }
 
       internal bool CanDecideTeventHandling(EndpointInstance instance)
       {
-         if(_delivering?.Is(instance) == true) return _previous == null && !_isHandlingTevent;
-         if(_previous?.Is(instance) == true) return _previous.HasAcceptedFinalTevent || !_isHandlingTevent;
+         if(_deliveringInstance?.HasIdentity(instance) == true) return _previousInstance == null && !_isHandlingTevent;
+         if(_previousInstance?.HasIdentity(instance) == true) return _previousInstance.HasAcceptedFinalTevent || !_isHandlingTevent;
          return true;
       }
 
       internal bool TryStartHandlingTevent(EndpointInstance instance)
       {
-         if(_delivering?.Is(instance) == true)
+         if(_deliveringInstance?.HasIdentity(instance) == true)
          {
             _isHandlingTevent = true;
             return true;
          }
-         if(_previous?.Is(instance) != true || _previous.HasAcceptedFinalTevent)
+         if(_previousInstance?.HasIdentity(instance) != true || _previousInstance.HasAcceptedFinalTevent)
          {
-            _owner.Log().Info($"Dropped a best-effort tevent of {instance}: it delivers no more, since {_delivering!.Identity} is delivering.");
+            _owner.Log().Info($"Dropped a best-effort tevent of {instance}: it delivers no more, since {_deliveringInstance!.Identity} is delivering.");
             return false;
          }
-         _previous.HasAcceptedFinalTevent = true;
+         _previousInstance.HasAcceptedFinalTevent = true;
          _isHandlingTevent = true;
          return true;
       }
@@ -124,58 +124,58 @@ sealed class DeliveringPublisherInstances : IDisposable
       internal void OnNoticeReceived(EndpointInstance instance, IClientInstancePresence sender, Action accept)
       {
          OnInstanceActivity(instance, sender);
-         if(_delivering?.Is(instance) != true) return;
-         if(_previous == null) accept();
-         else _delivering.DeferNoticeAcceptance(accept);
+         if(_deliveringInstance?.HasIdentity(instance) != true) return;
+         if(_previousInstance == null) accept();
+         else _deliveringInstance.DeferNoticeAcceptance(accept);
       }
 
-      internal void Stop() => _previous?.StopHandoverTimer();
+      internal void Stop() => _previousInstance?.StopHandoverTimer();
 
-      bool IsDeliveringInstanceDisconnectedAndIdle => _delivering!.Sender.Ended.IsCompleted && !(_previous == null && _isHandlingTevent);
+      bool IsDeliveringInstanceDisconnectedAndIdle => _deliveringInstance!.Sender.Ended.IsCompleted && !(_previousInstance == null && _isHandlingTevent);
 
       void HandOverTo(Instance next)
       {
-         if(_previous == null)
+         if(_previousInstance == null)
          {
-            var previous = _previous = _delivering!;
+            var previous = _previousInstance = _deliveringInstance!;
             previous.HasAcceptedFinalTevent = _isHandlingTevent;
             previous.StartHandoverTimer(_owner._clock, () => _owner._monitor.Update(() =>
             {
-               if(_previous != previous || _owner._stopping.IsCancellationRequested) return;
+               if(_previousInstance != previous || _owner._stopping.IsCancellationRequested) return;
                previous.HasHandoverTimedOut = true;
                CompleteHandoverIfReady();
             }));
             MonitorPreviousInstanceDisconnect();
          }
-         _delivering = next;
+         _deliveringInstance = next;
          CompleteHandoverIfReady();
       }
 
       void UpdatePreviousInstanceConnection(IClientInstancePresence sender)
       {
-         _previous!.Sender = sender;
+         _previousInstance!.Sender = sender;
          MonitorPreviousInstanceDisconnect();
       }
 
       void MonitorPreviousInstanceDisconnect() =>
-         _ = _previous!.Sender.Ended.ContinueWith(_ => _owner._monitor.Update(CompleteHandoverIfReady), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+         _ = _previousInstance!.Sender.Ended.ContinueWith(_ => _owner._monitor.Update(CompleteHandoverIfReady), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
 
       void CompleteHandoverIfReady()
       {
-         if(_previous == null || _isHandlingTevent) return;
-         if(!(_previous.HasAcceptedFinalTevent || _previous.Sender.Ended.IsCompleted || _previous.HasHandoverTimedOut)) return;
-         if(_previous.HasHandoverTimedOut && !_previous.HasAcceptedFinalTevent && !_previous.Sender.Ended.IsCompleted)
-            _owner.Log().Warning($"Best-effort delivery passed from {_previous.Identity} to {_delivering!.Identity} after waiting {HandoverTimeout} for the earlier instance's last tevent, which may be lost: it stayed connected and delivered nothing.");
-         _previous.StopHandoverTimer();
-         _previous = null;
-         _delivering!.StartDelivery(_owner._handlers, _endpoint);
+         if(_previousInstance == null || _isHandlingTevent) return;
+         if(!(_previousInstance.HasAcceptedFinalTevent || _previousInstance.Sender.Ended.IsCompleted || _previousInstance.HasHandoverTimedOut)) return;
+         if(_previousInstance.HasHandoverTimedOut && !_previousInstance.HasAcceptedFinalTevent && !_previousInstance.Sender.Ended.IsCompleted)
+            _owner.Log().Warning($"Best-effort delivery passed from {_previousInstance.Identity} to {_deliveringInstance!.Identity} after waiting {HandoverTimeout} for the earlier instance's last tevent, which may be lost: it stayed connected and delivered nothing.");
+         _previousInstance.StopHandoverTimer();
+         _previousInstance = null;
+         _deliveringInstance!.StartDelivery(_owner._handlers, _endpoint);
       }
    }
 
-   sealed class Instance(EndpointInstance identity, IClientInstancePresence sender, bool requestStartHandlersOnHandover)
+   sealed class Instance(EndpointInstance identity, IClientInstancePresence sender, bool invokeStartHandlersOnHandover)
    {
       readonly List<Action> _pendingNoticeAcceptances = [];
-      readonly bool _requestStartHandlersOnHandover = requestStartHandlersOnHandover;
+      readonly bool _invokeStartHandlersOnHandover = invokeStartHandlersOnHandover;
       ITimer? _handoverTimer;
 
       internal EndpointInstance Identity { get; } = identity;
@@ -186,7 +186,7 @@ sealed class DeliveringPublisherInstances : IDisposable
 
       internal bool HasHandoverTimedOut { get; set; }
 
-      internal bool Is(EndpointInstance instance) => Identity == instance;
+      internal bool HasIdentity(EndpointInstance instance) => Identity == instance;
 
       internal void DeferNoticeAcceptance(Action accept) => _pendingNoticeAcceptances.Add(accept);
 
@@ -196,7 +196,7 @@ sealed class DeliveringPublisherInstances : IDisposable
 
       internal void StartDelivery(SubscriptionNotificationHandlers handlers, EndpointId publisher)
       {
-         if(_requestStartHandlersOnHandover) handlers.RequestHandlersFor(publisher);
+         if(_invokeStartHandlersOnHandover) handlers.RequestHandlersFor(publisher);
          _pendingNoticeAcceptances.ForEach(accept => accept());
          _pendingNoticeAcceptances.Clear();
       }

@@ -1,11 +1,11 @@
 using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging.Endpoints;
 
-namespace Compze.Tessaging.TessageBus._private.GoneTypes;
+namespace Compze.Tessaging.TessageBus._private.RemovedTypes;
 
-sealed partial class PendingTessageTypesGoneException : InvalidOperationException
+sealed partial class PendingTessageTypesRemovedException : InvalidOperationException
 {
-   internal PendingTessageTypesGoneException(EndpointConfiguration endpoint, IReadOnlyList<Section> sections, string databaseDescription, DeletionSqlDialect dialect)
+   internal PendingTessageTypesRemovedException(EndpointConfiguration endpoint, IReadOnlyList<Section> sections, string databaseDescription, DeletionSqlDialect dialect)
       : base($"""
               The endpoint {endpoint.Name} ({endpoint.Id}) can't start: it still has tessages to send, handle or publish whose types its code no longer has, or no longer maps.
 

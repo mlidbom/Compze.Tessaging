@@ -23,7 +23,7 @@ sealed class BestEffortAttachment
    readonly CancellationToken _stopping;
    readonly long _attachment;
    readonly Channel<bool>? _notices;
-   long _requested;
+   long _lastRequestedNoticeNumber;
    int _requiresRediscovery;
 
    internal BestEffortAttachment(EndpointInstance local, SubscriptionNotificationHandlers handlers, EndpointInformation peer, ITypeMap typeMap, EndpointAddress address,
@@ -52,27 +52,27 @@ sealed class BestEffortAttachment
       return false;
    }
 
-   internal bool HasMatchingSubscriptionSince(long number, Type wrapperType) => _attachment > number && _subscriptions!.SubscribesToTeventsOf(wrapperType);
+   internal bool IsNewMatchingSubscriber(long attachmentNumber, Type wrapperType) => _attachment > attachmentNumber && _subscriptions!.IsSubscribedToWrapperType(wrapperType);
 
    internal void Start(ITaskRunner tasks)
    {
       var support = _peer.SubscriptionNotifications;
-      var sending = Task.CompletedTask;
-      var confirming = Task.CompletedTask;
+      var sendTask = Task.CompletedTask;
+      var confirmationTask = Task.CompletedTask;
       if(_notices != null)
       {
          NotifyDeliveryStartedOrResumed();
-         sending = tasks.RunAsync($"Notify subscriber {_peer.Id}", () => SendNoticesAsync(support));
+         sendTask = tasks.RunAsync($"Notify subscriber {_peer.Id}", () => SendNoticesAsync(support));
       }
       if(_handlers.HasHandlersFor(_peer.Id) && !_handlers.HasConfirmationFrom(_peer.Id, support.InstanceId))
-         confirming = tasks.RunAsync($"Confirm subscription with publisher {_peer.Id}", () => ConfirmSubscriberAsync(support));
-      Stopped = Task.WhenAll(sending, confirming);
+         confirmationTask = tasks.RunAsync($"Confirm subscription with publisher {_peer.Id}", () => ConfirmSubscriberAsync(support));
+      Stopped = Task.WhenAll(sendTask, confirmationTask);
    }
 
    internal void NotifyDeliveryStartedOrResumed()
    {
       if(_notices == null) return;
-      Interlocked.Increment(ref _requested);
+      Interlocked.Increment(ref _lastRequestedNoticeNumber);
       _notices.Writer.TryWrite(true);
    }
 
@@ -80,20 +80,20 @@ sealed class BestEffortAttachment
    {
       try
       {
-         long acknowledged = 0;
+         long acknowledgedNoticeNumber = 0;
          var failures = 0;
          while(await _notices!.Reader.WaitToReadAsync(_stopping).caf())
          {
             _stopping.ThrowIfCancellationRequested();
             _notices.Reader.TryRead(out _);
-            while(Volatile.Read(ref _requested) != acknowledged)
+            while(Volatile.Read(ref _lastRequestedNoticeNumber) != acknowledgedNoticeNumber)
             {
                _stopping.ThrowIfCancellationRequested();
-               var sending = Volatile.Read(ref _requested);
-               var notice = new DeliveryStartedOrResumedNotice(_local.Endpoint, _local.Id, support.InstanceId, _attachment, sending);
+               var noticeNumber = Volatile.Read(ref _lastRequestedNoticeNumber);
+               var notice = new DeliveryStartedOrResumedNotice(_local.Endpoint, _local.Id, support.InstanceId, _attachment, noticeNumber);
                if(await _retry.TryExchangeAsync(_transport, _address, notice, _stopping).caf())
                {
-                  acknowledged = sending;
+                  acknowledgedNoticeNumber = noticeNumber;
                   failures = 0;
                }
                else await _retry.DelayAsync(failures++, _stopping).caf();

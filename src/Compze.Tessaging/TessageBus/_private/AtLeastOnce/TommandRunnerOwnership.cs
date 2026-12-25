@@ -26,9 +26,9 @@ sealed class TommandRunnerOwnership(ITessagingSqlLayer.IInboxSqlLayer storage, E
       var initial = await TransactionScopeBX.ExecuteAsync(async () =>
       {
          if(await ReadLockedAsync(forUpdate: true, cancellationToken).caf() is {} existing) return existing;
-         var fresh = TommandRunnerOwnershipState.Create();
-         await WriteAsync(fresh, creating: true, cancellationToken).caf();
-         return fresh;
+         var created = TommandRunnerOwnershipState.Create();
+         await WriteAsync(created, insert: true, cancellationToken).caf();
+         return created;
       }).caf();
 
       var directory = _lockDomain.GetOrCreateDirectory();
@@ -49,7 +49,7 @@ sealed class TommandRunnerOwnership(ITessagingSqlLayer.IInboxSqlLayer storage, E
             State.Assert(owner.StoreId == initial.StoreId);
             //An earlier version's generation on this machine is its process's: while this one holds that version's runner lock, the process is dead.
             var isAbandonedLegacyGeneration = legacyRunnerLock != null && owner.IsOpenIn(legacyDomainId, machine);
-            State.Assert(owner.Generation == null || owner.IsFrom(domain, machine) || isAbandonedLegacyGeneration, () =>
+            State.Assert(owner.Generation == null || owner.IsInLockDomain(domain, machine) || isAbandonedLegacyGeneration, () =>
                $"Endpoint {_endpointId} has an unclosed tommand runner generation {owner.Generation} on {owner.Location}. " +
                (owner.IsOpenIn(legacyDomainId, machine)
                    ? "An earlier version of Tessaging, before 0.40.0-alpha, runs it on this machine: stop that process, then start this one. "
@@ -74,7 +74,7 @@ sealed class TommandRunnerOwnership(ITessagingSqlLayer.IInboxSqlLayer storage, E
       State.Assert(owner?.Generation == _generation, $"This process no longer owns endpoint {_endpointId}'s tommand runner generation {_generation}.");
    }
 
-   internal async Task CloseAfterJoiningAsync()
+   internal async Task CloseAfterStopAsync()
    {
       if(_runnerLock is not {} runnerLock) return;
       await TransactionScopeBX.ExecuteAsync(async () =>
@@ -91,6 +91,6 @@ sealed class TommandRunnerOwnership(ITessagingSqlLayer.IInboxSqlLayer storage, E
    Task<TommandRunnerOwnershipState?> ReadLockedAsync(bool forUpdate, CancellationToken cancellationToken) =>
       _storage.LockAndReadRunnerOwnershipAsync(forUpdate, cancellationToken);
 
-   Task WriteAsync(TommandRunnerOwnershipState owner, bool creating, CancellationToken cancellationToken) =>
-      _storage.WriteRunnerOwnershipAsync(owner, creating, cancellationToken);
+   Task WriteAsync(TommandRunnerOwnershipState owner, bool insert, CancellationToken cancellationToken) =>
+      _storage.WriteRunnerOwnershipAsync(owner, insert, cancellationToken);
 }

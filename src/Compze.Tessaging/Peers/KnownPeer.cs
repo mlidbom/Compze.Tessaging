@@ -7,7 +7,7 @@ namespace Compze.Tessaging.Peers;
 
 ///<summary>One peer as this endpoint knows it: the peer's identity (<see cref="EndpointId"/>) and its last-known<br/>
 /// advertisement, with the advertised type strings resolved to types once, when the peer becomes known — so<br/>
-/// <see cref="SubscribesTo"/> and <see cref="Handles"/> are pure type checks on every publish and send. The advertisement is<br/>
+/// <see cref="IsSubscribedTo"/> and <see cref="CanHandle"/> are pure type checks on every publish and send. The advertisement is<br/>
 /// resolved as the router's route registration resolves it: tevent subscriptions are wrapper types matched by<br/>
 /// assignability; the remotable single-handler types — exactly-once tommands, typermedia tommands, tueries — are matched<br/>
 /// exactly; and a type this endpoint doesn't map is left out — so the registry and the routes always agree. The<br/>
@@ -30,9 +30,9 @@ public class KnownPeer
       _resolvedAdvertisement = new ResolvedAdvertisement(id, handledTessageTypes, typeMap);
    }
 
-   internal bool SubscribesTo(IPublisherTevent<IRemotableTevent> wrappedTevent) => SubscribesToTeventsOf(wrappedTevent.GetType());
+   internal bool IsSubscribedTo(IPublisherTevent<IRemotableTevent> wrappedTevent) => IsSubscribedToWrapperType(wrappedTevent.GetType());
 
-   internal bool SubscribesToTeventsOf(Type publishedWrapperType) => _resolvedAdvertisement.HasMatchingTeventSubscription(publishedWrapperType);
+   internal bool IsSubscribedToWrapperType(Type publishedWrapperType) => _resolvedAdvertisement.HasMatchingTeventSubscription(publishedWrapperType);
 
-   internal bool Handles(Type tessageType) => _resolvedAdvertisement.HasTommandOrTueryHandler(tessageType);
+   internal bool CanHandle(Type tessageType) => _resolvedAdvertisement.HasTommandOrTueryHandler(tessageType);
 }

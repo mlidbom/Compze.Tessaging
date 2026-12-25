@@ -11,18 +11,18 @@ sealed partial class InboxTessageTypes(StoredTypes storedTypes)
 {
    readonly StoredTypes _storedTypes = storedTypes;
 
-   readonly IThreadShared<Dictionary<(int Stored, int? Wrapped), TessageType>> _known = IThreadShared.New(new Dictionary<(int Stored, int? Wrapped), TessageType>());
+   readonly IThreadShared<Dictionary<(int Stored, int? Wrapped), TessageType>> _includedTypes = IThreadShared.New(new Dictionary<(int Stored, int? Wrapped), TessageType>());
 
    internal TessageType GetTessageType(int storedId, int? wrappedId = null)
    {
-      if(_known.Locked(it => it.GetValueOrDefault((storedId, wrappedId))) is {} known) return known;
+      if(_includedTypes.Locked(it => it.GetValueOrDefault((storedId, wrappedId))) is {} includedType) return includedType;
       var resolved = Resolve(storedId, wrappedId);
-      _known.Locked(it => it[(storedId, wrappedId)] = resolved);
+      _includedTypes.Locked(it => it[(storedId, wrappedId)] = resolved);
       return resolved;
    }
 
    internal void Include(int storedId, TypeId storedType, int? wrappedId, TypeId? wrappedType) =>
-      _known.Locked(it => it[(storedId, wrappedId)] = TessageType.Create(storedType, wrappedType));
+      _includedTypes.Locked(it => it[(storedId, wrappedId)] = TessageType.Create(storedType, wrappedType));
 
    internal static void ConfigureInternedTypeIdQuery(DbCommand command, EndpointTableSet tables, bool includeUnhandledTypes)
    {
@@ -38,40 +38,40 @@ sealed partial class InboxTessageTypes(StoredTypes storedTypes)
    internal void IncludeExisting(IEnumerable<(int Stored, int? Wrapped)> ids)
    {
       var resolved = ids.Select(id => (Ids: id, Type: Resolve(id.Stored, id.Wrapped))).ToList();
-      _known.Locked(it =>
+      _includedTypes.Locked(it =>
       {
          foreach(var (id, type) in resolved) it[id] = type;
       });
    }
 
-   internal string SqlCondition(Type? tessageType)
+   internal string GetSqlCondition(Type? tessageType)
    {
       if(tessageType == null) return "";
-      var known = _known.Locked(it => it.ToList());
-      var matches = known.Where(it => tessageType.IsAssignableFrom(it.Value.ApplicationType)).Select(it => it.Key).ToList();
+      var includedTypes = _includedTypes.Locked(it => it.ToList());
+      var matches = includedTypes.Where(it => tessageType.IsAssignableFrom(it.Value.ApplicationType)).Select(it => it.Key).ToList();
       var stored = matches.Where(it => it.Wrapped == null).Select(it => it.Stored).ToList();
       var wrapped = matches.Where(it => it.Wrapped != null).Select(it => it.Wrapped!.Value).ToList();
       if(stored.Count == 0 && wrapped.Count == 0) return "AND 1 = 0";
 
       var conditions = new List<string>(2);
-      if(stored.Count > 0) conditions.Add($"({Tessage.FailedWrappedTeventTypeId} IS NULL AND {Tessage.TypeId} IN ({SqlList(stored)}))");
-      if(wrapped.Count > 0) conditions.Add($"{Tessage.FailedWrappedTeventTypeId} IN ({SqlList(wrapped)})");
+      if(stored.Count > 0) conditions.Add($"({Tessage.FailedWrappedTeventTypeId} IS NULL AND {Tessage.TypeId} IN ({FormatSqlList(stored)}))");
+      if(wrapped.Count > 0) conditions.Add($"{Tessage.FailedWrappedTeventTypeId} IN ({FormatSqlList(wrapped)})");
       var typeCondition = $"AND ({string.Join(" OR ", conditions)})";
 
       //Excludes the wrappers that are gone, rather than select those of the matches: a recovered row may hold an older interned ID
       //for its wrapper's type than the one its mark included.
-      var gone = known.Where(it => it.Value.IsStoredTypeGone).Select(it => it.Key.Stored).ToList();
-      return gone.Count == 0 ? typeCondition : $"{typeCondition} AND {Tessage.TypeId} NOT IN ({SqlList(gone)})";
+      var removedTypeIds = includedTypes.Where(it => it.Value.IsStoredTypeRemoved).Select(it => it.Key.Stored).ToList();
+      return removedTypeIds.Count == 0 ? typeCondition : $"{typeCondition} AND {Tessage.TypeId} NOT IN ({FormatSqlList(removedTypeIds)})";
 
-      static string SqlList(IEnumerable<int> ids) => string.Join(", ", ids.Distinct().Select(it => it.ToString(CultureInfo.InvariantCulture)));
+      static string FormatSqlList(IEnumerable<int> ids) => string.Join(", ", ids.Distinct().Select(it => it.ToString(CultureInfo.InvariantCulture)));
    }
 
    TessageType Resolve(int storedId, int? wrappedId)
    {
-      if(!_storedTypes.TryResolve(storedId, out var storedType, out var goneStoredType)) return TessageType.CreateGone(goneStoredType);
+      if(!_storedTypes.TryResolve(storedId, out var storedType, out var removedStoredType)) return TessageType.CreateRemoved(removedStoredType);
       if(wrappedId is not {} id) return TessageType.Create(storedType, wrappedType: null);
-      return _storedTypes.TryResolve(id, out var wrappedType, out var goneWrappedType)
+      return _storedTypes.TryResolve(id, out var wrappedType, out var removedWrappedType)
                 ? TessageType.Create(storedType, wrappedType)
-                : TessageType.CreateWithGoneWrappedType(storedType, goneWrappedType);
+                : TessageType.CreateWithRemovedWrappedType(storedType, removedWrappedType);
    }
 }

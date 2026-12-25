@@ -8,7 +8,7 @@ interface IPeerLifecycleObserver
 
    Task<bool> PeerAdvertisementReplacedAsync(KnownPeer previous, KnownPeer current, CancellationToken cancellationToken);
 
-   Task AdvertisementInEffectAsync(KnownPeer peer, CancellationToken cancellationToken);
+   Task AdvertisementAppliedAsync(KnownPeer peer, CancellationToken cancellationToken);
 }
 
 static class PeerLifecycleObserverMI
@@ -26,9 +26,9 @@ static class PeerLifecycleObserverMI
          return cancellationToken;
       }
 
-      internal async Task NotifyAdvertisementInEffectAsync(KnownPeer peer, CancellationToken cancellationToken)
+      internal async Task NotifyAdvertisementAppliedAsync(KnownPeer peer, CancellationToken cancellationToken)
       {
-         foreach(var observer in @this) await observer.AdvertisementInEffectAsync(peer, cancellationToken).caf();
+         foreach(var observer in @this) await observer.AdvertisementAppliedAsync(peer, cancellationToken).caf();
       }
    }
 }

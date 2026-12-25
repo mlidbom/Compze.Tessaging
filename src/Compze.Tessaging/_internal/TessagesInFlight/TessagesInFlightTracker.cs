@@ -44,26 +44,26 @@ class TessagesInFlightTracker : ITessagesInFlightTracker
       }
       catch(ConditionWaitTimeoutException e)
       {
-         throw _state.Read(it => new AwaitNoTessagesInFlightTimeoutException(innerException: e, tessagesInFlight: it.GetTessagesInFlight(), pendingObservations: it.GetPendingObservations(), backlogsBeingLoaded: it.BacklogsBeingLoaded, outboxNumberingsDue: it.OutboxNumberingsDue,
+         throw _state.Read(it => new AwaitNoTessagesInFlightTimeoutException(innerException: e, tessagesInFlight: it.GetTessagesInFlight(), pendingObservations: it.GetPendingObservations(), pendingBacklogLoads: it.PendingBacklogLoads, pendingOutboxNumberingRounds: it.PendingOutboxNumberingRounds,
                                                                                       pendingConnectionPeerIds: [..it.PendingConnectionPeerIds]));
       }
    }
 
-   public void ExactlyOnceBacklogLoadStarted() => _state.Update(it => it.BacklogsBeingLoaded++);
-   public void ExactlyOnceBacklogLoadFinished() => _state.Update(it => it.BacklogsBeingLoaded--);
+   public void ExactlyOnceBacklogLoadStarted() => _state.Update(it => it.PendingBacklogLoads++);
+   public void ExactlyOnceBacklogLoadFinished() => _state.Update(it => it.PendingBacklogLoads--);
    public void ConnectionInstallationStarted(EndpointId peerId) => _state.Update(it => it.PendingConnectionPeerIds.Add(peerId));
    public void ConnectionInstallationFinished(EndpointId peerId) => _state.Update(it => State.Assert(it.PendingConnectionPeerIds.Remove(peerId)));
-   public void OutboxNumberingDue() => _state.Update(it => it.OutboxNumberingsDue++);
-   public void OutboxNumberingRan() => _state.Update(it => it.OutboxNumberingsDue--);
+   public void OutboxNumberingRoundRequested() => _state.Update(it => it.PendingOutboxNumberingRounds++);
+   public void OutboxNumberingRoundEnded() => _state.Update(it => it.PendingOutboxNumberingRounds--);
 
-   public void QueuedForBestEffortDelivery(TransportTessage.Outgoing transportTessage, EndpointId remoteEndpointId) =>
-      _state.Update(it => it.QueuedForBestEffortDelivery(transportTessage, remoteEndpointId));
+   public void BestEffortDeliveryQueued(TransportTessage.Outgoing transportTessage, EndpointId remoteEndpointId) =>
+      _state.Update(it => it.BestEffortDeliveryQueued(transportTessage, remoteEndpointId));
 
    public void BestEffortDeliveryEnded(TransportTessage.Outgoing transportTessage, EndpointId remoteEndpointId) =>
       _state.Update(it => it.DeliveryEnded(transportTessage, remoteEndpointId));
 
-   public void QueuedForExactlyOnceDelivery(TransportTessage.Outgoing transportTessage, EndpointId receiverId, TessageHolderStep deliveryStreamStep) =>
-      _state.Update(it => it.QueuedForExactlyOnceDelivery(transportTessage, receiverId, deliveryStreamStep));
+   public void ExactlyOnceDeliveryQueued(TransportTessage.Outgoing transportTessage, EndpointId receiverId, TessageHolderStep deliveryStreamStep) =>
+      _state.Update(it => it.ExactlyOnceDeliveryQueued(transportTessage, receiverId, deliveryStreamStep));
 
    public void ExactlyOnceDeliveryCompleted(TransportTessage.Outgoing transportTessage, EndpointId receiverId) =>
       _state.Update(it => it.DeliveryEnded(transportTessage, receiverId));
@@ -88,27 +88,27 @@ class TessagesInFlightTracker : ITessagesInFlightTracker
       public required string Body { get; init; }
       internal required bool IsBestEffort { get; init; }
 
-      internal Dictionary<EndpointId, Holding> PendingDeliveries { get; } = [];
+      internal Dictionary<EndpointId, PendingOperation> PendingDeliveries { get; } = [];
 
-      internal Dictionary<EndpointId, Holding> PendingHandlers { get; } = [];
+      internal Dictionary<EndpointId, PendingOperation> PendingHandlers { get; } = [];
 
       internal Dictionary<EndpointId, Exception> LastHandlingAttemptFailures { get; } = [];
 
       internal bool IsInFlight => PendingDeliveries.Count > 0 || PendingHandlers.Count > 0;
    }
 
-   internal sealed class Holding
+   internal sealed class PendingOperation
    {
-      readonly DateTime _sinceUtc = DateTime.UtcNow;
-      readonly long _since = Stopwatch.GetTimestamp();
+      readonly DateTime _startedUtc = DateTime.UtcNow;
+      readonly long _startTimestamp = Stopwatch.GetTimestamp();
       readonly TessageHolderStep? _holderStep;
 
-      internal Holding(TessageHolderStep? holderStep) => _holderStep = holderStep;
+      internal PendingOperation(TessageHolderStep? holderStep) => _holderStep = holderStep;
 
       internal string Describe(TessageId tessageId)
       {
-         var since = string.Create(CultureInfo.InvariantCulture, $"since {_sinceUtc:HH:mm:ss.fff} UTC, {Stopwatch.GetElapsedTime(_since).TotalSeconds:F1} s ago");
-         return _holderStep == null ? since : $"{since}: {_holderStep.Describe(tessageId)}";
+         var startDescription = string.Create(CultureInfo.InvariantCulture, $"since {_startedUtc:HH:mm:ss.fff} UTC, {Stopwatch.GetElapsedTime(_startTimestamp).TotalSeconds:F1} s ago");
+         return _holderStep == null ? startDescription : $"{startDescription}: {_holderStep.Describe(tessageId)}";
       }
    }
 
@@ -143,8 +143,8 @@ class TessagesInFlightTracker : ITessagesInFlightTracker
    {
       readonly Dictionary<TessageId, InFlightTessage> _trackedTessages = [];
 
-      internal int BacklogsBeingLoaded;
-      internal int OutboxNumberingsDue;
+      internal int PendingBacklogLoads;
+      internal int PendingOutboxNumberingRounds;
       internal readonly List<EndpointId> PendingConnectionPeerIds = [];
       readonly Dictionary<Type, int> _pendingObservationsByWrapperTeventType = [];
 
@@ -163,17 +163,17 @@ class TessagesInFlightTracker : ITessagesInFlightTracker
          return failure;
       }
 
-      internal void QueuedForBestEffortDelivery(TransportTessage.Outgoing transportTessage, EndpointId remoteEndpointId) =>
-         GetOrAddTessage(transportTessage).PendingDeliveries.Add(remoteEndpointId, new Holding(holderStep: null));
+      internal void BestEffortDeliveryQueued(TransportTessage.Outgoing transportTessage, EndpointId remoteEndpointId) =>
+         GetOrAddTessage(transportTessage).PendingDeliveries.Add(remoteEndpointId, new PendingOperation(holderStep: null));
 
-      internal void QueuedForExactlyOnceDelivery(TransportTessage.Outgoing transportTessage, EndpointId receiverId, TessageHolderStep deliveryStreamStep) =>
-         GetOrAddTessage(transportTessage).PendingDeliveries.TryAdd(receiverId, new Holding(deliveryStreamStep));
+      internal void ExactlyOnceDeliveryQueued(TransportTessage.Outgoing transportTessage, EndpointId receiverId, TessageHolderStep deliveryStreamStep) =>
+         GetOrAddTessage(transportTessage).PendingDeliveries.TryAdd(receiverId, new PendingOperation(deliveryStreamStep));
 
       internal void DeliveryEnded(TransportTessage.Outgoing transportTessage, EndpointId receiverId) =>
          State.Assert(_trackedTessages[transportTessage.TessageId].PendingDeliveries.Remove(receiverId));
 
       internal void EnqueuedForHandling(TransportTessage.Incoming tessage, EndpointId handlingEndpointId, TessageHolderStep? handlingStep) =>
-         GetOrAddTessage(tessage).PendingHandlers[handlingEndpointId] = new Holding(handlingStep);
+         GetOrAddTessage(tessage).PendingHandlers[handlingEndpointId] = new PendingOperation(handlingStep);
 
       internal void HandlingEnded(TransportTessage.Incoming tessage, EndpointId handlingEndpointId, Exception? exception)
       {
@@ -202,8 +202,8 @@ class TessagesInFlightTracker : ITessagesInFlightTracker
             _pendingObservationsByWrapperTeventType[wrapperTeventType] = remaining;
       }
 
-      internal bool HasNoTessagesInFlight() => BacklogsBeingLoaded == 0
-                                         && OutboxNumberingsDue == 0
+      internal bool HasNoTessagesInFlight() => PendingBacklogLoads == 0
+                                         && PendingOutboxNumberingRounds == 0
                                          && PendingConnectionPeerIds.Count == 0
                                          && _pendingObservationsByWrapperTeventType.Count == 0
                                          && !_trackedTessages.Values.Any(it => it.IsInFlight);

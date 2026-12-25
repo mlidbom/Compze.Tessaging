@@ -27,16 +27,16 @@ sealed class DroppingDispatchQueue<TItem>
       _taskRunner = taskRunner;
    }
 
-   internal bool TryEnqueue(TItem item, DateTime readFromUtc)
+   internal bool TryEnqueue(TItem item, DateTime occurredUtc)
    {
-      var outcome = _state.Update(it => it.TryEnqueue(item, readFromUtc, _capacity));
+      var outcome = _state.Update(it => it.TryEnqueue(item, occurredUtc, _capacity));
       if(outcome == EnqueueOutcome.QueuedWithPumpStartRequired) StartPumpWithoutExecutionContext();
       return outcome != EnqueueOutcome.Dropped;
    }
 
-   internal async Task EnqueueWhenCapacityAvailableAsync(TItem item, DateTime readFromUtc, CancellationToken cancellationToken)
+   internal async Task EnqueueWhenCapacityAvailableAsync(TItem item, DateTime occurredUtc, CancellationToken cancellationToken)
    {
-      var outcome = await _state.UpdateWhenAsync(it => it.HasRoom(_capacity), it => it.Enqueue(item, readFromUtc), cancellationToken).caf();
+      var outcome = await _state.UpdateWhenAsync(it => it.HasRoom(_capacity), it => it.Enqueue(item, occurredUtc), cancellationToken).caf();
       if(outcome == EnqueueOutcome.QueuedWithPumpStartRequired) StartPumpWithoutExecutionContext();
    }
 
@@ -71,25 +71,25 @@ sealed class DroppingDispatchQueue<TItem>
 
    class QueueState
    {
-      readonly Queue<(TItem Item, DateTime ReadFromUtc)> _pending = new();
-      DateTime? _readFromUtc;
+      readonly Queue<(TItem Item, DateTime OccurredUtc)> _pending = new();
+      DateTime? _earliestDroppedUtc;
 
       internal bool IsPumping { get; private set; }
 
       internal bool HasRoom(int capacity) => _pending.Count < capacity;
 
-      internal EnqueueOutcome TryEnqueue(TItem item, DateTime readFromUtc, int capacity)
+      internal EnqueueOutcome TryEnqueue(TItem item, DateTime occurredUtc, int capacity)
       {
-         if(HasRoom(capacity)) return Enqueue(item, readFromUtc);
+         if(HasRoom(capacity)) return Enqueue(item, occurredUtc);
 
          //A full queue has its pump running, which reports the drop before it takes the next item.
-         if(_readFromUtc == null || readFromUtc < _readFromUtc) _readFromUtc = readFromUtc;
+         if(_earliestDroppedUtc == null || occurredUtc < _earliestDroppedUtc) _earliestDroppedUtc = occurredUtc;
          return EnqueueOutcome.Dropped;
       }
 
-      internal EnqueueOutcome Enqueue(TItem item, DateTime readFromUtc)
+      internal EnqueueOutcome Enqueue(TItem item, DateTime occurredUtc)
       {
-         _pending.Enqueue((item, readFromUtc));
+         _pending.Enqueue((item, occurredUtc));
          if(IsPumping) return EnqueueOutcome.Queued;
          IsPumping = true;
          return EnqueueOutcome.QueuedWithPumpStartRequired;
@@ -97,16 +97,16 @@ sealed class DroppingDispatchQueue<TItem>
 
       internal Func<Task>? TakeNext(Func<TItem, DateTime, Task> dispatch, Func<DateTime, Task> onItemsDropped)
       {
-         if(_readFromUtc is {} readFromUtc)
+         if(_earliestDroppedUtc is {} earliestDroppedUtc)
          {
-            _readFromUtc = null;
-            return () => onItemsDropped(readFromUtc);
+            _earliestDroppedUtc = null;
+            return () => onItemsDropped(earliestDroppedUtc);
          }
 
          if(_pending.Count > 0)
          {
             var next = _pending.Dequeue();
-            return () => dispatch(next.Item, next.ReadFromUtc);
+            return () => dispatch(next.Item, next.OccurredUtc);
          }
 
          IsPumping = false;

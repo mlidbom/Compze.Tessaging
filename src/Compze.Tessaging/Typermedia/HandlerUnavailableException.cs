@@ -27,6 +27,6 @@ public sealed class HandlerUnavailableException : TessageNotExecutedException
                                                       IReadOnlyDictionary<EndpointAddress, Exception> failedConnections, Exception? registryFailure) => new(
       $"The typermedia type {tessageType.GetFullNameCompilable()} is handled by endpoint {string.Join(", ", handlers)}, which is known but currently unavailable. {waitEndReason.Description}"
       + (reason == null ? " No process of it is connected now." : $" Why it is unavailable: {reason.Message}")
-      + ConnectionFailures.Describe(failedConnections, registryFailure, whatMayBeThere: "its next process"),
+      + ConnectionFailures.Describe(failedConnections, registryFailure, targetDescription: "its next process"),
       reason ?? registryFailure);
 }

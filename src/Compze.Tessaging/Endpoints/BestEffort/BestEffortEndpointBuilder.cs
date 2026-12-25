@@ -19,9 +19,9 @@ public sealed class BestEffortEndpointBuilder : EndpointBuilder
    private protected override void AssertConfigurationComplete()
    {
       base.AssertConfigurationComplete();
-      var peersInBoth = RequiredPeerIds.Intersect(UnqueuedPeerIds).ToList();
-      State.Assert(peersInBoth.Count == 0,
-                   $"The best-effort endpoint '{Configuration.Name}' declares {string.Join(", ", peersInBoth)} both as a peer it requires ({nameof(RequirePeers)}) and as one it queues no tevents for ({nameof(DoNotQueueTeventsFor)}). All it publishes is best-effort, so nothing would be held for the peer. Declare the peer in one of the two. If tevents must be held for it, declare an exactly-once endpoint, which holds its exactly-once tevents for a peer in both.");
+      var conflictingPeerIds = RequiredPeerIds.Intersect(UnqueuedPeerIds).ToList();
+      State.Assert(conflictingPeerIds.Count == 0,
+                   $"The best-effort endpoint '{Configuration.Name}' declares {string.Join(", ", conflictingPeerIds)} both as a peer it requires ({nameof(RequirePeers)}) and as one it queues no tevents for ({nameof(DoNotQueueTeventsFor)}). All it publishes is best-effort, so nothing would be held for the peer. Declare the peer in one of the two. If tevents must be held for it, declare an exactly-once endpoint, which holds its exactly-once tevents for a peer in both.");
    }
 
    private protected override void RegisterTierComponents() => NoInboxAdministration.RegisterWith(Registrar);

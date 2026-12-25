@@ -10,30 +10,30 @@ partial class InboxTessageTypes
    internal sealed class TessageType
    {
       readonly TypeId? _storedType;
-      readonly GoneType? _goneType;
+      readonly RemovedType? _removedType;
 
-      internal static TessageType Create(TypeId storedType, TypeId? wrappedType) => new(storedType, wrappedType?.Type ?? DeclaredApplicationType(storedType.Type), goneType: null);
-      internal static TessageType CreateGone(GoneType storedType) => new(storedType: null, applicationType: null, storedType);
-      internal static TessageType CreateWithGoneWrappedType(TypeId storedType, GoneType wrappedType) => new(storedType, applicationType: null, wrappedType);
+      internal static TessageType Create(TypeId storedType, TypeId? wrappedType) => new(storedType, wrappedType?.Type ?? DeclaredApplicationType(storedType.Type), removedType: null);
+      internal static TessageType CreateRemoved(RemovedType storedType) => new(storedType: null, applicationType: null, storedType);
+      internal static TessageType CreateWithRemovedWrappedType(TypeId storedType, RemovedType wrappedType) => new(storedType, applicationType: null, wrappedType);
 
-      TessageType(TypeId? storedType, Type? applicationType, GoneType? goneType)
+      TessageType(TypeId? storedType, Type? applicationType, RemovedType? removedType)
       {
          _storedType = storedType;
          ApplicationType = applicationType;
-         _goneType = goneType;
+         _removedType = removedType;
       }
 
       internal TypeId StoredType => _storedType._assert().NotNull();
 
-      internal bool IsStoredTypeGone => _storedType == null;
+      internal bool IsStoredTypeRemoved => _storedType == null;
 
       internal Type? ApplicationType { get; }
 
-      internal bool IsGone => _goneType != null;
+      internal bool IsRemoved => _removedType != null;
 
-      internal GoneType GoneType => _goneType._assert().NotNull();
+      internal RemovedType RemovedType => _removedType._assert().NotNull();
 
-      internal string Name => _storedType?.Type.GetFullNameCompilable() ?? GoneType.Name;
+      internal string Name => _storedType?.Type.GetFullNameCompilable() ?? RemovedType.Name;
 
       internal bool IsNonTransactionalTommand => typeof(IAtLeastOnceTommand).IsAssignableFrom(StoredType.Type) && !typeof(IExactlyOnceTommand).IsAssignableFrom(StoredType.Type);
 

@@ -105,13 +105,13 @@ sealed partial class TeventObservationDispatcher : IDisposable
 
    public async Task DrainAsync(WaitTimeout? queueDrainTimeout = null, CancellationToken cancellationToken = default)
    {
-      bool anyQueueHadWork;
+      bool wasAnyQueueBusy;
       do
       {
-         anyQueueHadWork = false;
+         wasAnyQueueBusy = false;
          foreach(var queue in GetAllQueues())
-            anyQueueHadWork |= await queue.AwaitDrainedAsync(queueDrainTimeout ?? DefaultObserverQueueDrainTimeout, cancellationToken).caf();
-      } while(anyQueueHadWork);
+            wasAnyQueueBusy |= await queue.AwaitDrainedAsync(queueDrainTimeout ?? DefaultObserverQueueDrainTimeout, cancellationToken).caf();
+      } while(wasAnyQueueBusy);
    }
 
    IEnumerable<ObserverDispatchQueue> GetAllQueues() => [.._composedObserverQueues, .._dynamicObserverQueues];

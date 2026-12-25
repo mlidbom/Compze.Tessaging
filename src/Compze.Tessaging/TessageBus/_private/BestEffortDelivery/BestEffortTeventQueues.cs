@@ -24,26 +24,26 @@ partial class BestEffortTeventQueues : IDisposable
       _tessagesInFlightTracker = tessagesInFlightTracker;
       _unqueuedPeers = [..unqueuedPeers];
       foreach(var requiredPeer in requiredPeers.Distinct().Except(_unqueuedPeers))
-         _queues.Add(requiredPeer, new PeerQueue(requiredPeer, awaitingFirstContact: true));
+         _queues.Add(requiredPeer, new PeerQueue(requiredPeer, isAwaitingDiscovery: true));
       foreach(var peerId in _unqueuedPeers)
-         _queues.Add(peerId, new PeerQueue(peerId, awaitingFirstContact: false, disableOfflineQueueing: true));
+         _queues.Add(peerId, new PeerQueue(peerId, isAwaitingDiscovery: false, disableOfflineQueueing: true));
    }
 
    internal PeerQueue GetOrCreateQueue(EndpointId peer) => _monitor.Locked(() =>
    {
       if(!_queues.TryGetValue(peer, out var queue))
-         _queues.Add(peer, queue = new PeerQueue(peer, awaitingFirstContact: false, disableOfflineQueueing: _unqueuedPeers.Contains(peer)));
+         _queues.Add(peer, queue = new PeerQueue(peer, isAwaitingDiscovery: false, disableOfflineQueueing: _unqueuedPeers.Contains(peer)));
       return queue;
    });
 
-   internal IReadOnlyList<EndpointId> PeersAwaitingFirstContact =>
-      _monitor.Locked(() => (IReadOnlyList<EndpointId>)[.._queues.Values.Where(queue => queue.IsAwaitingFirstContact).Select(queue => queue.PeerId)]);
+   internal IReadOnlyList<EndpointId> PeersAwaitingDiscovery =>
+      _monitor.Locked(() => (IReadOnlyList<EndpointId>)[.._queues.Values.Where(queue => queue.IsAwaitingDiscovery).Select(queue => queue.PeerId)]);
 
    internal PeerQueue GetConnectedPeerQueue(EndpointInformation advertisement)
    {
       var queue = GetOrCreateQueue(advertisement.Id);
 
-      if(queue.IsAwaitingFirstContact)
+      if(queue.IsAwaitingDiscovery)
          queue.FilterHeldTeventsOnDiscovery(new KnownPeer(advertisement.Id, advertisement.HandledTessageTypes, _typeMap), _tessagesInFlightTracker);
       return queue;
    }

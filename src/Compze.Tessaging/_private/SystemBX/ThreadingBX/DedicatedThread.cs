@@ -4,14 +4,14 @@ using Compze.Threading;
 
 namespace Compze.Tessaging._private.SystemBX.ThreadingBX;
 
-sealed class OwnThread : IDisposable
+sealed class DedicatedThread : IDisposable
 {
    readonly IAwaitableMonitor _monitor = IAwaitableMonitor.New();
    readonly Queue<Action> _continuations = [];
    bool _disposed;
    readonly Thread _thread;
 
-   internal OwnThread(string name)
+   internal DedicatedThread(string name)
    {
       _thread = new Thread(RunContinuations) { IsBackground = true, Name = name };
       _thread.UnsafeStart();
@@ -36,8 +36,8 @@ sealed class OwnThread : IDisposable
 
    internal readonly struct SwitchAwaitable : ICriticalNotifyCompletion
    {
-      readonly OwnThread _thread;
-      internal SwitchAwaitable(OwnThread thread) => _thread = thread;
+      readonly DedicatedThread _thread;
+      internal SwitchAwaitable(DedicatedThread thread) => _thread = thread;
 
       public SwitchAwaitable GetAwaiter() => this;
       public bool IsCompleted => Thread.CurrentThread == _thread._thread;

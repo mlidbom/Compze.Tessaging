@@ -13,10 +13,10 @@ sealed class AddressedEndpointRouteWait : TypermediaRouteWait
    internal AddressedEndpointRouteWait(IEndpointAddressedTypermediaTessage tessage, ITypermediaRouter router, HandlerAvailabilityTimeout timeout, TimeProvider clock, HandlerWaitEndReason stopReason)
       : base(tessage.GetType(), router, timeout, clock, stopReason) => _endpoint = tessage.Endpoint;
 
-   protected override void LookForRoutes()
+   protected override void UpdateLiveRoutes()
    {
       _isConnected = Router.HasLiveConnectionTo(_endpoint);
-      base.LookForRoutes();
+      base.UpdateLiveRoutes();
    }
 
    protected override IReadOnlyList<TypermediaRoute> SelectUsableRoutes(IReadOnlyList<TypermediaRoute> liveRoutes) =>

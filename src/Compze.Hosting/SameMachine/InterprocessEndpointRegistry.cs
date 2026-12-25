@@ -84,8 +84,8 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
    {
       try
       {
-         var membershipAtStart = _sharedState.Read(GetLiveAddressUris, cancellationToken);
-         _sharedState.TryAwait(state => !GetLiveAddressUris(state).SetEquals(membershipAtStart), cancellationToken, new WaitTimeout(timeout));
+         var initialMembership = _sharedState.Read(GetLiveAddressUris, cancellationToken);
+         _sharedState.TryAwait(state => !GetLiveAddressUris(state).SetEquals(initialMembership), cancellationToken, new WaitTimeout(timeout));
       }
       catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) //Cancellation is the caller stopping its reconciliation — one of this method's three return conditions, not a failure.
       {
@@ -162,12 +162,12 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
       internal EndpointAddress? FindLiveAddress(Guid endpointId) =>
          _announcements.FirstOrDefault(it => it.EndpointId == endpointId && it.AnnouncingProcess.IsCurrentlyRunning)?.Address;
 
-      internal DateTime? FindHandoverDeadline(Guid endpointId) => _handovers.FirstOrDefault(it => it.EndpointId == endpointId)?.SuccessorAnnouncesBy;
+      internal DateTime? FindHandoverDeadline(Guid endpointId) => _handovers.FirstOrDefault(it => it.EndpointId == endpointId)?.SuccessorAnnouncementDeadline;
 
       internal void Announce(Guid endpointId, EndpointAddress address, ProcessIdentity announcingProcess, DateTime now)
       {
          _announcements.RemoveAll(it => it.EndpointId == endpointId || !it.AnnouncingProcess.IsCurrentlyRunning);
-         _handovers.RemoveAll(it => it.EndpointId == endpointId || it.HasEndedBy(now));
+         _handovers.RemoveAll(it => it.EndpointId == endpointId || it.IsExpired(now));
          _announcements.Add(new Announcement(endpointId, address, announcingProcess));
       }
 
@@ -177,7 +177,7 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
       internal void RetractForSuccessor(Guid endpointId, EndpointAddress address, ProcessIdentity announcingProcess, DateTime successorAnnouncementDeadline, DateTime now)
       {
          if(!Retract(endpointId, address, announcingProcess)) return;
-         _handovers.RemoveAll(it => it.EndpointId == endpointId || it.HasEndedBy(now));
+         _handovers.RemoveAll(it => it.EndpointId == endpointId || it.IsExpired(now));
          _handovers.Add(new Handover(endpointId, successorAnnouncementDeadline));
       }
 
@@ -188,11 +188,11 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
          internal ProcessIdentity AnnouncingProcess { get; } = announcingProcess;
       }
 
-      class Handover(Guid endpointId, DateTime successorAnnouncesBy)
+      class Handover(Guid endpointId, DateTime successorAnnouncementDeadline)
       {
          internal Guid EndpointId { get; } = endpointId;
-         internal DateTime SuccessorAnnouncesBy { get; } = successorAnnouncesBy;
-         internal bool HasEndedBy(DateTime now) => SuccessorAnnouncesBy <= now;
+         internal DateTime SuccessorAnnouncementDeadline { get; } = successorAnnouncementDeadline;
+         internal bool IsExpired(DateTime now) => SuccessorAnnouncementDeadline <= now;
       }
 
       internal class Serializer : IInterprocessObjectSerializer<RegistryState>
@@ -214,7 +214,7 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
             foreach(var handover in instance._handovers)
             {
                writer.Write(handover.EndpointId.ToByteArray());
-               writer.Write(handover.SuccessorAnnouncesBy.Ticks);
+               writer.Write(handover.SuccessorAnnouncementDeadline.Ticks);
             }
 
             writer.Flush();
@@ -236,7 +236,7 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
 
             var handoverCount = ReadCount(reader, "handovers");
             for(var index = 0; index < handoverCount; index++)
-               state._handovers.Add(new Handover(endpointId: new Guid(reader.ReadBytes(16)), successorAnnouncesBy: new DateTime(reader.ReadInt64(), DateTimeKind.Utc)));
+               state._handovers.Add(new Handover(endpointId: new Guid(reader.ReadBytes(16)), successorAnnouncementDeadline: new DateTime(reader.ReadInt64(), DateTimeKind.Utc)));
 
             if(buffer.Position != buffer.Length) throw new InvalidDataException("The registry has data after its last handover.");
             return state;

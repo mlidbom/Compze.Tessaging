@@ -255,7 +255,7 @@ held tevents.
 
 ### A held tevent whose type has changed in the next build
 
-- **The type is gone:** the endpoint doesn't start, as for any other tessage it has yet to send. `GoneTypes.GoneTypesGuard` counts held tevents too,
+- **The type is gone:** the endpoint doesn't start, as for any other tessage it has yet to send. `RemovedTypes.RemovedTypesGuard` counts held tevents too,
   says how many of them are held, and the SQL it gives deletes them and their marks. Magnus decided on 2026-12-24 against an exception for
   held tevents: it could lose one that the peer wants.
 - **The type has lost an interface,** or the endpoint no longer maps one: the stored type closure still has it. So if the peer subscribes through

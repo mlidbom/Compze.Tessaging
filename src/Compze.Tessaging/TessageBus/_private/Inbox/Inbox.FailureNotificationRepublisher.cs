@@ -74,7 +74,7 @@ partial class Inbox
             }
 
             if(page.Count < PageSize) return;
-            cursor = FailedTessagesCursor.After(page[^1]);
+            cursor = FailedTessagesCursor.StartAfter(page[^1]);
          }
       }
 
@@ -87,9 +87,9 @@ partial class Inbox
 
       ITessage? TryDeserialize(ITessagingSqlLayer.FailedTessage failed)
       {
-         if(failed.Type.IsGone)
+         if(failed.Type.IsRemoved)
          {
-            this.Log().Warning($"Republishing that tessage {failed.TessageId} was marked failed only untyped: this endpoint's code doesn't have, or doesn't map, the type {failed.Type.GoneType.Name}.");
+            this.Log().Warning($"Republishing that tessage {failed.TessageId} was marked failed only untyped: this endpoint's code doesn't have, or doesn't map, the type {failed.Type.RemovedType.Name}.");
             return null;
          }
 
