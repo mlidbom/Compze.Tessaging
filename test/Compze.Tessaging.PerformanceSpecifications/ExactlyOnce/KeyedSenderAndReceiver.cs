@@ -63,8 +63,8 @@ class KeyedSenderAndReceiver : IAsyncDisposable
    {
       if(tevent.HandlerWorkMilliseconds > 0) await Task.Delay(tevent.HandlerWorkMilliseconds, cancellationToken);
       var last = _lastHandledNumberByKey.GetValueOrDefault(tevent.Key);
-      if(tevent.NumberWithinItsKey != last + 1) Interlocked.Increment(ref _outOfOrderTeventCount);
-      _lastHandledNumberByKey[tevent.Key] = Math.Max(last, tevent.NumberWithinItsKey);
+      if(tevent.NumberWithinKey != last + 1) Interlocked.Increment(ref _outOfOrderTeventCount);
+      _lastHandledNumberByKey[tevent.Key] = Math.Max(last, tevent.NumberWithinKey);
 
       if(Interlocked.Increment(ref _handled) == Volatile.Read(ref _targetHandledCount)) _allHandled.TrySetResult();
    }

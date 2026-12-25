@@ -1,6 +1,6 @@
 using Compze.SerializedData;
 
-namespace Compze.Tessaging.SerializedDataMigrations.Specifications.TheStoredTypes;
+namespace Compze.Tessaging.SerializedDataMigrations.Specifications.StoredTypes;
 
 public sealed class Receipt : IEquatable<Receipt>
 {
@@ -15,7 +15,7 @@ public sealed class Receipt : IEquatable<Receipt>
    [RenamedFrom("Kept", version: ApplicationBuilds.Version1)] public bool Accepted { get; }
    [RenamedFrom("WhyRefused", version: ApplicationBuilds.Version1)] public string? RefusalReason { get; }
 
-   public ReceiptAsOfVersion0 AsOfVersion0() => new(MessageId, Accepted, RefusalReason);
+   public ReceiptVersion0 ToVersion0() => new(MessageId, Accepted, RefusalReason);
 
    public bool Equals(Receipt? other) => other is not null && MessageId == other.MessageId && Accepted == other.Accepted && RefusalReason == other.RefusalReason;
    public override bool Equals(object? obj) => Equals(obj as Receipt);
@@ -23,9 +23,9 @@ public sealed class Receipt : IEquatable<Receipt>
    public override string ToString() => $"{MessageId} {(Accepted ? "accepted" : $"refused: {RefusalReason}")}";
 }
 
-public sealed class ReceiptAsOfVersion0
+public sealed class ReceiptVersion0
 {
-   public ReceiptAsOfVersion0(Guid offer, bool kept, string? whyRefused)
+   public ReceiptVersion0(Guid offer, bool kept, string? whyRefused)
    {
       Offer = offer;
       Kept = kept;
@@ -36,5 +36,5 @@ public sealed class ReceiptAsOfVersion0
    public bool Kept { get; }
    public string? WhyRefused { get; }
 
-   public Receipt AsOfVersion1() => new(Offer, Kept, WhyRefused);
+   public Receipt ToVersion1() => new(Offer, Kept, WhyRefused);
 }

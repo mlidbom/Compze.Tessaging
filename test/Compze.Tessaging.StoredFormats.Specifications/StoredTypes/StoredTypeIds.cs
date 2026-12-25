@@ -1,11 +1,11 @@
 using Compze.TypeIdentifiers;
 
-[assembly: AssemblyTypeMapper(typeof(Compze.Tessaging.StoredFormats.Specifications.TheStoredTypes.TypeIdsOfTheStoredTypes))]
+[assembly: AssemblyTypeMapper(typeof(Compze.Tessaging.StoredFormats.Specifications.StoredTypes.StoredTypeIds))]
 
-namespace Compze.Tessaging.StoredFormats.Specifications.TheStoredTypes;
+namespace Compze.Tessaging.StoredFormats.Specifications.StoredTypes;
 
 #pragma warning disable CA1812 //Built through the [assembly: AssemblyTypeMapper(typeof(...))] attribute.
-sealed class TypeIdsOfTheStoredTypes : IAssemblyTypeMapper
+sealed class StoredTypeIds : IAssemblyTypeMapper
 {
    public void Map(IAssemblyTypeMappingRegistrar map) =>
       map.Map<ShipOrder>("1ae007dc-3e4e-4e6f-8871-cc7ca27cfd24")

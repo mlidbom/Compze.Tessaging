@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Compze.Tessaging;
 using Compze.Tessaging.TessageTypes;
 
@@ -9,7 +10,7 @@ public interface IKeyedThroughputTevent : IExactlyOnceTevent
 {
    Guid Key { get; }
 
-   int NumberWithinItsKey { get; }
+   int NumberWithinKey { get; }
 
    int HandlerWorkMilliseconds { get; }
 
@@ -18,15 +19,15 @@ public interface IKeyedThroughputTevent : IExactlyOnceTevent
 
 public class KeyedThroughputTevent : IKeyedThroughputTevent.Published
 {
-   public KeyedThroughputTevent(Guid key, int numberWithinItsKey, int handlerWorkMilliseconds)
+   public KeyedThroughputTevent(Guid key, int numberWithinKey, int handlerWorkMilliseconds)
    {
       Key = key;
-      NumberWithinItsKey = numberWithinItsKey;
+      NumberWithinKey = numberWithinKey;
       HandlerWorkMilliseconds = handlerWorkMilliseconds;
    }
 
    public TessageId Id { get; private set; } = TessageId.New();
    public Guid Key { get; set; }
-   public int NumberWithinItsKey { get; set; }
+   [JsonPropertyName("NumberWithinItsKey")] public int NumberWithinKey { get; set; }
    public int HandlerWorkMilliseconds { get; set; }
 }

@@ -2,7 +2,7 @@ using Compze.Tessaging;
 using Compze.Tessaging.TessageTypes;
 using JetBrains.Annotations;
 
-namespace Compze.Tessaging.StoredFormats.Specifications.TheStoredTypes;
+namespace Compze.Tessaging.StoredFormats.Specifications.StoredTypes;
 
 interface ICarrierDelayed : IExactlyOnceTevent;
 

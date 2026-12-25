@@ -1,6 +1,6 @@
 using Compze.Abstractions;
 using Compze.SerializedData;
-using Compze.Tessaging.SerializedDataMigrations.Specifications.TheStoredTypes;
+using Compze.Tessaging.SerializedDataMigrations.Specifications.StoredTypes;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.TessageTypes;
 using Compze.TypeIdentifiers;
@@ -8,7 +8,7 @@ using Compze.TypeIdentifiers;
 [assembly: SerializedDataVersion(ApplicationBuilds.Version1)]
 [assembly: AssemblyTypeMapper(typeof(ApplicationBuilds.TypeIds))]
 
-namespace Compze.Tessaging.SerializedDataMigrations.Specifications.TheStoredTypes;
+namespace Compze.Tessaging.SerializedDataMigrations.Specifications.StoredTypes;
 
 static class ApplicationBuilds
 {
@@ -48,9 +48,9 @@ static class ApplicationBuilds
          map.Map<IReceiptTevent>("e3b1c2d4-5f60-4718-9a2b-3c4d5e6f7a04");
          if(build.Version == 0)
          {
-            MapUnlessExcluded<ReceiptAsOfVersion0>("5e4d3c2b-1a09-4f87-9e6d-5c4b3a2f1e08");
-            MapUnlessExcluded<FileReceiptAsOfVersion0>("7b6a5948-3726-4154-8e3f-2a1b0c9d8e06");
-            MapUnlessExcluded<ReceiptFiledAsOfVersion0>("2d3c4b5a-6978-4f6e-9d0c-1b2a3f4e5d07");
+            MapUnlessExcluded<ReceiptVersion0>("5e4d3c2b-1a09-4f87-9e6d-5c4b3a2f1e08");
+            MapUnlessExcluded<FileReceiptVersion0>("7b6a5948-3726-4154-8e3f-2a1b0c9d8e06");
+            MapUnlessExcluded<ReceiptFiledVersion0>("2d3c4b5a-6978-4f6e-9d0c-1b2a3f4e5d07");
          }
          else
          {

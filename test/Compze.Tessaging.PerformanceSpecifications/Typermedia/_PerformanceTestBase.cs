@@ -34,7 +34,7 @@ public abstract class PerformanceTestBase : UniversalTestBase
 
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
          .ForTuery((MyRemoteTuery _) => new MyTueryResult())
-         .ForTuery((MyLocalStrictlyLocalTuery _) => new MyTueryResult());
+         .ForTuery((MyStrictlyLocalTuery _) => new MyTueryResult());
    }
 
    protected override async Task InitializeAsyncInternal()
@@ -50,6 +50,6 @@ public abstract class PerformanceTestBase : UniversalTestBase
    }
 
    protected internal class MyRemoteTuery : Remotable.NonTransactional.Tueries.Tuery<MyTueryResult>;
-   protected internal class MyLocalStrictlyLocalTuery : StrictlyLocal.Tueries.StrictlyLocalTuery<MyLocalStrictlyLocalTuery, MyTueryResult>;
+   protected internal class MyStrictlyLocalTuery : StrictlyLocal.Tueries.StrictlyLocalTuery<MyStrictlyLocalTuery, MyTueryResult>;
    protected internal class MyTueryResult;
 }

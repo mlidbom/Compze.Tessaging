@@ -5,7 +5,7 @@ using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Hosting.SameMachine;
 using Compze.Internals.TransactionsBX;
-using Compze.Tessaging.SerializedDataMigrations.Specifications.TheStoredTypes;
+using Compze.Tessaging.SerializedDataMigrations.Specifications.StoredTypes;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.TessageBus;
@@ -35,19 +35,19 @@ sealed class Archive(int version) : ExactlyOnceEndpointDeclaration<Archive>, IEn
 
    protected override RetryPolicy RetryPolicy => RetryPolicy.RetryForever;
 
-   internal Task<Receipt> ReadNextFiledReceiptAsync() => _filed.Reader.ReadAsync().AsTask().WaitAsync(MigrationTestApplication.HandlingTimeout);
+   internal Task<Receipt> AwaitNextFiledReceiptAsync() => _filed.Reader.ReadAsync().AsTask().WaitAsync(MigrationTestApplication.HandlingTimeout);
 
    internal async Task AwaitFailedHandlingAttemptsAsync(params Type[] tessageTypes)
    {
       var remainingTessageTypes = tessageTypes.ToHashSet();
-      while(remainingTessageTypes.Count > 0) remainingTessageTypes.Remove((await ReadNextFailedTessageAsync()).GetType());
+      while(remainingTessageTypes.Count > 0) remainingTessageTypes.Remove((await AwaitNextFailedTessageAsync()).GetType());
    }
 
-   internal Task<object> ReadNextFailedTessageAsync() => _failedHandlingAttempts.Reader.ReadAsync().AsTask().WaitAsync(MigrationTestApplication.HandlingTimeout);
+   internal Task<object> AwaitNextFailedTessageAsync() => _failedHandlingAttempts.Reader.ReadAsync().AsTask().WaitAsync(MigrationTestApplication.HandlingTimeout);
 
    protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle)
    {
-      if(_version == 0) handle.ForTommand((FileReceiptAsOfVersion0 it, IUnitOfWorkResolver _) => FailHandlingAttempt(it), HandlingOrder.Unordered);
+      if(_version == 0) handle.ForTommand((FileReceiptVersion0 it, IUnitOfWorkResolver _) => FailHandlingAttempt(it), HandlingOrder.Unordered);
       else handle.ForTommand((FileReceipt it, IUnitOfWorkResolver _) => File(it.Receipt));
    }
 

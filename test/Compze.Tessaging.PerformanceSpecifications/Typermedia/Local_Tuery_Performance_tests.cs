@@ -46,7 +46,7 @@ public class Local_Tuery_performance_tests : PerformanceTestBase
             var navigator = scope.Resolve<ILocalTypermediaNavigatorSession>();
             for(var i = 0; i < tueriesPerRequest; i++)
             {
-               navigator.Execute(new MyLocalStrictlyLocalTuery());
+               navigator.Execute(new MyStrictlyLocalTuery());
             }
          });
    }
