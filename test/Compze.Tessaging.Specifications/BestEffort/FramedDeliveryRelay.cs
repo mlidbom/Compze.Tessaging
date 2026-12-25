@@ -85,7 +85,7 @@ sealed class FramedDeliveryRelay : DeliveryRelay
 #pragma warning disable CA1031 // Disposal ends the relay's pending connect, regardless of the socket exception.
             catch(Exception) when(IsEnding()) { return; }
 #pragma warning restore CA1031
-            catch(SocketException refused) when(refused.SocketErrorCode == SocketError.ConnectionRefused) { return; } //Nothing listens at the destination any more.
+            catch(SocketException noListener) when(noListener.SocketErrorCode is SocketError.ConnectionRefused or SocketError.ConnectionReset) { return; } //Nothing listens at the destination any more. A listener that closes during the connect resets it.
             await ForwardExchangesAsync(tcp.GetStream());
          }
          else
