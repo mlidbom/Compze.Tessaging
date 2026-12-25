@@ -19,12 +19,12 @@ public class When_cancelling_an_exactly_once_publication : EndpointHostTestBase
       cancelled.Which.CancellationToken.Must().Be(cancellation.Token);
 
       await PublishIndependently(CancellationToken.None);
-      await MyExactlyOnceTeventRemoteHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
+      await RemoteExactlyOnceTeventHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
       await Host.DisposeAsync();
-      MyExactlyOnceTeventBackendObserverThreadGate.Passed.Must().Be(1);
-      MyExactlyOnceTeventRemoteHandlerThreadGate.Passed.Must().Be(1);
+      BackendExactlyOnceTeventObserverThreadGate.Passed.Must().Be(1);
+      RemoteExactlyOnceTeventHandlerThreadGate.Passed.Must().Be(1);
    }
 
    Task PublishIndependently(CancellationToken cancellationToken) =>
-      BackendEndpoint.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new MyExactlyOnceTevent(), cancellationToken);
+      BackendEndpoint.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new SampleExactlyOnceTevent(), cancellationToken);
 }

@@ -8,7 +8,7 @@ namespace Compze.Tessaging.IntegrationSpecifications.TypeMappings;
 
 public interface IIntegrationBestEffortTevent : IRemotableTevent;
 
-public class IntegrationBestEffortTevent : IMyPriceTevent.Quoted, IIntegrationBestEffortTevent
+public class IntegrationBestEffortTevent : IPriceTevent.Quoted, IIntegrationBestEffortTevent
 {
    public int SequenceNumber { get; set; }
 }
@@ -21,4 +21,4 @@ public class TeventWithUnmappedSupertype : IUnmappedTevent;
 
 public interface IContravariantTevent<in TSomething> : IRemotableTevent;
 
-public class ContravariantTevent : IContravariantTevent<IMyPriceTevent.Quoted>;
+public class ContravariantTevent : IContravariantTevent<IPriceTevent.Quoted>;

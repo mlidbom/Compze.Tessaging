@@ -12,50 +12,50 @@ using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.Tests.Infrastructure.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler;
 
-public class MyTommandResult;
+public class SampleTommandResult;
 
-public class MyAtMostOnceTypermediaTommandWithResult : Remotable.AtMostOnce.AtMostOnceTypermediaTommand<MyTommandResult>
+public class SampleAtMostOnceTypermediaTommandWithResult : Remotable.AtMostOnce.AtMostOnceTypermediaTommand<SampleTommandResult>
 {
-   MyAtMostOnceTypermediaTommandWithResult() {}
-   public static MyAtMostOnceTypermediaTommandWithResult Create() => new() { Id = TessageId.New() };
+   SampleAtMostOnceTypermediaTommandWithResult() {}
+   public static SampleAtMostOnceTypermediaTommandWithResult Create() => new() { Id = TessageId.New() };
 }
 
-public class MyTueryResult;
-public class MyTuery : Remotable.NonTransactional.Tueries.Tuery<MyTueryResult>;
+public class SampleTueryResult;
+public class SampleTuery : Remotable.NonTransactional.Tueries.Tuery<SampleTueryResult>;
 
-public class MyExactlyOnceTevent : IMyPaymentTevent.Received
+public class SampleExactlyOnceTevent : IPaymentTevent.Received
 {
    public TessageId Id { get; private set; } = TessageId.New();
 }
 
-public interface IMyPaymentTevent : IExactlyOnceTevent
+public interface IPaymentTevent : IExactlyOnceTevent
 {
-   interface Received : IMyPaymentTevent;
+   interface Received : IPaymentTevent;
 }
-public class MyExactlyOnceTommand : Remotable.ExactlyOnce.Tommand;
+public class SampleExactlyOnceTommand : Remotable.ExactlyOnce.Tommand;
 
 public class RemoteExactlyOnceTommand : Remotable.ExactlyOnce.Tommand;
 
-public class MyUnhandledExactlyOnceTommand : Remotable.ExactlyOnce.Tommand;
+public class UnhandledExactlyOnceTommand : Remotable.ExactlyOnce.Tommand;
 
-public interface IMyPriceTevent : IRemotableTevent
+public interface IPriceTevent : IRemotableTevent
 {
    int SequenceNumber { get; }
 
-   interface Quoted : IMyPriceTevent;
+   interface Quoted : IPriceTevent;
 }
 
-public class MyBestEffortTevent : IMyPriceTevent.Quoted
+public class SampleBestEffortTevent : IPriceTevent.Quoted
 {
    public int SequenceNumber { get; set; }
 }
 
-public class MyReceivePaymentTommand : Remotable.AtMostOnce.AtMostOnceTypermediaTommand
+public class ReceivePaymentTommand : Remotable.AtMostOnce.AtMostOnceTypermediaTommand
 {
-   MyReceivePaymentTommand() {}
-   public static MyReceivePaymentTommand Create() => new() { Id = TessageId.New() };
+   ReceivePaymentTommand() {}
+   public static ReceivePaymentTommand Create() => new() { Id = TessageId.New() };
 }
 
-public interface IMyShopTevent<out T> : IPublisherTevent<T> where T : IMyPaymentTevent;
+public interface IShopTevent<out T> : IPublisherTevent<T> where T : IPaymentTevent;
 
-public class MyShopTevent<T>(T tevent) : PublisherTevent<T>(tevent), IMyShopTevent<T> where T : IMyPaymentTevent;
+public class ShopTevent<T>(T tevent) : PublisherTevent<T>(tevent), IShopTevent<T> where T : IPaymentTevent;

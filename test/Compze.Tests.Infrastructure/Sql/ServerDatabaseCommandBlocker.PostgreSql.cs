@@ -8,7 +8,7 @@ public sealed partial class ServerDatabaseCommandBlocker
 {
    sealed class PostgreSql(NpgsqlConnection holder) : ServerLock
    {
-      internal static async Task<ServerLock> OpenedOnAsync(IReservedDatabase<NpgsqlConnection> database) =>
+      internal static async Task<ServerLock> OpenAsync(IReservedDatabase<NpgsqlConnection> database) =>
          new PostgreSql((NpgsqlConnection)await database.OpenIndependentSessionAsync().ConfigureAwait(false));
 
       internal override NpgsqlConnection Holder { get; } = holder;

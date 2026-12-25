@@ -27,11 +27,11 @@ public sealed class ManagedAllocation
 
    static long MeasureCall(Func<object> operation)
    {
-      var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
-      var returned = operation();
-      var allocatedAfter = GC.GetAllocatedBytesForCurrentThread();
+      var allocatedBytesBefore = GC.GetAllocatedBytesForCurrentThread();
+      var result = operation();
+      var allocatedBytesAfter = GC.GetAllocatedBytesForCurrentThread();
 
-      GC.KeepAlive(returned);
-      return allocatedAfter - allocatedBefore;
+      GC.KeepAlive(result);
+      return allocatedBytesAfter - allocatedBytesBefore;
    }
 }

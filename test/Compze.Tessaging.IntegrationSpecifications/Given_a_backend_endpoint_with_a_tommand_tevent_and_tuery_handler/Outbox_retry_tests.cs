@@ -15,7 +15,7 @@ public class Outbox_retry_tests : EndpointHostTestBase
    public async Task When_remote_endpoint_is_down_tessages_are_stored_and_delivered_after_endpoint_restarts()
    {
       await BackendEndpoint.SimulateDowntimeAsync();
-      await RemoteEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new MyExactlyOnceTommand());
+      await RemoteEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new SampleExactlyOnceTommand());
 
       (await BackendExactlyOnceTommandHandlerThreadGate.TryAwaitPassedThroughCountEqualToAsync(1, WaitTimeout.Seconds(1))).Must().BeFalse();
 

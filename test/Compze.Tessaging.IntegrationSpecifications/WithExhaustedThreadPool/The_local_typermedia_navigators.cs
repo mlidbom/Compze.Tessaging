@@ -12,38 +12,38 @@ using Compze.UnitOfWork;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
-namespace Compze.Tessaging.IntegrationSpecifications.WithEveryThreadPoolThreadHeld;
+namespace Compze.Tessaging.IntegrationSpecifications.WithExhaustedThreadPool;
 
 public class The_local_typermedia_navigators : Given_a_container_composing_a_LocalTessagingEngine
 {
    readonly List<string> _registeredGreeters = [];
 
-   RegisteredGreeterCount RegisterGreeter(MyStrictlyLocalRegisterGreeterReturningTotalCountTommand tommand)
+   RegisteredGreeterCount RegisterGreeter(RegisterGreeterAndGetTotalCountStrictlyLocalTommand tommand)
    {
       _registeredGreeters.Add(tommand.Name);
       return new RegisteredGreeterCount(_registeredGreeters.Count);
    }
 
    string GetGreetingViaNavigatorSession() =>
-      ExhaustedThreadPool.RunWithTimeoutDump(() => Container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.Resolve<ILocalTypermediaNavigatorSession>().Execute(new MyStrictlyLocalGreetingTuery { Name = "World" }).Message));
+      ExhaustedThreadPool.RunWithTimeoutDump(() => Container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.Resolve<ILocalTypermediaNavigatorSession>().Execute(new GetGreetingStrictlyLocalTuery { Name = "World" }).Message));
 
    int RegisterGreeterAndGetCountViaNavigatorSession() =>
-      ExhaustedThreadPool.RunWithTimeoutDump(() => Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<ILocalTypermediaNavigatorSession>().Execute(new MyStrictlyLocalRegisterGreeterReturningTotalCountTommand { Name = "Greta" }).Value));
+      ExhaustedThreadPool.RunWithTimeoutDump(() => Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<ILocalTypermediaNavigatorSession>().Execute(new RegisterGreeterAndGetTotalCountStrictlyLocalTommand { Name = "Greta" }).Value));
 
    string GetGreetingViaIndependentNavigator() =>
-      ExhaustedThreadPool.RunWithTimeoutDump(() => Container.RootResolver.Resolve<IIndependentLocalTypermediaNavigator>().Execute(new MyStrictlyLocalGreetingTuery { Name = "World" }).Message);
+      ExhaustedThreadPool.RunWithTimeoutDump(() => Container.RootResolver.Resolve<IIndependentLocalTypermediaNavigator>().Execute(new GetGreetingStrictlyLocalTuery { Name = "World" }).Message);
 
    int RegisterGreeterAndGetCountViaIndependentNavigator() =>
-      ExhaustedThreadPool.RunWithTimeoutDump(() => Container.RootResolver.Resolve<IIndependentLocalTypermediaNavigator>().Execute(new MyStrictlyLocalRegisterGreeterReturningTotalCountTommand { Name = "Greta" }).Value);
+      ExhaustedThreadPool.RunWithTimeoutDump(() => Container.RootResolver.Resolve<IIndependentLocalTypermediaNavigator>().Execute(new RegisterGreeterAndGetTotalCountStrictlyLocalTommand { Name = "Greta" }).Value);
 
-   [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
+   [Collection(nameof(ExhaustedThreadPoolSpecifications))]
    public class with_synchronous_handlers : The_local_typermedia_navigators
    {
       public with_synchronous_handlers() =>
          ComposeContainerWithEngine(engine => engine.RegisterTypermediaHandlers(handle =>
          {
-            handle.Tueries.ForTuery((MyStrictlyLocalGreetingTuery tuery) => new MyGreeting { Message = $"Hello {tuery.Name}!" });
-            handle.Tommands.ForTommand((MyStrictlyLocalRegisterGreeterReturningTotalCountTommand tommand) => RegisterGreeter(tommand));
+            handle.Tueries.ForTuery((GetGreetingStrictlyLocalTuery tuery) => new Greeting { Message = $"Hello {tuery.Name}!" });
+            handle.Tommands.ForTommand((RegisterGreeterAndGetTotalCountStrictlyLocalTommand tommand) => RegisterGreeter(tommand));
          }));
 
       [PCT] public void a_synchronous_tuery_through_the_navigator_session_returns_the_handlers_result() =>
@@ -59,18 +59,18 @@ public class The_local_typermedia_navigators : Given_a_container_composing_a_Loc
          RegisterGreeterAndGetCountViaIndependentNavigator().Must().Be(1);
    }
 
-   [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
+   [Collection(nameof(ExhaustedThreadPoolSpecifications))]
    public class with_handlers_registered_in_their_asynchronous_forms : The_local_typermedia_navigators
    {
       public with_handlers_registered_in_their_asynchronous_forms() =>
          ComposeContainerWithEngine(engine => engine.RegisterTypermediaHandlers(handle =>
          {
-            handle.Tueries.ForTuery(async (MyStrictlyLocalGreetingTuery tuery) =>
+            handle.Tueries.ForTuery(async (GetGreetingStrictlyLocalTuery tuery) =>
             {
                await Task.Yield();
-               return new MyGreeting { Message = $"Hello {tuery.Name}!" };
+               return new Greeting { Message = $"Hello {tuery.Name}!" };
             });
-            handle.Tommands.ForTommand(async (MyStrictlyLocalRegisterGreeterReturningTotalCountTommand tommand) =>
+            handle.Tommands.ForTommand(async (RegisterGreeterAndGetTotalCountStrictlyLocalTommand tommand) =>
             {
                await Task.Yield();
                return RegisterGreeter(tommand);

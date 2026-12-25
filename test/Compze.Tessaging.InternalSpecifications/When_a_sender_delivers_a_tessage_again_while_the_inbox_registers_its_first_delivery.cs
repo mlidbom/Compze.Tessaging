@@ -69,7 +69,7 @@ public abstract class When_a_sender_delivers_a_tessage_again_while_the_inbox_reg
          await DeliverAsync(first, firstId, sequenceNumber: 1);
          await DeliverAsync(successor, successorId, sequenceNumber: 2);
       });
-      try { WasRedeliveryAcknowledgedDuringFirstDelivery = await redeliveryAndSuccessor.CompletesWithinAsync(RedeliveryAcknowledgementTimeout); }
+      try { WasRedeliveryAcknowledgedDuringFirstDelivery = await redeliveryAndSuccessor.TryAwaitCompletionWithinAsync(RedeliveryAcknowledgementTimeout); }
       finally { _firstAdmissionCommitGate.Open(); }
 
       await Task.WhenAll(firstDelivery, redeliveryAndSuccessor).WaitAsync(TestTimeout);

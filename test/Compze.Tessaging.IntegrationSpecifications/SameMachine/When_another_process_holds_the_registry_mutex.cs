@@ -38,7 +38,7 @@ public class When_another_process_holds_the_registry_mutex : UniversalTestBase
          var directory = new DirectoryInfo(Environment.GetEnvironmentVariable(RegistryDirectoryVariable)!);
          using var pipe = new NamedPipeClientStream(".", directory.Name, PipeDirection.InOut);
          pipe.Connect(15000);
-         using var mutex = TemporaryEndpointRegistry.OpenMutexIn(directory);
+         using var mutex = TemporaryEndpointRegistry.OpenRegistryMutex(directory);
          mutex.Read(() =>
          {
             pipe.WriteByte(1);

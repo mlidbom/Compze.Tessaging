@@ -28,7 +28,7 @@ public partial class Given_a_separate_process_hosting_a_typermedia_endpoint_disc
 
       void RunInitialSynchronousTuery() => Navigator.Get(new HostEndpointIdentityTuery());
 
-      [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
+      [Collection(nameof(ExhaustedThreadPoolSpecifications))]
       public class when_four_times_as_many_synchronous_tueries_as_the_thread_pool_has_threads_are_made_from_it_at_once : after_a_first_synchronous_tuery
       {
          static readonly WaitTimeout BatchTimeout = WaitTimeout.Seconds(60);

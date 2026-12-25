@@ -16,14 +16,14 @@ public class When_publishing_an_exactly_once_tevent_while_another_unit_of_work_t
    {
       await BackendEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(async first =>
       {
-         await first.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(new MyExactlyOnceTevent());
+         await first.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(new SampleExactlyOnceTevent());
          using var separateTransaction = new TransactionScope(TransactionScopeOption.Suppress, TransactionScopeAsyncFlowOption.Enabled);
-         await BackendEndpoint.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new MyExactlyOnceTevent()).WaitAsync(TimeSpan.FromSeconds(10));
+         await BackendEndpoint.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new SampleExactlyOnceTevent()).WaitAsync(TimeSpan.FromSeconds(10));
       });
 
-      await MyExactlyOnceTeventRemoteHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(2, timeout: WaitTimeout.Seconds(15));
+      await RemoteExactlyOnceTeventHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(2, timeout: WaitTimeout.Seconds(15));
       await Host.DisposeAsync();
-      MyExactlyOnceTeventBackendObserverThreadGate.Passed.Must().Be(2);
-      MyExactlyOnceTeventRemoteHandlerThreadGate.Passed.Must().Be(2);
+      BackendExactlyOnceTeventObserverThreadGate.Passed.Must().Be(2);
+      RemoteExactlyOnceTeventHandlerThreadGate.Passed.Must().Be(2);
    }
 }

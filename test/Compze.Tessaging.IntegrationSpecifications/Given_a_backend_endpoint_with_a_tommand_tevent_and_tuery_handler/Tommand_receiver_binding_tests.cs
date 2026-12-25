@@ -74,10 +74,10 @@ public class Tommand_receiver_binding_tests : EndpointHostTestBase
    [PCT] public async Task Sending_a_tommand_whose_type_neither_a_known_peer_nor_the_endpoint_itself_handles_fails_after_the_timeout_naming_the_type()
    {
       //The send waits out the Backend's handler-availability timeout for a first contact with an endpoint handling the type, then fails loud.
-      var message = (await InvokingAsync(async () => await BackendEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new MyUnhandledExactlyOnceTommand()))
+      var message = (await InvokingAsync(async () => await BackendEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new UnhandledExactlyOnceTommand()))
                    .Must().ThrowAsync<Exception>()).Which.Message;
 
-      message.Must().Contain(nameof(MyUnhandledExactlyOnceTommand));
+      message.Must().Contain(nameof(UnhandledExactlyOnceTommand));
       message.Must().Contain("neither this endpoint's own handlers nor any known peer's advertisement");
       message.Must().Contain("handler-availability timeout");
    }

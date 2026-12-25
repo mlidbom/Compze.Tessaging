@@ -27,7 +27,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       public when_the_container_is_disposed_without_stopping_the_engine_while_an_async_observer_still_has_published_tevents_to_observe()
       {
          ComposeContainerWithEngine(components => components.Register(Singleton.For<DisposalRecorder>().CreatedBy(() => new DisposalRecorder())),
-                                    engine => engine.ObserveTevents(observe => observe.ForTevent(async (IMyNumberTevent.Published _) =>
+                                    engine => engine.ObserveTevents(observe => observe.ForTevent(async (INumberTevent.Published _) =>
                                     {
                                        await _observerCalls.AwaitPassThroughAsync();
                                        await Task.Delay(TimeSpan.FromSeconds(2));
@@ -35,7 +35,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
          _preEngineComponent = Container.RootResolver.Resolve<DisposalRecorder>();
          for(var sequenceNumber = 1; sequenceNumber <= 5; sequenceNumber++)
          {
-            var publishedTevent = new MyNumberedTevent(sequenceNumber);
+            var publishedTevent = new NumberedTevent(sequenceNumber);
             Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(publishedTevent));
          }
       }
@@ -70,14 +70,14 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       {
          _failureAfterCommit = (await InvokingAsync(() => Container.ScopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork =>
          {
-            await unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(new MyNumberedTevent(1));
+            await unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(new NumberedTevent(1));
             unitOfWork.OnCompleted(() => _cleanupRan = true);
             (await InvokingAsync(DisposeContainerAsync).Must().ThrowAsync<InvalidOperationException>()).Which.Message.Must().Contain("was disposed before it had stopped");
          })).Must().ThrowAsync<InvalidOperationException>()).Which;
       }
 
       [PCT] public void the_unit_of_work_reports_the_committed_tevent_that_can_no_longer_be_observed() =>
-         _failureAfterCommit.Message.Must().Contain("no observer will observe").Contain(nameof(MyNumberedTevent));
+         _failureAfterCommit.Message.Must().Contain("no observer will observe").Contain(nameof(NumberedTevent));
 
       [PCT] public void cleanup_registered_after_publishing_still_runs() => _cleanupRan.Must().BeTrue();
    }
@@ -95,7 +95,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
 
       public when_an_observers_turn_to_observe_comes_after_the_containers_disposal_has_begun_and_before_it_reaches_the_engine() =>
          ComposeContainerWithEngine(components => components.Register(Singleton.For<AsyncDisposalCallback>().CreatedBy(() => new AsyncDisposalCallback(ReleaseObserverAndAwaitItsTeventsAsync))),
-                                    engine => engine.ObserveTevents(observe => observe.ForTevent(async (IMyNumberTevent.Published tevent) =>
+                                    engine => engine.ObserveTevents(observe => observe.ForTevent(async (INumberTevent.Published tevent) =>
                                     {
                                        await _observerCalls.AwaitPassThroughAsync();
                                        _observedSequenceNumbers.Add(tevent.SequenceNumber);
@@ -105,7 +105,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       {
          for(var sequenceNumber = 1; sequenceNumber <= 3; sequenceNumber++)
          {
-            var publishedTevent = new MyNumberedTevent(sequenceNumber);
+            var publishedTevent = new NumberedTevent(sequenceNumber);
             await Container.ScopeFactory.ExecuteUnitOfWorkAsync(unitOfWork => unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(publishedTevent));
          }
          await _observerCalls.AwaitQueueLengthEqualToAsync(1);
@@ -119,7 +119,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       {
          _noTessagesInFlight = _engine.AwaitNoTessagesInFlightAsync();
          _observerCalls.Open();
-         _noTessagesInFlightBeforeDisposalReachedEngine = await _noTessagesInFlight.CompletesWithinAsync(InFlightWaitTimeout);
+         _noTessagesInFlightBeforeDisposalReachedEngine = await _noTessagesInFlight.TryAwaitCompletionWithinAsync(InFlightWaitTimeout);
       }
 
       [PCT] public void the_disposal_throws_saying_how_many_observations_were_dropped() =>
@@ -168,11 +168,11 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       protected virtual async Task PublishAsync()
       {
          await using var scope = Container.ScopeFactory.BeginScope();
-         await scope.Resolver.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(new MyNumberedTevent(1));
+         await scope.Resolver.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(new NumberedTevent(1));
       }
 
       [PCT] public void the_commit_throws_naming_the_committed_tevent_that_can_no_longer_be_observed() =>
-         _failureOfTheCommit.Message.Must().Contain("no observer will observe").Contain(nameof(MyNumberedTevent));
+         _failureOfTheCommit.Message.Must().Contain("no observer will observe").Contain(nameof(NumberedTevent));
 
       [PCT] public void the_transaction_has_committed() => _outcome.Must().Be(TransactionStatus.Committed);
 

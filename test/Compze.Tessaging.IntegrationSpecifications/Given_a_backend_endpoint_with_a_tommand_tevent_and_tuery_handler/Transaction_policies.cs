@@ -12,7 +12,7 @@ public class Transaction_policies : EndpointHostTestBase
 {
    [PCT] public async Task Tommand_handler_runs_in_transaction_with_isolation_level_ReadCommitted()
    {
-      await RemoteEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new MyExactlyOnceTommand());
+      await RemoteEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new SampleExactlyOnceTommand());
 
       await BackendExactlyOnceTommandHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1);
       var transaction = BackendExactlyOnceTommandHandlerThreadGate.PassedThrough.Single().Transaction;
@@ -23,7 +23,7 @@ public class Transaction_policies : EndpointHostTestBase
 
    [PCT] public async Task Tommand_handler_with_result_runs_in_transaction_with_isolation_level_ReadCommitted()
    {
-      var tommandResult = await Navigator.PostAsync(MyAtMostOnceTypermediaTommandWithResult.Create());
+      var tommandResult = await Navigator.PostAsync(SampleAtMostOnceTypermediaTommandWithResult.Create());
 
       tommandResult.Must().NotBeNull();
 
@@ -36,10 +36,10 @@ public class Transaction_policies : EndpointHostTestBase
 
    [PCT] public async Task Tevent_handler_runs_in_transaction_with_isolation_level_ReadCommitted()
    {
-      await Navigator.PostAsync(MyReceivePaymentTommand.Create());
+      await Navigator.PostAsync(ReceivePaymentTommand.Create());
 
-      await MyExactlyOnceTeventRemoteHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1);
-      var transaction = MyExactlyOnceTeventRemoteHandlerThreadGate.PassedThrough.Single().Transaction;
+      await RemoteExactlyOnceTeventHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1);
+      var transaction = RemoteExactlyOnceTeventHandlerThreadGate.PassedThrough.Single().Transaction;
       transaction.Must().NotBeNull()
                  .Actual.IsolationLevel
                  .Must().Be(IsolationLevel.ReadCommitted);
@@ -47,7 +47,7 @@ public class Transaction_policies : EndpointHostTestBase
 
    [PCT] public async Task Tuery_handler_does_not_run_in_transaction()
    {
-      await Navigator.GetAsync(new MyTuery());
+      await Navigator.GetAsync(new SampleTuery());
 
       await TueryHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1);
       TueryHandlerThreadGate.PassedThrough.Single().Transaction.Must().BeNull();

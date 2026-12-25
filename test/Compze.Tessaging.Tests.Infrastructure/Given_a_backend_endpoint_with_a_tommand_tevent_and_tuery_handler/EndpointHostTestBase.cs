@@ -32,18 +32,18 @@ public abstract partial class EndpointHostTestBase : UniversalTestBase
    public IThreadGate RemoteExactlyOnceTommandHandlerThreadGate { get; }
    public IThreadGate RemoteSuccessorTommandHandlerThreadGate { get; }
    public IThreadGate TommandHandlerWithResultThreadGate { get; }
-   public IThreadGate MyReceivePaymentTommandHandlerThreadGate { get; }
-   public IThreadGate MyRemotePublisherConsciousTeventHandlerThreadGate { get; }
-   public IThreadGate MyBestEffortTeventLocalHandlerThreadGate { get; }
-   public IThreadGate MyBestEffortTeventRemoteHandlerThreadGate { get; }
-   public IThreadGate MyBestEffortTeventRemoteObserverThreadGate { get; }
-   public IThreadGate MyExactlyOnceTeventLocalHandlerThreadGate { get; }
-   public IThreadGate MyExactlyOnceTeventRemoteHandlerThreadGate { get; }
-   public IThreadGate MyExactlyOnceTeventBackendObserverThreadGate { get; }
-   public IThreadGate MyExactlyOnceTeventRemoteObserverThreadGate { get; }
+   public IThreadGate ReceivePaymentTommandHandlerThreadGate { get; }
+   public IThreadGate RemotePublisherConsciousTeventHandlerThreadGate { get; }
+   public IThreadGate BackendBestEffortTeventHandlerThreadGate { get; }
+   public IThreadGate RemoteBestEffortTeventHandlerThreadGate { get; }
+   public IThreadGate RemoteBestEffortTeventObserverThreadGate { get; }
+   public IThreadGate BackendExactlyOnceTeventHandlerThreadGate { get; }
+   public IThreadGate RemoteExactlyOnceTeventHandlerThreadGate { get; }
+   public IThreadGate BackendExactlyOnceTeventObserverThreadGate { get; }
+   public IThreadGate RemoteExactlyOnceTeventObserverThreadGate { get; }
    public IThreadGate TueryHandlerThreadGate { get; }
 
-   protected ConcurrentQueue<IMyPriceTevent.Quoted> RemotelyReceivedBestEffortTevents { get; } = new();
+   protected ConcurrentQueue<IPriceTevent.Quoted> RemotelyReceivedBestEffortTevents { get; } = new();
 
    IReadOnlyList<IThreadGate> AllGates  { get; }
 
@@ -62,15 +62,15 @@ public abstract partial class EndpointHostTestBase : UniversalTestBase
          RemoteExactlyOnceTommandHandlerThreadGate = IThreadGate.NewOpen(_timeout, nameof(RemoteExactlyOnceTommandHandlerThreadGate)),
          RemoteSuccessorTommandHandlerThreadGate = IThreadGate.NewOpen(_timeout, nameof(RemoteSuccessorTommandHandlerThreadGate)),
          TommandHandlerWithResultThreadGate = IThreadGate.NewOpen(_timeout, nameof(TommandHandlerWithResultThreadGate)),
-         MyReceivePaymentTommandHandlerThreadGate = IThreadGate.NewOpen(_timeout, nameof(MyReceivePaymentTommandHandlerThreadGate)),
-         MyRemotePublisherConsciousTeventHandlerThreadGate = IThreadGate.NewOpen(_timeout, nameof(MyRemotePublisherConsciousTeventHandlerThreadGate)),
-         MyBestEffortTeventLocalHandlerThreadGate = IThreadGate.NewOpen(_timeout, nameof(MyBestEffortTeventLocalHandlerThreadGate)),
-         MyBestEffortTeventRemoteHandlerThreadGate = IThreadGate.NewOpen(_timeout, nameof(MyBestEffortTeventRemoteHandlerThreadGate)),
-         MyBestEffortTeventRemoteObserverThreadGate = IThreadGate.NewOpen(_timeout, nameof(MyBestEffortTeventRemoteObserverThreadGate)),
-         MyExactlyOnceTeventLocalHandlerThreadGate = IThreadGate.NewOpen(_timeout, nameof(MyExactlyOnceTeventLocalHandlerThreadGate)),
-         MyExactlyOnceTeventRemoteHandlerThreadGate = IThreadGate.NewOpen(_timeout, nameof(MyExactlyOnceTeventRemoteHandlerThreadGate)),
-         MyExactlyOnceTeventBackendObserverThreadGate = IThreadGate.NewOpen(_timeout, nameof(MyExactlyOnceTeventBackendObserverThreadGate)),
-         MyExactlyOnceTeventRemoteObserverThreadGate = IThreadGate.NewOpen(_timeout, nameof(MyExactlyOnceTeventRemoteObserverThreadGate)),
+         ReceivePaymentTommandHandlerThreadGate = IThreadGate.NewOpen(_timeout, nameof(ReceivePaymentTommandHandlerThreadGate)),
+         RemotePublisherConsciousTeventHandlerThreadGate = IThreadGate.NewOpen(_timeout, nameof(RemotePublisherConsciousTeventHandlerThreadGate)),
+         BackendBestEffortTeventHandlerThreadGate = IThreadGate.NewOpen(_timeout, nameof(BackendBestEffortTeventHandlerThreadGate)),
+         RemoteBestEffortTeventHandlerThreadGate = IThreadGate.NewOpen(_timeout, nameof(RemoteBestEffortTeventHandlerThreadGate)),
+         RemoteBestEffortTeventObserverThreadGate = IThreadGate.NewOpen(_timeout, nameof(RemoteBestEffortTeventObserverThreadGate)),
+         BackendExactlyOnceTeventHandlerThreadGate = IThreadGate.NewOpen(_timeout, nameof(BackendExactlyOnceTeventHandlerThreadGate)),
+         RemoteExactlyOnceTeventHandlerThreadGate = IThreadGate.NewOpen(_timeout, nameof(RemoteExactlyOnceTeventHandlerThreadGate)),
+         BackendExactlyOnceTeventObserverThreadGate = IThreadGate.NewOpen(_timeout, nameof(BackendExactlyOnceTeventObserverThreadGate)),
+         RemoteExactlyOnceTeventObserverThreadGate = IThreadGate.NewOpen(_timeout, nameof(RemoteExactlyOnceTeventObserverThreadGate)),
          TueryHandlerThreadGate = IThreadGate.NewOpen(_timeout, nameof(TueryHandlerThreadGate))
       ];
    }
@@ -154,5 +154,5 @@ public abstract partial class EndpointHostTestBase : UniversalTestBase
 
    protected void PublishBackendBestEffortTeventInTransaction(int sequenceNumber) =>
       BackendEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
-         unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new MyBestEffortTevent { SequenceNumber = sequenceNumber }));
+         unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new SampleBestEffortTevent { SequenceNumber = sequenceNumber }));
 }

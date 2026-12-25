@@ -7,7 +7,7 @@ public class Tuery_policies : EndpointHostTestBase
 {
    [PCT] public async Task The_same_tuery_can_be_reused_in_parallel_without_issues()
    {
-      var myTuery = new MyTuery();
+      var myTuery = new SampleTuery();
 
       TueryHandlerThreadGate.Close();
 

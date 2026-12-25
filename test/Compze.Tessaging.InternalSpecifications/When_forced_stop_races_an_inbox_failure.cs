@@ -80,7 +80,7 @@ public partial class When_forced_stop_races_an_inbox_failure
          try
          {
             await reading.Task.WaitAsync(TestTimeout);
-            (await read.CompletesWithinAsync(TimeSpan.FromMilliseconds(100))).Must().BeFalse();
+            (await read.TryAwaitCompletionWithinAsync(TimeSpan.FromMilliseconds(100))).Must().BeFalse();
          }
          finally { decide.TrySetResult(); }
          await writer.WaitAsync(TestTimeout);
@@ -122,7 +122,7 @@ public partial class When_forced_stop_races_an_inbox_failure
       try
       {
          await claiming.Task.WaitAsync(TestTimeout);
-         (await claim.CompletesWithinAsync(TimeSpan.FromMilliseconds(100))).Must().BeFalse();
+         (await claim.TryAwaitCompletionWithinAsync(TimeSpan.FromMilliseconds(100))).Must().BeFalse();
       }
       finally { release.TrySetResult(); }
       await retiringWriter.WaitAsync(TestTimeout);

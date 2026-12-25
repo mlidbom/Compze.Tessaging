@@ -34,17 +34,17 @@ public static class ServerDatabaseSessions
          return [server.GetOtherSessions(control).Single(session => session == id)];
       });
 
-   static void EndSessions(IReservedDatabase database, Func<ServerSessions, DbConnection, IReadOnlyList<long>> sessionsToEnd)
+   static void EndSessions(IReservedDatabase database, Func<ServerSessions, DbConnection, IReadOnlyList<long>> getSessionsToEnd)
    {
       using var control = database.OpenIndependentSession();
       var server = ServerSessions.Create(control);
-      var ending = sessionsToEnd(server, control);
-      foreach(var session in ending) server.End(control, session);
+      var sessionsToEnd = getSessionsToEnd(server, control);
+      foreach(var session in sessionsToEnd) server.End(control, session);
 
-      var waited = Stopwatch.StartNew();
-      while(server.GetOtherSessions(control).Intersect(ending).Any())
+      var stopwatch = Stopwatch.StartNew();
+      while(server.GetOtherSessions(control).Intersect(sessionsToEnd).Any())
       {
-         if(waited.Elapsed > SessionTerminationTimeout) throw new InvalidOperationException($"The database server did not end the sessions on the database within {SessionTerminationTimeout}.");
+         if(stopwatch.Elapsed > SessionTerminationTimeout) throw new InvalidOperationException($"The database server did not end the sessions on the database within {SessionTerminationTimeout}.");
          Thread.Sleep(20);
       }
    }

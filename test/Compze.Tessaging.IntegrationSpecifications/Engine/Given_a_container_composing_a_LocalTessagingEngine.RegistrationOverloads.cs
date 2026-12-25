@@ -139,30 +139,30 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
 
       public with_tessage_bus_handlers_declared_through_every_ForTevent_overload() =>
          ComposeContainerWithEngine(RegisterHandlerDependencies, engine => engine.RegisterTessageBusHandlers(handle => handle.BestEffortTevents
-            .ForTevent((IMyGreetingTevent.Requested _) => _receivingOverloads.Add("action"))
-            .ForTevent((IMyGreetingTevent.Requested _) =>
+            .ForTevent((IGreetingTevent.Requested _) => _receivingOverloads.Add("action"))
+            .ForTevent((IGreetingTevent.Requested _) =>
              {
                 _receivingOverloads.Add("async");
                 return Task.CompletedTask;
              })
-            .ForTevent((IMyGreetingTevent.Requested _, FirstHandlerDependency resolved) =>
+            .ForTevent((IGreetingTevent.Requested _, FirstHandlerDependency resolved) =>
              {
                 _receivingOverloads.Add("action with one dependency");
                 _teventHandlerDependencies.Add(resolved);
              })
-            .ForTevent((IMyGreetingTevent.Requested _, SecondHandlerDependency resolved) =>
+            .ForTevent((IGreetingTevent.Requested _, SecondHandlerDependency resolved) =>
              {
                 _receivingOverloads.Add("async with one dependency");
                 _teventHandlerDependencies.Add(resolved);
                 return Task.CompletedTask;
              })
-            .ForTevent((IMyGreetingTevent.Requested _, FirstHandlerDependency first, SecondHandlerDependency second) =>
+            .ForTevent((IGreetingTevent.Requested _, FirstHandlerDependency first, SecondHandlerDependency second) =>
              {
                 _receivingOverloads.Add("action with two dependencies");
                 _teventHandlerDependencies.Add(first);
                 _teventHandlerDependencies.Add(second);
              })
-            .ForTevent((IMyGreetingTevent.Requested _, ThirdHandlerDependency third, FourthHandlerDependency fourth) =>
+            .ForTevent((IGreetingTevent.Requested _, ThirdHandlerDependency third, FourthHandlerDependency fourth) =>
              {
                 _receivingOverloads.Add("async with two dependencies");
                 _teventHandlerDependencies.Add(third);
@@ -172,7 +172,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
 
       [PCT] public async Task publishing_one_tevent_reaches_the_handlers_of_all_six_ForTevent_overloads_with_their_dependencies_resolved()
       {
-         await Container.ScopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork => await unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(new MySpecialGreetingRequestedTevent()));
+         await Container.ScopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork => await unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(new SpecialGreetingRequestedTevent()));
 
          _receivingOverloads.Must().SequenceEqual(["action", "async", "action with one dependency", "async with one dependency", "action with two dependencies", "async with two dependencies"]);
          _teventHandlerDependencies.Select(it => it.GetType()).Must().SequenceEqual(
@@ -188,18 +188,18 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
 
       public with_tevent_observers_declared_through_every_registration_overload() =>
          ComposeContainerWithEngine(RegisterHandlerDependencies, engine => engine.ObserveTevents(observe => observe
-            .ForTevent((IMyGreetingTevent.Requested _) =>
+            .ForTevent((IGreetingTevent.Requested _) =>
              {
                 _observingOverloads.Add("plain");
                 _observerGate.AwaitPassThrough();
              })
-            .ForTevent((IMyGreetingTevent.Requested _, FirstHandlerDependency resolved) =>
+            .ForTevent((IGreetingTevent.Requested _, FirstHandlerDependency resolved) =>
              {
                 _observingOverloads.Add("one dependency");
                 _observerDependencies.Add(resolved);
                 _observerGate.AwaitPassThrough();
              })
-            .ForTevent((IMyGreetingTevent.Requested _, SecondHandlerDependency second, ThirdHandlerDependency third) =>
+            .ForTevent((IGreetingTevent.Requested _, SecondHandlerDependency second, ThirdHandlerDependency third) =>
              {
                 _observingOverloads.Add("two dependencies");
                 _observerDependencies.Add(second);
@@ -209,7 +209,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
 
       [PCT] public async Task publishing_one_tevent_reaches_the_observers_of_all_three_ForTevent_overloads_with_their_dependencies_resolved()
       {
-         Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new MySpecialGreetingRequestedTevent()));
+         Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new SpecialGreetingRequestedTevent()));
          await _observerGate.AwaitPassedThroughCountEqualToAsync(3);
 
          _observingOverloads.Must().Contain("plain");
@@ -229,20 +229,20 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
 
       public with_async_tevent_observers_declared_through_every_registration_overload() =>
          ComposeContainerWithEngine(RegisterHandlerDependencies, engine => engine.ObserveTevents(observe => observe
-            .ForTevent(async (IMyGreetingTevent.Requested _) =>
+            .ForTevent(async (IGreetingTevent.Requested _) =>
              {
                 await Task.Yield();
                 _observingOverloads.Add("plain");
                 await _observerGate.AwaitPassThroughAsync();
              })
-            .ForTevent(async (IMyGreetingTevent.Requested _, FirstHandlerDependency resolved) =>
+            .ForTevent(async (IGreetingTevent.Requested _, FirstHandlerDependency resolved) =>
              {
                 await Task.Yield();
                 _observingOverloads.Add("one dependency");
                 _observerDependencies.Add(resolved);
                 await _observerGate.AwaitPassThroughAsync();
              })
-            .ForTevent(async (IMyGreetingTevent.Requested _, SecondHandlerDependency second, ThirdHandlerDependency third) =>
+            .ForTevent(async (IGreetingTevent.Requested _, SecondHandlerDependency second, ThirdHandlerDependency third) =>
              {
                 await Task.Yield();
                 _observingOverloads.Add("two dependencies");
@@ -250,7 +250,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
                 _observerDependencies.Add(third);
                 await _observerGate.AwaitPassThroughAsync();
              })
-            .ForTevent(async (IMyGreetingTevent.Requested _, IScopeResolver scope) =>
+            .ForTevent(async (IGreetingTevent.Requested _, IScopeResolver scope) =>
              {
                 await Task.Yield();
                 _observingOverloads.Add("scope");
@@ -260,7 +260,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
 
       [PCT] public async Task publishing_one_tevent_reaches_the_async_observers_of_all_four_ForTevent_overloads_with_their_dependencies_resolved()
       {
-         Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new MySpecialGreetingRequestedTevent()));
+         Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new SpecialGreetingRequestedTevent()));
          await _observerGate.AwaitPassedThroughCountEqualToAsync(4);
 
          _observingOverloads.Must().Contain("plain");

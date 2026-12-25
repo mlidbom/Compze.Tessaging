@@ -30,37 +30,37 @@ public abstract partial class EndpointHostTestBase
 
       //The handlers the endpoint's inbox runs pass their gates asynchronously, without blocking a thread while a gate is closed.
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) => handle
-         .ForTommand((MyExactlyOnceTommand _) => _fixture.BackendExactlyOnceTommandHandlerThreadGate.AwaitPassThroughAsync());
+         .ForTommand((SampleExactlyOnceTommand _) => _fixture.BackendExactlyOnceTommandHandlerThreadGate.AwaitPassThroughAsync());
 
       protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) => handle
-         .ForTevent((IMyPaymentTevent.Received _) => _fixture.MyExactlyOnceTeventLocalHandlerThreadGate.AwaitPassThroughAsync());
+         .ForTevent((IPaymentTevent.Received _) => _fixture.BackendExactlyOnceTeventHandlerThreadGate.AwaitPassThroughAsync());
 
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) => handle
-         .ForTevent((IMyPriceTevent.Quoted _) => _fixture.MyBestEffortTeventLocalHandlerThreadGate.AwaitPassThrough());
+         .ForTevent((IPriceTevent.Quoted _) => _fixture.BackendBestEffortTeventHandlerThreadGate.AwaitPassThrough());
 
       protected override void RegisterTypermediaTommandHandlers(ITypermediaTommandHandlerRegistrar handle) => handle
-         .ForTommand(async (MyReceivePaymentTommand _, IUnitOfWorkTeventPublisher publisher) =>
+         .ForTommand(async (ReceivePaymentTommand _, IUnitOfWorkTeventPublisher publisher) =>
           {
-             await _fixture.MyReceivePaymentTommandHandlerThreadGate.AwaitPassThroughAsync();
-             await publisher.PublishAsync(new MyShopTevent<MyExactlyOnceTevent>(new MyExactlyOnceTevent()));
+             await _fixture.ReceivePaymentTommandHandlerThreadGate.AwaitPassThroughAsync();
+             await publisher.PublishAsync(new ShopTevent<SampleExactlyOnceTevent>(new SampleExactlyOnceTevent()));
           })
-         .ForTommand((MyAtMostOnceTypermediaTommandWithResult _) =>
+         .ForTommand((SampleAtMostOnceTypermediaTommandWithResult _) =>
           {
              _fixture.TommandHandlerWithResultThreadGate.AwaitPassThrough();
-             return new MyTommandResult();
+             return new SampleTommandResult();
           });
 
       //Tueries wait at a closed gate without blocking a thread per tuery.
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
-         .ForTuery(async (MyTuery _) =>
+         .ForTuery(async (SampleTuery _) =>
           {
              await _fixture.TueryHandlerThreadGate.AwaitPassThroughAsync();
-             return new MyTueryResult();
+             return new SampleTueryResult();
           });
 
       //Observation - the transaction-ignoring subscription kind: the Backend's own locally published tevents are queued for
       //this observer when their publishing unit of work commits, and dispatched off-thread.
       protected override void ObserveTevents(ITeventObservationRegistrar observe) => observe
-         .ForTevent((IMyPaymentTevent.Received _) => _fixture.MyExactlyOnceTeventBackendObserverThreadGate.AwaitPassThrough());
+         .ForTevent((IPaymentTevent.Received _) => _fixture.BackendExactlyOnceTeventObserverThreadGate.AwaitPassThrough());
    }
 }

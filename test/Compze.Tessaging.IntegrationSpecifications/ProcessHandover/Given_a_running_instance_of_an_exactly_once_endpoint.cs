@@ -245,7 +245,7 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
                First.Clock.Advance(KeepaliveInterval);
                await finalJoinStarted.WaitAsync(TimeSpan.FromSeconds(30));
                First.Clock.Advance(FinalJoinTimeout);
-               await First.Endpoint.Stopped.CompletesWithinAsync(TimeSpan.FromSeconds(30));
+               await First.Endpoint.Stopped.TryAwaitCompletionWithinAsync(TimeSpan.FromSeconds(30));
                _firstStopStatusDuringDisposal = First.Endpoint.Stopped.Status;
                _firstStopFailure = First.Endpoint.Stopped.Exception?.InnerException?.Message;
             }

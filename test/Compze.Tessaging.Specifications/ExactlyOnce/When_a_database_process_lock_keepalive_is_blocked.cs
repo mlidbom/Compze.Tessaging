@@ -12,8 +12,8 @@ public class When_a_database_process_lock_keepalive_is_blocked() : ExactlyOnceSe
    [PCT] public async Task an_orderly_stop_interrupts_its_ping_and_a_lost_connection_under_a_live_endpoint_still_stops_it_fatally()
    {
       await StartHostAsync();
-      await using var releasing = await ServerDatabaseCommandBlocker.HoldAsync(SendersDatabase, sql => sql == "SELECT 1");
-      await using var losing = await ServerDatabaseCommandBlocker.HoldAsync(ReceiversDatabase, sql => sql == "SELECT 1");
+      await using var releasing = await ServerDatabaseCommandBlocker.BlockNextCommandAsync(SendersDatabase, sql => sql == "SELECT 1");
+      await using var losing = await ServerDatabaseCommandBlocker.BlockNextCommandAsync(ReceiversDatabase, sql => sql == "SELECT 1");
       EndpointClock.Advance(KeepaliveInterval);
       var timeout = TimeSpan.FromSeconds(15);
       await Task.WhenAll(releasing.AwaitBlockedAsync(timeout), losing.AwaitBlockedAsync(timeout));

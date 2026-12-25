@@ -14,9 +14,9 @@ using Compze.Tests.Infrastructure.FileSystem;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
-namespace Compze.Tessaging.IntegrationSpecifications.WithEveryThreadPoolThreadHeld;
+namespace Compze.Tessaging.IntegrationSpecifications.WithExhaustedThreadPool;
 
-[Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
+[Collection(nameof(ExhaustedThreadPoolSpecifications))]
 public class The_network_endpoint_registry : UniversalTestBase
 {
    const string RegistryName = "the registry opened with the pool held";

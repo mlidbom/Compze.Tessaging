@@ -38,7 +38,7 @@ public class Publishing_a_tevent_to_other_endpoints : UniversalTestBase
    void Publish(ITevent tevent) =>
       _endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(tevent));
 
-   [PCT] public void succeeds_for_a_tevent_whose_type_closure_the_endpoint_maps() => Publish(new MyBestEffortTevent());
+   [PCT] public void succeeds_for_a_tevent_whose_type_closure_the_endpoint_maps() => Publish(new SampleBestEffortTevent());
 
    [PCT] public void throws_for_a_tevent_with_a_supertype_the_endpoint_does_not_map_naming_that_supertype_and_its_assembly() =>
       Invoking(() => Publish(new TeventWithUnmappedSupertype())).Must().Throw<InvalidOperationException>()

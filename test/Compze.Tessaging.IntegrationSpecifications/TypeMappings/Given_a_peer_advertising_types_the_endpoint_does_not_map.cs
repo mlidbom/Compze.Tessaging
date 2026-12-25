@@ -41,7 +41,7 @@ public class Given_a_peer_advertising_types_the_endpoint_does_not_map : Universa
       await _host.StartAsync();
       await _host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
       _endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
-         unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new MyBestEffortTevent { SequenceNumber = 1 }));
+         unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new SampleBestEffortTevent { SequenceNumber = 1 }));
       await _peerHandlerGate.AwaitPassedThroughCountEqualToAsync(1);
    }
 
@@ -71,7 +71,7 @@ public class Given_a_peer_advertising_types_the_endpoint_does_not_map : Universa
 
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) => handle
         .ForTevent((IIntegrationBestEffortTevent _) => {})
-        .ForTevent((IMyPriceTevent.Quoted tevent) =>
+        .ForTevent((IPriceTevent.Quoted tevent) =>
          {
             _specification._receivedSequenceNumbers.Enqueue(tevent.SequenceNumber);
             _specification._peerHandlerGate.AwaitPassThrough();

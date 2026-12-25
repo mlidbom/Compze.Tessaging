@@ -23,7 +23,7 @@ sealed class HandoverTopology : IAsyncDisposable
 
    readonly ConcurrentDictionary<int, TaskCompletionSource> _heldHandlings = [];
    readonly List<PublisherInstance> _publisherInstances = [];
-   internal Happenings Happenings { get; } = new(WaitTimeout);
+   internal OccurrenceRecorder OccurrenceRecorder { get; } = new(WaitTimeout);
    internal BestEffortEndpoint Subscriber { get; }
 
    HandoverTopology(TimeProvider? subscriberClock)
@@ -113,15 +113,15 @@ sealed class HandoverTopology : IAsyncDisposable
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) =>
          handle.ForTevent(async (ICountTevent.Published it, IUnitOfWorkResolver _) =>
          {
-            _topology.Happenings.Add(Began(it.Number));
+            _topology.OccurrenceRecorder.Record(Began(it.Number));
             if(_topology._heldHandlings.TryGetValue(it.Number, out var held)) await held.Task.WaitAsync(WaitTimeout);
-            _topology.Happenings.Add(Handled(it.Number));
+            _topology.OccurrenceRecorder.Record(Handled(it.Number));
          });
 
       protected override void Declare(BestEffortEndpointBuilder endpoint) =>
          endpoint.BestEffortSubscriptionNotifications.OnDeliveryStartedOrResumedFrom(PublisherDeclaration.Id, (_, _) =>
          {
-            _topology.Happenings.Add(StartNotice);
+            _topology.OccurrenceRecorder.Record(StartNotice);
             return Task.CompletedTask;
          });
    }

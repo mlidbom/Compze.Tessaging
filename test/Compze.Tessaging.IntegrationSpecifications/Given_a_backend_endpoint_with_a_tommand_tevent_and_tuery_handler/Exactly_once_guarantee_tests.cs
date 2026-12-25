@@ -17,7 +17,7 @@ public class Exactly_once_guarantee_tests : EndpointHostTestBase
 {
    [PCT] public async Task ExactlyOnceTommand_handler_executes_exactly_once()
    {
-      await RemoteEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new MyExactlyOnceTommand());
+      await RemoteEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new SampleExactlyOnceTommand());
 
       await BackendExactlyOnceTommandHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1);
       (await BackendExactlyOnceTommandHandlerThreadGate.TryAwaitPassedThroughCountEqualToAsync(2, WaitTimeout.Seconds(2)))
@@ -27,10 +27,10 @@ public class Exactly_once_guarantee_tests : EndpointHostTestBase
 
    [PCT] public async Task ExactlyOnceTevent_remote_handler_executes_exactly_once()
    {
-      await Navigator.PostAsync(MyReceivePaymentTommand.Create());
+      await Navigator.PostAsync(ReceivePaymentTommand.Create());
 
-      await MyExactlyOnceTeventRemoteHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1);
-      (await MyExactlyOnceTeventRemoteHandlerThreadGate.TryAwaitPassedThroughCountEqualToAsync(2, WaitTimeout.Seconds(2)))
+      await RemoteExactlyOnceTeventHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1);
+      (await RemoteExactlyOnceTeventHandlerThreadGate.TryAwaitPassedThroughCountEqualToAsync(2, WaitTimeout.Seconds(2)))
                                                     .Must()
                                                     .Be(false, "remote tevent handler should execute exactly once");
    }
@@ -39,7 +39,7 @@ public class Exactly_once_guarantee_tests : EndpointHostTestBase
    {
       BackendExactlyOnceTommandHandlerThreadGate.Close();
 
-      await RemoteEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new MyExactlyOnceTommand());
+      await RemoteEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new SampleExactlyOnceTommand());
 
       await BackendExactlyOnceTommandHandlerThreadGate.AwaitQueueLengthEqualToAsync(1);
 
@@ -58,7 +58,7 @@ public class Exactly_once_guarantee_tests : EndpointHostTestBase
       await InvokingAsync(async () => await RemoteEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(async unitOfWork =>
                     {
                        Transaction.Current!.FailOnPrepare();
-                       await unitOfWork.Resolve<IUnitOfWorkTommandSender>().SendAsync(new MyExactlyOnceTommand());
+                       await unitOfWork.Resolve<IUnitOfWorkTommandSender>().SendAsync(new SampleExactlyOnceTommand());
                     }))
                    .Must().ThrowAsync<TransactionAbortedException>();
 
@@ -70,16 +70,16 @@ public class Exactly_once_guarantee_tests : EndpointHostTestBase
    [PCT] public async Task If_transaction_fails_after_successfully_Publishing_ExactlyOnceTevent_tevent_never_reaches_remote_handler_but_does_reach_local_handler()
    {
       const string exceptionMessage = "82369B6E-80D4-4E64-92B6-A564A7195CC5";
-      MyReceivePaymentTommandHandlerThreadGate.SetPostPassThroughAction(_ => Transaction.Current!.FailOnPrepare(new Exception(exceptionMessage)));
+      ReceivePaymentTommandHandlerThreadGate.SetPostPassThroughAction(_ => Transaction.Current!.FailOnPrepare(new Exception(exceptionMessage)));
 
-      var frontEndException = Invoking(() => Navigator.Post(MyReceivePaymentTommand.Create()))
+      var frontEndException = Invoking(() => Navigator.Post(ReceivePaymentTommand.Create()))
                                     .Must().Throw<TessageOutcomeUnknownException>().Which;
 
       frontEndException.Message.Must().Contain(exceptionMessage);
 
-      MyExactlyOnceTeventLocalHandlerThreadGate.Passed.Must().BeGreaterThanOrEqualTo(1);
+      BackendExactlyOnceTeventHandlerThreadGate.Passed.Must().BeGreaterThanOrEqualTo(1);
 
-      (await MyExactlyOnceTeventRemoteHandlerThreadGate.TryAwaitPassedThroughCountEqualToAsync(1, WaitTimeout.Seconds(1)))
+      (await RemoteExactlyOnceTeventHandlerThreadGate.TryAwaitPassedThroughCountEqualToAsync(1, WaitTimeout.Seconds(1)))
                                                     .Must()
                                                     .Be(false, "tevent should not reach handler");
    }

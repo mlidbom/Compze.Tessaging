@@ -189,4 +189,4 @@ tueries and typermedia tommands alone. The streams don't stop when calls do.
 - **Suspended calls:** `Routing.Given_a_connection_whose_calls_are_suspended`, in Compze.Tessaging.InternalSpecifications.
 - **A client's registry:** `Typermedia.Given_a_pure_client_whose_registry_cannot_be_read`, and those of a registry that lists no
   endpoint, or an address where nothing listens.
-- **With every thread-pool thread held:** `WithEveryThreadPoolThreadHeld.The_navigator_of_a_typermedia_client_calling_another_process`.
+- **With every thread-pool thread held:** `WithExhaustedThreadPool.The_navigator_of_a_typermedia_client_calling_another_process`.

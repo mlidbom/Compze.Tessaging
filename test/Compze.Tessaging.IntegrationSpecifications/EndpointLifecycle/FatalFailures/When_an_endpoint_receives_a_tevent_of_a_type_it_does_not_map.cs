@@ -48,7 +48,7 @@ public class When_an_endpoint_receives_a_tevent_of_a_type_it_does_not_map : Univ
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingTestTypeMappings();
 
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) => handle
-         .ForTevent((IMyPriceTevent.Quoted _) => {});
+         .ForTevent((IPriceTevent.Quoted _) => {});
    }
 
    class IntegrationTypesPublisher : BestEffortEndpointDeclaration<IntegrationTypesPublisher>, IEndpointIdentity

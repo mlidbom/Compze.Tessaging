@@ -25,9 +25,9 @@ public class Given_an_exactly_once_endpoint_with_a_dynamic_observer : UniversalT
    readonly TestingEndpointHost _host;
 #pragma warning restore CA2213
    readonly ExactlyOnceEndpoint _endpoint;
-   readonly ConcurrentQueue<IMyGreetingTevent.Requested> _observedTevents = [];
+   readonly ConcurrentQueue<IGreetingTevent.Requested> _observedTevents = [];
    readonly IThreadGate _observerGate = IThreadGate.NewOpen(WaitTimeout.Seconds(10), nameof(_observerGate));
-   readonly MySpecialGreetingRequestedTevent _publishedTevent = new();
+   readonly SpecialGreetingRequestedTevent _publishedTevent = new();
 
    public Given_an_exactly_once_endpoint_with_a_dynamic_observer()
    {
@@ -38,7 +38,7 @@ public class Given_an_exactly_once_endpoint_with_a_dynamic_observer : UniversalT
    protected override async Task InitializeAsyncInternal()
    {
       await _host.StartAsync();
-      _endpoint.ServiceLocator.Resolve<IDynamicTeventObservers>().ObserveTevents(observe => observe.ForTevent((IMyGreetingTevent.Requested tevent) =>
+      _endpoint.ServiceLocator.Resolve<IDynamicTeventObservers>().ObserveTevents(observe => observe.ForTevent((IGreetingTevent.Requested tevent) =>
       {
          _observedTevents.Enqueue(tevent);
          _observerGate.AwaitPassThrough();
@@ -52,19 +52,19 @@ public class Given_an_exactly_once_endpoint_with_a_dynamic_observer : UniversalT
    [PCT] public void the_observer_observes_a_tevent_committed_in_the_endpoint() => _observedTevents.Single().Must().ReferenceEqual(_publishedTevent);
 
    [PCT] public void creating_a_dynamic_observer_of_a_tevent_type_the_endpoint_did_not_subscribe_for_dynamic_observers_throws_naming_the_type() =>
-      Invoking(() => CreateDynamicObservers(observe => observe.ForTevent((IMyNumberTevent.Published _) => {})))
+      Invoking(() => CreateDynamicObservers(observe => observe.ForTevent((INumberTevent.Published _) => {})))
          .Must().Throw<Exception>()
-         .Which.Message.Must().Contain(nameof(IMyNumberTevent.Published));
+         .Which.Message.Must().Contain(nameof(INumberTevent.Published));
 
    [PCT] public void creating_a_dynamic_observer_of_a_tevent_type_the_endpoint_did_not_subscribe_for_dynamic_observers_throws_saying_how_to_subscribe_with_SubscribeForDynamicObservers() =>
-      Invoking(() => CreateDynamicObservers(observe => observe.ForTevent((IMyNumberTevent.Published _) => {})))
+      Invoking(() => CreateDynamicObservers(observe => observe.ForTevent((INumberTevent.Published _) => {})))
          .Must().Throw<Exception>()
-         .Which.Message.Must().Contain($"endpoint.{nameof(EndpointBuilder.SubscribeForDynamicObservers)}<{nameof(IMyNumberTevent.Published)}>()");
+         .Which.Message.Must().Contain($"endpoint.{nameof(EndpointBuilder.SubscribeForDynamicObservers)}<{nameof(INumberTevent.Published)}>()");
 
    [PCT] public void creating_an_observer_per_unit_of_work_for_a_type_outside_the_endpoints_dynamic_subscriptions_throws_naming_the_type() =>
-      Invoking(() => CreateDynamicObservers(observe => observe.ForTeventsPerUnitOfWork((IReadOnlyList<IMyNumberTevent.Published> _) => {})))
+      Invoking(() => CreateDynamicObservers(observe => observe.ForTeventsPerUnitOfWork((IReadOnlyList<INumberTevent.Published> _) => {})))
          .Must().Throw<Exception>()
-         .Which.Message.Must().Contain(nameof(IMyNumberTevent.Published));
+         .Which.Message.Must().Contain(nameof(INumberTevent.Published));
 
    IDisposable CreateDynamicObservers(Action<ITeventObservationRegistrar> observe) => _endpoint.ServiceLocator.Resolve<IDynamicTeventObservers>().ObserveTevents(observe);
 
@@ -75,6 +75,6 @@ public class Given_an_exactly_once_endpoint_with_a_dynamic_observer : UniversalT
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationSpecificationTypeMappings();
 
-      protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.SubscribeForDynamicObservers<IMyGreetingTevent.Requested>();
+      protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.SubscribeForDynamicObservers<IGreetingTevent.Requested>();
    }
 }

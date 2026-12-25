@@ -12,7 +12,7 @@ using Compze.UnitOfWork;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
-namespace Compze.Tessaging.IntegrationSpecifications.WithEveryThreadPoolThreadHeld;
+namespace Compze.Tessaging.IntegrationSpecifications.WithExhaustedThreadPool;
 
 public class The_tevent_publishers : Given_a_container_composing_a_LocalTessagingEngine
 {
@@ -21,22 +21,22 @@ public class The_tevent_publishers : Given_a_container_composing_a_LocalTessagin
    int PublishInUnitOfWorkAndCountParticipations() =>
       ExhaustedThreadPool.RunWithTimeoutDump(() =>
       {
-         Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new MySpecialGreetingRequestedTevent()));
+         Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new SpecialGreetingRequestedTevent()));
          return _participations;
       });
 
    int PublishIndependentlyAndCountParticipations() =>
       ExhaustedThreadPool.RunWithTimeoutDump(() =>
       {
-         Container.RootResolver.Resolve<IIndependentTeventPublisher>().Publish(new MySpecialGreetingRequestedTevent());
+         Container.RootResolver.Resolve<IIndependentTeventPublisher>().Publish(new SpecialGreetingRequestedTevent());
          return _participations;
       });
 
-   [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
+   [Collection(nameof(ExhaustedThreadPoolSpecifications))]
    public class with_a_synchronous_participation_handler : The_tevent_publishers
    {
       public with_a_synchronous_participation_handler() =>
-         ComposeContainerWithEngine(engine => engine.RegisterTessageBusHandlers(handle => handle.BestEffortTevents.ForTevent((IMyGreetingTevent.Requested _) => _participations++)));
+         ComposeContainerWithEngine(engine => engine.RegisterTessageBusHandlers(handle => handle.BestEffortTevents.ForTevent((IGreetingTevent.Requested _) => _participations++)));
 
       [PCT] public void a_synchronous_publish_through_the_unit_of_work_tevent_publisher_runs_the_participation_handler() =>
          PublishInUnitOfWorkAndCountParticipations().Must().Be(1);
@@ -45,11 +45,11 @@ public class The_tevent_publishers : Given_a_container_composing_a_LocalTessagin
          PublishIndependentlyAndCountParticipations().Must().Be(1);
    }
 
-   [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
+   [Collection(nameof(ExhaustedThreadPoolSpecifications))]
    public class with_a_participation_handler_registered_in_its_asynchronous_form : The_tevent_publishers
    {
       public with_a_participation_handler_registered_in_its_asynchronous_form() =>
-         ComposeContainerWithEngine(engine => engine.RegisterTessageBusHandlers(handle => handle.BestEffortTevents.ForTevent(async (IMyGreetingTevent.Requested _) =>
+         ComposeContainerWithEngine(engine => engine.RegisterTessageBusHandlers(handle => handle.BestEffortTevents.ForTevent(async (IGreetingTevent.Requested _) =>
          {
             await Task.Yield();
             _participations++;

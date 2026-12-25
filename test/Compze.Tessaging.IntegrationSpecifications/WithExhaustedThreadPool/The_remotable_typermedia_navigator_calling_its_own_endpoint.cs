@@ -17,7 +17,7 @@ using static Compze.Must.MustActions;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
-namespace Compze.Tessaging.IntegrationSpecifications.WithEveryThreadPoolThreadHeld;
+namespace Compze.Tessaging.IntegrationSpecifications.WithExhaustedThreadPool;
 
 public abstract class The_remotable_typermedia_navigator_calling_its_own_endpoint : UniversalTestBase
 {
@@ -61,7 +61,7 @@ public abstract class The_remotable_typermedia_navigator_calling_its_own_endpoin
       await _host.DisposeAsync();
    }
 
-   [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
+   [Collection(nameof(ExhaustedThreadPoolSpecifications))]
    public class with_synchronous_handlers : The_remotable_typermedia_navigator_calling_its_own_endpoint
    {
       int _handledVoidTommandCount;
@@ -117,7 +117,7 @@ public abstract class The_remotable_typermedia_navigator_calling_its_own_endpoin
          }) { IsBackground = true, Name = "The caller's cancel" }.Start();
    }
 
-   [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
+   [Collection(nameof(ExhaustedThreadPoolSpecifications))]
    public class with_handlers_registered_in_their_asynchronous_forms : The_remotable_typermedia_navigator_calling_its_own_endpoint
    {
       private protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle

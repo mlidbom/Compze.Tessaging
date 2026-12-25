@@ -9,7 +9,7 @@ public sealed partial class ServerDatabaseCommandBlocker
 {
    sealed class MySql(MySqlConnection holder) : ServerLock
    {
-      internal static async Task<ServerLock> OpenedOnAsync(IReservedDatabase<MySqlConnection> database) =>
+      internal static async Task<ServerLock> OpenAsync(IReservedDatabase<MySqlConnection> database) =>
          new MySql(await database.WithConnectionSettings(it =>
                                  {
                                     it.Pooling = false;

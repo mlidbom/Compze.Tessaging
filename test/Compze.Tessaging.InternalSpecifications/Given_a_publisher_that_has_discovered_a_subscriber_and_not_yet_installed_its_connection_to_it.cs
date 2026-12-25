@@ -65,7 +65,7 @@ public class Given_a_publisher_that_has_discovered_a_subscriber_and_not_yet_inst
          await base.InitializeAsyncInternal();
          await _publisher.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(it => it.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(_tevent));
          var noTessagesInFlight = _host.AwaitNoTessagesInFlightAsync(TestTimeout);
-         try { _noTessagesInFlightDuringInstallation = await noTessagesInFlight.CompletesWithinAsync(InFlightWaitTimeout); }
+         try { _noTessagesInFlightDuringInstallation = await noTessagesInFlight.TryAwaitCompletionWithinAsync(InFlightWaitTimeout); }
          finally { _connectionInstallation.Open(); }
          await noTessagesInFlight;
          _handledWhenNoTessagesInFlight = [.._subscriberHandling];

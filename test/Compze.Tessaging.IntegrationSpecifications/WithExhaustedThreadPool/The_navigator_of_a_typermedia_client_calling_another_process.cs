@@ -14,9 +14,9 @@ using Xunit;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
-namespace Compze.Tessaging.IntegrationSpecifications.WithEveryThreadPoolThreadHeld;
+namespace Compze.Tessaging.IntegrationSpecifications.WithExhaustedThreadPool;
 
-[Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
+[Collection(nameof(ExhaustedThreadPoolSpecifications))]
 public class The_navigator_of_a_typermedia_client_calling_another_process : Given_a_separate_process_hosting_a_typermedia_endpoint_discovered_through_a_shared_interprocess_registry
 {
    TypermediaClient? _client;

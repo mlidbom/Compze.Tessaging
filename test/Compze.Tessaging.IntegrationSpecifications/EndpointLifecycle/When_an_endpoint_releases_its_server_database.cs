@@ -47,7 +47,7 @@ public class When_an_endpoint_releases_its_server_database : UniversalTestBase
       await using var nextHost = MatrixEndpointHost.Create(endpointRoot);
       var nextEndpoint = nextHost.RegisterEndpoint(new EndpointDeclaration());
       await nextHost.StartAsync();
-      RoundTripInternedType(nextEndpoint).Must().Be(typeof(MyExactlyOnceTommand));
+      RoundTripInternedType(nextEndpoint).Must().Be(typeof(SampleExactlyOnceTommand));
    }
 
    protected override void DisposeInternal() => _database?.Dispose();
@@ -55,7 +55,7 @@ public class When_an_endpoint_releases_its_server_database : UniversalTestBase
    static Type RoundTripInternedType(ExactlyOnceEndpoint endpoint)
    {
       var interner = endpoint.ServiceLocator.Resolve<ITypeIdInterner>();
-      var typeId = endpoint.ServiceLocator.Resolve<ITypeMap>().GetId(typeof(MyExactlyOnceTommand));
+      var typeId = endpoint.ServiceLocator.Resolve<ITypeMap>().GetId(typeof(SampleExactlyOnceTommand));
       return interner.GetTypeId(interner.GetOrInternId(typeId)).Type;
    }
 
