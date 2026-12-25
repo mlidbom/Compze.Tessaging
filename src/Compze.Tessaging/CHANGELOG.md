@@ -4,7 +4,7 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 0.121.1-alpha
 
 - **Fixed: over TCP, some failures to connect to an endpoint gave you a `SocketException`, where the documentation promises an `IOException`.** It's the
   exception that says why no process could be reached: in the `FailedConnections` of a `NoHandlerForTypermediaTypeException`, and as the `InnerException` of a
