@@ -30,7 +30,7 @@ public abstract class When_an_endpoint_cannot_deserialize_an_at_least_once_tomma
       ._mutate(it => it.Registrar.RegisterSingleConnectionMatrixDbPool()).Build();
    readonly Channel<int> _handled = Channel.CreateUnbounded<int>();
    readonly ConcurrentQueue<IAdministrationTevent> _administrationTevents = new();
-   bool _onGivingUpRan;
+   bool _wasOnGivingUpCalled;
 
    protected IThreadGate AdministrationTeventsGate { get; } = IThreadGate.NewOpen(WaitTimeout.Seconds(30), nameof(AdministrationTeventsGate));
 
@@ -40,7 +40,7 @@ public abstract class When_an_endpoint_cannot_deserialize_an_at_least_once_tomma
 
    protected abstract RetryPolicy RetryPolicy { get; }
 
-   protected bool OnGivingUpRan => _onGivingUpRan;
+   protected bool WasOnGivingUpCalled => _wasOnGivingUpCalled;
 
    protected IReadOnlyList<string> ObservedAdministrationTeventKinds =>
       [.._administrationTevents.Select(it => it switch
@@ -60,7 +60,7 @@ public abstract class When_an_endpoint_cannot_deserialize_an_at_least_once_tomma
 
    protected async Task SendAsync(OutsideStep step) => await Worker.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(step);
 
-   protected Task<int> NextStepHandledAsync() => _handled.Reader.ReadAsync().AsTask().WaitAsync(TestTimeout);
+   protected Task<int> AwaitNextHandledStepAsync() => _handled.Reader.ReadAsync().AsTask().WaitAsync(TestTimeout);
 
    protected override async Task DisposeAsyncInternal()
    {
@@ -82,7 +82,7 @@ public abstract class When_an_endpoint_cannot_deserialize_an_at_least_once_tomma
          _recordedFailureMessage = (await Host.AwaitHandlingFailureAsync<OutsideStep>(TestTimeout)).Exception.Message;
          _failedStep = (await Worker.ServiceLocator.Resolve<ITessagingAdministration>().Navigator.GetAsync(EndpointAdministration.FailedTessages)).FailedTessages.Single();
          await SendAsync(new OutsideStep(2));
-         _nextHandledStep = await NextStepHandledAsync();
+         _nextHandledStep = await AwaitNextHandledStepAsync();
       }
 
       [PCT] public void the_endpoint_lists_the_step_failed() => _failedStep.Id.Must().Be(UndeserializableStep.Id);
@@ -93,7 +93,7 @@ public abstract class When_an_endpoint_cannot_deserialize_an_at_least_once_tomma
          _recordedFailureMessage.Must().Be(IntentionalDeserializationFailureException.CreateForUndeserializableTommand().Message);
       [PCT] public void the_endpoints_observer_of_every_administration_tevent_observes_a_failed_handling_attempt_and_then_a_mark() =>
          ObservedAdministrationTeventKinds.Must().SequenceEqual([nameof(ITessageHandlingAttemptFailed), nameof(ITessageMarkedFailed)]);
-      [PCT] public void OnGivingUp_does_not_run_as_there_is_no_step_to_pass_to_it() => OnGivingUpRan.Must().BeFalse();
+      [PCT] public void OnGivingUp_does_not_run_as_there_is_no_step_to_pass_to_it() => WasOnGivingUpCalled.Must().BeFalse();
       [PCT] public void the_endpoint_handles_a_step_sent_after() => _nextHandledStep.Must().Be(2);
    }
 
@@ -122,7 +122,7 @@ public abstract class When_an_endpoint_cannot_deserialize_an_at_least_once_tomma
 
    TommandHandlerResult RecordOnGivingUpInvocation(OutsideStep _, IGivingUpContext __)
    {
-      _onGivingUpRan = true;
+      _wasOnGivingUpCalled = true;
       return new TommandHandlerResult();
    }
 

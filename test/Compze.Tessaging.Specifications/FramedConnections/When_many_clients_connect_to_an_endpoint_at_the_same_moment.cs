@@ -10,16 +10,16 @@ namespace Compze.Tessaging.Specifications.FramedConnections;
 
 public class When_many_clients_connect_to_an_endpoint_at_the_same_moment : GreeterEndpointSpecification
 {
-   const int NumberOfClients = 32;
+   const int ClientCount = 32;
 
-   readonly string[] _sentNames = [..Enumerable.Range(1, NumberOfClients).Select(client => $"client-{client}")];
+   readonly string[] _sentNames = [..Enumerable.Range(1, ClientCount).Select(client => $"client-{client}")];
    TypermediaClient[] _clients = [];
    string[] _receivedGreetings = [];
 
    protected override async Task InitializeAsyncInternal()
    {
       await base.InitializeAsyncInternal();
-      _clients = [..Enumerable.Range(0, NumberOfClients).Select(_ => MatrixTypermediaClient.Build(EndpointAddress, registrar => registrar.RequireTessagingSpecificationTypeMappings()))];
+      _clients = [..Enumerable.Range(0, ClientCount).Select(_ => MatrixTypermediaClient.Build(EndpointAddress, registrar => registrar.RequireTessagingSpecificationTypeMappings()))];
 
       var greetings = await Task.WhenAll(_clients.Select((client, index) => client.Navigator.GetAsync(new GreetingTuery { Name = _sentNames[index] }))).WaitAsync(TimeoutToken);
       _receivedGreetings = [..greetings.Select(greeting => greeting.Message)];

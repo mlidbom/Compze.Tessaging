@@ -14,7 +14,7 @@ public class Serialized_with_System_Text_Json_options_that_have_no_converter_of_
 
    public class an_object_holding_a_TessageId : Serialized_with_System_Text_Json_options_that_have_no_converter_of_their_own
    {
-      readonly HoldingATessageId _original = new(new TessageId(GuidValue));
+      readonly TessageIdHolder _original = new(new TessageId(GuidValue));
       readonly string _json;
 
       public an_object_holding_a_TessageId() => _json = JsonSerializer.Serialize(_original, Options);
@@ -24,9 +24,9 @@ public class Serialized_with_System_Text_Json_options_that_have_no_converter_of_
 
       public class and_read_back : an_object_holding_a_TessageId
       {
-         readonly HoldingATessageId _readBack;
+         readonly TessageIdHolder _readBack;
 
-         public and_read_back() => _readBack = JsonSerializer.Deserialize<HoldingATessageId>(_json, Options)!;
+         public and_read_back() => _readBack = JsonSerializer.Deserialize<TessageIdHolder>(_json, Options)!;
 
          [XF] public void holds_the_TessageId_it_was_written_with() => _readBack.TessageId.Must().Be(_original.TessageId);
       }
@@ -52,7 +52,7 @@ public class Serialized_with_System_Text_Json_options_that_have_no_converter_of_
       }
    }
 
-   class HoldingATessageId(TessageId tessageId)
+   class TessageIdHolder(TessageId tessageId)
    {
       public TessageId TessageId { get; } = tessageId;
    }

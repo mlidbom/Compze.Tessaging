@@ -52,7 +52,7 @@ public abstract partial class Given_an_exactly_once_endpoint_with_a_deferred_tom
 
       [PCT] public void the_handler_runs_in_a_unit_of_work_other_than_the_senders() => GetHandledStep(1).UnitOfWork.Must().NotBe(SendingUnitsOfWork.Single());
 
-      [PCT] public void the_handler_runs_once_the_sender_has_committed() => GetHandledStep(1).SenderHadCommitted.Must().BeTrue();
+      [PCT] public void the_handler_runs_once_the_sender_has_committed() => GetHandledStep(1).WasSenderCommitted.Must().BeTrue();
    }
 
    public class when_a_unit_of_work_sends_it_a_step_synchronously_and_rolls_back_and_another_then_sends_it_a_step_synchronously_and_commits : Given_an_exactly_once_endpoint_with_a_deferred_tommand_handler

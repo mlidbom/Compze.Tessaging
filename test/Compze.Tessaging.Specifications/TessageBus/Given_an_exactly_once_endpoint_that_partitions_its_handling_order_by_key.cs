@@ -124,7 +124,7 @@ public abstract class Given_an_exactly_once_endpoint_that_partitions_its_handlin
    public class when_a_steps_handler_is_held_and_a_step_of_its_key_and_one_of_another_key_are_sent_after_it
       : Given_an_exactly_once_endpoint_that_partitions_its_handling_order_by_key
    {
-      IReadOnlyList<int> _handledWhileFirstBlocked = [];
+      IReadOnlyList<int> _handledNumbersWhileFirstBlocked = [];
 
       protected override async Task InitializeAsyncInternal()
       {
@@ -135,13 +135,13 @@ public abstract class Given_an_exactly_once_endpoint_that_partitions_its_handlin
          await SendFromOtherEndpointAsync(new KeyedStep(2, "A"));
          await SendInUnitOfWorkAsync(new KeyedStep(3, "B"));
          await AwaitHandledCountAsync(1);
-         _handledWhileFirstBlocked = HandledNumbers;
+         _handledNumbersWhileFirstBlocked = HandledNumbers;
          ReleaseBlockedHandlers();
          await AwaitHandledCountAsync(3);
       }
 
       [PCT] public void the_step_of_the_other_key_is_handled_while_the_first_steps_handler_is_held() =>
-         _handledWhileFirstBlocked.Must().SequenceEqual([3]);
+         _handledNumbersWhileFirstBlocked.Must().SequenceEqual([3]);
 
       [PCT] public void the_step_of_the_first_key_from_the_other_endpoint_is_handled_once_the_first_step_has_been() =>
          HandledNumbers.Must().SequenceEqual([3, 1, 2]);
@@ -150,7 +150,7 @@ public abstract class Given_an_exactly_once_endpoint_that_partitions_its_handlin
    public class when_a_steps_handling_attempts_fail_and_a_step_of_its_key_and_one_of_another_key_are_sent_after_its_first_handling_attempt_has_failed
       : Given_an_exactly_once_endpoint_that_partitions_its_handling_order_by_key
    {
-      IReadOnlyList<int> _handledDuringFirstStepFailures = [];
+      IReadOnlyList<int> _handledNumbersDuringFirstStepFailures = [];
 
       protected override async Task InitializeAsyncInternal()
       {
@@ -160,13 +160,13 @@ public abstract class Given_an_exactly_once_endpoint_that_partitions_its_handlin
          await AwaitFailedHandlingAttemptAsync();
          await SendInUnitOfWorkAsync(new KeyedStep(2, "A"), new KeyedStep(3, "B"));
          await AwaitHandledCountAsync(1);
-         _handledDuringFirstStepFailures = HandledNumbers;
+         _handledNumbersDuringFirstStepFailures = HandledNumbers;
          AllowSuccessfulHandling(1);
          await AwaitHandledCountAsync(3);
       }
 
       [PCT] public void the_step_of_the_other_key_is_handled_while_the_first_steps_handling_attempts_fail() =>
-         _handledDuringFirstStepFailures.Must().SequenceEqual([3]);
+         _handledNumbersDuringFirstStepFailures.Must().SequenceEqual([3]);
 
       [PCT] public void the_second_step_of_the_first_key_is_handled_once_the_first_step_has_been() =>
          HandledNumbers.Must().SequenceEqual([3, 1, 2]);
@@ -177,7 +177,7 @@ public abstract class Given_an_exactly_once_endpoint_that_partitions_its_handlin
    public class when_a_steps_handler_is_held_and_a_step_with_no_key_and_then_one_of_another_key_are_sent_after_it
       : Given_an_exactly_once_endpoint_that_partitions_its_handling_order_by_key
    {
-      IReadOnlyList<int> _handledWhileFirstBlocked = [];
+      IReadOnlyList<int> _handledNumbersWhileFirstBlocked = [];
 
       protected override async Task InitializeAsyncInternal()
       {
@@ -187,13 +187,13 @@ public abstract class Given_an_exactly_once_endpoint_that_partitions_its_handlin
          await AwaitBlockedHandlerAsync();
          await SendInUnitOfWorkAsync(new KeyedStep(2, key: null), new KeyedStep(3, "B"), new UnorderedStep(4));
          await AwaitHandledCountAsync(1);
-         _handledWhileFirstBlocked = HandledNumbers;
+         _handledNumbersWhileFirstBlocked = HandledNumbers;
          ReleaseBlockedHandlers();
          await AwaitHandledCountAsync(4);
       }
 
       [PCT] public void only_a_step_that_is_unordered_is_handled_while_the_first_steps_handler_is_held() =>
-         _handledWhileFirstBlocked.Must().SequenceEqual([4]);
+         _handledNumbersWhileFirstBlocked.Must().SequenceEqual([4]);
 
       [PCT] public void the_step_with_no_key_is_handled_after_the_first_and_the_step_of_the_other_key_after_it() =>
          HandledNumbers.Must().SequenceEqual([4, 1, 2, 3]);
@@ -244,21 +244,21 @@ public abstract class Given_an_exactly_once_endpoint_that_partitions_its_handlin
    public class when_the_endpoint_sends_itself_a_step_the_partitioner_throws_about
       : Given_an_exactly_once_endpoint_that_partitions_its_handling_order_by_key
    {
-      Task _sending = null!;
+      Task _sendTask = null!;
       AggregateException _fatalStop = null!;
 
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         _sending = SendInUnitOfWorkAsync(new KeyedStep(1, PartitionerFailureKey));
-         await _sending.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+         _sendTask = SendInUnitOfWorkAsync(new KeyedStep(1, PartitionerFailureKey));
+         await _sendTask.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
          _fatalStop = await Host.AwaitFatalStopAsync(Endpoint);
       }
 
       //A stopped endpoint still has tessages in flight.
       protected override async Task DisposeAsyncInternal() => await Host.DisposeWithoutAwaitingTessagesInFlightAsync();
 
-      [PCT] public void the_unit_of_work_that_sends_it_fails() => _sending.IsFaulted.Must().BeTrue();
+      [PCT] public void the_unit_of_work_that_sends_it_fails() => _sendTask.IsFaulted.Must().BeTrue();
 
       [PCT] public void the_endpoint_stops_on_a_fatal_failure_caused_by_what_the_partitioner_threw() =>
          _fatalStop.InnerExceptions[0].InnerException.Must().BeExactType<IntentionalPartitionerFailureException>();

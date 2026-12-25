@@ -18,7 +18,7 @@ namespace Compze.Tessaging.Specifications.HandlerRegistration;
 
 public class When_handlers_take_their_unit_of_work_beside_their_dependencies : UniversalTestBase
 {
-   readonly ConcurrentQueue<(Type Tessage, bool IsHandlersOwn)> _receivedUnitsOfWork = new();
+   readonly ConcurrentQueue<(Type Tessage, bool MatchesCurrentTransaction)> _receivedUnitsOfWork = new();
    readonly ConcurrentQueue<Type> _committed = new();
 
    [PCT] public async Task each_handler_receives_the_unit_of_work_it_runs_in()

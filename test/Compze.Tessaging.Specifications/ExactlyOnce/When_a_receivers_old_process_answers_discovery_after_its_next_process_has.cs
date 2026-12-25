@@ -16,7 +16,7 @@ namespace Compze.Tessaging.Specifications.ExactlyOnce;
 public abstract class When_a_receivers_old_process_answers_discovery_after_its_next_process_has : RedeployedReceiverSpecification
 {
    const int TeventNumber = 1;
-   int _handled;
+   int _handledTeventNumber;
 
    readonly DeliveryRelay _nextRelay = DeliveryRelay.StartWithoutDestination();
    ControlledEndpointDiscovery _discovery = null!;
@@ -63,7 +63,7 @@ public abstract class When_a_receivers_old_process_answers_discovery_after_its_n
       oldReply.Forward();
       await discovery.ReconcileUntilCompletedAsync(repeatedQuery.Arrived);
       delivery.Drop(); //The Sender delivers it again, unless it has stranded it.
-      _handled = await redeployed.AwaitNextCommitAsync();
+      _handledTeventNumber = await redeployed.AwaitNextCommitAsync();
    }
 
    protected override async Task DisposeAsyncInternal()
@@ -74,7 +74,7 @@ public abstract class When_a_receivers_old_process_answers_discovery_after_its_n
 
    public class and_the_old_process_was_asked_first : When_a_receivers_old_process_answers_discovery_after_its_next_process_has
    {
-      [PCT] public void the_receivers_next_process_still_handles_a_tevent_that_only_it_subscribes_to() => _handled.Must().Be(TeventNumber);
+      [PCT] public void the_receivers_next_process_still_handles_a_tevent_that_only_it_subscribes_to() => _handledTeventNumber.Must().Be(TeventNumber);
    }
 
    public class and_the_next_process_was_asked_first : When_a_receivers_old_process_answers_discovery_after_its_next_process_has
@@ -86,6 +86,6 @@ public abstract class When_a_receivers_old_process_answers_discovery_after_its_n
          return await base.HoldOldProcessAdvertisementReplyAsync(oldRelay);
       }
 
-      [PCT] public void the_receivers_next_process_still_handles_a_tevent_that_only_it_subscribes_to() => _handled.Must().Be(TeventNumber);
+      [PCT] public void the_receivers_next_process_still_handles_a_tevent_that_only_it_subscribes_to() => _handledTeventNumber.Must().Be(TeventNumber);
    }
 }

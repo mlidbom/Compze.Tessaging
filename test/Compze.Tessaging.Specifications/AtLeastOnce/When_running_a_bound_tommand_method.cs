@@ -40,7 +40,7 @@ public class When_running_a_bound_tommand_method : UniversalTestBase
    ExactlyOnceEndpoint _worker = null!;
    IIndependentTommandSender _sender = null!;
    bool _advanceTimeDuringBinding;
-   bool _bindingFails;
+   bool _failBinding;
    bool _failCompletionOnce;
    bool _loseCommitReply;
 
@@ -63,7 +63,7 @@ public class When_running_a_bound_tommand_method : UniversalTestBase
 
    [PCT] public async Task failure_to_resolve_a_dependency_stops_the_endpoint_without_running_the_method_or_its_retry_policy()
    {
-      _bindingFails = true;
+      _failBinding = true;
       _bodyGate.Open();
       await _sender.SendAsync(new OutsideStep(5));
       var stopped = await _host!.AwaitFatalStopAsync(_worker, TestTimeout);
@@ -137,7 +137,7 @@ public class When_running_a_bound_tommand_method : UniversalTestBase
 
    BoundDependency Bind()
    {
-      if(_bindingFails) throw new InvalidOperationException("Cannot construct the outside method's dependency.");
+      if(_failBinding) throw new InvalidOperationException("Cannot construct the outside method's dependency.");
       if(_advanceTimeDuringBinding) _clock.Advance(HandlingAttemptTimeout + HandlingAttemptTimeout);
       return new BoundDependency(_bodyGate);
    }

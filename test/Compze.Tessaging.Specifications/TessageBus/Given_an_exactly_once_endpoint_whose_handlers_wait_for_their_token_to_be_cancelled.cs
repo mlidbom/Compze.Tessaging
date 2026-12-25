@@ -44,13 +44,13 @@ public abstract class Given_an_exactly_once_endpoint_whose_handlers_wait_for_the
 
    protected async Task<OperationCanceledException?> CaptureExceptionOnHandlerCancellationAsync(Func<CancellationToken, Task> sendOrPublish)
    {
-      using var token = new CancellationTokenSource();
-      var running = sendOrPublish(token.Token);
+      using var cancellation = new CancellationTokenSource();
+      var sendOrPublishTask = sendOrPublish(cancellation.Token);
       await _handlersStarted.AwaitPassedThroughCountEqualToAsync(1, timeout: HandlingTimeout);
-      await token.CancelAsync();
+      await cancellation.CancelAsync();
       try
       {
-         await running;
+         await sendOrPublishTask;
          return null;
       }
       catch(OperationCanceledException exception)

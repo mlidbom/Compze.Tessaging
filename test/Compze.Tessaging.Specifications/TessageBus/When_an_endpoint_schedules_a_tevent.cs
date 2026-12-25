@@ -28,15 +28,15 @@ public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
    readonly FakeTimeProvider _subscriberClock = new(Start);
    readonly ConcurrentQueue<TessageId> _locallyObserved = new();
    readonly ConcurrentQueue<TessageId> _remotelyObserved = new();
-   readonly TaskCompletionSource _publishedTwo = new(TaskCreationOptions.RunContinuationsAsynchronously);
-   readonly TaskCompletionSource _subscriberServingAgain = new(TaskCreationOptions.RunContinuationsAsynchronously);
+   readonly TaskCompletionSource _tevent2Published = new(TaskCreationOptions.RunContinuationsAsynchronously);
+   readonly TaskCompletionSource _restartedSubscriberHandledStep = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly IDependencyInjectionContainer _root = TestEnv.DIContainer.CreateTestingContainerBuilder()
       ._mutate(it => it.Registrar.RegisterSingleConnectionMatrixDbPool()).Build();
-   readonly ConcurrentQueue<int> _local = new();
-   readonly ConcurrentQueue<int> _remote = new();
-   readonly TaskCompletionSource _remoteHandledTwo = new(TaskCreationOptions.RunContinuationsAsynchronously);
+   readonly ConcurrentQueue<int> _locallyHandled = new();
+   readonly ConcurrentQueue<int> _remotelyHandled = new();
+   readonly TaskCompletionSource _tevent2HandledRemotely = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly TaskCompletionSource _failedHandlingAttempt = new(TaskCreationOptions.RunContinuationsAsynchronously);
-   Action<INumberTevent.Published, IUnitOfWorkResolver>? _duringParticipation;
+   Action<INumberTevent.Published, IUnitOfWorkResolver>? _onParticipation;
    RetryPolicy? _retryPolicy;
    TestingEndpointHost _host = null!;
    ExactlyOnceEndpoint _publisher = null!;
@@ -61,7 +61,7 @@ public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
       await _host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
    }
 
-   Task ExecuteInPublishingUnitOfWork(Func<IUnitOfWorkTeventPublisher, Task> work) =>
+   Task ExecuteInPublisherUnitOfWorkAsync(Func<IUnitOfWorkTeventPublisher, Task> work) =>
       _publisher.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(it => work(it.Resolve<IUnitOfWorkTeventPublisher>()));
 
    void ScheduleSynchronously(int number, DateTime earliest) =>
@@ -72,87 +72,87 @@ public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
    {
       var due = Start.AddHours(1).AddTicks(1);
       ScheduleSynchronously(3, Start.AddDays(1));
-      await ExecuteInPublishingUnitOfWork(publisher => publisher.PublishAtAsync(new NumberedExactlyOnceTevent(2), due));
+      await ExecuteInPublisherUnitOfWorkAsync(publisher => publisher.PublishAtAsync(new NumberedExactlyOnceTevent(2), due));
       await StartSubscriberAsync();
       _clock.SetUtcNow(due.AddTicks(-1));
-      await ExecuteInPublishingUnitOfWork(publisher => publisher.PublishAsync(new NumberedExactlyOnceTevent(1)));
-      _local.ToArray().Must().SequenceEqual([1]);
+      await ExecuteInPublisherUnitOfWorkAsync(publisher => publisher.PublishAsync(new NumberedExactlyOnceTevent(1)));
+      _locallyHandled.ToArray().Must().SequenceEqual([1]);
       _clock.SetUtcNow(due);
       await _host.DisposeAsync(); //Waits for the publication and the resulting deliveries.
-      _local.ToArray().Must().SequenceEqual([1, 2]);
-      _remote.ToArray().Must().SequenceEqual([1, 2]);
+      _locallyHandled.ToArray().Must().SequenceEqual([1, 2]);
+      _remotelyHandled.ToArray().Must().SequenceEqual([1, 2]);
    }
 
    [PCT] public async Task a_rolled_back_schedule_is_absent_and_a_committed_schedule_survives_the_publisher_being_down_at_its_due_time()
    {
       await StartSubscriberAsync();
-      await InvokingAsync(() => ExecuteInPublishingUnitOfWork(async publisher =>
+      await InvokingAsync(() => ExecuteInPublisherUnitOfWorkAsync(async publisher =>
       {
          await publisher.PublishAtAsync(new NumberedExactlyOnceTevent(1), Start.AddMinutes(1));
          throw new ScheduleRollbackException();
       })).Must().ThrowAsync<ScheduleRollbackException>();
-      await ExecuteInPublishingUnitOfWork(publisher => publisher.PublishAtAsync(new NumberedExactlyOnceTevent(2), Start.AddMinutes(1)));
+      await ExecuteInPublisherUnitOfWorkAsync(publisher => publisher.PublishAtAsync(new NumberedExactlyOnceTevent(2), Start.AddMinutes(1)));
       await _host.DisposeAsync();
       _clock.SetUtcNow(Start.AddDays(1));
-      _local.ToArray().Must().BeEmpty();
-      _remote.ToArray().Must().BeEmpty();
+      _locallyHandled.ToArray().Must().BeEmpty();
+      _remotelyHandled.ToArray().Must().BeEmpty();
 
       BuildHost();
       await _host.StartAsync();
       await _host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
       //A known subscriber can still be reconnecting and loading its outbox backlog.
-      await _remoteHandledTwo.Task.WaitAsync(TimeSpan.FromSeconds(30));
+      await _tevent2HandledRemotely.Task.WaitAsync(TimeSpan.FromSeconds(30));
       await _host.DisposeAsync();
-      _local.ToArray().Must().SequenceEqual([2]);
-      _remote.ToArray().Must().SequenceEqual([2]);
+      _locallyHandled.ToArray().Must().SequenceEqual([2]);
+      _remotelyHandled.ToArray().Must().SequenceEqual([2]);
    }
 
    [PCT] public async Task passing_the_deadline_while_the_scheduling_transaction_is_open_cannot_publish_until_it_commits()
    {
       await StartSubscriberAsync();
-      await ExecuteInPublishingUnitOfWork(async publisher =>
+      await ExecuteInPublisherUnitOfWorkAsync(async publisher =>
       {
          await publisher.PublishAtAsync(new NumberedExactlyOnceTevent(1), Start.AddMinutes(1));
          _clock.SetUtcNow(Start.AddMinutes(2));
-         _local.ToArray().Must().BeEmpty();
-         _remote.ToArray().Must().BeEmpty();
+         _locallyHandled.ToArray().Must().BeEmpty();
+         _remotelyHandled.ToArray().Must().BeEmpty();
       });
       await _host.DisposeAsync();
-      _local.ToArray().Must().SequenceEqual([1]);
-      _remote.ToArray().Must().SequenceEqual([1]);
+      _locallyHandled.ToArray().Must().SequenceEqual([1]);
+      _remotelyHandled.ToArray().Must().SequenceEqual([1]);
    }
 
    [PCT] public async Task a_failed_publication_retries_after_its_original_deadline_if_the_clock_moved_backwards_during_participation()
    {
       await StartSubscriberAsync();
       var due = Start.AddHours(1);
-      _duringParticipation = (_, _) =>
+      _onParticipation = (_, _) =>
       {
-         _duringParticipation = null;
+         _onParticipation = null;
          _clock.AdjustTime(Start);
          throw new ScheduleRollbackException();
       };
-      await ExecuteInPublishingUnitOfWork(publisher => publisher.PublishAtAsync(new NumberedExactlyOnceTevent(2), due));
+      await ExecuteInPublisherUnitOfWorkAsync(publisher => publisher.PublishAtAsync(new NumberedExactlyOnceTevent(2), due));
       _clock.SetUtcNow(due);
       await _failedHandlingAttempt.Task.WaitAsync(TimeSpan.FromSeconds(30));
       await _host.DisposeAsync();
-      _local.ToArray().Must().BeEmpty();
-      _remote.ToArray().Must().BeEmpty();
+      _locallyHandled.ToArray().Must().BeEmpty();
+      _remotelyHandled.ToArray().Must().BeEmpty();
 
       BuildHost();
       await _host.StartAsync();
       await _host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
       _clock.SetUtcNow(due);
-      await _remoteHandledTwo.Task.WaitAsync(TimeSpan.FromSeconds(30));
+      await _tevent2HandledRemotely.Task.WaitAsync(TimeSpan.FromSeconds(30));
       await _host.DisposeAsync();
-      _local.ToArray().Must().SequenceEqual([2]);
-      _remote.ToArray().Must().SequenceEqual([2]);
+      _locallyHandled.ToArray().Must().SequenceEqual([2]);
+      _remotelyHandled.ToArray().Must().SequenceEqual([2]);
    }
 
    [PCT] public async Task an_overdue_publication_can_itself_schedule_another_tevent_during_recovery_with_no_retries()
    {
       var due = Start.AddHours(1);
-      await ExecuteInPublishingUnitOfWork(async publisher =>
+      await ExecuteInPublisherUnitOfWorkAsync(async publisher =>
       {
          await publisher.PublishAtAsync(new NumberedExactlyOnceTevent(1), due);
          //Recovery must admit the whole backlog before handling the first publication.
@@ -163,45 +163,45 @@ public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
       _clock.SetUtcNow(due);
 
       _retryPolicy = RetryPolicy.GiveUpAfter(TimeSpan.Zero);
-      _duringParticipation = (tevent, scope) =>
+      _onParticipation = (tevent, scope) =>
       {
          if(tevent.Number == 1) scope.Resolve<IUnitOfWorkTeventPublisher>().PublishAt(new NumberedExactlyOnceTevent(2), due);
       };
       BuildHost();
       await _publisher.StartAsync();
       await _host.DisposeAsync();
-      _local.ToArray().Must().SequenceEqual([1, 2]);
+      _locallyHandled.ToArray().Must().SequenceEqual([1, 2]);
    }
 
    [PCT] public async Task more_future_publications_than_inbox_slots_leave_ordinary_publication_and_shutdown_free_to_finish()
    {
       await StartSubscriberAsync();
-      await ExecuteInPublishingUnitOfWork(async publisher =>
+      await ExecuteInPublisherUnitOfWorkAsync(async publisher =>
       {
          for(var number = 3; number <= 27; number++)
             await publisher.PublishAtAsync(new NumberedExactlyOnceTevent(number), Start.AddDays(1));
       });
-      await ExecuteInPublishingUnitOfWork(publisher => publisher.PublishAsync(new NumberedExactlyOnceTevent(2)));
-      await _remoteHandledTwo.Task.WaitAsync(TimeSpan.FromSeconds(30));
+      await ExecuteInPublisherUnitOfWorkAsync(publisher => publisher.PublishAsync(new NumberedExactlyOnceTevent(2)));
+      await _tevent2HandledRemotely.Task.WaitAsync(TimeSpan.FromSeconds(30));
       await _host.DisposeAsync();
-      _local.ToArray().Must().SequenceEqual([2]);
-      _remote.ToArray().Must().SequenceEqual([2]);
+      _locallyHandled.ToArray().Must().SequenceEqual([2]);
+      _remotelyHandled.ToArray().Must().SequenceEqual([2]);
    }
 
    [PCT] public async Task a_known_subscriber_offline_at_publication_receives_the_original_tevent_once_when_it_returns()
    {
       await StartSubscriberAsync();
       var deadline = new NumberedExactlyOnceTevent(2);
-      await ExecuteInPublishingUnitOfWork(publisher => publisher.PublishAtAsync(deadline, Start.AddDays(1)));
+      await ExecuteInPublisherUnitOfWorkAsync(publisher => publisher.PublishAtAsync(deadline, Start.AddDays(1)));
       //Disposed, not only stopped: an exactly-once endpoint holds its process lock until it is disposed.
       await _subscriber.DisposeAsync();
       _clock.SetUtcNow(Start.AddDays(1));
-      await _publishedTwo.Task.WaitAsync(TimeSpan.FromSeconds(30));
-      _remote.ToArray().Must().BeEmpty();
+      await _tevent2Published.Task.WaitAsync(TimeSpan.FromSeconds(30));
+      _remotelyHandled.ToArray().Must().BeEmpty();
 
       _subscriber = _host.RegisterEndpoint(new Subscriber(this));
       await _subscriber.StartAsync();
-      await _remoteHandledTwo.Task.WaitAsync(TimeSpan.FromSeconds(30));
+      await _tevent2HandledRemotely.Task.WaitAsync(TimeSpan.FromSeconds(30));
       await _host.DisposeAsync();
       _locallyObserved.ToArray().Must().SequenceEqual([deadline.Id]);
       _remotelyObserved.ToArray().Must().SequenceEqual([deadline.Id]);
@@ -210,27 +210,27 @@ public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
    [PCT] public async Task a_subscriber_that_renounced_before_publication_receives_only_tevents_published_after_it_subscribes_again()
    {
       await StartSubscriberAsync();
-      await ExecuteInPublishingUnitOfWork(publisher => publisher.PublishAtAsync(new NumberedExactlyOnceTevent(2), Start.AddDays(1)));
+      await ExecuteInPublisherUnitOfWorkAsync(publisher => publisher.PublishAtAsync(new NumberedExactlyOnceTevent(2), Start.AddDays(1)));
       //Disposed, not only stopped: an exactly-once endpoint holds its process lock until it is disposed.
       await _subscriber.DisposeAsync();
-      var renounced = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-      var replacement = _host.RegisterEndpoint(new UnsubscribedEndpoint(renounced));
+      var unsubscriptionDiscovered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+      var replacement = _host.RegisterEndpoint(new UnsubscribedEndpoint(unsubscriptionDiscovered));
       await replacement.StartAsync();
       var sender = _publisher.ServiceLocator.Resolve<IIndependentTommandSender>();
       //Only the new advertisement serves this tommand. Its receipt witnesses the publisher learning the renunciation.
       await sender.SendAsync(new NumberedExactlyOnceTommand(1));
-      await renounced.Task.WaitAsync(TimeSpan.FromSeconds(30));
+      await unsubscriptionDiscovered.Task.WaitAsync(TimeSpan.FromSeconds(30));
       _clock.SetUtcNow(Start.AddDays(1));
-      await _publishedTwo.Task.WaitAsync(TimeSpan.FromSeconds(30));
+      await _tevent2Published.Task.WaitAsync(TimeSpan.FromSeconds(30));
       await replacement.DisposeAsync();
 
       _subscriber = _host.RegisterEndpoint(new Subscriber(this));
       await _subscriber.StartAsync();
       await sender.SendAsync(new DeferredStep(1));
-      await _subscriberServingAgain.Task.WaitAsync(TimeSpan.FromSeconds(30));
-      await ExecuteInPublishingUnitOfWork(publisher => publisher.PublishAsync(new NumberedExactlyOnceTevent(3)));
+      await _restartedSubscriberHandledStep.Task.WaitAsync(TimeSpan.FromSeconds(30));
+      await ExecuteInPublisherUnitOfWorkAsync(publisher => publisher.PublishAsync(new NumberedExactlyOnceTevent(3)));
       await _host.DisposeAsync();
-      _remote.ToArray().Must().SequenceEqual([3]);
+      _remotelyHandled.ToArray().Must().SequenceEqual([3]);
    }
 
    [PCT] public async Task equal_deadlines_publish_each_original_identity_once_by_the_publishers_clock()
@@ -238,19 +238,19 @@ public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
       await StartSubscriberAsync();
       var first = new NumberedExactlyOnceTevent(2);
       var second = new NumberedExactlyOnceTevent(3);
-      await ExecuteInPublishingUnitOfWork(async publisher =>
+      await ExecuteInPublisherUnitOfWorkAsync(async publisher =>
       {
          await publisher.PublishAtAsync(first, Start.AddHours(1));
          await publisher.PublishAtAsync(second, Start.AddHours(1));
       });
       _subscriberClock.SetUtcNow(Start.AddDays(1));
       var ordinary = new NumberedExactlyOnceTevent(4);
-      await ExecuteInPublishingUnitOfWork(publisher => publisher.PublishAsync(ordinary));
-      _local.ToArray().Must().SequenceEqual([4]);
+      await ExecuteInPublisherUnitOfWorkAsync(publisher => publisher.PublishAsync(ordinary));
+      _locallyHandled.ToArray().Must().SequenceEqual([4]);
       _clock.SetUtcNow(Start.AddHours(1));
       await _host.DisposeAsync();
-      _local.Order().ToArray().Must().SequenceEqual([2, 3, 4]);
-      _remote.Order().ToArray().Must().SequenceEqual([2, 3, 4]);
+      _locallyHandled.Order().ToArray().Must().SequenceEqual([2, 3, 4]);
+      _remotelyHandled.Order().ToArray().Must().SequenceEqual([2, 3, 4]);
       _locallyObserved.Select(it => it.Value).Order().ToArray().Must().SequenceEqual(new[] { first.Id.Value, second.Id.Value, ordinary.Id.Value }.Order());
       _remotelyObserved.Select(it => it.Value).Order().ToArray().Must().SequenceEqual(new[] { first.Id.Value, second.Id.Value, ordinary.Id.Value }.Order());
    }
@@ -259,13 +259,13 @@ public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
    {
       var due = new DateTimeOffset(Start).AddHours(1);
       await StartSubscriberAsync();
-      await ExecuteInPublishingUnitOfWork(publisher => publisher.PublishAtAsync(new NumberedExactlyOnceTevent(2), due.ToOffset(TimeSpan.FromHours(2))));
+      await ExecuteInPublisherUnitOfWorkAsync(publisher => publisher.PublishAtAsync(new NumberedExactlyOnceTevent(2), due.ToOffset(TimeSpan.FromHours(2))));
       _clock.SetUtcNow(due.AddTicks(-1));
-      await ExecuteInPublishingUnitOfWork(publisher => publisher.PublishAsync(new NumberedExactlyOnceTevent(1)));
-      _local.ToArray().Must().SequenceEqual([1]);
+      await ExecuteInPublisherUnitOfWorkAsync(publisher => publisher.PublishAsync(new NumberedExactlyOnceTevent(1)));
+      _locallyHandled.ToArray().Must().SequenceEqual([1]);
       _clock.SetUtcNow(due);
       await _host.DisposeAsync(); //Waits for the publication and the resulting deliveries.
-      _local.ToArray().Must().SequenceEqual([1, 2]);
+      _locallyHandled.ToArray().Must().SequenceEqual([1, 2]);
    }
 
    protected override async Task DisposeAsyncInternal()
@@ -278,10 +278,10 @@ public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
    {
       scope.OnCommittedSuccessfully(() =>
       {
-         _local.Enqueue(tevent.Number);
-         if(tevent.Number == 2) _publishedTwo.TrySetResult();
+         _locallyHandled.Enqueue(tevent.Number);
+         if(tevent.Number == 2) _tevent2Published.TrySetResult();
       });
-      _duringParticipation?.Invoke(tevent, scope);
+      _onParticipation?.Invoke(tevent, scope);
    }
 
    sealed class ScheduleRollbackException : Exception;
@@ -305,12 +305,12 @@ public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
          });
    }
 
-   sealed class UnsubscribedEndpoint(TaskCompletionSource renounced) : ExactlyOnceEndpointDeclaration<Subscriber>
+   sealed class UnsubscribedEndpoint(TaskCompletionSource unsubscriptionDiscovered) : ExactlyOnceEndpointDeclaration<Subscriber>
    {
-      readonly TaskCompletionSource _renounced = renounced;
+      readonly TaskCompletionSource _unsubscriptionDiscovered = unsubscriptionDiscovered;
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) => handle
-         .ForTommand((NumberedExactlyOnceTommand _, IUnitOfWorkResolver scope) => scope.OnCommittedSuccessfully(() => _renounced.TrySetResult()));
+         .ForTommand((NumberedExactlyOnceTommand _, IUnitOfWorkResolver scope) => scope.OnCommittedSuccessfully(() => _unsubscriptionDiscovered.TrySetResult()));
    }
 
    sealed class Subscriber(When_an_endpoint_schedules_a_tevent specification) : ExactlyOnceEndpointDeclaration<Subscriber>, IEndpointIdentity
@@ -322,13 +322,13 @@ public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
       protected override void ObserveTevents(ITeventObservationRegistrar observe) => observe
          .ForTevent<INumberTevent.Published>(tevent => specification._remotelyObserved.Enqueue(tevent.Id));
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) => handle
-         .ForTommand((DeferredStep _, IUnitOfWorkResolver scope) => scope.OnCommittedSuccessfully(() => specification._subscriberServingAgain.TrySetResult()));
+         .ForTommand((DeferredStep _, IUnitOfWorkResolver scope) => scope.OnCommittedSuccessfully(() => specification._restartedSubscriberHandledStep.TrySetResult()));
       protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) => handle
          .ForTevent((INumberTevent.Published tevent, IUnitOfWorkResolver scope) =>
             scope.OnCommittedSuccessfully(() =>
             {
-               specification._remote.Enqueue(tevent.Number);
-               if(tevent.Number == 2) specification._remoteHandledTwo.TrySetResult();
+               specification._remotelyHandled.Enqueue(tevent.Number);
+               if(tevent.Number == 2) specification._tevent2HandledRemotely.TrySetResult();
             }));
    }
 }

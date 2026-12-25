@@ -18,7 +18,7 @@ public class When_a_subscribers_acknowledgement_is_late
       await held.Arrived;
 
       var retry = relay.Interrupt(Exchange.DeliveryStartedOrResumedNotice, ExchangePhase.Request);
-      clock.AttemptTimed.Must().BeTrue();
+      clock.IsAttemptTimerCreated.Must().BeTrue();
       clock.Advance(TimeSpan.FromSeconds(5));
       await clock.BackoffStarted.WaitAsync(BaselineTopology.WaitTimeout);
       held.Forward();
@@ -33,12 +33,12 @@ public class When_a_subscribers_acknowledgement_is_late
    {
       readonly TaskCompletionSource _backoffStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
       internal Task BackoffStarted => _backoffStarted.Task;
-      internal bool AttemptTimed { get; private set; }
+      internal bool IsAttemptTimerCreated { get; private set; }
 
       public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
       {
          var timer = base.CreateTimer(callback, state, dueTime, period);
-         if(dueTime == TimeSpan.FromSeconds(5)) AttemptTimed = true;
+         if(dueTime == TimeSpan.FromSeconds(5)) IsAttemptTimerCreated = true;
          if(dueTime == TimeSpan.FromMilliseconds(100)) _backoffStarted.TrySetResult();
          return timer;
       }

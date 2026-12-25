@@ -32,25 +32,25 @@ public class Given_an_endpoint_whose_container_cannot_supply_what_a_handler_depe
    [PCT] public void building_it_fails_naming_the_handler_and_the_component_it_takes_that_nobody_registered()
    {
       var message = GetBuildFailureMessage(endpoint => endpoint.RegisterTypermediaHandlers(
-         handle => handle.Tueries.ForTuery((NumberTuery _, IUnregistered _) => new NumberResource())));
+         handle => handle.Tueries.ForTuery((NumberTuery _, IUnregisteredComponent _) => new NumberResource())));
       message.Must().Contain(typeof(NumberTuery).FullName!);
-      message.Must().Contain(typeof(IUnregistered).FullName!);
+      message.Must().Contain(typeof(IUnregisteredComponent).FullName!);
    }
 
    [PCT] public void building_it_fails_naming_the_path_to_what_a_component_the_handler_takes_depends_on_through_another()
    {
       var message = GetBuildFailureMessage(endpoint => endpoint.RegisterTypermediaHandlers(
-         handle => handle.Tueries.ForTuery((NumberTuery _, IndirectlyIncomplete _) => new NumberResource())));
-      message.Must().Contain($"{typeof(IndirectlyIncomplete).FullName} -> {typeof(Incomplete).FullName} -> {typeof(IUnregistered).FullName}");
+         handle => handle.Tueries.ForTuery((NumberTuery _, IndirectlyUnresolvableComponent _) => new NumberResource())));
+      message.Must().Contain($"{typeof(IndirectlyUnresolvableComponent).FullName} -> {typeof(UnresolvableComponent).FullName} -> {typeof(IUnregisteredComponent).FullName}");
    }
 
    [PCT] public void building_it_fails_naming_each_handler_that_lacks_something_and_none_that_does_not()
    {
       var message = GetBuildFailureMessage(endpoint => endpoint.RegisterTypermediaHandlers(handle =>
       {
-         handle.Tueries.ForTuery((NumberTuery _, IUnregistered _) => new NumberResource())
-               .ForTuery((AddTuery _, Complete _) => new NumberResource());
-         handle.Tommands.ForTommand((LoopbackTommand _, Complete _, Incomplete _) => new NumberResource());
+         handle.Tueries.ForTuery((NumberTuery _, IUnregisteredComponent _) => new NumberResource())
+               .ForTuery((AddTuery _, ResolvableComponent _) => new NumberResource());
+         handle.Tommands.ForTommand((LoopbackTommand _, ResolvableComponent _, UnresolvableComponent _) => new NumberResource());
       }));
       message.Must().Contain(typeof(NumberTuery).FullName!);
       message.Must().Contain(typeof(LoopbackTommand).FullName!);
@@ -60,37 +60,37 @@ public class Given_an_endpoint_whose_container_cannot_supply_what_a_handler_depe
    public class building_it_fails_naming_the_tessage_type_of_a_handler_of : Given_an_endpoint_whose_container_cannot_supply_what_a_handler_depends_on
    {
       [PCT] public void a_typermedia_tommand_that_returns_nothing() => GetFailureMessageForTypermediaHandler(
-         handle => handle.Tommands.ForTommand((RecordNumberVoidTommand _, IUnregistered _) => {})).Must().Contain(typeof(RecordNumberVoidTommand).FullName!);
+         handle => handle.Tommands.ForTommand((RecordNumberVoidTommand _, IUnregisteredComponent _) => {})).Must().Contain(typeof(RecordNumberVoidTommand).FullName!);
 
       [PCT] public void a_typermedia_tommand_that_returns_a_result() => GetFailureMessageForTypermediaHandler(
-         handle => handle.Tommands.ForTommand((LoopbackTommand _, IUnregistered _) => Task.FromResult(new NumberResource()))).Must().Contain(typeof(LoopbackTommand).FullName!);
+         handle => handle.Tommands.ForTommand((LoopbackTommand _, IUnregisteredComponent _) => Task.FromResult(new NumberResource()))).Must().Contain(typeof(LoopbackTommand).FullName!);
 
       [PCT] public void a_non_transactional_typermedia_tommand_that_returns_nothing() => GetFailureMessageForTypermediaHandler(
-         handle => handle.NonTransactionalTommands.ForTommand((ExternalActionVoidTommand _, IUnregistered _, CancellationToken _) => {})).Must().Contain(typeof(ExternalActionVoidTommand).FullName!);
+         handle => handle.NonTransactionalTommands.ForTommand((ExternalActionVoidTommand _, IUnregisteredComponent _, CancellationToken _) => {})).Must().Contain(typeof(ExternalActionVoidTommand).FullName!);
 
       [PCT] public void a_non_transactional_typermedia_tommand_that_returns_a_result() => GetFailureMessageForTypermediaHandler(
-         handle => handle.NonTransactionalTommands.ForTommand((ExternalActionTommand _, IUnregistered _, CancellationToken _) => Task.FromResult(new ExternalActionResult()))).Must().Contain(typeof(ExternalActionTommand).FullName!);
+         handle => handle.NonTransactionalTommands.ForTommand((ExternalActionTommand _, IUnregisteredComponent _, CancellationToken _) => Task.FromResult(new ExternalActionResult()))).Must().Contain(typeof(ExternalActionTommand).FullName!);
 
       [PCT] public void best_effort_tevents() => GetBuildFailureMessage(endpoint => endpoint.RegisterTessageBusHandlers(
-         handle => handle.BestEffortTevents.ForTevent((ICancellationTevent.WithCancellationWaitingHandler _, IUnregistered _) => {}))).Must().Contain(typeof(ICancellationTevent.WithCancellationWaitingHandler).FullName!);
+         handle => handle.BestEffortTevents.ForTevent((ICancellationTevent.WithCancellationWaitingHandler _, IUnregisteredComponent _) => {}))).Must().Contain(typeof(ICancellationTevent.WithCancellationWaitingHandler).FullName!);
 
       [PCT] public void exactly_once_tevents() => GetBuildFailureMessage(endpoint => endpoint.RegisterTessageBusHandlers(
-         handle => handle.ExactlyOnceTevents.ForTevent((IHandlingOrderTevent.WithOrderedHandler _, IUnregistered _) => {}))).Must().Contain(typeof(IHandlingOrderTevent.WithOrderedHandler).FullName!);
+         handle => handle.ExactlyOnceTevents.ForTevent((IHandlingOrderTevent.WithOrderedHandler _, IUnregisteredComponent _) => {}))).Must().Contain(typeof(IHandlingOrderTevent.WithOrderedHandler).FullName!);
 
       [PCT] public void an_exactly_once_tommand() => GetBuildFailureMessage(endpoint => endpoint.RegisterTessageBusHandlers(
-         handle => handle.ExactlyOnceTommands.ForTommand((UnhandledTommand _, IUnregistered _) => {}))).Must().Contain(typeof(UnhandledTommand).FullName!);
+         handle => handle.ExactlyOnceTommands.ForTommand((UnhandledTommand _, IUnregisteredComponent _) => {}))).Must().Contain(typeof(UnhandledTommand).FullName!);
 
       [PCT] public void a_deferred_tommand() => GetBuildFailureMessage(endpoint => endpoint.RegisterDeferredTessageBusHandlers(
-         handle => handle.ForTommand((OrderedStep _, IUnregistered _) => Task.CompletedTask))).Must().Contain(typeof(OrderedStep).FullName!);
+         handle => handle.ForTommand((OrderedStep _, IUnregisteredComponent _) => Task.CompletedTask))).Must().Contain(typeof(OrderedStep).FullName!);
 
       [PCT] public void an_at_least_once_tommand() => GetBuildFailureMessage(endpoint => endpoint.RegisterNonTransactionalAtLeastOnceTommandHandlers(
-         handle => handle.ForTommand((OutsideStep _, IUnregistered _) => new TommandHandlerResult(), new TommandExecutionPolicy<OutsideStep> { MaximumConcurrentHandlingAttempts = 1, HandlingAttemptTimeout = TimeSpan.FromMinutes(1), RetryPolicy = RetryPolicy.RetryForever }))).Must().Contain(typeof(OutsideStep).FullName!);
+         handle => handle.ForTommand((OutsideStep _, IUnregisteredComponent _) => new TommandHandlerResult(), new TommandExecutionPolicy<OutsideStep> { MaximumConcurrentHandlingAttempts = 1, HandlingAttemptTimeout = TimeSpan.FromMinutes(1), RetryPolicy = RetryPolicy.RetryForever }))).Must().Contain(typeof(OutsideStep).FullName!);
 
       [PCT] public void observed_tevents() => GetBuildFailureMessage(endpoint => endpoint.ObserveTevents(
-         observe => observe.ForTevent((ICancellationTevent _, IUnregistered _) => {}))).Must().Contain(typeof(ICancellationTevent).FullName!);
+         observe => observe.ForTevent((ICancellationTevent _, IUnregisteredComponent _) => {}))).Must().Contain(typeof(ICancellationTevent).FullName!);
 
       [PCT] public void observed_tevents_per_unit_of_work() => GetBuildFailureMessage(endpoint => endpoint.ObserveTevents(
-         observe => observe.ForTeventsPerUnitOfWork((IReadOnlyList<ICancellationTevent> _, IUnregistered _) => {}))).Must().Contain(typeof(ICancellationTevent).FullName!);
+         observe => observe.ForTeventsPerUnitOfWork((IReadOnlyList<ICancellationTevent> _, IUnregisteredComponent _) => {}))).Must().Contain(typeof(ICancellationTevent).FullName!);
 
       string GetFailureMessageForTypermediaHandler(Action<ITypermediaHandlerRegistrar> register) => GetBuildFailureMessage(endpoint => endpoint.RegisterTypermediaHandlers(register));
    }
@@ -100,7 +100,7 @@ public class Given_an_endpoint_whose_container_cannot_supply_what_a_handler_depe
       [PCT] public void building_it_fails_naming_the_handler_and_saying_that_it_runs_outside_any_unit_of_work()
       {
          var message = GetBuildFailureMessage(endpoint => endpoint.RegisterTypermediaHandlers(
-            handle => handle.Tueries.ForTuery((NumberTuery _, Complete _, IUnitOfWorkResolver _) => new NumberResource())));
+            handle => handle.Tueries.ForTuery((NumberTuery _, ResolvableComponent _, IUnitOfWorkResolver _) => new NumberResource())));
          message.Must().Contain(typeof(NumberTuery).FullName!);
          message.Must().Contain("runs outside any unit of work");
       }
@@ -110,9 +110,9 @@ public class Given_an_endpoint_whose_container_cannot_supply_what_a_handler_depe
    {
       [PCT] public async Task the_endpoint_starts_and_its_handlers_run()
       {
-         //The endpoint registers Incomplete and IndirectlyIncomplete too, and nothing its handlers take depends on them.
+         //The endpoint registers UnresolvableComponent and IndirectlyUnresolvableComponent too, and nothing its handlers take depends on them.
          var endpoint = _host.RegisterEndpoint(new TestEndpoint(it => it.RegisterTypermediaHandlers(
-            handle => handle.Tueries.ForTuery((NumberTuery _, Complete _) => new NumberResource { Value = 1 }))));
+            handle => handle.Tueries.ForTuery((NumberTuery _, ResolvableComponent _) => new NumberResource { Value = 1 }))));
          await _host.StartAsync();
 
          (await endpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>().GetAsync(new NumberTuery())).Value.Must().Be(1);
@@ -121,7 +121,7 @@ public class Given_an_endpoint_whose_container_cannot_supply_what_a_handler_depe
       [PCT] public async Task a_handler_can_take_what_the_container_supplies_with_no_registration()
       {
          var endpoint = _host.RegisterEndpoint(new TestEndpoint(it => it.RegisterTypermediaHandlers(
-            handle => handle.Tueries.ForTuery((NumberTuery _, Complete _, IScopeResolver _, IScopeFactory _, TimeProvider _) => new NumberResource { Value = 1 }))));
+            handle => handle.Tueries.ForTuery((NumberTuery _, ResolvableComponent _, IScopeResolver _, IScopeFactory _, TimeProvider _) => new NumberResource { Value = 1 }))));
          await _host.StartAsync();
 
          (await endpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>().GetAsync(new NumberTuery())).Value.Must().Be(1);
@@ -137,8 +137,8 @@ public class Given_an_endpoint_whose_container_cannot_supply_what_a_handler_depe
          var endpoint = _host.RegisterEndpoint(new TestEndpoint(it =>
          {
             it.AllowHandlersWithMissingDependencies();
-            it.RegisterTypermediaHandlers(handle => handle.Tueries.ForTuery((NumberTuery _, Complete _) => new NumberResource { Value = 1 })
-                                                                  .ForTuery((AddTuery _, Incomplete _) => new NumberResource()));
+            it.RegisterTypermediaHandlers(handle => handle.Tueries.ForTuery((NumberTuery _, ResolvableComponent _) => new NumberResource { Value = 1 })
+                                                                  .ForTuery((AddTuery _, UnresolvableComponent _) => new NumberResource()));
          }));
          await _host.StartAsync();
          _navigator = endpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>();
@@ -159,17 +159,17 @@ public class Given_an_endpoint_whose_container_cannot_supply_what_a_handler_depe
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar
         .RequireTessagingSpecificationTypeMappings()
-        .Register(Scoped.For<Complete>().CreatedBy(() => new Complete()),
-                  Scoped.For<Incomplete>().CreatedBy((IUnregistered _) => new Incomplete()),
-                  Scoped.For<IndirectlyIncomplete>().CreatedBy((Incomplete _) => new IndirectlyIncomplete()));
+        .Register(Scoped.For<ResolvableComponent>().CreatedBy(() => new ResolvableComponent()),
+                  Scoped.For<UnresolvableComponent>().CreatedBy((IUnregisteredComponent _) => new UnresolvableComponent()),
+                  Scoped.For<IndirectlyUnresolvableComponent>().CreatedBy((UnresolvableComponent _) => new IndirectlyUnresolvableComponent()));
 
       protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => _declare(endpoint);
    }
 
-   sealed class Complete;
+   sealed class ResolvableComponent;
 
-   interface IUnregistered;
+   interface IUnregisteredComponent;
 
-   sealed class Incomplete;
-   sealed class IndirectlyIncomplete;
+   sealed class UnresolvableComponent;
+   sealed class IndirectlyUnresolvableComponent;
 }

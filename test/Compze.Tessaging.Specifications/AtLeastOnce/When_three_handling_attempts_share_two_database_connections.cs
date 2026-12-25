@@ -19,7 +19,7 @@ namespace Compze.Tessaging.Specifications.AtLeastOnce;
 
 public class When_three_handling_attempts_share_two_database_connections : UniversalTestBase
 {
-   const int HeldInCompletion = 3;
+   const int CompletionBlockedStepNumber = 3;
    readonly IThreadGate _outsideWork = IThreadGate.NewClosed(WaitTimeout.Seconds(30));
    readonly IThreadGate _localHandler = IThreadGate.NewClosed(WaitTimeout.Seconds(30));
    readonly IAwaitableThreadShared<List<int>> _committed = IAwaitableThreadShared.New(new List<int>());
@@ -39,7 +39,7 @@ public class When_three_handling_attempts_share_two_database_connections : Unive
          await sender.SendAsync(new OutsideStep(1));
          await sender.SendAsync(new OutsideStep(2));
          await _outsideWork.AwaitQueueLengthEqualToAsync(2);
-         await sender.SendAsync(new OutsideStep(HeldInCompletion));
+         await sender.SendAsync(new OutsideStep(CompletionBlockedStepNumber));
          await _localHandler.AwaitQueueLengthEqualToAsync(1);
 
          _outsideWork.Open();
@@ -53,18 +53,18 @@ public class When_three_handling_attempts_share_two_database_connections : Unive
       }
 
       await _committed.AwaitAsync(it => it.Count == 3, timeout: WaitTimeout.Seconds(10));
-      _committed.Read(it => it.Last()).Must().Be(HeldInCompletion);
+      _committed.Read(it => it.Last()).Must().Be(CompletionBlockedStepNumber);
    }
 
    async Task<TommandHandlerResult> RunAsync(OutsideStep step)
    {
-      if(step.Number != HeldInCompletion) await _outsideWork.AwaitPassThroughAsync();
+      if(step.Number != CompletionBlockedStepNumber) await _outsideWork.AwaitPassThroughAsync();
       return new TommandHandlerResult(new NumberedExactlyOnceTevent(step.Number));
    }
 
    async Task ReceiveResultAsync(INumberTevent.Published result, IUnitOfWorkResolver scope)
    {
-      if(result.Number == HeldInCompletion) await _localHandler.AwaitPassThroughAsync();
+      if(result.Number == CompletionBlockedStepNumber) await _localHandler.AwaitPassThroughAsync();
       scope.OnCommittedSuccessfully(() => _committed.Update(it => it.Add(result.Number)));
    }
 

@@ -31,7 +31,7 @@ public abstract class Given_an_exactly_once_endpoint_sending_tommands_synchronou
 
    protected abstract void RegisterHandler(IExactlyOnceTommandHandlerRegistrar handle);
 
-   protected void HandlerRan(IUnitOfWorkResolver unitOfWork) => _handlerUnitsOfWork.Add(unitOfWork.Id);
+   protected void RecordHandlerUnitOfWork(IUnitOfWorkResolver unitOfWork) => _handlerUnitsOfWork.Add(unitOfWork.Id);
 
    protected IReadOnlyList<UnitOfWorkId> HandlerUnitsOfWork => _handlerUnitsOfWork;
 
@@ -48,7 +48,7 @@ public abstract class Given_an_exactly_once_endpoint_sending_tommands_synchronou
    public class whose_handler_of_the_tommand_it_handles_is_registered_in_its_synchronous_form : Given_an_exactly_once_endpoint_sending_tommands_synchronously
    {
       protected override void RegisterHandler(IExactlyOnceTommandHandlerRegistrar handle) =>
-         handle.ForTommand((InlineTommand _, IUnitOfWorkResolver unitOfWork) => HandlerRan(unitOfWork));
+         handle.ForTommand((InlineTommand _, IUnitOfWorkResolver unitOfWork) => RecordHandlerUnitOfWork(unitOfWork));
 
       public class after_a_unit_of_work_sends_the_tommand : whose_handler_of_the_tommand_it_handles_is_registered_in_its_synchronous_form
       {
@@ -75,7 +75,7 @@ public abstract class Given_an_exactly_once_endpoint_sending_tommands_synchronou
       protected override void RegisterHandler(IExactlyOnceTommandHandlerRegistrar handle) =>
          handle.ForTommand(async (InlineTommand _, IUnitOfWorkResolver unitOfWork) =>
          {
-            HandlerRan(unitOfWork);
+            RecordHandlerUnitOfWork(unitOfWork);
             await Task.Yield();
          });
 

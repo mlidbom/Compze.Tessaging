@@ -89,13 +89,13 @@ public class When_handlers_declare_their_dependencies : UniversalTestBase
          DeferredTommands = handle => handle.ForTommand(HandleAsync<OrderedStep>())
       });
 
-      Action<TTessage, First> Handle<TTessage>() where TTessage : ITessage
+      Action<TTessage, Dependency1> Handle<TTessage>() where TTessage : ITessage
          => (tessage, first) => Record(tessage, first);
-      Func<TTessage, First, NumberResource> HandleWithResult<TTessage>() where TTessage : ITessage
+      Func<TTessage, Dependency1, NumberResource> HandleWithResult<TTessage>() where TTessage : ITessage
          => (tessage, first) => Record(tessage, first);
-      Func<TTessage, First, Task> HandleAsync<TTessage>() where TTessage : ITessage
+      Func<TTessage, Dependency1, Task> HandleAsync<TTessage>() where TTessage : ITessage
          => (tessage, first) => RecordAsync(tessage, first);
-      Func<TTessage, First, Task<NumberResource>> HandleWithResultAsync<TTessage>() where TTessage : ITessage
+      Func<TTessage, Dependency1, Task<NumberResource>> HandleWithResultAsync<TTessage>() where TTessage : ITessage
          => (tessage, first) => RecordAsync(tessage, first);
    }
 
@@ -129,13 +129,13 @@ public class When_handlers_declare_their_dependencies : UniversalTestBase
          DeferredTommands = handle => handle.ForTommand(HandleAsync<OrderedStep>())
       });
 
-      Action<TTessage, First, Second, Third, Fourth, Fifth, Sixth, Seventh, Eighth, Ninth, Tenth, Eleventh, Twelfth, Thirteenth, Fourteenth> Handle<TTessage>() where TTessage : ITessage
+      Action<TTessage, Dependency1, Dependency2, Dependency3, Dependency4, Dependency5, Dependency6, Dependency7, Dependency8, Dependency9, Dependency10, Dependency11, Dependency12, Dependency13, Dependency14> Handle<TTessage>() where TTessage : ITessage
          => (tessage, first, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth, eleventh, twelfth, thirteenth, fourteenth) => Record(tessage, first, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth, eleventh, twelfth, thirteenth, fourteenth);
-      Func<TTessage, First, Second, Third, Fourth, Fifth, Sixth, Seventh, Eighth, Ninth, Tenth, Eleventh, Twelfth, Thirteenth, Fourteenth, NumberResource> HandleWithResult<TTessage>() where TTessage : ITessage
+      Func<TTessage, Dependency1, Dependency2, Dependency3, Dependency4, Dependency5, Dependency6, Dependency7, Dependency8, Dependency9, Dependency10, Dependency11, Dependency12, Dependency13, Dependency14, NumberResource> HandleWithResult<TTessage>() where TTessage : ITessage
          => (tessage, first, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth, eleventh, twelfth, thirteenth, fourteenth) => Record(tessage, first, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth, eleventh, twelfth, thirteenth, fourteenth);
-      Func<TTessage, First, Second, Third, Fourth, Fifth, Sixth, Seventh, Eighth, Ninth, Tenth, Eleventh, Twelfth, Thirteenth, Fourteenth, Task> HandleAsync<TTessage>() where TTessage : ITessage
+      Func<TTessage, Dependency1, Dependency2, Dependency3, Dependency4, Dependency5, Dependency6, Dependency7, Dependency8, Dependency9, Dependency10, Dependency11, Dependency12, Dependency13, Dependency14, Task> HandleAsync<TTessage>() where TTessage : ITessage
          => (tessage, first, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth, eleventh, twelfth, thirteenth, fourteenth) => RecordAsync(tessage, first, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth, eleventh, twelfth, thirteenth, fourteenth);
-      Func<TTessage, First, Second, Third, Fourth, Fifth, Sixth, Seventh, Eighth, Ninth, Tenth, Eleventh, Twelfth, Thirteenth, Fourteenth, Task<NumberResource>> HandleWithResultAsync<TTessage>() where TTessage : ITessage
+      Func<TTessage, Dependency1, Dependency2, Dependency3, Dependency4, Dependency5, Dependency6, Dependency7, Dependency8, Dependency9, Dependency10, Dependency11, Dependency12, Dependency13, Dependency14, Task<NumberResource>> HandleWithResultAsync<TTessage>() where TTessage : ITessage
          => (tessage, first, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth, eleventh, twelfth, thirteenth, fourteenth) => RecordAsync(tessage, first, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth, eleventh, twelfth, thirteenth, fourteenth);
    }
 
@@ -169,13 +169,13 @@ public class When_handlers_declare_their_dependencies : UniversalTestBase
          DeferredTommands = handle => handle.ForTommand(HandleAsync<OrderedStep>())
       });
 
-      Action<TTessage, First, Second, Third, Fourth, Fifth, Sixth, Seventh, Eighth, Ninth, Tenth, Eleventh, Twelfth, Thirteenth, Fourteenth, Fifteenth> Handle<TTessage>() where TTessage : ITessage
+      Action<TTessage, Dependency1, Dependency2, Dependency3, Dependency4, Dependency5, Dependency6, Dependency7, Dependency8, Dependency9, Dependency10, Dependency11, Dependency12, Dependency13, Dependency14, Dependency15> Handle<TTessage>() where TTessage : ITessage
          => (tessage, first, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth, eleventh, twelfth, thirteenth, fourteenth, fifteenth) => Record(tessage, first, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth, eleventh, twelfth, thirteenth, fourteenth, fifteenth);
-      Func<TTessage, First, Second, Third, Fourth, Fifth, Sixth, Seventh, Eighth, Ninth, Tenth, Eleventh, Twelfth, Thirteenth, Fourteenth, Fifteenth, NumberResource> HandleWithResult<TTessage>() where TTessage : ITessage
+      Func<TTessage, Dependency1, Dependency2, Dependency3, Dependency4, Dependency5, Dependency6, Dependency7, Dependency8, Dependency9, Dependency10, Dependency11, Dependency12, Dependency13, Dependency14, Dependency15, NumberResource> HandleWithResult<TTessage>() where TTessage : ITessage
          => (tessage, first, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth, eleventh, twelfth, thirteenth, fourteenth, fifteenth) => Record(tessage, first, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth, eleventh, twelfth, thirteenth, fourteenth, fifteenth);
-      Func<TTessage, First, Second, Third, Fourth, Fifth, Sixth, Seventh, Eighth, Ninth, Tenth, Eleventh, Twelfth, Thirteenth, Fourteenth, Fifteenth, Task> HandleAsync<TTessage>() where TTessage : ITessage
+      Func<TTessage, Dependency1, Dependency2, Dependency3, Dependency4, Dependency5, Dependency6, Dependency7, Dependency8, Dependency9, Dependency10, Dependency11, Dependency12, Dependency13, Dependency14, Dependency15, Task> HandleAsync<TTessage>() where TTessage : ITessage
          => (tessage, first, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth, eleventh, twelfth, thirteenth, fourteenth, fifteenth) => RecordAsync(tessage, first, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth, eleventh, twelfth, thirteenth, fourteenth, fifteenth);
-      Func<TTessage, First, Second, Third, Fourth, Fifth, Sixth, Seventh, Eighth, Ninth, Tenth, Eleventh, Twelfth, Thirteenth, Fourteenth, Fifteenth, Task<NumberResource>> HandleWithResultAsync<TTessage>() where TTessage : ITessage
+      Func<TTessage, Dependency1, Dependency2, Dependency3, Dependency4, Dependency5, Dependency6, Dependency7, Dependency8, Dependency9, Dependency10, Dependency11, Dependency12, Dependency13, Dependency14, Dependency15, Task<NumberResource>> HandleWithResultAsync<TTessage>() where TTessage : ITessage
          => (tessage, first, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth, eleventh, twelfth, thirteenth, fourteenth, fifteenth) => RecordAsync(tessage, first, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth, eleventh, twelfth, thirteenth, fourteenth, fifteenth);
    }
 
@@ -264,42 +264,42 @@ public class When_handlers_declare_their_dependencies : UniversalTestBase
       protected override void RegisterComponents(IComponentRegistrar registrar)
       {
          registrar.RequireTessagingSpecificationTypeMappings();
-         RegisterScoped<First>();
-         RegisterScoped<Second>();
-         RegisterScoped<Third>();
-         RegisterScoped<Fourth>();
-         RegisterScoped<Fifth>();
-         RegisterScoped<Sixth>();
-         RegisterScoped<Seventh>();
-         RegisterScoped<Eighth>();
-         RegisterScoped<Ninth>();
-         RegisterScoped<Tenth>();
-         RegisterScoped<Eleventh>();
-         RegisterScoped<Twelfth>();
-         RegisterScoped<Thirteenth>();
-         RegisterScoped<Fourteenth>();
-         RegisterScoped<Fifteenth>();
+         RegisterScoped<Dependency1>();
+         RegisterScoped<Dependency2>();
+         RegisterScoped<Dependency3>();
+         RegisterScoped<Dependency4>();
+         RegisterScoped<Dependency5>();
+         RegisterScoped<Dependency6>();
+         RegisterScoped<Dependency7>();
+         RegisterScoped<Dependency8>();
+         RegisterScoped<Dependency9>();
+         RegisterScoped<Dependency10>();
+         RegisterScoped<Dependency11>();
+         RegisterScoped<Dependency12>();
+         RegisterScoped<Dependency13>();
+         RegisterScoped<Dependency14>();
+         RegisterScoped<Dependency15>();
 
          void RegisterScoped<TDependency>() where TDependency : class, new() =>
             registrar.Register(Scoped.For<TDependency>().CreatedBy(() => new TDependency()));
       }
    }
 
-   static readonly Type[] DependencyTypes = [typeof(First), typeof(Second), typeof(Third), typeof(Fourth), typeof(Fifth), typeof(Sixth), typeof(Seventh), typeof(Eighth), typeof(Ninth), typeof(Tenth), typeof(Eleventh), typeof(Twelfth), typeof(Thirteenth), typeof(Fourteenth), typeof(Fifteenth)];
+   static readonly Type[] DependencyTypes = [typeof(Dependency1), typeof(Dependency2), typeof(Dependency3), typeof(Dependency4), typeof(Dependency5), typeof(Dependency6), typeof(Dependency7), typeof(Dependency8), typeof(Dependency9), typeof(Dependency10), typeof(Dependency11), typeof(Dependency12), typeof(Dependency13), typeof(Dependency14), typeof(Dependency15)];
 
-   sealed class First;
-   sealed class Second;
-   sealed class Third;
-   sealed class Fourth;
-   sealed class Fifth;
-   sealed class Sixth;
-   sealed class Seventh;
-   sealed class Eighth;
-   sealed class Ninth;
-   sealed class Tenth;
-   sealed class Eleventh;
-   sealed class Twelfth;
-   sealed class Thirteenth;
-   sealed class Fourteenth;
-   sealed class Fifteenth;
+   sealed class Dependency1;
+   sealed class Dependency2;
+   sealed class Dependency3;
+   sealed class Dependency4;
+   sealed class Dependency5;
+   sealed class Dependency6;
+   sealed class Dependency7;
+   sealed class Dependency8;
+   sealed class Dependency9;
+   sealed class Dependency10;
+   sealed class Dependency11;
+   sealed class Dependency12;
+   sealed class Dependency13;
+   sealed class Dependency14;
+   sealed class Dependency15;
 }

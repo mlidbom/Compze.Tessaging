@@ -14,7 +14,7 @@ namespace Compze.Tessaging.Specifications.ExactlyOnce;
 public class When_a_receivers_answer_to_discovery_lacks_what_the_receiver_handles : RedeployedReceiverSpecification
 {
    const int TeventNumber = 1;
-   int _handled;
+   int _handledTeventNumber;
 
    protected override async Task InitializeAsyncInternal()
    {
@@ -42,7 +42,7 @@ public class When_a_receivers_answer_to_discovery_lacks_what_the_receiver_handle
       relay.OmittedAdvertisementPart = null;
       var handled = returned.AwaitNextCommitAsync();
       await discovery.ReconcileUntilCompletedAsync(handled);
-      _handled = await handled;
+      _handledTeventNumber = await handled;
 
       async Task<ExactlyOnceEndpoint> StartReceiverAsync(SubscribedReceiver declaration)
       {
@@ -52,5 +52,5 @@ public class When_a_receivers_answer_to_discovery_lacks_what_the_receiver_handle
       }
    }
 
-   [PCT] public void the_receiver_handles_the_tevent_once_it_answers_correctly() => _handled.Must().Be(TeventNumber);
+   [PCT] public void the_receiver_handles_the_tevent_once_it_answers_correctly() => _handledTeventNumber.Must().Be(TeventNumber);
 }

@@ -150,10 +150,10 @@ public abstract partial class Given_an_exactly_once_endpoint_with_a_deferred_tom
          if(FailFirstStepHandlingAttempt) throw new IntentionalStepFailureException(step.Number);
       }
 
-      var senderHadCommitted = _committedStepSends.Contains(step.Number);
-      if(step.StepsAfterIt > 0) await SendAsync(new DeferredStep(step.Number + 1, step.StepsAfterIt - 1), unitOfWork, cancellationToken);
+      var wasSenderCommitted = _committedStepSends.Contains(step.Number);
+      if(step.SubsequentStepCount > 0) await SendAsync(new DeferredStep(step.Number + 1, step.SubsequentStepCount - 1), unitOfWork, cancellationToken);
 
-      _handled.Enqueue(new HandledStep(step.Number, unitOfWork.Id, senderHadCommitted));
+      _handled.Enqueue(new HandledStep(step.Number, unitOfWork.Id, wasSenderCommitted));
       await HandledGate.AwaitPassThroughAsync(CancellationToken.None);
    }
 
@@ -184,7 +184,7 @@ public abstract partial class Given_an_exactly_once_endpoint_with_a_deferred_tom
 
       [PCT] public void the_handler_runs_in_a_unit_of_work_other_than_the_senders() => GetHandledStep(1).UnitOfWork.Must().NotBe(SendingUnitsOfWork.Single());
 
-      [PCT] public void the_handler_runs_once_the_sender_has_committed() => GetHandledStep(1).SenderHadCommitted.Must().BeTrue();
+      [PCT] public void the_handler_runs_once_the_sender_has_committed() => GetHandledStep(1).WasSenderCommitted.Must().BeTrue();
    }
 
    public class when_a_unit_of_work_sends_it_a_step_and_rolls_back_and_another_then_sends_it_a_step_and_commits : Given_an_exactly_once_endpoint_with_a_deferred_tommand_handler
@@ -280,7 +280,7 @@ public abstract partial class Given_an_exactly_once_endpoint_with_a_deferred_tom
          Handled.Select(it => it.UnitOfWork).Must().Satisfy(unitsOfWork => unitsOfWork.Distinct().Count() == 3);
 
       [PCT] public void the_handler_handles_each_step_once_the_handling_of_the_step_before_it_has_committed() =>
-         Handled.Must().Satisfy(steps => steps.All(it => it.SenderHadCommitted));
+         Handled.Must().Satisfy(steps => steps.All(it => it.WasSenderCommitted));
    }
 
    public class when_another_endpoint_sends_it_a_step : Given_an_exactly_once_endpoint_with_a_deferred_tommand_handler
@@ -387,11 +387,11 @@ public abstract partial class Given_an_exactly_once_endpoint_with_a_deferred_tom
       public int AttemptNumber { get; } = attemptNumber;
    }
 
-   protected class HandledStep(int number, UnitOfWorkId unitOfWork, bool senderHadCommitted)
+   protected class HandledStep(int number, UnitOfWorkId unitOfWork, bool wasSenderCommitted)
    {
       public int Number { get; } = number;
       public UnitOfWorkId UnitOfWork { get; } = unitOfWork;
-      public bool SenderHadCommitted { get; } = senderHadCommitted;
+      public bool WasSenderCommitted { get; } = wasSenderCommitted;
    }
 
    class IntentionalUnitOfWorkRollbackException() : Exception("The specification rolls this unit of work back on purpose.");
