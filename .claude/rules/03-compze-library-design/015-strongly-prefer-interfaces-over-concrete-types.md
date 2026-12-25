@@ -5,6 +5,6 @@ The moment we expose a class, we are locked in to that single implementation. If
 
 # But don't distort the design to use interfaces
 
-Value objects, exceptions, abstract composition roots etc. are good candidates for using classes, records etc.
+Value objects, exceptions, abstract composition roots etc. are good candidates for using classes etc.
 
 

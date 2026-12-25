@@ -14,7 +14,7 @@ policies in `test/Compze.Tessaging.Tests.CodePolicies` enforce most of the first
   below the concept they belong to. All other namespaces contain only public types.
 - **Fine-grained namespaces stay.** Magnus reverted a bulk move of the tessage types into the root namespace: "do NOT remove fine grained namespaces
   with well defined purposes and plop everything into the root namespace."
-- **A test project without Internals in its name gets no `InternalsVisibleTo`.** White-box specifications go in
+- **A test project with neither Internals nor InternalSpecifications in its name gets no `InternalsVisibleTo`.** White-box specifications go in
   Compze.Tessaging.InternalSpecifications.
 - **An exception type is public only when a consumer can catch it and recover.**
 - **Handlers are registered according to how the tessage is sent,** on the bus or by a typermedia navigator, not according to whether it has a result.

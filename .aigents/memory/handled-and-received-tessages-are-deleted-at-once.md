@@ -18,8 +18,8 @@ once "for now", and said that the history for investigating problems "is not to 
 **How to apply:**
 - If storing a history is considered again, start from that document: a history needs its own index for the job's order, and the job must not run
   under load.
-- Deleting in the acknowledgement's transaction, or once for each acknowledgement, cost MySQL and SQL Server up to a third. Delete outside the
-  delivery stream, in batches.
+- Deleting in the acknowledgement's transaction, or once for each acknowledgement, cost MySQL and SQL Server up to 38% of their throughput.
+  Delete outside the delivery stream, in batches.
 - Two scenarios on MySQL are still up to a fifth slower: see the `performance:` comment at `Outbox.Cleanup`. Magnus, 2026-12-20: "Fine tuning
   performance on MySql can wait."
 - What the outbox may delete is part of the guarantee: [[exactly-once-in-order-is-a-cornerstone]].
