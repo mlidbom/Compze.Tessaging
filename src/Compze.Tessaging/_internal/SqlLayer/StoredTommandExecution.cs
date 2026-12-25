@@ -21,10 +21,10 @@ static class StoredTommandExecution
 
    internal static TommandRunnerOwnershipState ReadRunnerOwnership(DbDataReader reader) =>
       new(storeId: reader.GetGuid(0),
-          lockDomainId: GuidOrNull(reader, 1),
-          generation: GuidOrNull(reader, 2),
-          location: StringOrNull(reader, 3),
-          machineId: StringOrNull(reader, 4));
+          lockDomainId: GetNullableGuid(reader, 1),
+          generation: GetNullableGuid(reader, 2),
+          location: GetNullableString(reader, 3),
+          machineId: GetNullableString(reader, 4));
 
    internal static AttemptState? ReadAttempt(DbDataReader reader) =>
       reader.IsDBNull(0)
@@ -34,14 +34,14 @@ static class StoredTommandExecution
                             phase: (Phase)reader.GetInt16(2),
                             failedHandlingAttempts: reader.GetInt32(3),
                             failingDuration: TimeSpan.FromMilliseconds(reader.GetInt64(4)),
-                            retryDueUtc: UtcOrNull(reader, 5),
-                            lastFailureUtc: UtcOrNull(reader, 6),
+                            retryDueUtc: GetNullableUtcDateTime(reader, 5),
+                            lastFailureUtc: GetNullableUtcDateTime(reader, 6),
                             lastFailureWasTimeout: reader.GetBoolean(7),
-                            exceptionType: StringOrNull(reader, 8),
-                            message: StringOrNull(reader, 9),
-                            stackTrace: StringOrNull(reader, 10));
+                            exceptionType: GetNullableString(reader, 8),
+                            message: GetNullableString(reader, 9),
+                            stackTrace: GetNullableString(reader, 10));
 
-   static Guid? GuidOrNull(DbDataReader reader, int column) => reader.IsDBNull(column) ? null : reader.GetGuid(column);
-   static string? StringOrNull(DbDataReader reader, int column) => reader.IsDBNull(column) ? null : reader.GetString(column);
-   static DateTime? UtcOrNull(DbDataReader reader, int column) => reader.IsDBNull(column) ? null : DateTime.SpecifyKind(reader.GetDateTime(column), DateTimeKind.Utc);
+   static Guid? GetNullableGuid(DbDataReader reader, int column) => reader.IsDBNull(column) ? null : reader.GetGuid(column);
+   static string? GetNullableString(DbDataReader reader, int column) => reader.IsDBNull(column) ? null : reader.GetString(column);
+   static DateTime? GetNullableUtcDateTime(DbDataReader reader, int column) => reader.IsDBNull(column) ? null : DateTime.SpecifyKind(reader.GetDateTime(column), DateTimeKind.Utc);
 }

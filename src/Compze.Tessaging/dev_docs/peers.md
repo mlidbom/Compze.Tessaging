@@ -118,7 +118,7 @@ tevent, publisher crash (memory is memory), and queue overflow.
   mirror learns the peer last, so nothing binds to an advertisement that is not yet durable. Always before
   the peer's connection loads its recovery backlog, so what is stranded never enters a delivery stream. Once the
   advertisement is in effect, in the store and in memory, the observers are notified once more
-  (`IPeerLifecycleObserver.AdvertisementInEffectAsync`): the outbox then resolves what it holds for the peer. A
+  (`IPeerLifecycleObserver.AdvertisementAppliedAsync`): the outbox then resolves what it holds for the peer. A
   crash between the steps loses nothing: reconciliation reruns on the peer's every later advertisement, and
   the next fetch records the advertisement again — the same rerun that covers a publish racing the
   recording. The one recording that can wait behind an open domain transaction is a replacement with
@@ -224,7 +224,7 @@ outcome, whatever ended it, since the tuery may have been executed the first tim
   which endpoint handles something, but it is currently unavailable, and us not knowing any handler for the tessage is dramatically different".
 - **The `InnerException` of a `HandlerUnavailableException` says why the endpoint isn't available,** as it was last found at its own address. The
   first of these that there is: what discovery found there since a call failed, such as a process of another protocol version; what a call failed with there
-  (`ITypermediaRouter.FindReasonForNoCalls`), also when another call than this one found it; what this call itself failed with before the connection was
+  (`ITypermediaRouter.FindCallBlockingFailure`), also when another call than this one found it; what this call itself failed with before the connection was
   dropped; and that a client can't read its registry. Null when nothing has failed, as when the endpoint has left the registry, or is known only
   from the database.
 - **Known means discovered by this sender,** or remembered in an exactly-once endpoint's database. So a client that was built while its server was down

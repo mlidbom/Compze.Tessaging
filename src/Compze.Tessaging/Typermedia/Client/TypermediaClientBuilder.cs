@@ -19,7 +19,7 @@ public sealed class TypermediaClientBuilder
    Action<IComponentRegistrar>? _registerTransportProtocol;
    Action<IComponentRegistrar>? _declareRequiredTypeMappings;
    HandlerAvailabilityTimeout? _handlerAvailabilityTimeout;
-   bool _composed;
+   bool _isComposed;
 
    internal TypermediaClientBuilder(IContainerBuilder containerBuilder, IEndpointRegistry registry)
    {
@@ -64,14 +64,14 @@ public sealed class TypermediaClientBuilder
    }
 
    void AssertCompositionOpen() =>
-      State.Assert(!_composed, () => "The client is already composed — the builder exists only inside the build callback.");
+      State.Assert(!_isComposed, () => "The client is already composed — the builder exists only inside the build callback.");
 
    internal TypermediaClient Build()
    {
       State.Assert(_registerTransportProtocol is not null,
                    () => "The client declares no transport protocol. Declare the transport-client strategy in the composition — e.g. client.ConfigureTransport(registrar => registrar.NamedPipeEndpointTransportClient()).");
 
-      Registrar.Register(Singleton.For<ConnectionLog>().Instance(ConnectionLog.OfClient));
+      Registrar.Register(Singleton.For<ConnectionLog>().Instance(ConnectionLog.ForClient));
       _registerTransportProtocol!(Registrar);
       TypermediaSerializer.RegisterWith(Registrar);
       _declareRequiredTypeMappings?.Invoke(Registrar);
@@ -82,10 +82,10 @@ public sealed class TypermediaClientBuilder
                                   .CreatedBy((ITypeMap typeMap, IEndpointInformationQueryTransport transport, TimeProvider clock) => new TypermediaClientRouter(_registry, typeMap, transport, clock)),
                          Singleton.For<ITypermediaRouting>()
                                   .CreatedBy((TypermediaClientRouter router, ITypermediaTransport transport, TimeProvider clock, ConnectionLog log) =>
-                                                new RemoteTypermediaRouting(new TypermediaRouteWaits(router, timeout, clock, HandlerWaitEndReason.ClientDisposal).Create, transport, log)))
+                                                new RemoteTypermediaRouting(new TypermediaRouteWaitFactory(router, timeout, clock, HandlerWaitEndReason.ClientDisposal).Create, transport, log)))
                .RemotableTypermediaNavigator();
 
-      _composed = true;
+      _isComposed = true;
       return new TypermediaClient(_containerBuilder.Build());
    }
 }

@@ -44,7 +44,7 @@ Each time it wakes, it makes a pass:
 
 **A process that is listed at two addresses is connected at one of them,** for as long as it can be reached there. A registry can list it
 so, such as by its machine's name and by its IP address. The other address has no connection, so it's asked at each pass. When a call or a
-delivery couldn't reach the process where it is connected (`EndpointConnection.CouldNotReachProcess`), and it answers at the other address, it is
+delivery couldn't reach the process where it is connected (`EndpointConnection.HasFailedToReachProcess`), and it answers at the other address, it is
 connected there instead, as any other process is. Until 2026-12-24 whichever address had answered last replaced the
 connection, at every pass.
 
@@ -73,7 +73,7 @@ answer. Otherwise an address whose connection fails at once would be asked witho
 
 ### Threads
 
-- **The loop waits on a thread of its own** (`ThreadingBX.OwnThread`), since it waits almost all the time, and would otherwise hold one of
+- **The loop waits on a thread of its own** (`ThreadingBX.DedicatedThread`), since it waits almost all the time, and would otherwise hold one of
   the thread pool's few threads for each endpoint in the process.
 - **In a client the whole pass runs on that thread:** nothing in it awaits anything that hasn't completed. So a synchronous call finds its
   endpoint while every thread-pool thread is busy.

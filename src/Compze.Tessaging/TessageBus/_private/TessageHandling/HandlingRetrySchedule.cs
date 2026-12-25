@@ -14,8 +14,8 @@ class HandlingRetrySchedule
    {
       if(failedHandlingAttempts < ImmediateHandlingAttempts) return TimeSpan.Zero;
 
-      var doublings = Math.Min(failedHandlingAttempts - ImmediateHandlingAttempts, 10);
-      var delay = FirstDelay * (1 << doublings);
+      var doublingCount = Math.Min(failedHandlingAttempts - ImmediateHandlingAttempts, 10);
+      var delay = FirstDelay * (1 << doublingCount);
       return delay < LongestDelay ? delay : LongestDelay;
    }
 }

@@ -10,11 +10,11 @@ static class EndpointTessagesMigrationRegistrar
 {
    extension(IComponentRegistrar @this)
    {
-      internal IComponentRegistrar EndpointTessagesMigration<TTypeIdInterner>(Func<TTypeIdInterner, int, TypeId?> typeIdOfAnInternedId)
+      internal IComponentRegistrar EndpointTessagesMigration<TTypeIdInterner>(Func<TTypeIdInterner, int, TypeId?> resolveInternedTypeId)
          where TTypeIdInterner : class =>
          TessagingSerializer.RequireSerializationTypeMappings(@this)
                             .Register(Singleton.For<EndpointTessagesMigration>()
                                                .CreatedBy((ITessagingSqlLayer.IEndpointCatalogSqlLayer catalog, EndpointTableNumbering numbering, ITypeMap typeMap, TTypeIdInterner interner)
-                                                             => new EndpointTessagesMigration(catalog, numbering, typeMap, internedId => typeIdOfAnInternedId(interner, internedId))));
+                                                             => new EndpointTessagesMigration(catalog, numbering, typeMap, internedId => resolveInternedTypeId(interner, internedId))));
    }
 }

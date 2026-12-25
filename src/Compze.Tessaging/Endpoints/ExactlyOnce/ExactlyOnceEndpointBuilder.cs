@@ -4,7 +4,7 @@ using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging._private.EndpointCatalog;
 using Compze.Tessaging._private.SystemBX.ThreadingBX;
-using Compze.Tessaging.TessageBus._private.GoneTypes;
+using Compze.Tessaging.TessageBus._private.RemovedTypes;
 using Compze.Tessaging.TessageBus._private.Inbox;
 using Compze.Tessaging.TessageBus._private.Outbox;
 using Compze.Tessaging._internal.SqlLayer;
@@ -38,7 +38,7 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
 
    internal void StoreTestTommandRunnerLocksIn(DirectoryInfo folder)
    {
-      AssertStillComposing();
+      AssertCompositionOpen();
       _testTommandRunnerLockFolder = folder;
    }
 
@@ -49,7 +49,7 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    /// that declares nothing gives up after 5 minutes of retrying.</summary>
    public ExactlyOnceEndpointBuilder UseRetryPolicy(RetryPolicy policy)
    {
-      AssertStillComposing();
+      AssertCompositionOpen();
       State.Assert(_retryPolicy is null, () => "The endpoint already declared its retry policy — an endpoint has exactly one.");
       _retryPolicy = policy;
       return this;
@@ -77,7 +77,7 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    /// run at the same time, so what they share in memory needs locking.</remarks>
    public ExactlyOnceEndpointBuilder PartitionHandlingOrderBy(Func<IAtLeastOnceTessage, OrderingPartitionId?> partitioner)
    {
-      AssertStillComposing();
+      AssertCompositionOpen();
       State.Assert(_partitioner is null, () => "The endpoint already declared its ordering partitioner: an endpoint has one, which is called for every tessage.");
       _partitioner = partitioner;
       return this;
@@ -94,7 +94,7 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    /// on a persistent volume, or where a program gives its components the folders they store files in.</remarks>
    public ExactlyOnceEndpointBuilder StoreTommandRunnerLocksIn(DirectoryInfo folder)
    {
-      AssertStillComposing();
+      AssertCompositionOpen();
       State.Assert(_tommandRunnerLockFolder is null, () => "The endpoint already declared the folder of its tommand runner locks: an endpoint stores them in one.");
       _tommandRunnerLockFolder = folder;
       return this;
@@ -107,7 +107,7 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    public ExactlyOnceEndpointBuilder RegisterDeferredTessageBusHandlers(Action<IDeferredTommandHandlerRegistrar> register)
    {
       //review-naming: RegisterDeferredTessageBusHandlers, after Magnus's choice of Deferred (2026-11-27).
-      AssertStillComposing();
+      AssertCompositionOpen();
       HandlerRegistrar.RunCallback<DeferredTessageBusHandlerRegistrar>(new(HandlerRegistrations), register);
       return this;
    }
@@ -116,7 +116,7 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    /// together with the inbox outcome.</summary>
    public ExactlyOnceEndpointBuilder RegisterNonTransactionalAtLeastOnceTommandHandlers(Action<INonTransactionalAtLeastOnceTommandHandlerRegistrar> register)
    {
-      AssertStillComposing();
+      AssertCompositionOpen();
       HandlerRegistrar.RunCallback<NonTransactionalTommandHandlerRegistrar>(new(HandlerRegistrations), register);
       return this;
    }
@@ -142,7 +142,7 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    /// a UI thread, can't have its endpoint hand over.</remarks>
    public ExactlyOnceEndpointBuilder EnableProcessHandover(WaitTimeout timeout)
    {
-      AssertStillComposing();
+      AssertCompositionOpen();
       State.Assert(_handoverTimeout is null, () => "The endpoint already declared that it hands over between processes: it declares it once.");
       Argument.Assert(!timeout.IsInfinite && timeout.Value > TimeSpan.Zero,
                       () => "A start that requests the endpoint waits for the process running it to stop and hand it over: as long as that process's whole stop may take, and no longer. "
@@ -162,7 +162,7 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    /// endpoint's handler-availability timeout and fails.</remarks>
    public ExactlyOnceEndpointBuilder OnClaimed(Func<IRootResolver, CancellationToken, Task> work)
    {
-      AssertStillComposing();
+      AssertCompositionOpen();
       _claimCallbacks.Add(work);
       return this;
    }
@@ -188,7 +188,7 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    /// dispose the endpoint itself: that stop would wait for the work, and the work for it.</remarks>
    public ExactlyOnceEndpointBuilder OnHandoverRequested(Func<IRootResolver, CancellationToken, Task> work)
    {
-      AssertStillComposing();
+      AssertCompositionOpen();
       _handoverRequestCallbacks.Add(work);
       return this;
    }
@@ -199,7 +199,7 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    /// <c>registrar.PgSqlDomainDatabase("Accounts").PgSqlTessagingSqlLayer()</c>.</summary>
    public ExactlyOnceEndpointBuilder ConfigurePersistence(Action<IComponentRegistrar> registerDomainDatabase)
    {
-      AssertStillComposing();
+      AssertCompositionOpen();
       State.Assert(_registerDomainDatabase is null, () => "The endpoint already declared the domain database it joins — an endpoint joins exactly one.");
       _registerDomainDatabase = registerDomainDatabase;
       return this;
@@ -231,7 +231,7 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
       Registrar.EndpointProcessLock(_handoverTimeout)
                .Outbox(RequiredPeerIds)
                .Inbox()
-               .GoneTypesGuard()
+               .RemovedTypesGuard()
                .UnitOfWorkTommandSender()
                .IndependentTommandSender()
                .ExactlyOnceTessagingRequestHandlers();

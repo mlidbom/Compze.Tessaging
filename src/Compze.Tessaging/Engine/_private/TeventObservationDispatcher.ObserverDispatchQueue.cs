@@ -116,7 +116,7 @@ sealed partial class TeventObservationDispatcher
          {
             if(it.HasEnded) return [];
             it.HasEnded = true;
-            return it.DropObservationsNotBegun();
+            return it.DropUnstartedObservations();
          });
          foreach(var observation in dropped) ReportDispatched(observation);
          return dropped.Count;
@@ -124,21 +124,21 @@ sealed partial class TeventObservationDispatcher
 
       internal void OnFinalCallCompleted(Action callback)
       {
-         var runNow = _state.Update(it =>
+         var isFinalCallCompleted = _state.Update(it =>
          {
             State.Assert(it.HasEnded, () => $"Only an ended queue has a last call: {nameof(End)} it first.");
             if(!it.Pumping) return true;
             it.FinalCallCallbacks.Add(callback);
             return false;
          });
-         if(runNow) callback();
+         if(isFinalCallCompleted) callback();
       }
 
       internal async Task<bool> AwaitDrainedAsync(WaitTimeout timeout, CancellationToken cancellationToken)
       {
-         var hadWork = IsBusy;
-         if(hadWork) await _state.AwaitAsync(it => it.IsDrained, cancellationToken, timeout).caf();
-         return hadWork;
+         var wasBusy = IsBusy;
+         if(wasBusy) await _state.AwaitAsync(it => it.IsDrained, cancellationToken, timeout).caf();
+         return wasBusy;
       }
 
       void StartPumpWithoutExecutionContext() => _ = ExecutionContext.RunWithFlowSuppressedAsync(() => _taskRunner.RunAsync(PumpTaskName, PumpUntilEmptyAsync));
@@ -164,7 +164,7 @@ sealed partial class TeventObservationDispatcher
          {
             it.HasEnded = true;
             it.Pumping = false;
-            return (it.DropObservationsNotBegun(), it.DrainFinalCallCallbacks());
+            return (it.DropUnstartedObservations(), it.DrainFinalCallCallbacks());
          });
          foreach(var observation in dropped) ReportDispatched(observation);
          foreach(var callback in completionCallbacks) callback();
@@ -203,7 +203,7 @@ sealed partial class TeventObservationDispatcher
          try
          {
             await using var _ = scope.caf();
-            if(!_state.Update(it => it.TryBeginCall())) return false;
+            if(!_state.Update(it => it.TryStartCall())) return false;
             await _observer.ObserveAsync(observation, scope.Resolver).caf();
          }
 #pragma warning disable CA1031 //A throwing observer is reported, never retried - and must never stop its queue from dispatching the remaining observations.
@@ -271,14 +271,14 @@ sealed partial class TeventObservationDispatcher
             return true;
          }
 
-         internal bool TryBeginCall()
+         internal bool TryStartCall()
          {
             if(_takenObservation == null) return false;
             _takenObservation = null;
             return true;
          }
 
-         internal IReadOnlyList<IReadOnlyList<IPublisherTevent<ITevent>>> DropObservationsNotBegun()
+         internal IReadOnlyList<IReadOnlyList<IPublisherTevent<ITevent>>> DropUnstartedObservations()
          {
             IReadOnlyList<IReadOnlyList<IPublisherTevent<ITevent>>> dropped = [..(_takenObservation == null ? [] : new[] { _takenObservation }), ..PendingObservations.Clear()];
             _takenObservation = null;

@@ -38,7 +38,7 @@ partial class Outbox
                           + $"These rows violate the binding invariant. A tessage can be bound to a peer only after its first advertisement is recorded. Before that, a tevent can only be held for it.");
       }
 
-      public async Task AdvertisementInEffectAsync(KnownPeer peer, CancellationToken cancellationToken)
+      public async Task AdvertisementAppliedAsync(KnownPeer peer, CancellationToken cancellationToken)
       {
          await _storage.ResolveHeldTeventsAsync(peer, cancellationToken).caf();
          _heldTeventLog.ReportResolved(peer.Id);
@@ -61,8 +61,8 @@ partial class Outbox
                //by an earlier run of this endpoint, which mapped more, so it is asserted again that whatever subscription matches
                //it resolves here: otherwise a subscription left out could strand the tevent.
                _teventTypeClosures.AssertTypeClosureMapped(tessageType);
-               if(!current.SubscribesToTeventsOf(tessageType)) renouncedTevents.Add(tessage);
-            } else if(!current.Handles(tessageType))
+               if(!current.IsSubscribedToWrapperType(tessageType)) renouncedTevents.Add(tessage);
+            } else if(!current.CanHandle(tessageType))
             {
                unsupportedTommands.Add(tessage);
             }
@@ -72,7 +72,7 @@ partial class Outbox
 
          //Both kinds together: the stranding commits or rolls back whole. A row received between the unenlisted read above and the
          //stranding is left alone.
-         await _storage.StrandUndeliveredTessagesAsync(current.Id, [..renouncedTevents.Concat(unsupportedTommands).Select(it => it.TessageId)], cancellationToken).caf();
+         await _storage.MarkUndeliveredTessagesAsStrandedAsync(current.Id, [..renouncedTevents.Concat(unsupportedTommands).Select(it => it.TessageId)], cancellationToken).caf();
          LogRenouncedTevents();
          LogUnsupportedTommands();
          return true;

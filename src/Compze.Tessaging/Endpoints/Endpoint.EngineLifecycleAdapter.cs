@@ -52,10 +52,10 @@ public abstract partial class Endpoint
          var endpoint = _endpoint;
          stop.ReportPhase("registering cancellation for admitted calls and inbox handlers");
          var handlers = endpoint._requestHandlers;
-         Task signallingCalls = Task.CompletedTask;
-         var calls = stop.ForcedStopToken.Register(() => signallingCalls = handlers.CancelAdmittedCallsAsync());
-         var inbox = endpoint.RegisterInboxStopOnCancellation(stop.ForcedStopToken);
-         await stop.RunPhaseAsync("interrupting startup", endpoint._stopStarting.CancelAsync).caf();
+         Task callCancellation = Task.CompletedTask;
+         var callCancellationRegistration = stop.ForcedStopToken.Register(() => callCancellation = handlers.CancelAdmittedCallsAsync());
+         var inboxStopRegistration = endpoint.RegisterInboxStopOnCancellation(stop.ForcedStopToken);
+         await stop.RunPhaseAsync("interrupting startup", endpoint._startupCancellation.CancelAsync).caf();
          //An earlier start still owns every resource it acquired. Even if the bounded attempt times out,
          //only that start leaving the gate permits teardown to touch those resources.
          stop.ReportPhase("waiting for startup");
@@ -64,7 +64,7 @@ public abstract partial class Endpoint
          await stop.RunPhaseAsync("stopping its watch for another process requesting it, and waiting for any work it runs when requested to hand over to end", () => endpoint.StopHandoverMonitoringAsync(stop)).caf();
          await stop.RunPhaseAsync("retracting its address", () => endpoint.RetractAddressAsync(stop.ReportPhase)).caf();
          //An announcement failure is reported but says nothing about the lifetime of a writer.
-         var failuresBeforeJoining = stop.FailureCount;
+         var failureCountBeforeStoppingWriters = stop.FailureCount;
          try
          {
             await stop.RunPhaseAsync("dropping the best-effort tevents waiting for a publisher's handover", () =>
@@ -89,12 +89,12 @@ public abstract partial class Endpoint
             //Last of the work that can call other endpoints. Such calls went through until here.
             endpoint._router.CloseTypermediaRoutes();
             stop.ReportPhase("unregistering cancellation for admitted calls");
-            await calls.DisposeAsync().caf();
+            await callCancellationRegistration.DisposeAsync().caf();
             stop.ReportPhase("unregistering cancellation for inbox handlers");
-            await inbox.DisposeAsync().caf();
-            await stop.RunPhaseAsync("joining cancellation callbacks", () => signallingCalls).caf();
+            await inboxStopRegistration.DisposeAsync().caf();
+            await stop.RunPhaseAsync("joining cancellation callbacks", () => callCancellation).caf();
          }
-         await stop.RunPhaseAsync("joining durable admissions and settling process ownership", () => endpoint.FinishProcessOwnershipAsync(stop.FailureCount == failuresBeforeJoining, stop.ReportPhase)).caf();
+         await stop.RunPhaseAsync("joining durable admissions and settling process ownership", () => endpoint.FinishProcessOwnershipAsync(stop.FailureCount == failureCountBeforeStoppingWriters, stop.ReportPhase)).caf();
       }
 
       public Task HandOverAsync(Action<string> reportStopPhase) => _endpoint.HandOverAsync(reportStopPhase);

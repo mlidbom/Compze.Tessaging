@@ -10,10 +10,10 @@ sealed class UnhandledTessagesSql(EndpointTableSet tables)
 
    readonly EndpointTableSet _tables = tables;
 
-   internal string DeletionStatementForTypes(IEnumerable<GoneType> types) => DeletionStatement($"{Tessage.TypeId} IN ({GoneType.SqlListOfInternedIds(types)})");
+   internal string GetDeletionStatementForTypes(IEnumerable<RemovedType> types) => GetDeletionStatement($"{Tessage.TypeId} IN ({RemovedType.FormatInternedIdsAsSqlList(types)})");
 
-   internal IReadOnlyList<string> DeletionStatementsForIds(IEnumerable<TessageId> ids) =>
-      [..ids.Chunk(MaxIdsPerStatement).Select(chunk => DeletionStatement($"{Tessage.TessageId} IN ({string.Join(", ", chunk.Select(it => $"'{it.Value:D}'"))})"))];
+   internal IReadOnlyList<string> GetDeletionStatementsForIds(IEnumerable<TessageId> ids) =>
+      [..ids.Chunk(MaxIdsPerStatement).Select(chunk => GetDeletionStatement($"{Tessage.TessageId} IN ({string.Join(", ", chunk.Select(it => $"'{it.Value:D}'"))})"))];
 
-   string DeletionStatement(string condition) => $"DELETE FROM {_tables.InboxTessages} WHERE {Tessage.Status} = {(int)InboxTessageStatus.UnHandled} AND {condition};";
+   string GetDeletionStatement(string condition) => $"DELETE FROM {_tables.InboxTessages} WHERE {Tessage.Status} = {(int)InboxTessageStatus.UnHandled} AND {condition};";
 }

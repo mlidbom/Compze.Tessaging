@@ -35,9 +35,9 @@ sealed class TommandExecutionJournal(ITessagingSqlLayer.IInboxSqlLayer sql, Tomm
 
             State.Assert(previous is not { Phase: Phase.Started } || previous.Generation != _ownership.Generation,
                          $"This generation already granted attempt {previous!.Number} of tommand {id}. Another attempt cannot start while it might be running.");
-            var begun = AttemptState.Start(_ownership.Generation, previous);
-            await _sql.WriteAttemptAsync(id, begun, stopping).caf();
-            return granted = new Claim(begun, previous?.Phase == Phase.Started ? previous.Number : null);
+            var started = AttemptState.Start(_ownership.Generation, previous);
+            await _sql.WriteAttemptAsync(id, started, stopping).caf();
+            return granted = new Claim(started, previous?.Phase == Phase.Started ? previous.Number : null);
          }).caf();
       }
       catch(Exception) when(granted != null)
@@ -47,8 +47,8 @@ sealed class TommandExecutionJournal(ITessagingSqlLayer.IInboxSqlLayer sql, Tomm
       }
    }
 
-   internal Task RecordFailureAsync(TessageId id, AttemptState begun, AttemptState failed) =>
-      TransitionAsync(id, begun, failed, _ => Task.CompletedTask);
+   internal Task RecordFailureAsync(TessageId id, AttemptState startedAttempt, AttemptState failed) =>
+      TransitionAsync(id, startedAttempt, failed, _ => Task.CompletedTask);
 
    internal Task RetryAsync(TessageId id, AttemptState failed, AttemptState retry) =>
       TransitionAsync(id, failed, retry, _ => Task.CompletedTask);

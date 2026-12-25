@@ -56,7 +56,7 @@ partial class BestEffortTeventDeliveryLeg
          foreach(var publication in publications)
             while(publication.PendingReservations.TryDequeue(out var queue))
             {
-               _leg._tessagesInFlightTracker.QueuedForBestEffortDelivery(publication.Envelope, queue.PeerId);
+               _leg._tessagesInFlightTracker.BestEffortDeliveryQueued(publication.Envelope, queue.PeerId);
                if(queue.EnqueueReservedTevent(publication.Envelope) is {} position) _positions.Add((queue, position));
                else _leg._tessagesInFlightTracker.BestEffortDeliveryEnded(publication.Envelope, queue.PeerId);
             }

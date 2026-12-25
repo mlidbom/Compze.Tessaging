@@ -8,7 +8,7 @@ partial class Outbox
 {
    internal sealed class NumberingRoundResult
    {
-      internal static readonly NumberingRoundResult Nothing = new([], new HashSet<(EndpointId, TessageId)>(), hasUnnumberedTessages: false);
+      internal static readonly NumberingRoundResult Empty = new([], new HashSet<(EndpointId, TessageId)>(), hasUnnumberedTessages: false);
 
       internal NumberingRoundResult(IReadOnlyList<(EndpointId ReceiverId, TransportTessage.Outgoing Tessage)> numberedTessages, IReadOnlySet<(EndpointId ReceiverId, TessageId TessageId)> heldTevents, bool hasUnnumberedTessages)
       {

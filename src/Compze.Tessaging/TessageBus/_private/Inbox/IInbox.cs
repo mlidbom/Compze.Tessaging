@@ -11,11 +11,11 @@ interface IInbox : IInboxAdministration
 
    Task<IReadOnlyList<ITessagingSqlLayer.UnhandledTessage>> GetUnhandledTessagesAsync(CancellationToken cancellationToken);
 
-   void Recover(IReadOnlyList<ITessagingSqlLayer.UnhandledTessage> unhandled);
+   void Recover(IReadOnlyList<ITessagingSqlLayer.UnhandledTessage> unhandledTessages);
 
    void StartHandling();
 
-   Task CloseTommandRunnerAfterJoiningAsync();
+   Task CloseTommandRunnerAfterWorkEndedAsync();
 
    Task ReceiveAsync(IReadOnlyList<TransportTessage.Incoming> tessages);
 
@@ -27,5 +27,5 @@ interface IInbox : IInboxAdministration
 
    Task DrainAndStopHandlingAsync(CancellationToken cancellationToken);
 
-   CancellationTokenRegistration StopHandlingWhenCancelled(CancellationToken cancellationToken);
+   CancellationTokenRegistration RegisterHandlingStopOnCancellation(CancellationToken cancellationToken);
 }

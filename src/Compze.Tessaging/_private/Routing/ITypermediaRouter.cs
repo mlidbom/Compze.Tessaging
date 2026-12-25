@@ -28,7 +28,7 @@ interface ITypermediaRouter
 
    IReadOnlyDictionary<EndpointAddress, Exception> FailedConnections { get; }
 
-   Exception? FindReasonForNoCalls(EndpointId endpointId);
+   Exception? FindCallBlockingFailure(EndpointId endpointId);
 
    Exception? RegistryFailure { get; }
 

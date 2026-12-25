@@ -125,7 +125,7 @@ public class EndpointHost : IEndpointHost
    async Task StopRemainingEndpointsOnFailureAsync(IReadOnlyList<Endpoint> endpoints)
    {
       var pending = endpoints.ToDictionary(endpoint => endpoint.Stopped);
-      Task? stoppingOthers = null;
+      Task? remainingStops = null;
       while(pending.Count > 0)
       {
          var stopped = await Task.WhenAny(pending.Keys).caf();
@@ -134,14 +134,14 @@ public class EndpointHost : IEndpointHost
          if(!stopped.IsFaulted) continue;
 
          if(endpoint.HasReportedFatalFailureBeforeStopCompletion) _stopped.TrySetException(stopped.Exception!.InnerExceptions);
-         if(stoppingOthers != null) continue;
+         if(remainingStops != null) continue;
          //todo:review: whether a host should stop its other endpoints when one stops on a failure is to be considered. They may
          //   well go on alone, as endpoints in processes of their own would. Accepted for now (Magnus, 2026-11-29).
          this.Log().Critical(stopped.Exception!, "An endpoint stopped on a failure: stopping the host's other endpoints.");
-         stoppingOthers = Task.WhenAll(endpoints.Where(other => !other.Stopped.IsCompleted).Select(other => other.StopAsync()));
+         remainingStops = Task.WhenAll(endpoints.Where(other => !other.Stopped.IsCompleted).Select(other => other.StopAsync()));
       }
 
-      if(stoppingOthers != null) await stoppingOthers.caf(ConfigureAwaitOptions.SuppressThrowing);
+      if(remainingStops != null) await remainingStops.caf(ConfigureAwaitOptions.SuppressThrowing);
       var failures = endpoints.SelectMany(endpoint => endpoint.Stopped.Exception?.InnerExceptions.AsEnumerable() ?? []).ToArray();
       if(failures.Length > 0) _stopped.TrySetException(failures);
       else _stopped.TrySetResult();

@@ -22,8 +22,8 @@ public class When_a_clients_timeout_for_opening_a_connection_elapses_just_as_the
       _connection = new ClientConnection(new ClosedAsNegotiationEndsOpener(),
                                          new EndpointAddress(new Uri("compze.tcp://127.0.0.1:1/")),
                                          new ExchangeFraming.ClientIntroduction(Guid.NewGuid(), connectionNumber: 1),
-                                         retired: _ => _retired.TrySetResult(),
-                                         ConnectionLog.OfClient,
+                                         onRetired: _ => _retired.TrySetResult(),
+                                         ConnectionLog.ForClient,
                                          openAndNegotiateTimeout: TimeSpan.Zero);
 
    protected override async Task InitializeAsyncInternal()

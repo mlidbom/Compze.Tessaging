@@ -1,6 +1,6 @@
-namespace Compze.Tessaging.TessageBus._private.GoneTypes;
+namespace Compze.Tessaging.TessageBus._private.RemovedTypes;
 
-partial class PendingTessageTypesGoneException
+partial class PendingTessageTypesRemovedException
 {
    internal sealed class Section(string heading, IEnumerable<string> lines, IReadOnlyList<string> deletionStatements)
    {

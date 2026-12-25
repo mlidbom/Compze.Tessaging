@@ -45,7 +45,7 @@ sealed class HostedTcpEndpoint<TConnection> : IAsyncDisposable where TConnection
 
    internal ClientConnection Connect(Guid clientInstance, ulong number)
    {
-      var connection = new ClientConnection(new TcpConnectionOpener(), Address, new ExchangeFraming.ClientIntroduction(clientInstance, number), retired: _ => {}, ConnectionLog.OfClient);
+      var connection = new ClientConnection(new TcpConnectionOpener(), Address, new ExchangeFraming.ClientIntroduction(clientInstance, number), onRetired: _ => {}, ConnectionLog.ForClient);
       connection.Start();
       return connection;
    }

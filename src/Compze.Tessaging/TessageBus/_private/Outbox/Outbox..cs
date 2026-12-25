@@ -72,10 +72,10 @@ partial class Outbox : IOutbox
    {
       var batch = GetPublicationBatch(wrappedTevent);
       var receivers = _peerRegistry.GetTeventReceivers(wrappedTevent, _requiredPeerIds);
-      var heldFor = receivers.UnadvertisedRequiredPeerIds.Count == 0
+      var heldDeliveries = receivers.UnadvertisedRequiredPeerIds.Count == 0
                        ? null
                        : new ITessagingSqlLayer.HeldDeliveries(receivers.UnadvertisedRequiredPeerIds, _teventTypeClosures.GetTypeClosure(wrappedTevent.GetType()));
-      batch.Add(new PendingWrite(_storage.CreateWireRepresentation(wrappedTevent, wrappedTevent.Tevent.Id), receivers.SubscriberIds, heldFor));
+      batch.Add(new PendingWrite(_storage.CreateWireRepresentation(wrappedTevent, wrappedTevent.Tevent.Id), receivers.SubscriberIds, heldDeliveries));
    }
 
    public Task PublishTransactionallyAsync(IPublisherTevent<IExactlyOnceTevent> wrappedTevent, CancellationToken cancellationToken)

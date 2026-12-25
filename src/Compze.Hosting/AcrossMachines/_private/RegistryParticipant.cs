@@ -18,22 +18,22 @@ sealed class RegistryParticipant : IAsyncDisposable
 
    public ValueTask DisposeAsync() => _connection.DisposeAsync();
 
-   internal async Task ServeConnectionAsync(CancellationToken serverStops)
+   internal async Task ServeConnectionAsync(CancellationToken serverStopping)
    {
       NamedRegistry? registry = null;
       try
       {
-         var registryName = await _connection.ReceiveRegistryNameAsync(serverStops).caf();
+         var registryName = await _connection.ReceiveRegistryNameAsync(serverStopping).caf();
          registry = _registries.Update(registries => registries.GetOrAdd(registryName));
-         await RegistryConnection.RunDuplexAsync(sending: connectionEnds => SendMembershipUpdatesAsync(registry, connectionEnds),
-                                                                         receiving: connectionEnds => ReceiveAnnouncementsAsync(registry, connectionEnds),
-                                                                         serverStops).caf();
+         await RegistryConnection.RunDuplexAsync(sending: cancellationToken => SendMembershipUpdatesAsync(registry, cancellationToken),
+                                                                         receiving: cancellationToken => ReceiveAnnouncementsAsync(registry, cancellationToken),
+                                                                         serverStopping).caf();
       }
-      catch(IOException ended) //The connection ended, which is how a participant leaves: its registry was disposed or its process ended, and the connection closed with it, or its machine vanished and the operating system gave the connection up.
+      catch(IOException exception) //The connection ended, which is how a participant leaves: its registry was disposed or its process ended, and the connection closed with it, or its machine vanished and the operating system gave the connection up.
       {
-         if(!ConnectionErrors.IsDisconnect(ended)) this.Log().Warning(ended, "The connection to a participant of a registry failed, although neither end closed it, and is closed. The participant is out of the registry until it has connected again.");
+         if(!ConnectionErrors.IsDisconnect(exception)) this.Log().Warning(exception, "The connection to a participant of a registry failed, although neither end closed it, and is closed. The participant is out of the registry until it has connected again.");
       }
-      catch(OperationCanceledException) when(serverStops.IsCancellationRequested) //The server stops, and its participants with it.
+      catch(OperationCanceledException) when(serverStopping.IsCancellationRequested) //The server stops, and its participants with it.
       {
       }
       finally
@@ -42,28 +42,28 @@ sealed class RegistryParticipant : IAsyncDisposable
       }
    }
 
-   async Task ReceiveAnnouncementsAsync(NamedRegistry registry, CancellationToken connectionEnds)
+   async Task ReceiveAnnouncementsAsync(NamedRegistry registry, CancellationToken cancellationToken)
    {
-      while(!connectionEnds.IsCancellationRequested)
+      while(!cancellationToken.IsCancellationRequested)
       {
-         var announcements = await _connection.ReceiveAnnouncementsAsync(connectionEnds).caf();
+         var announcements = await _connection.ReceiveAnnouncementsAsync(cancellationToken).caf();
          _registries.Update(_ => registry.ReplaceParticipantAnnouncements(this, announcements));
       }
    }
 
-   async Task SendMembershipUpdatesAsync(NamedRegistry registry, CancellationToken connectionEnds)
+   async Task SendMembershipUpdatesAsync(NamedRegistry registry, CancellationToken cancellationToken)
    {
-      long? versionSent = null;
-      while(!connectionEnds.IsCancellationRequested)
-         versionSent = await SendNextMembershipVersionAsync(versionSent, registry, connectionEnds).caf();
+      long? lastSentVersion = null;
+      while(!cancellationToken.IsCancellationRequested)
+         lastSentVersion = await SendNextMembershipVersionAsync(lastSentVersion, registry, cancellationToken).caf();
    }
 
-   async Task<long> SendNextMembershipVersionAsync(long? versionSent, NamedRegistry registry, CancellationToken connectionEnds)
+   async Task<long> SendNextMembershipVersionAsync(long? lastSentVersion, NamedRegistry registry, CancellationToken cancellationToken)
    {
-      var (membership, version) = await _registries.ReadWhenAsync(_ => registry.MembershipVersion != versionSent,
+      var (membership, version) = await _registries.ReadWhenAsync(_ => registry.MembershipVersion != lastSentVersion,
                                                                   _ => (registry.Membership, registry.MembershipVersion),
-                                                                  connectionEnds).caf();
-      await _connection.SendAnnouncementsAsync(membership, connectionEnds).caf();
+                                                                  cancellationToken).caf();
+      await _connection.SendAnnouncementsAsync(membership, cancellationToken).caf();
       return version;
    }
 }

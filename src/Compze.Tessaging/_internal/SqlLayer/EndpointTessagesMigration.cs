@@ -116,17 +116,17 @@ sealed class EndpointTessagesMigration
    internal sealed class TessageRewriter
    {
       readonly EndpointTessagesMigration _migration;
-      readonly TessagingSerializer _asStored;
-      readonly IStoredJson _asRead;
-      readonly IStoredJson _asReadSkippingUnknownMembers;
+      readonly TessagingSerializer _sourceSerializer;
+      readonly IStoredJson _sourceStoredJson;
+      readonly IStoredJson _sourceStoredJsonSkippingUnknownMembers;
       readonly VerifyRewrittenValue _verify;
 
       internal TessageRewriter(EndpointTessagesMigration migration, SerializedDataVersions from, VerifyRewrittenValue verify)
       {
          _migration = migration;
-         _asStored = TessagingSerializer.At(from, migration._typeMap);
-         _asRead = IStoredJson.At(from, migration._typeMap);
-         _asReadSkippingUnknownMembers = IStoredJson.SkippingUnknownMembersAt(from, migration._typeMap);
+         _sourceSerializer = TessagingSerializer.At(from, migration._typeMap);
+         _sourceStoredJson = IStoredJson.At(from, migration._typeMap);
+         _sourceStoredJsonSkippingUnknownMembers = IStoredJson.SkippingUnknownMembersAt(from, migration._typeMap);
          _verify = verify;
       }
 
@@ -135,17 +135,17 @@ sealed class EndpointTessagesMigration
          var type = GetTessageType(internedTypeId);
          var description = $"the tessage {tessageId} in the inbox of the endpoint {endpoint.Name}";
          if(type.TransportTessageType() is TransportTessageType.ExactlyOnceTevent or TransportTessageType.BestEffortTevent)
-            return RewriteAndVerify(description, type, body, _asStored.DeserializeReceivedTevent(type, body), _asReadSkippingUnknownMembers);
+            return RewriteAndVerify(description, type, body, _sourceSerializer.DeserializeReceivedTevent(type, body), _sourceStoredJsonSkippingUnknownMembers);
 
-         var tessage = _asStored.DeserializeTessage(type, body);
-         var rewritten = RewriteAndVerify(description, type, body, tessage, _asRead);
+         var tessage = _sourceSerializer.DeserializeTessage(type, body);
+         var rewritten = RewriteAndVerify(description, type, body, tessage, _sourceStoredJson);
          return tessage is ScheduledTeventPublication publication ? RewriteScheduledTevent(description, publication) : rewritten;
       }
 
       internal string RewriteInOutbox(CatalogEndpoint endpoint, Guid tessageId, int internedTypeId, string body)
       {
          var type = GetTessageType(internedTypeId);
-         return RewriteAndVerify($"the tessage {tessageId} in the outbox of the endpoint {endpoint.Name}", type, body, _asStored.DeserializeTessage(type, body), _asRead);
+         return RewriteAndVerify($"the tessage {tessageId} in the outbox of the endpoint {endpoint.Name}", type, body, _sourceSerializer.DeserializeTessage(type, body), _sourceStoredJson);
       }
 
       string RewriteAndVerify(string description, Type type, string stored, ITessage tessage, IStoredJson asRead)
@@ -158,8 +158,8 @@ sealed class EndpointTessagesMigration
       string RewriteScheduledTevent(string description, ScheduledTeventPublication publication)
       {
          var teventType = _migration._typeMap.GetId(publication.TeventTypeId).Type;
-         var tevent = _asStored.DeserializeTessage(teventType, publication.SerializedTevent);
-         publication.SetSerializedTevent(RewriteAndVerify($"the tevent that {description} publishes", teventType, publication.SerializedTevent, tevent, _asRead));
+         var tevent = _sourceSerializer.DeserializeTessage(teventType, publication.SerializedTevent);
+         publication.SetSerializedTevent(RewriteAndVerify($"the tevent that {description} publishes", teventType, publication.SerializedTevent, tevent, _sourceStoredJson));
          return _migration._serializer.SerializeTessage(publication);
       }
 

@@ -20,7 +20,7 @@ sealed class TypermediaClientRouter : TypermediaRouter<EndpointConnection>
    Exception? _discoveryFailure;
 
    internal TypermediaClientRouter(IEndpointRegistry registry, ITypeMap typeMap, IEndpointInformationQueryTransport endpointInformationQueryTransport, TimeProvider clock)
-      : base(typeMap, endpointInformationQueryTransport, clock, ConnectionLog.OfClient)
+      : base(typeMap, endpointInformationQueryTransport, clock, ConnectionLog.ForClient)
    {
       _typeMap = typeMap;
       _registry = new RetryingEndpointRegistry(registry);
@@ -38,15 +38,15 @@ sealed class TypermediaClientRouter : TypermediaRouter<EndpointConnection>
 
    public override IReadOnlyList<EndpointId> GetKnownHandlerIds(Type tessageType) => _knownEndpoints.GetHandlerIds(tessageType);
 
-   private protected override Task ConnectAsync(EndpointDiscovery.Answer answer, EndpointConnection? installedAtAddress, CancellationToken cancellationToken)
+   private protected override Task ConnectAsync(EndpointDiscovery.QueryResult queryResult, EndpointConnection? connectionAtAddress, CancellationToken cancellationToken)
    {
-      _knownEndpoints.AddOrUpdate(new KnownPeer(answer.Endpoint.Id, answer.Endpoint.HandledTessageTypes, _typeMap));
+      _knownEndpoints.AddOrUpdate(new KnownPeer(queryResult.Endpoint.Id, queryResult.Endpoint.HandledTessageTypes, _typeMap));
       Monitor.Update(() =>
       {
          if(IsStopped) return;
-         if(installedAtAddress != null) RemoveConnection(installedAtAddress);
-         if(Connections.TryGetValue(answer.Endpoint.Id, out var previous)) RemoveConnection(previous);
-         AddConnection(new EndpointConnection(answer.Address, answer.Endpoint));
+         if(connectionAtAddress != null) RemoveConnection(connectionAtAddress);
+         if(Connections.TryGetValue(queryResult.Endpoint.Id, out var previous)) RemoveConnection(previous);
+         AddConnection(new EndpointConnection(queryResult.Address, queryResult.Endpoint));
       });
       return Task.CompletedTask;
    }

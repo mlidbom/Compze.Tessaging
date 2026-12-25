@@ -106,7 +106,7 @@ public sealed class EndpointRegistryServer : IAsyncDisposable
             return;
          }
 
-         participantTasks.RemoveAll(served => served.IsCompletedSuccessfully);
+         participantTasks.RemoveAll(task => task.IsCompletedSuccessfully);
          participantTasks.Add(ServeParticipantAsync(connectedSocket));
       }
    }

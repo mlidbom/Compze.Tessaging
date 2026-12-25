@@ -93,8 +93,8 @@ class EndpointProcessLock
 
    async Task TakeLockWithHandoverAsync(WaitTimeout timeout, CancellationToken cancellationToken)
    {
-      var take = await _catalog.TryTakeProcessLockWithHandoverAsync(LockName, Purpose, timeout, ReportLockLoss, cancellationToken).caf();
-      if(take.Hold is {} hold)
+      var takeOutcome = await _catalog.TryTakeProcessLockWithHandoverAsync(LockName, Purpose, timeout, ReportLockLoss, cancellationToken).caf();
+      if(takeOutcome.Hold is {} hold)
       {
          TrackLockHandle(hold);
          return;
@@ -102,17 +102,17 @@ class EndpointProcessLock
 
       var databaseDescription = await GetDatabaseDescriptionAsync().caf();
       var holderDescription = await GetHolderDescriptionAsync().caf();
-      throw new EndpointAlreadyRunningInAnotherProcessException(take.RequestDuration is {} requestDuration
+      throw new EndpointAlreadyRunningInAnotherProcessException(takeOutcome.RequestDuration is {} requestDuration
          ? $"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) is still running in another process, which didn't respond to this process's request to hand the endpoint over "
-         + $"within the {InSeconds(requestDuration)} this process gave it: its process lock {databaseDescription} is still held {holderDescription}. A process that runs the endpoint responds only if it "
+         + $"within the {FormatSeconds(requestDuration)} this process gave it: its process lock {databaseDescription} is still held {holderDescription}. A process that runs the endpoint responds only if it "
          + $"declares {nameof(ExactlyOnceEndpointBuilder)}.{nameof(ExactlyOnceEndpointBuilder.EnableProcessHandover)}, and responds by running the work it declares "
          + $"with {nameof(ExactlyOnceEndpointBuilder.OnHandoverRequested)}, stopping, disposing its container and then releasing the lock, which may take longer: "
          + "as long as that work takes, 30 seconds to drain, and up to two minutes to dispose its container."
          : $"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) is still running in another process, which this process never requested to hand the endpoint over: another "
-         + $"process requested it all the {InSeconds(timeout.Value)} this one waits, and a process makes its request only once another's has ended. Its process lock "
+         + $"process requested it all the {FormatSeconds(timeout.Value)} this one waits, and a process makes its request only once another's has ended. Its process lock "
          + $"{databaseDescription} is held {holderDescription}.");
 
-      static string InSeconds(TimeSpan time) => string.Create(CultureInfo.InvariantCulture, $"{time.TotalSeconds:0.#} seconds");
+      static string FormatSeconds(TimeSpan time) => string.Create(CultureInfo.InvariantCulture, $"{time.TotalSeconds:0.#} seconds");
    }
 
    void TrackLockHandle(IAsyncDisposable hold)
@@ -130,8 +130,8 @@ class EndpointProcessLock
 
    string Purpose => $"running the endpoint {_endpoint.Name}";
 
-   internal async Task<string> AwaitHandoverRequestAsync(CancellationToken stopWatching) =>
-      (await PollUntilAsync(condition: requester => requester != null, stopWatching).caf())._assert().NotNull();
+   internal async Task<string> AwaitHandoverRequestAsync(CancellationToken cancellationToken) =>
+      (await PollUntilAsync(condition: requester => requester != null, cancellationToken).caf())._assert().NotNull();
 
    internal async Task AwaitHandoverRequestEndAsync(CancellationToken cancellationToken) =>
       await PollUntilAsync(condition: requester => requester == null, cancellationToken).caf();
@@ -225,6 +225,6 @@ class EndpointProcessLock
                    $"Endpoint id {_endpoint.Id} is registered in this domain database's endpoint catalog under the name '{existingRegistration!.EndpointName}', but this endpoint claims the name '{_endpoint.Name}'. The name keys the endpoint's table-set: renaming an endpoint means decommissioning the old storage, never silently re-keying it.");
    }
 
-   void ReportLockLoss(Exception sessionDeath) =>
-      _fatalFailures.Report(new EndpointProcessLockSessionLostException(_endpoint, sessionDeath));
+   void ReportLockLoss(Exception sessionLoss) =>
+      _fatalFailures.Report(new EndpointProcessLockSessionLostException(_endpoint, sessionLoss));
 }

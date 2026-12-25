@@ -16,6 +16,6 @@ sealed class RequestAdmission
    });
 
    internal void Close() => _state.Update(() => _closed = true);
-   internal void FinishedExecution() => _state.Update(() => _active--);
+   internal void OnExecutionFinished() => _state.Update(() => _active--);
    internal Task AwaitDrainedAsync() => _state.TryAwaitAsync(() => _active == 0);
 }

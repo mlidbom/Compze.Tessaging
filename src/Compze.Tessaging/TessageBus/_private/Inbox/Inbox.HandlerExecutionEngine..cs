@@ -17,7 +17,7 @@ partial class Inbox
 {
    // ReSharper disable once ArrangeTypeMemberModifiers Resharper is confused. If I remove Internal my code stops compiling.
    internal partial class HandlerExecutionEngine(
-      ITessagesInFlightTracker globalStateTracker,
+      ITessagesInFlightTracker tessagesInFlightTracker,
       TessageHandlerExecutor executor,
       TessageHandlerMap handlerMap,
       OrderingPartitioner orderingPartitioner,
@@ -31,7 +31,7 @@ partial class Inbox
       Task? _dispatchLoop;
       bool _disposed;
 
-      readonly Coordinator _coordinator = new(globalStateTracker, taskRunner, storage, scopeFactory, executor, handlerMap, orderingPartitioner, retryPolicy, administrationTevents, endpointId, clock);
+      readonly Coordinator _coordinator = new(tessagesInFlightTracker, taskRunner, storage, scopeFactory, executor, handlerMap, orderingPartitioner, retryPolicy, administrationTevents, endpointId, clock);
       readonly ITaskRunner _taskRunner = taskRunner;
 
       internal void Enqueue(TransportTessage.Incoming transportTessage, EndpointId sender, HandlingFailureHistory failureHistory)
@@ -59,7 +59,7 @@ partial class Inbox
 
       internal Task DrainAndStopHandlingAsync(CancellationToken cancellationToken) => _coordinator.DrainAndStopAsync(cancellationToken);
 
-      internal CancellationTokenRegistration StopHandlingWhenCancelled(CancellationToken cancellationToken) => _coordinator.StopHandlingWhenCancelled(cancellationToken);
+      internal CancellationTokenRegistration RegisterHandlingStopOnCancellation(CancellationToken cancellationToken) => _coordinator.RegisterHandlingStopOnCancellation(cancellationToken);
 
       void RunDispatchLoop()
       {
@@ -76,7 +76,7 @@ partial class Inbox
       }
 
       internal Task OpenTommandRunnerAsync(CancellationToken stopping) => _coordinator.OpenTommandRunnerAsync(stopping);
-      internal Task CloseTommandRunnerAfterJoiningAsync() => _coordinator.CloseTommandRunnerAfterJoiningAsync();
+      internal Task CloseTommandRunnerAfterWorkEndedAsync() => _coordinator.CloseTommandRunnerAfterWorkEndedAsync();
 
       internal void Start()
       {

@@ -28,9 +28,9 @@ sealed partial class AdministrationTeventDispatcher
       _clock = clock;
       _observerQueues = [..observers.Select(observer => new ObserverQueue(observer, endpointId, scopeFactory, backgroundExceptionReporter, taskRunner, settings.TeventQueueCapacity))];
       _published = new DroppingDispatchQueue<Func<IAdministrationTevent>>("Administration tevent publishing", settings.TeventQueueCapacity, DispatchToObserversAsync,
-                                                                          onItemsDropped: readFromUtc =>
+                                                                          onItemsDropped: resumeFromUtc =>
                                                                           {
-                                                                             NotifyTeventsDropped(readFromUtc);
+                                                                             NotifyTeventsDropped(resumeFromUtc);
                                                                              return Task.CompletedTask;
                                                                           },
                                                                           backgroundExceptionReporter, taskRunner);
@@ -53,29 +53,29 @@ sealed partial class AdministrationTeventDispatcher
       await _published.EnqueueWhenCapacityAvailableAsync(() => TessageMarkedFailed.Create(_endpointId, tessage, markedFailedUtc, lastFailure), markedFailedUtc, cancellationToken).caf();
    }
 
-   void Publish(DateTime readFromUtc, Func<IAdministrationTevent> createTevent)
+   void Publish(DateTime resumeFromUtc, Func<IAdministrationTevent> createTevent)
    {
       if(!HasObservers || _hasStopped) return;
-      _published.TryEnqueue(createTevent, readFromUtc);
+      _published.TryEnqueue(createTevent, resumeFromUtc);
    }
 
-   Task DispatchToObserversAsync(Func<IAdministrationTevent> createTevent, DateTime readFromUtc)
+   Task DispatchToObserversAsync(Func<IAdministrationTevent> createTevent, DateTime resumeFromUtc)
    {
       var tevent = createTevent();
       var hasDroppedTevents = false;
-      foreach(var observerQueue in _observerQueues.Where(it => it.Observes(tevent)))
-         hasDroppedTevents |= !observerQueue.TryEnqueue(tevent, readFromUtc);
+      foreach(var observerQueue in _observerQueues.Where(it => it.CanObserve(tevent)))
+         hasDroppedTevents |= !observerQueue.TryEnqueue(tevent, resumeFromUtc);
 
-      if(hasDroppedTevents) NotifyTeventsDropped(readFromUtc);
+      if(hasDroppedTevents) NotifyTeventsDropped(resumeFromUtc);
       return Task.CompletedTask;
    }
 
    //If this notification also overflows the queue, the queue notifies its observer when capacity becomes available.
-   void NotifyTeventsDropped(DateTime readFromUtc)
+   void NotifyTeventsDropped(DateTime resumeFromUtc)
    {
-      var teventsDropped = new AdministrationTeventsDropped(_endpointId, readFromUtc);
-      foreach(var observerQueue in _observerQueues.Where(it => it.Observes(teventsDropped)))
-         observerQueue.TryEnqueue(teventsDropped, readFromUtc);
+      var teventsDropped = new AdministrationTeventsDropped(_endpointId, resumeFromUtc);
+      foreach(var observerQueue in _observerQueues.Where(it => it.CanObserve(teventsDropped)))
+         observerQueue.TryEnqueue(teventsDropped, resumeFromUtc);
    }
 
    internal async Task StopAsync()

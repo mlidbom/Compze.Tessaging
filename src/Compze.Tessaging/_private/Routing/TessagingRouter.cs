@@ -63,7 +63,7 @@ class TessagingRouter : TypermediaRouter<TessagingConnection>, ITessagingRouter
                    TessagingConnection.BestEffortDeliveryStream.Factory bestEffortStreamFactory,
                    IEnumerable<TessagingConnection.ExactlyOnceDeliveryStream.Factory> exactlyOnceStreamFactory,
                    IPeerRegistry peerRegistry, EndpointConfiguration configuration, EndpointInstance instance,
-                   ITaskRunner taskRunner, FatalFailures fatalFailures, TimeProvider clock) : base(typeMap, endpointDiscoveryQueryTransport, clock, ConnectionLog.OfEndpoint)
+                   ITaskRunner taskRunner, FatalFailures fatalFailures, TimeProvider clock) : base(typeMap, endpointDiscoveryQueryTransport, clock, ConnectionLog.ForEndpoint)
    {
       _tessagesInFlightTracker = tessagesInFlightTracker;
       _transportMessagePoster = transportMessagePoster;
@@ -114,17 +114,17 @@ class TessagingRouter : TypermediaRouter<TessagingConnection>, ITessagingRouter
       await connection.RetireAsync(_fatalFailures).caf();
    }
 
-   private protected override async Task ConnectAsync(EndpointDiscovery.Answer answer, TessagingConnection? installedAtAddress, CancellationToken cancellationToken)
+   private protected override async Task ConnectAsync(EndpointDiscovery.QueryResult queryResult, TessagingConnection? connectionAtAddress, CancellationToken cancellationToken)
    {
       //Another instance of this endpoint is never a peer: it is never connected to, nor recorded in the peer registry.
-      if(answer.Endpoint.Id == _instance.Endpoint)
+      if(queryResult.Endpoint.Id == _instance.Endpoint)
       {
-         HandleInstanceConflict(answer.Endpoint.Instance, answer.Address);
+         HandleInstanceConflict(queryResult.Endpoint.Instance, queryResult.Address);
          return;
       }
 
 #pragma warning disable CA2000//We are passing this disposable into a collection that we track disposal for
-      var connection = new TessagingConnection(_tessagesInFlightTracker, answer.Address, answer.Endpoint, _transportMessagePoster, _endpointDiscoveryQueryTransport, _bestEffortStreamFactory, _exactlyOnceStreamFactory, _taskRunner);
+      var connection = new TessagingConnection(_tessagesInFlightTracker, queryResult.Address, queryResult.Endpoint, _transportMessagePoster, _endpointDiscoveryQueryTransport, _bestEffortStreamFactory, _exactlyOnceStreamFactory, _taskRunner);
 #pragma warning restore CA2000
 
       //Each answer updates the known peers: first contact creates the peer, a later one replaces its stored
@@ -133,7 +133,7 @@ class TessagingRouter : TypermediaRouter<TessagingConnection>, ITessagingRouter
       {
          connection.StartInstallation(); //Before the recording, from which what this endpoint publishes fans out to the peer.
          await _peerRegistry.RecordAdvertisementAsync(connection.EndpointInformation, cancellationToken).caf();
-         if(installedAtAddress != null) await DropConnectionAsync(installedAtAddress).caf();
+         if(connectionAtAddress != null) await DropConnectionAsync(connectionAtAddress).caf();
 
          //Only the discovery loop installs connections, one at a time. A restart can advertise the same
          //endpoint id at a different address. Join and unregister its old streams before starting the new backlog.

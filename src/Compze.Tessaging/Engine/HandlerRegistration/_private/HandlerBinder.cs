@@ -10,12 +10,12 @@ static partial class HandlerBinder<TContext> where TContext : class, IScopeResol
          ? (TDependency)(object)context
          : context.Resolve<TDependency>();
 
-   static IReadOnlyList<Type> SuppliedByContainer(params ReadOnlySpan<Type> parameterTypes)
+   static IReadOnlyList<Type> GetContainerSuppliedTypes(params ReadOnlySpan<Type> parameterTypes)
    {
-      var suppliedByContainer = new List<Type>(parameterTypes.Length);
+      var containerSuppliedTypes = new List<Type>(parameterTypes.Length);
       foreach(var parameterType in parameterTypes)
          if(parameterType != typeof(TContext))
-            suppliedByContainer.Add(parameterType);
-      return suppliedByContainer;
+            containerSuppliedTypes.Add(parameterType);
+      return containerSuppliedTypes;
    }
 }

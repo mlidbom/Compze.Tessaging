@@ -17,7 +17,7 @@ sealed partial class TeventObservationDispatcher
       readonly List<IPublisherTevent<ITevent>> _tevents;
       readonly List<ObserverDispatchQueue.UnitOfWorkPosition> _positions = [];
       readonly Transaction _transaction;
-      StateAssertionFailedException? _failureForCommitToThrow;
+      StateAssertionFailedException? _unreportedPostCommitFailure;
       bool _isPrepared;
 
       internal UnitOfWorkBatch(TeventObservationDispatcher dispatcher, UnitOfWorkId unitOfWork, IPublisherTevent<ITevent> firstTevent)
@@ -47,7 +47,7 @@ sealed partial class TeventObservationDispatcher
          //Handlers of the completion run in the order they were registered, and an exception thrown by one skips the rest. Registered as the
          //transaction prepares, after the participants that do their work then, such as the outbox, which can open a connection for
          //it, this one runs after the handlers that dispose the connections, and skips none of them.
-         _transaction.TransactionCompleted += (_, _) => ThrowFailureToCommitCaller();
+         _transaction.TransactionCompleted += (_, _) => ThrowUnreportedPostCommitFailure();
       }
 
       internal void EnqueuePendingObservations(IEnumerable<ObserverDispatchQueue> queues)
@@ -77,14 +77,14 @@ sealed partial class TeventObservationDispatcher
          }
          catch(StateAssertionFailedException failure)
          {
-            if(!UnitOfWork.TryReportPostCommitFailure(failure)) _failureForCommitToThrow = failure;
+            if(!UnitOfWork.TryReportPostCommitFailure(failure)) _unreportedPostCommitFailure = failure;
             return false;
          }
       }
 
-      void ThrowFailureToCommitCaller()
+      void ThrowUnreportedPostCommitFailure()
       {
-         if(_failureForCommitToThrow is {} failure) ExceptionDispatchInfo.Throw(failure);
+         if(_unreportedPostCommitFailure is {} failure) ExceptionDispatchInfo.Throw(failure);
       }
 
       protected override void OnTransactionNotCommitted()
