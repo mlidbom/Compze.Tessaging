@@ -1,9 +1,9 @@
-- [Exactly once, in order, is a cornerstone](exactly-once-in-order-is-a-cornerstone.md) — read before any change to delivery: walk the guarantee through the design first; it must hold by construction
+- [Exactly once, in order, is a cornerstone](exactly-once-in-order-is-a-cornerstone.md) — read before any change to delivery: check the design against the guarantee first; it must hold by construction
 - [Handled and received tessages are deleted at once](handled-and-received-tessages-are-deleted-at-once.md) — why (Magnus 2026-12-20, "for now"), what a history would need, and what slowed delivery
-- [A flaky specification is usually a hole in production](a-flaky-specification-is-usually-a-hole-in-production.md) — never tune a timeout or a flag; what the flakes of 2026 turned out to be
-- [What the 2026 restructurings decided and left open](what-the-2026-restructurings-decided-and-left-open.md) — read before restructuring or renaming; the contradiction in the transaction markers is still open
+- [A flaky specification usually shows a defect in production code](a-flaky-specification-is-usually-a-hole-in-production.md) — never tune a timeout or a flag; the causes found in 2026
+- [What was decided and left open in the 2026 restructurings](what-the-2026-restructurings-decided-and-left-open.md) — read before restructuring or renaming; the contradiction in the transaction markers is still open
 - [Words Magnus rejected in Tessaging](words-magnus-rejected-in-tessaging.md) — paradigm, door, composition, declaration surface, -On, -model, and what to write instead
 - [Who uses Tessaging, and where to see it](who-uses-tessaging-and-where-to-see-it.md) — its pages on compze.net, which are in this repository, and the code of Cloyt, Deskmancer and JAStudio
-- [What a short-lived typermedia client costs](what-a-short-lived-typermedia-client-costs.md) — about 360 ms for one call; start-up time shapes no design until proven a real problem (Magnus 2026-12-24)
+- [What a short-lived typermedia client costs](what-a-short-lived-typermedia-client-costs.md) — about 360 ms for one call; start-up time affects no design until it is proven to be a real problem (Magnus 2026-12-24)
 - [Named pipe instances are unlimited](named-pipe-instances-are-unlimited.md) — never open all of them to make a listener fail; use the pipe's access control
-- [The lab for several machines runs on threadripper](the-lab-for-several-machines-runs-on-threadripper.md) — by default, by Magnus's wish; what cost time to find out about Hyper-V guests
+- [The lab for several machines runs on threadripper](the-lab-for-several-machines-runs-on-threadripper.md) — by default, at Magnus's request; lessons about Hyper-V guests
