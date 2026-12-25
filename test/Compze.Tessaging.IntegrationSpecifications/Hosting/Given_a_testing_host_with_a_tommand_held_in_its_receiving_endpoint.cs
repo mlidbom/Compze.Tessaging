@@ -24,18 +24,18 @@ public abstract class Given_a_testing_host_with_a_tommand_held_in_its_receiving_
 
    public class when_the_specification_awaits_no_tessages_in_flight : Given_a_testing_host_with_a_tommand_held_in_its_receiving_endpoint
    {
-      bool _waitCompletedWhileBlocked;
+      bool _wasWaitCompletedWhileBlocked;
 
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
          var waitTask = Host.AwaitNoTessagesInFlightAsync();
-         _waitCompletedWhileBlocked = waitTask.IsCompleted;
+         _wasWaitCompletedWhileBlocked = waitTask.IsCompleted;
          HandlerGate.Open();
          await waitTask;
       }
 
-      [PCT] public void the_wait_does_not_end_while_the_tommand_is_held() => _waitCompletedWhileBlocked.Must().BeFalse();
+      [PCT] public void the_wait_does_not_end_while_the_tommand_is_held() => _wasWaitCompletedWhileBlocked.Must().BeFalse();
       [PCT] public void the_tommand_has_been_handled_when_the_wait_ends() => HandlerGate.Passed.Must().Be(1);
    }
 

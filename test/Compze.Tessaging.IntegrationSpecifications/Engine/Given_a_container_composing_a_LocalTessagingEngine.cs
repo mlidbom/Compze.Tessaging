@@ -49,23 +49,23 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
       _container = builder.Build();
    }
 
-   bool _containerDisposedByContext;
+   bool _isContainerDisposedByContext;
 
    protected void DisposeContainerSynchronously()
    {
-      _containerDisposedByContext = true;
+      _isContainerDisposedByContext = true;
       Container.Dispose();
    }
 
    protected async Task DisposeContainerAsync()
    {
-      _containerDisposedByContext = true;
+      _isContainerDisposedByContext = true;
       await Container.DisposeAsync();
    }
 
    protected override async Task DisposeAsyncInternal()
    {
-      if(_container != null && !_containerDisposedByContext) await _container.StopEngineAndDisposeAsync();
+      if(_container != null && !_isContainerDisposedByContext) await _container.StopEngineAndDisposeAsync();
    }
 
    public class after_publishing_an_unwrapped_tevent_through_the_unit_of_work_tevent_publisher : Given_a_container_composing_a_LocalTessagingEngine
@@ -175,7 +175,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
       readonly List<IGreetingTevent.Requested> _observedTevents = [];
       readonly IThreadGate _observerGate = IThreadGate.NewOpen(WaitTimeout.Seconds(10), nameof(_observerGate));
       readonly SpecialGreetingRequestedTevent _publishedTevent = new();
-      bool _observedInlineDuringPublication;
+      bool _wasObservedInlineDuringPublication;
 
       [ThreadStatic] static bool _isPublishingOnCurrentThread;
 
@@ -185,7 +185,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
             .ObserveTevents(observe => observe.ForTevent((IGreetingTevent.Requested tevent) =>
              {
                 _observedTevents.Add(tevent);
-                _observedInlineDuringPublication = _isPublishingOnCurrentThread;
+                _wasObservedInlineDuringPublication = _isPublishingOnCurrentThread;
                 _observerGate.AwaitPassThrough();
              })));
 
@@ -203,7 +203,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
       protected override async Task InitializeAsyncInternal() => await _observerGate.AwaitPassedThroughCountEqualToAsync(1);
 
       [PCT] public void the_observer_observes_the_committed_tevent() => _observedTevents.Single().Must().ReferenceEqual(_publishedTevent);
-      [PCT] public void the_observer_runs_off_the_publishing_thread() => _observedInlineDuringPublication.Must().BeFalse();
+      [PCT] public void the_observer_runs_off_the_publishing_thread() => _wasObservedInlineDuringPublication.Must().BeFalse();
    }
 
    public class after_publishing_five_numbered_tevents_in_five_consecutive_units_of_work : Given_a_container_composing_a_LocalTessagingEngine

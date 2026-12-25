@@ -215,7 +215,7 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
          readonly TaskCompletionSource _firstCallbackStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
          readonly TaskCompletionSource _firstCallbackCanceled = new(TaskCreationOptions.RunContinuationsAsynchronously);
          TaskStatus _stopStatusAfterOneSecond;
-         bool _callbackCanceledAfterOneSecond;
+         bool _wasCallbackCanceledAfterOneSecond;
 
          public when_the_first_is_stopped_while_its_handover_request_callback_runs_and_the_stops_token_is_cancelled_a_second_later()
          {
@@ -237,7 +237,7 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
             var stopTask = FirstInstance.Endpoint.StopAsync(stopCancellation.Token);
             await Task.Delay(TimeSpan.FromSeconds(1));
             _stopStatusAfterOneSecond = stopTask.Status;
-            _callbackCanceledAfterOneSecond = _firstCallbackCanceled.Task.IsCompleted;
+            _wasCallbackCanceledAfterOneSecond = _firstCallbackCanceled.Task.IsCompleted;
             await stopCancellation.CancelAsync();
             await stopTask.WaitAsync(TimeSpan.FromSeconds(10));
             await FirstInstance.DisposeAsync();
@@ -246,7 +246,7 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
 
          [PCT] public void the_stop_has_not_ended_a_second_after_it_began_as_it_waits_for_the_work() => _stopStatusAfterOneSecond.Must().Be(TaskStatus.WaitingForActivation);
 
-         [PCT] public void the_stop_does_not_cancel_the_works_token_before_it_is_forced() => _callbackCanceledAfterOneSecond.Must().BeFalse();
+         [PCT] public void the_stop_does_not_cancel_the_works_token_before_it_is_forced() => _wasCallbackCanceledAfterOneSecond.Must().BeFalse();
 
          [PCT] public void forcing_the_stop_cancels_the_works_token() => _firstCallbackCanceled.Task.IsCompleted.Must().BeTrue();
 

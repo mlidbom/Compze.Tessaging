@@ -20,7 +20,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
    {
       readonly IThreadGate _postPublicationGate = IThreadGate.NewClosed(WaitTimeout.Seconds(30), nameof(_postPublicationGate));
       readonly ConcurrentQueue<int> _observedSequenceNumbers = [];
-      bool _stopCompletedBeforeUnitOfWorkRelease;
+      bool _wasStopCompletedBeforeUnitOfWorkRelease;
       InvalidOperationException? _publicationRejectionDuringStop;
       int[] _observationsAtStopCompletion = [];
 
@@ -39,7 +39,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
          var stopTask = Container.RootResolver.Resolve<ILocalTessagingEngine>().StopAsync();
          var observationsAtStopCompletion = stopTask.ContinueWith(_ => _observedSequenceNumbers.ToArray(), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
          //Time enough for a stop that didn't wait for the unit of work to complete.
-         _stopCompletedBeforeUnitOfWorkRelease = await stopTask.TryAwaitCompletionWithinAsync(TimeSpan.FromMilliseconds(500));
+         _wasStopCompletedBeforeUnitOfWorkRelease = await stopTask.TryAwaitCompletionWithinAsync(TimeSpan.FromMilliseconds(500));
          try { Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new NumberedTevent(2))); }
          catch(InvalidOperationException rejection) { _publicationRejectionDuringStop = rejection; }
 
@@ -49,7 +49,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
          _observationsAtStopCompletion = await observationsAtStopCompletion;
       }
 
-      [PCT] public void the_stop_does_not_complete_while_the_unit_of_work_is_held() => _stopCompletedBeforeUnitOfWorkRelease.Must().BeFalse();
+      [PCT] public void the_stop_does_not_complete_while_the_unit_of_work_is_held() => _wasStopCompletedBeforeUnitOfWorkRelease.Must().BeFalse();
 
       [PCT] public void a_unit_of_work_that_would_begin_publishing_during_the_stop_is_rejected_stating_that_the_engine_is_stopping() =>
          _publicationRejectionDuringStop.Must().NotBeNull().Actual.Message.Must().Contain("is stopping");
@@ -61,7 +61,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
    public class when_the_engine_is_stopped_in_a_unit_of_work_that_has_published_a_tevent : Given_a_container_composing_a_LocalTessagingEngine
    {
       readonly ConcurrentQueue<int> _observedSequenceNumbers = [];
-      bool _stopFaultedSynchronously;
+      bool _wasStopFaultedSynchronously;
       string _stopFailureMessage = "";
       int[] _observationsAfterDrain = [];
 
@@ -72,7 +72,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
          {
             unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new NumberedTevent(1));
             var stopTask = Container.RootResolver.Resolve<ILocalTessagingEngine>().StopAsync();
-            _stopFaultedSynchronously = stopTask.IsFaulted;
+            _wasStopFaultedSynchronously = stopTask.IsFaulted;
             _stopFailureMessage = stopTask.Exception?.InnerException?.Message ?? "";
          });
       }
@@ -83,7 +83,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
          _observationsAfterDrain = [.._observedSequenceNumbers];
       }
 
-      [PCT] public void the_stop_has_failed_when_it_returns() => _stopFaultedSynchronously.Must().BeTrue();
+      [PCT] public void the_stop_has_failed_when_it_returns() => _wasStopFaultedSynchronously.Must().BeTrue();
 
       [PCT] public void its_failure_says_that_it_could_never_complete_as_it_would_wait_for_the_unit_of_work_it_runs_in() =>
          _stopFailureMessage.Must().Contain("was called in a unit of work that has published or sent through the engine, so it could never complete");

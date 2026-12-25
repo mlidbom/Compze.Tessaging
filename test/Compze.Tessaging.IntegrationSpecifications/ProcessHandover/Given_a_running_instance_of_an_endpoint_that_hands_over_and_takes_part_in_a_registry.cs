@@ -65,7 +65,7 @@ public abstract class Given_a_running_instance_of_an_endpoint_that_hands_over_an
 
    public class when_the_second_starts_and_a_client_looks_the_endpoint_up_while_the_second_is_held_in_its_work_when_claimed : Given_a_running_instance_of_an_endpoint_that_hands_over_and_takes_part_in_a_registry
    {
-      bool _lookupCompletedDuringClaim;
+      bool _wasLookupCompletedDuringClaim;
       EndpointAddress? _returnedAddress;
 
       protected override async Task InitializeAsyncInternal()
@@ -80,7 +80,7 @@ public abstract class Given_a_running_instance_of_an_endpoint_that_hands_over_an
             await SecondInstance.ClaimCallbackGate.AwaitQueueLengthEqualToAsync(1);
             await FirstInstance.Endpoint.Stopped;
             lookup = LookupEndpointAsync();
-            _lookupCompletedDuringClaim = lookup.IsCompleted;
+            _wasLookupCompletedDuringClaim = lookup.IsCompleted;
          }
          finally
          {
@@ -92,6 +92,6 @@ public abstract class Given_a_running_instance_of_an_endpoint_that_hands_over_an
       }
 
       [PCT] public void the_client_waits_for_the_second_and_gets_its_address() =>
-         (_lookupCompletedDuringClaim, _returnedAddress).Must().Be((false, SecondInstance.Endpoint.Address));
+         (_wasLookupCompletedDuringClaim, _returnedAddress).Must().Be((false, SecondInstance.Endpoint.Address));
    }
 }

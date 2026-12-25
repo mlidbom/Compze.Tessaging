@@ -61,7 +61,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
 
    public class when_the_container_is_disposed_after_publishing_but_before_commit : Given_a_container_composing_a_LocalTessagingEngine
    {
-      bool _cleanupRan;
+      bool _hasCleanupRun;
       InvalidOperationException _postCommitFailure = null!;
 
       public when_the_container_is_disposed_after_publishing_but_before_commit() => ComposeContainerWithEngine(_ => {});
@@ -71,7 +71,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
          _postCommitFailure = (await InvokingAsync(() => Container.ScopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork =>
          {
             await unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(new NumberedTevent(1));
-            unitOfWork.OnCompleted(() => _cleanupRan = true);
+            unitOfWork.OnCompleted(() => _hasCleanupRun = true);
             (await InvokingAsync(DisposeContainerAsync).Must().ThrowAsync<InvalidOperationException>()).Which.Message.Must().Contain("was disposed before it had stopped");
          })).Must().ThrowAsync<InvalidOperationException>()).Which;
       }
@@ -79,7 +79,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       [PCT] public void the_unit_of_work_reports_the_committed_tevent_that_can_no_longer_be_observed() =>
          _postCommitFailure.Message.Must().Contain("no observer will observe").Contain(nameof(NumberedTevent));
 
-      [PCT] public void cleanup_registered_after_publishing_still_runs() => _cleanupRan.Must().BeTrue();
+      [PCT] public void cleanup_registered_after_publishing_still_runs() => _hasCleanupRun.Must().BeTrue();
    }
 
    public class when_an_observers_turn_to_observe_comes_after_the_containers_disposal_has_begun_and_before_it_reaches_the_engine : Given_a_container_composing_a_LocalTessagingEngine
@@ -90,7 +90,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       readonly List<int> _observedSequenceNumbers = [];
       ILocalTessagingEngine _engine = null!;
       Task _noTessagesInFlightTask = Task.CompletedTask;
-      bool _inFlightWaitCompletedBeforeDisposalReachedEngine;
+      bool _wereNoTessagesInFlightBeforeDisposalReachedEngine;
       Exception _disposalFailure = null!;
 
       public when_an_observers_turn_to_observe_comes_after_the_containers_disposal_has_begun_and_before_it_reaches_the_engine() =>
@@ -119,7 +119,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       {
          _noTessagesInFlightTask = _engine.AwaitNoTessagesInFlightAsync();
          _observerCallGate.Open();
-         _inFlightWaitCompletedBeforeDisposalReachedEngine = await _noTessagesInFlightTask.TryAwaitCompletionWithinAsync(InFlightWaitTimeout);
+         _wereNoTessagesInFlightBeforeDisposalReachedEngine = await _noTessagesInFlightTask.TryAwaitCompletionWithinAsync(InFlightWaitTimeout);
       }
 
       [PCT] public void the_disposal_throws_saying_how_many_observations_were_dropped() =>
@@ -128,7 +128,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       [PCT] public void the_observer_completes_the_call_under_way_and_observes_nothing_more() => _observedSequenceNumbers.Must().SequenceEqual([1]);
 
       [PCT] public void the_tevents_it_has_yet_to_observe_stay_in_flight_until_the_disposal_reaches_the_engine() =>
-         _inFlightWaitCompletedBeforeDisposalReachedEngine.Must().BeFalse();
+         _wereNoTessagesInFlightBeforeDisposalReachedEngine.Must().BeFalse();
    }
 
    sealed class AsyncDisposalCallback : IAsyncDisposable
@@ -141,7 +141,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
    public class when_the_container_is_disposed_after_publishing_in_a_transaction_the_caller_began_and_before_its_commit : Given_a_container_composing_a_LocalTessagingEngine
    {
       readonly CompletionHandlerRegisteringParticipant _participant = new();
-      bool _handlerRegisteredAfterPublishingRan;
+      bool _wasHandlerAddedAfterPublishingCalled;
       TransactionStatus _outcome;
       InvalidOperationException _commitFailure = null!;
 
@@ -157,7 +157,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
          }
          callerTransaction.TransactionCompleted += (_, completion) =>
          {
-            _handlerRegisteredAfterPublishingRan = true;
+            _wasHandlerAddedAfterPublishingCalled = true;
             _outcome = completion.Transaction._assert().NotNull().TransactionInformation.Status;
          };
          _participant.EnlistIn(callerTransaction);
@@ -176,7 +176,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
 
       [PCT] public void the_transaction_has_committed() => _outcome.Must().Be(TransactionStatus.Committed);
 
-      [PCT] public void a_completion_handler_registered_after_publishing_still_runs() => _handlerRegisteredAfterPublishingRan.Must().BeTrue();
+      [PCT] public void a_completion_handler_registered_after_publishing_still_runs() => _wasHandlerAddedAfterPublishingCalled.Must().BeTrue();
 
       [PCT] public void a_completion_handler_registered_as_the_transaction_prepares_such_as_that_of_a_connection_opened_then_still_runs() =>
          _participant.HasCompletionHandlerRun.Must().BeTrue();
@@ -196,7 +196,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
 
          [PCT] public void the_commit_throws_all_the_same() => _commitFailure.Message.Must().Contain("no observer will observe");
 
-         [PCT] public void a_completion_handler_registered_after_publishing_still_runs_too() => _handlerRegisteredAfterPublishingRan.Must().BeTrue();
+         [PCT] public void a_completion_handler_registered_after_publishing_still_runs_too() => _wasHandlerAddedAfterPublishingCalled.Must().BeTrue();
       }
    }
 

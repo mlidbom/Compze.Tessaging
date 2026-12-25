@@ -27,14 +27,14 @@ public class When_a_unit_of_work_publishes_while_another_that_published_to_the_s
 
       var secondUnitOfWorkTask = Task.Run(() => scopes.ExecuteUnitOfWorkAsync(async unitOfWork =>
                                      await unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(new SampleExactlyOnceTevent())));
-      var secondCommittedBeforeFirstRelease = await TryAwaitCompletionWithinAsync(secondUnitOfWorkTask, CommitTimeout);
+      var wasSecondCommittedBeforeFirstRelease = await TryAwaitCompletionWithinAsync(secondUnitOfWorkTask, CommitTimeout);
 
       firstCommitBlocker.AllowCommit();
       await firstUnitOfWorkTask.WaitAsync(CommitTimeout);
       await secondUnitOfWorkTask.WaitAsync(CommitTimeout);
       await RemoteExactlyOnceTeventHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(2, timeout: WaitTimeout.Seconds(15));
 
-      secondCommittedBeforeFirstRelease.Must().BeTrue();
+      wasSecondCommittedBeforeFirstRelease.Must().BeTrue();
    }
 
    static async Task<bool> TryAwaitCompletionWithinAsync(Task task, TimeSpan time)

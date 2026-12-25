@@ -18,7 +18,7 @@ public class Given_a_started_exactly_once_tessaging_endpoint_with_an_interproces
    readonly TemporaryEndpointRegistry _registry = new();
    readonly TestingEndpointHost _host;
    readonly ExactlyOnceEndpoint _endpoint;
-   bool _hostDisposed;
+   bool _isHostDisposed;
 
    public Given_a_started_exactly_once_tessaging_endpoint_with_an_interprocess_registry_announcer()
    {
@@ -62,8 +62,8 @@ public class Given_a_started_exactly_once_tessaging_endpoint_with_an_interproces
 
    async Task DisposeHostAsync()
    {
-      if(_hostDisposed) return;
-      _hostDisposed = true;
+      if(_isHostDisposed) return;
+      _isHostDisposed = true;
       await _host.DisposeAsync();
    }
 

@@ -127,7 +127,7 @@ public class Given_a_separate_process_hosting_an_endpoint_that_a_client_looks_up
 
       public class when_a_client_looks_the_endpoint_up_and_then_a_successor_starts : that_hands_over_to_a_successor_within_a_minute
       {
-         bool _completedBeforeSuccessorStartup;
+         bool _wasLookupCompletedBeforeSuccessorStartup;
          string _successorAddress = null!;
          string? _returnedAddress;
 
@@ -135,13 +135,13 @@ public class Given_a_separate_process_hosting_an_endpoint_that_a_client_looks_up
          {
             await base.InitializeAsyncInternal();
             var lookup = StartEndpointLookup();
-            _completedBeforeSuccessorStartup = lookup.CompletedSynchronously;
+            _wasLookupCompletedBeforeSuccessorStartup = lookup.CompletedSynchronously;
             _successorAddress = await AwaitEndpointAddressAsync(StartHostProcess(EndpointHostProcessProgram.DatabaselessComposition));
             _returnedAddress = await lookup.GetAddressAsync();
          }
 
          [PCT] public void the_client_waits_for_the_successor_and_gets_its_address() =>
-            (_completedBeforeSuccessorStartup, _returnedAddress).Must().Be((false, _successorAddress));
+            (_wasLookupCompletedBeforeSuccessorStartup, _returnedAddress).Must().Be((false, _successorAddress));
       }
    }
 

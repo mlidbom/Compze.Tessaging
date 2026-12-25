@@ -38,7 +38,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
 
       public class ending_it_with_EndAsync_then_publishing_tevent_2_then_letting_the_call_go_on : with_a_dynamic_observer_of_numbered_tevents_that_waits_at_a_closed_gate_and_then_publishes_tevent_3_when_it_observes_tevent_1
       {
-         bool _endCompletedBeforeObserverRelease;
+         bool _wasEndCompletedBeforeObserverRelease;
          TaskStatus _secondEndCallStatusOnReturn;
          Task _subsequentEngineStop = Task.CompletedTask;
 
@@ -46,7 +46,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
          {
             await AwaitBlockedObserverAsync();
             var endTask = _observation.EndAsync();
-            _endCompletedBeforeObserverRelease = endTask.IsCompleted;
+            _wasEndCompletedBeforeObserverRelease = endTask.IsCompleted;
             PublishInUnitOfWork(new NumberedTevent(2));
             _observerCallGate.Open();
             await endTask;
@@ -54,7 +54,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
             await Task.WhenAny(_subsequentEngineStop = Engine.StopAsync());
          }
 
-         [PCT] public void the_end_completes_only_once_the_call_has_returned() => _endCompletedBeforeObserverRelease.Must().BeFalse();
+         [PCT] public void the_end_completes_only_once_the_call_has_returned() => _wasEndCompletedBeforeObserverRelease.Must().BeFalse();
          [PCT] public void it_observes_nothing_published_after_it_was_ended() => _observedSequenceNumbers.Must().SequenceEqual([1]);
          [PCT] public void the_tevent_3_its_call_published_after_the_end_began_is_handled() => _handledSequenceNumbers.Must().SequenceEqual([1, 2, 3]);
          [PCT] public void a_second_end_has_completed_when_EndAsync_returns() => _secondEndCallStatusOnReturn.Must().Be(TaskStatus.RanToCompletion);
@@ -89,7 +89,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
 
       public class ending_it_with_EndAsync_and_blocking_on_its_task_on_a_thread_of_its_own_then_letting_the_call_go_on : with_a_dynamic_observer_of_numbered_tevents_that_waits_at_a_closed_gate_and_then_publishes_tevent_3_when_it_observes_tevent_1
       {
-         bool _blockingWaitCompleted;
+         bool _hasBlockingWaitCompleted;
 
          protected override async Task InitializeAsyncInternal()
          {
@@ -100,11 +100,11 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
 #pragma warning restore VSTHRD002
             waitingThread.Start();
             _observerCallGate.Open();
-            _blockingWaitCompleted = waitingThread.Join(TimeSpan.FromSeconds(10));
+            _hasBlockingWaitCompleted = waitingThread.Join(TimeSpan.FromSeconds(10));
             await Engine.AwaitNoTessagesInFlightAsync();
          }
 
-         [PCT] public void the_blocked_end_returns() => _blockingWaitCompleted.Must().BeTrue();
+         [PCT] public void the_blocked_end_returns() => _hasBlockingWaitCompleted.Must().BeTrue();
       }
    }
 

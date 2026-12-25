@@ -365,7 +365,7 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
       public class when_another_instance_that_hands_over_starts_while_a_unit_of_work_of_the_first_changing_the_vocab_commits : that_hands_over_between_processes
       {
          readonly VocabEndpointInstance _secondInstance;
-         bool _secondStartedBeforeCommitResumed;
+         bool _wasSecondInstanceStartedBeforeCommitResumed;
 
          public when_another_instance_that_hands_over_starts_while_a_unit_of_work_of_the_first_changing_the_vocab_commits() => _secondInstance = CreateInstance(WaitTimeout.Seconds(30));
 
@@ -380,7 +380,7 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
                await commitGate.AwaitQueueLengthEqualToAsync(1);
                startTask = _secondInstance.Endpoint.StartAsync();
                await FirstInstance.Endpoint.PollAwaitAsync(it => !it.IsRunning, timeout: WaitTimeout.Seconds(10));
-               _secondStartedBeforeCommitResumed = startTask.IsCompleted;
+               _wasSecondInstanceStartedBeforeCommitResumed = startTask.IsCompleted;
             }
             finally
             {
@@ -390,7 +390,7 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
             }
          }
 
-         [PCT] public void the_second_has_not_started_while_the_firsts_unit_of_work_commits() => _secondStartedBeforeCommitResumed.Must().BeFalse();
+         [PCT] public void the_second_has_not_started_while_the_firsts_unit_of_work_commits() => _wasSecondInstanceStartedBeforeCommitResumed.Must().BeFalse();
 
          [PCT] public void the_second_reads_the_meaning_the_unit_of_work_committed_when_claimed() => _secondInstance.MeaningAtClaim.Must().Be("to eat");
       }

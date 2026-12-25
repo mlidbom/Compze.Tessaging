@@ -41,15 +41,15 @@ public class The_type_closure_stored_with_a_held_tevent : UniversalTestBase
 
    string GetSubscriptionTypeId(string teventTypeId) => GetTypeId<IPublisherTevent<OrderedTevent>>().Replace(GetTypeId<OrderedTevent>(), teventTypeId, StringComparison.Ordinal);
 
-   bool CouldBeMatchedBy(params IReadOnlyList<string> advertisedTypeIds) => _closure.CanBeMatchedByAny(advertisedTypeIds, _typeMap);
+   bool CanBeMatchedBy(params IReadOnlyList<string> advertisedTypeIds) => _closure.CanBeMatchedByAny(advertisedTypeIds, _typeMap);
 
-   [PCT] public void could_be_matched_by_a_subscription_to_the_tevents_class() => CouldBeMatchedBy(GetTypeId<IPublisherTevent<OrderedTevent>>()).Must().BeTrue();
-   [PCT] public void could_be_matched_by_a_subscription_to_an_interface_of_the_tevent() => CouldBeMatchedBy(GetTypeId<IPublisherTevent<IOrderedTevent>>()).Must().BeTrue();
-   [PCT] public void could_be_matched_by_one_such_subscription_among_others() => CouldBeMatchedBy(GetTypeId<OrderedTommand>(), GetTypeId<IPublisherTevent<INumberTevent>>(), GetTypeId<IPublisherTevent<IOrderedTevent>>()).Must().BeTrue();
-   [PCT] public void could_not_be_matched_by_a_subscription_to_another_tevent() => CouldBeMatchedBy(GetTypeId<IPublisherTevent<INumberTevent>>()).Must().BeFalse();
-   [PCT] public void could_not_be_matched_by_a_tommand() => CouldBeMatchedBy(GetTypeId<OrderedTommand>()).Must().BeFalse();
-   [PCT] public void could_not_be_matched_by_a_subscription_to_a_type_that_no_build_has_mapped() => CouldBeMatchedBy(GetSubscriptionTypeId(RemovedTypeId)).Must().BeFalse();
-   [PCT] public void could_be_matched_by_a_subscription_to_the_id_that_the_tevents_class_had_before_another_was_merged_into_it() => CouldBeMatchedBy(GetSubscriptionTypeId($"{AssemblyTypeMapper.RetiredOrderedTeventId}, 0")).Must().BeTrue();
+   [PCT] public void could_be_matched_by_a_subscription_to_the_tevents_class() => CanBeMatchedBy(GetTypeId<IPublisherTevent<OrderedTevent>>()).Must().BeTrue();
+   [PCT] public void could_be_matched_by_a_subscription_to_an_interface_of_the_tevent() => CanBeMatchedBy(GetTypeId<IPublisherTevent<IOrderedTevent>>()).Must().BeTrue();
+   [PCT] public void could_be_matched_by_one_such_subscription_among_others() => CanBeMatchedBy(GetTypeId<OrderedTommand>(), GetTypeId<IPublisherTevent<INumberTevent>>(), GetTypeId<IPublisherTevent<IOrderedTevent>>()).Must().BeTrue();
+   [PCT] public void could_not_be_matched_by_a_subscription_to_another_tevent() => CanBeMatchedBy(GetTypeId<IPublisherTevent<INumberTevent>>()).Must().BeFalse();
+   [PCT] public void could_not_be_matched_by_a_tommand() => CanBeMatchedBy(GetTypeId<OrderedTommand>()).Must().BeFalse();
+   [PCT] public void could_not_be_matched_by_a_subscription_to_a_type_that_no_build_has_mapped() => CanBeMatchedBy(GetSubscriptionTypeId(RemovedTypeId)).Must().BeFalse();
+   [PCT] public void could_be_matched_by_a_subscription_to_the_id_that_the_tevents_class_had_before_another_was_merged_into_it() => CanBeMatchedBy(GetSubscriptionTypeId($"{AssemblyTypeMapper.RetiredOrderedTeventId}, 0")).Must().BeTrue();
    [PCT] public void has_the_same_id_when_it_is_read_back_in_another_order() => new TeventTypeClosure(_closure.TypeIds.Order(StringComparer.Ordinal).Reverse()).Id.Must().Be(_closure.Id);
 
    [PCT] public void has_an_id_that_no_build_may_change() => new TeventTypeClosure(["a, 0", $"b[[{RemovedTypeId}]], 0"]).Id.Must().Be(Guid.Parse("2050930c-8b2b-f789-3563-6e9c286c48ef"));

@@ -89,7 +89,7 @@ public class An_async_tevent_observer_at_host_disposal : UniversalTestBase
    public class that_awaits_a_closed_gate_when_the_host_disposes : An_async_tevent_observer_at_host_disposal
    {
       readonly IThreadGate _observerGate = IThreadGate.NewClosed(WaitTimeout.Seconds(10), nameof(_observerGate));
-      bool _disposalCompletedBeforeObserverRelease;
+      bool _wasDisposalCompletedBeforeObserverRelease;
 
       protected override async Task InitializeAsyncInternal()
       {
@@ -99,12 +99,12 @@ public class An_async_tevent_observer_at_host_disposal : UniversalTestBase
          var disposalTask = Host.DisposeAsync().AsTask();
          await _observerGate.AwaitQueueLengthEqualToAsync(1);
          //Time enough for a disposal that did not wait for the observation to complete.
-         _disposalCompletedBeforeObserverRelease = await disposalTask.TryAwaitCompletionWithinAsync(TimeSpan.FromMilliseconds(500));
+         _wasDisposalCompletedBeforeObserverRelease = await disposalTask.TryAwaitCompletionWithinAsync(TimeSpan.FromMilliseconds(500));
          _observerGate.Open();
          await disposalTask;
       }
 
-      [PCT] public void the_disposal_does_not_complete_while_the_observer_awaits() => _disposalCompletedBeforeObserverRelease.Must().BeFalse();
+      [PCT] public void the_disposal_does_not_complete_while_the_observer_awaits() => _wasDisposalCompletedBeforeObserverRelease.Must().BeFalse();
       [PCT] public void the_observation_completes_before_the_disposal_does() => _observerGate.Passed.Must().Be(1);
    }
 
