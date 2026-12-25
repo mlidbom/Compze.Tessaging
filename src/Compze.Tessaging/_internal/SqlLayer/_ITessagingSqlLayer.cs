@@ -276,7 +276,7 @@ interface ITessagingSqlLayer
       public const string MarkedFailedUtc = "MarkedFailedUtc"; //Not nameof so that code refactoring does not break storage
       public const string FailedWrappedTeventTypeId = "FailedWrappedTeventTypeId"; //Not nameof so that code refactoring does not break storage
 
-      //review-naming: the six columns of an at-least-once tommand's attempt, proposed on the topic "Tommand attempts: columns instead of JSON".
+      //The current attempt at a tommand with a non-transactional handler. NULL for every other tessage.
       public const string AttemptNumber = "AttemptNumber"; //Not nameof so that code refactoring does not break storage
       public const string AttemptGeneration = "AttemptGeneration"; //Not nameof so that code refactoring does not break storage
       public const string AttemptPhase = "AttemptPhase"; //Not nameof so that code refactoring does not break storage

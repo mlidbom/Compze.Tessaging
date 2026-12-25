@@ -10,9 +10,6 @@ namespace Compze.Tessaging.Typermedia;
 /// and a message that says so.</remarks>
 public sealed class TessageHandlerFailedException : Exception
 {
-   //review-naming: OriginalExceptionType and OriginalExceptionMessage, for the exception that failed the call, as the serving endpoint
-   //   caught it. Not HandlerException…: it can be the serializer's. (handler-failure-type-and-message, 2026-12-24)
-
    internal TessageHandlerFailedException(string details, string originalExceptionType, string originalExceptionMessage) : base(details)
    {
       OriginalExceptionType = originalExceptionType;

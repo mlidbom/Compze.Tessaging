@@ -106,7 +106,6 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    /// since only it has an inbox.</summary>
    public ExactlyOnceEndpointBuilder RegisterDeferredTessageBusHandlers(Action<IDeferredTommandHandlerRegistrar> register)
    {
-      //review-naming: RegisterDeferredTessageBusHandlers, after Magnus's choice of Deferred (2026-11-27).
       AssertCompositionOpen();
       HandlerRegistrar.RunCallback<DeferredTessageBusHandlerRegistrar>(new(HandlerRegistrations), register);
       return this;

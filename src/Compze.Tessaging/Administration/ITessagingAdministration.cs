@@ -6,8 +6,6 @@ namespace Compze.Tessaging.Administration;
 /// <see cref="EndpointAdministration"/>, and with those the resources hold, on <see cref="Navigator"/>.</remarks>
 public interface ITessagingAdministration
 {
-   //review-naming:administration: ITessagingAdministration is a sname chosen, not decided.
-
    ///<summary>Navigates this endpoint's own administration API, in its own process.</summary>
    IAdministrationNavigator Navigator { get; }
 }

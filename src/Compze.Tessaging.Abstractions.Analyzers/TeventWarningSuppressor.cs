@@ -28,9 +28,7 @@ public sealed class TeventWarningSuppressor : DiagnosticSuppressor
    const string MissingInterfacePrefix = "CA1715";
    const string VisibleNestedType = "CA1034";
 
-   //review-naming: CompzeTeventive1001, 1002 and 1004, the ids of the suppressions, which a consumer sees beside each warning they
-   //   suppress, in the build's log and in the IDE. Released in Compze.Teventive 0.21.0-alpha, and retained when moved here.
-   //   CompzeTeventive1006 is the next free one: Compze.Teventive's package has 1003 and 1005.
+   //CompzeTeventive1007 is the next free id: Compze.Teventive's package has 1003 and 1005.
    static readonly SuppressionDescriptor OptionalInterfacePrefix = new(
       "CompzeTeventive1001",
       MissingInterfacePrefix,

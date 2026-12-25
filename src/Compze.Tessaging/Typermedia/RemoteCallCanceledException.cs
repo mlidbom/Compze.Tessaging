@@ -4,7 +4,6 @@ namespace Compze.Tessaging.Typermedia;
 /// attempt cannot duplicate its handler's work.</summary>
 public sealed class RemoteCallCanceledException : OperationCanceledException
 {
-   //review-naming: RemoteCallCanceledException and MayHaveExecuted for the execution outcome on caller cancellation.
    public bool MayHaveExecuted { get; }
 
    internal RemoteCallCanceledException(bool mayHaveExecuted, CancellationToken callerToken)

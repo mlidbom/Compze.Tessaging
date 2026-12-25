@@ -10,7 +10,6 @@ namespace Compze.Tessaging.Tests.Infrastructure.Matrix;
 
 public static class MatrixTransportRegistrations
 {
-   //review-naming: MatrixTransportRegistrations in the suite's matrix composition.
    extension(IComponentRegistrar @this)
    {
       public IComponentRegistrar RegisterMatrixEndpointTransport() =>

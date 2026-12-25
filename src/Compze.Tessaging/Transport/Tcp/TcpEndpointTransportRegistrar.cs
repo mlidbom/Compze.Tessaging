@@ -25,7 +25,6 @@ public static class TcpEndpointTransportRegistrar
    /// that is acceptable.</remarks>
    public static IComponentRegistrar TcpEndpointTransport(this IComponentRegistrar registrar, IPAddress listenAddress)
    {
-      //review-naming: TcpEndpointTransport parallels NamedPipeEndpointTransport.
       TcpAddress.AssertValidListenAddress(listenAddress);
 
       return registrar.TcpEndpointTransportClient()
@@ -38,13 +37,10 @@ public static class TcpEndpointTransportRegistrar
       ///<summary>Registers the client side of the TCP transport alone — the transport-client strategy a pure client's<br/>
       /// composition declares (<see cref="TypermediaClientBuilder.ConfigureTransport"/>): a pure client speaks to endpoints, it<br/>
       /// never serves, so it listens nowhere and names no address of its own.</summary>
-      public IComponentRegistrar TcpEndpointTransportClient()
-      {
-         //review-naming: TcpEndpointTransportClient parallels NamedPipeEndpointTransportClient.
-         return @this.IsRegistered<IEndpointTransportClient>()
-                   ? @this
-                   : @this.Register(Singleton.For<IEndpointTransportClient>().CreatedBy((ConnectionLog log) => new FramedConnectionEndpointTransportClient(new TcpConnectionOpener(), log)));
-      }
+      public IComponentRegistrar TcpEndpointTransportClient() =>
+         @this.IsRegistered<IEndpointTransportClient>()
+            ? @this
+            : @this.Register(Singleton.For<IEndpointTransportClient>().CreatedBy((ConnectionLog log) => new FramedConnectionEndpointTransportClient(new TcpConnectionOpener(), log)));
    }
 
    extension(Endpoints.EndpointBuilder @this)

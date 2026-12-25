@@ -14,10 +14,7 @@ public static class LocalTessagingEngineBuilderTestingExtensions
       /// registers only the components that the part it tests needs. A handler that lacks something fails when it runs.</summary>
       ///<remarks>A test that declares this doesn't notice a component that the application forgot to register. Have another test<br/>
       /// compose the application as production does.</remarks>
-      public void AllowHandlersWithMissingDependencies()
-      {
-         //review-naming: AllowHandlersWithMissingDependencies, after MemoryImageStateStore's AllowNonAtomicCommitsWithDatabase (Claude, 2026-12-23).
+      public void AllowHandlersWithMissingDependencies() =>
          @this.RegisterTessageBusHandlers(handle => handle.AllowMissingDependencies());
-      }
    }
 }

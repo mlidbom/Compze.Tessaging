@@ -18,9 +18,6 @@ namespace Compze.Tessaging.Abstractions.Analyzers;
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class TeventInterfaceNestingAnalyzer : DiagnosticAnalyzer
 {
-   //review-naming: CompzeTeventive0013 and CompzeTeventive0014, new: the ids of the warnings, which a consumer sees in the build's
-   //   log, in the IDE, and in a #pragma or an .editorconfig line that turns one off. In the family of Compze.Teventive's warnings
-   //   of the structure of a taggregate's tevents, as the suppressions here are, since consumers see both together.
    const string Category = "Design";
    const string TessageTypesPageUrl = "https://compze.net/docs/tessaging/tessage-types.html";
 

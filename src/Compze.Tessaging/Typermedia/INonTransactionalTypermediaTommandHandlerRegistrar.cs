@@ -20,8 +20,6 @@ namespace Compze.Tessaging.Typermedia;
 /// <see cref="INonTransactionalTypermediaTommandHandlerRegistrarMI"/>.</remarks>
 public interface INonTransactionalTypermediaTommandHandlerRegistrar
 {
-   //review-naming: INonTransactionalTypermediaTommandHandlerRegistrar, the registrar of INonTransactionalTypermediaTommand's handlers (Claude, 2026-12-11).
-
    ///<summary>Registers the handler for <typeparamref name="TTommand"/>, a non-transactional tommand whose type declares no result.<br/>
    /// The handler receives the scope its execution runs in, with no transaction, and the token of the call it serves.</summary>
    INonTransactionalTypermediaTommandHandlerRegistrar ForTommand<TTommand>(Func<TTommand, IScopeResolver, CancellationToken, Task> handler) where TTommand : INonTransactionalTypermediaTommand;

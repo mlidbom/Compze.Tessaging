@@ -12,9 +12,6 @@ namespace Compze.Tessaging.Administration;
 /// and goes on to the next.</remarks>
 public interface IAdministrationTeventObservationRegistrar
 {
-   //review-naming:administration: IAdministrationTeventObservationRegistrar, as
-   //   src/Compze.Tessaging/dev_docs/TODO/tessaging-administration-bus.md names it.
-
    ///<summary>Observes the administration tevents compatible with <typeparamref name="TAdministrationTevent"/>: an observer of<br/>
    /// <see cref="ITessageMarkedFailed{TTessage}"/> of an interface is notified of every tessage marked failed that implements it.</summary>
    IAdministrationTeventObservationRegistrar ForTevent<TAdministrationTevent>(Func<TAdministrationTevent, IScopeResolver, Task> observer)

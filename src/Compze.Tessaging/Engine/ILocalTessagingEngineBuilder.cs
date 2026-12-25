@@ -18,9 +18,6 @@ namespace Compze.Tessaging.Engine;
 /// registered, through <c>Registrar.RequireMappedTypesFromAssemblyContaining&lt;T&gt;()</c>.</remarks>
 public interface ILocalTessagingEngineBuilder
 {
-   //review-naming: ILocalTessagingEngineBuilder, the declaration both builders share: an endpoint's builder builds its engine
-   //   too, since an endpoint is an engine given a wire.
-
    ///<summary>Declares handlers for the TessageBus kinds, tevents and exactly-once tommands, through the<br/>
    /// <see cref="ITessageBusHandlerRegistrar"/>. The tessage's own type carries its guarantee, locality and synchrony.</summary>
    ILocalTessagingEngineBuilder RegisterTessageBusHandlers(Action<ITessageBusHandlerRegistrar> register);

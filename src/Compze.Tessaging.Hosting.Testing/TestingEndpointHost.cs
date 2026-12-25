@@ -88,11 +88,8 @@ public class TestingEndpointHost : EndpointHost
    ///<remarks>Use <see cref="UseDatabasePerEndpointId"/> to reserve by endpoint id. Each id then retains its own data across
    /// host restarts on the same live root. Disposing an owning host also releases the root's reservations.</remarks>
    public static TestingEndpointHost Create(IContainerBuilder rootBuilder, Action<IComponentRegistrar> registerTransport,
-                                            Action<ExactlyOnceEndpointBuilder>? configureDomainDatabase = null)
-   {
-      //review-naming: the parameters registerTransport and configureDomainDatabase of Create, for explicitly composed testing hosts.
-      return new TestingEndpointHost(rootBuilder.Build(), ownsRootContainer: true, registerTransport, configureDomainDatabase);
-   }
+                                            Action<ExactlyOnceEndpointBuilder>? configureDomainDatabase = null) =>
+      new(rootBuilder.Build(), ownsRootContainer: true, registerTransport, configureDomainDatabase);
 
    ///<summary>Hosts endpoints on clones of a caller-owned root. Disposing this host leaves the root and its database
    /// reservations available to the next host. <see cref="UseDatabasePerEndpointId"/> binds each endpoint to the reservation

@@ -60,10 +60,7 @@ public abstract class EndpointDeclaration<TIdentity> where TIdentity : IEndpoint
 
    ///<summary>Override to register handlers for <see cref="TessageTypes.INonTransactionalTypermediaTommand"/>s, which run outside any<br/>
    /// unit of work — see <see cref="INonTransactionalTypermediaTommandHandlerRegistrar"/>.</summary>
-   protected virtual void RegisterNonTransactionalTypermediaTommandHandlers(INonTransactionalTypermediaTommandHandlerRegistrar handle)
-   {
-      //review-naming: RegisterNonTransactionalTypermediaTommandHandlers, beside RegisterTypermediaTommandHandlers (Claude, 2026-12-11).
-   }
+   protected virtual void RegisterNonTransactionalTypermediaTommandHandlers(INonTransactionalTypermediaTommandHandlerRegistrar handle) {}
 
    ///<summary>Override to register tuery handlers — see <see cref="ITueryHandlerRegistrar"/>.</summary>
    protected virtual void RegisterTueryHandlers(ITueryHandlerRegistrar handle) {}
@@ -74,10 +71,7 @@ public abstract class EndpointDeclaration<TIdentity> where TIdentity : IEndpoint
    ///<summary>Override to declare observers of the administration tevents the endpoint publishes about itself — see<br/>
    /// <see cref="IAdministrationTeventObservationRegistrar"/>. Unlike <see cref="ObserveTevents"/>, whose observers watch<br/>
    /// committed facts only, an administration tevent may report a unit of work that rolled back.</summary>
-   protected virtual void ObserveAdministrationTevents(IAdministrationTeventObservationRegistrar observe)
-   {
-      //review-naming:administration: ObserveAdministrationTevents, as src/Compze.Tessaging/dev_docs/TODO/tessaging-administration-bus.md names it.
-   }
+   protected virtual void ObserveAdministrationTevents(IAdministrationTeventObservationRegistrar observe) {}
 
    private protected void ConfigureSharedAspects(EndpointBuilder builder)
    {

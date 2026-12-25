@@ -34,15 +34,7 @@ sealed partial class LocalTessagingEngine : ILocalTessagingEngine, IDisposable
 
    internal TeventObservationDispatcher ObservationDispatcher { get; }
 
-   public Task Stopped
-   {
-      get
-      {
-         //review-naming: ILocalTessagingEngine.Stopped, as IEndpoint.Stopped, whose own review-naming comment names Completion, as in
-         //   TPL Dataflow and channels, as the other candidate (one-lifecycle-for-the-tessaging-engine, 2026-12-09).
-         return _stopped.Task;
-      }
-   }
+   public Task Stopped => _stopped.Task;
 
    public async Task StopAsync(CancellationToken cancellationToken = default)
    {

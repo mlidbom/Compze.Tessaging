@@ -32,9 +32,6 @@ namespace Compze.Tessaging.Typermedia;
 #pragma warning disable CA1068 // The caller's token precedes the optional deadline, as in Compze.Threading.
 public interface IRemotableTypermediaNavigator
 {
-   //review-naming: renamed from IRemoteTypermediaNavigator, since it navigates remotable typermedia wherever it is served, its
-   //   own endpoint's included (Claude, 2026-11-28).
-
    internal TimeProvider Clock => TimeProvider.System;
 
    Task PostAsync(IRemotableTypermediaTommand tommand, CancellationToken cancellationToken = default, RemoteCallDeadline? deadline = null);

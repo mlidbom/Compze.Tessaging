@@ -21,7 +21,6 @@ sealed partial class TeventObservationDispatcher
 
       public Task EndAsync(CancellationToken cancellationToken = default)
       {
-         //review-naming: EndAsync, the end that waits, beside Dispose, the end that doesn't.
          State.Assert(!_queues.Any(it => it.IsCurrentObserverQueue),
                       () => $"{nameof(IDynamicTeventObservation.EndAsync)} was called from inside a call of one of the observers it ends, so it would wait for itself. Dispose the observation instead, which ends them without waiting.");
          Dispose();

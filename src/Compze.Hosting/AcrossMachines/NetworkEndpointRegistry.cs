@@ -29,7 +29,6 @@ namespace Compze.Hosting.AcrossMachines;
 /// in <see cref="AwaitPossibleMembershipChange"/> wakes when what it lists changes.</remarks>
 public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAsyncDisposable
 {
-   //review-naming: NetworkEndpointRegistry, as the name beside InterprocessEndpointRegistry of the registry that reaches across machines. Chosen without asking.
    static readonly TimeSpan ReconnectInterval = TimeSpan.FromSeconds(1);
 
    readonly string _registryName;

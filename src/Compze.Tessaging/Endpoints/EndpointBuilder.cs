@@ -57,11 +57,6 @@ namespace Compze.Tessaging.Endpoints;
 ///</summary>
 public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
 {
-   //review-naming: ASP.NET Core has a Microsoft.AspNetCore.Builder.EndpointBuilder, which a web project's implicit usings
-   //   import, so in such a project this name is ambiguous and the code doesn't compile until it adds a using alias. The Website
-   //   project hit it, and the public docs' examples carry the alias. A name of its own, such as TessagingEndpointBuilder, would
-   //   avoid it. (website-and-docs, 2026-11-24)
-
    readonly IContainerBuilder _containerBuilder;
    readonly LocalTessagingEngineBuilder _engine = new();
 
@@ -149,7 +144,6 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    /// observers watch committed facts only, an administration tevent may report a unit of work that rolled back.</summary>
    public EndpointBuilder ObserveAdministrationTevents(Action<IAdministrationTeventObservationRegistrar> observe)
    {
-      //review-naming:administration: ObserveAdministrationTevents, as src/Compze.Tessaging/dev_docs/TODO/tessaging-administration-bus.md names it.
       AssertCompositionOpen();
       observe(new AdministrationTeventObservationRegistrar(observer =>
       {

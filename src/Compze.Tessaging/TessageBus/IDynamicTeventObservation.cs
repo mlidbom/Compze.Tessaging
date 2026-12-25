@@ -13,8 +13,6 @@ namespace Compze.Tessaging.TessageBus;
 /// ended with <see cref="EndAsync"/>: once the engine's stop has begun, it rejects every publication, an observer's too.</remarks>
 public interface IDynamicTeventObservation : IDisposable
 {
-   //review-naming: IDynamicTeventObservation, what IDynamicTeventObservers.ObserveTevents returns, still an IDisposable.
-
    ///<summary>Ends the observers, as disposing does, then waits, without blocking a thread, until no call of theirs is under way. So once<br/>
    /// it completes, nothing they do runs any more, such as a publication, and the engine can be stopped.</summary>
    ///<param name="cancellationToken">Ends the wait. The observers have ended all the same, and a call under way goes on.</param>

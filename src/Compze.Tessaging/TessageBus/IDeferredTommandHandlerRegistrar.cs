@@ -23,8 +23,6 @@ namespace Compze.Tessaging.TessageBus;
 /// endpoint stops is handled by its next start.</remarks>
 public interface IDeferredTommandHandlerRegistrar
 {
-   //review-naming: IDeferredTommandHandlerRegistrar, after Magnus's choice of Deferred (2026-11-27).
-
    ///<summary>Registers the deferred handler for <typeparamref name="TTommand"/>: the endpoint's inbox runs it in a unit of work of<br/>
    /// its own, once the tommand's sender has committed. A tommand type has one handler, deferred or not: registering a second<br/>
    /// explodes. Only the endpoint's inbox runs a deferred handler, never a synchronous call, so it has only the asynchronous form.</summary>

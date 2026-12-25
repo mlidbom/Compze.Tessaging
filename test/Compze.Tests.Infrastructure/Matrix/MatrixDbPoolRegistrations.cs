@@ -12,7 +12,6 @@ namespace Compze.Tests.Infrastructure.Matrix;
 
 public static class MatrixDbPoolRegistrations
 {
-   //review-naming: MatrixDbPoolRegistrations in the suite's matrix composition.
    extension(IComponentRegistrar @this)
    {
       public IComponentRegistrar RegisterMatrixDbPoolIfNeeded(TestDatabaseSchemas schemas = TestDatabaseSchemas.CreatedByPool, CommitDurability durability = CommitDurability.Fastest) =>

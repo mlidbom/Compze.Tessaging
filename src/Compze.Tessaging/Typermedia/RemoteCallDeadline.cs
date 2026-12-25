@@ -10,7 +10,6 @@ namespace Compze.Tessaging.Typermedia;
 /// caller's. The caller enforces its own.</remarks>
 public readonly struct RemoteCallDeadline : IEquatable<RemoteCallDeadline>
 {
-   //review-naming: RemoteCallDeadline is the fixed instant passed after the caller's cancellation token.
    ///<summary>When the budget runs out, at millisecond precision.</summary>
    public DateTimeOffset Instant { get; }
 

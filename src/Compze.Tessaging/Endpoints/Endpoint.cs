@@ -108,15 +108,7 @@ public abstract partial class Endpoint : IEndpoint
 
    public bool IsRunning => _isListening && _isSending;
 
-   public Task Stopped
-   {
-      get
-      {
-         //review-naming: IEndpoint.Stopped, for the task that completes when the endpoint stops and faults on a fatal failure.
-         //   Completion, as in TPL Dataflow and channels, is the other candidate. (unmappable-advertised-types, 2026-11-28)
-         return _engine.Stopped;
-      }
-   }
+   public Task Stopped => _engine.Stopped;
 
    public async Task StartAsync(CancellationToken cancellationToken = default)
    {

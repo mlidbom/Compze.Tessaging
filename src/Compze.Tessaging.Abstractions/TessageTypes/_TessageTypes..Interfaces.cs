@@ -35,11 +35,7 @@ public interface ITypermediaTessage : ICannotBeSentRemotelyFromWithinTransaction
 ///<summary>A typermedia tessage whose handler must return a non-null instance of <typeparamref name="TResult"/>.</summary>
 public interface ITypermediaTessage<out TResult> : ITypermediaTessage where TResult : class
 {
-   internal Type ResultType
-   {
-      //review-naming: ResultType refers to the declaration on the tessage.
-      get => typeof(TResult);
-   }
+   internal Type ResultType => typeof(TResult);
 }
 public interface ITommand<out TResult> : ITommand, ITypermediaTessage<TResult> where TResult : class;
 
@@ -98,10 +94,7 @@ public interface IAtMostOnceTessage : ITessageWithIdentity, IRemotableTessage, I
 /// endpoint may serve: either an <see cref="IAtMostOnceTypermediaTommand"/>, whose handler runs in a unit of work of its own, or an<br/>
 /// <see cref="INonTransactionalTypermediaTommand"/>, whose handler runs outside any. A tommand declares one of the two: a type<br/>
 /// that is only this has no handler kind to serve it.</summary>
-public interface IRemotableTypermediaTommand : IRemotableTommand, ITypermediaTessage
-{
-   //review-naming: IRemotableTypermediaTommand, the common base of the two kinds of tommand a typermedia navigator posts (Claude, 2026-12-11).
-}
+public interface IRemotableTypermediaTommand : IRemotableTommand, ITypermediaTessage;
 
 ///<summary>An <see cref="IRemotableTypermediaTommand"/> whose handler returns a <typeparamref name="TResult"/> to its caller.</summary>
 public interface IRemotableTypermediaTommand<out TResult> : IRemotableTypermediaTommand, IRemotableTommand<TResult> where TResult : class;
@@ -116,11 +109,7 @@ public interface IAtMostOnceTypermediaTommand<out TResult> : IAtMostOnceTypermed
 ///<remarks>The handler runs once for each post and is never run again, so a failure leaves done what it did before it threw:<br/>
 /// unlike an <see cref="IAtMostOnceTypermediaTommand"/>, whose unit of work rolls its transactional effects back. Nothing limits how<br/>
 /// long it runs but the call's deadline, which cancels the token it is passed.</remarks>
-public interface INonTransactionalTypermediaTommand : IRemotableTypermediaTommand
-{
-   //review-naming: INonTransactionalTypermediaTommand, after the NonTransactional of the tueries' base classes and of the
-   //   at-least-once tommands' handlers (Claude, 2026-12-11).
-}
+public interface INonTransactionalTypermediaTommand : IRemotableTypermediaTommand;
 
 ///<summary>An <see cref="INonTransactionalTypermediaTommand"/> whose handler returns a <typeparamref name="TResult"/> to its caller.</summary>
 public interface INonTransactionalTypermediaTommand<out TResult> : INonTransactionalTypermediaTommand, IRemotableTypermediaTommand<TResult> where TResult : class;
@@ -133,9 +122,6 @@ public interface INonTransactionalTypermediaTommand<out TResult> : INonTransacti
 /// and never needs to know which endpoint executes it.</remarks>
 public interface IEndpointAddressedTypermediaTessage : ITypermediaTessage, IRemotableTessage
 {
-   //review-naming: IEndpointAddressedTypermediaTessage, and IEndpointAddressedTuery, IEndpointAddressedTypermediaTommand and the
-   //   EndpointAddressed... base classes in Remotable after it (Claude, 2026-12-21).
-
    ///<summary>The only endpoint that executes the tessage. It is set when the tessage is created and never changes.</summary>
    EndpointId Endpoint { get; }
 }

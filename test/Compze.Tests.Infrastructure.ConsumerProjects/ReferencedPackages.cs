@@ -11,8 +11,6 @@ namespace Compze.Tests.Infrastructure.ConsumerProjects;
 
 public sealed class ReferencedPackages
 {
-   //review-naming: ReferencedPackages, which a ConsumerProject is given; named for what referencing Compze's packages gives a project.
-
    const string AnalyzerExceptionDiagnosticId = "AD0001";
 
    readonly Lazy<ImmutableArray<DiagnosticAnalyzer>> _analyzers;

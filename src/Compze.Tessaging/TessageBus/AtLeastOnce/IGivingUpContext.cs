@@ -7,9 +7,6 @@ namespace Compze.Tessaging.TessageBus.AtLeastOnce;
 ///<remarks>Only Compze implements it, so it may give more later without breaking the code that reads it.</remarks>
 public interface IGivingUpContext
 {
-   //review-naming: IGivingUpContext, with its members Failure and TimeProvider. The sname follows .NET's HttpContext and
-   //   ValidationContext; compze-owner-rep proposed it, and Magnus suggested the interface, on topic 61f82ed008984e5a90b37b0b431c883f.
-
    ///<summary>What the last attempt to handle the tommand failed with.</summary>
    HandlingFailure Failure { get; }
 

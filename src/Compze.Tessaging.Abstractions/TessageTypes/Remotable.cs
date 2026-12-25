@@ -94,10 +94,7 @@ public static class Remotable
       {
          ///<summary>The base class of an <see cref="INonTransactionalTypermediaTommand"/>: a tommand whose handler runs outside any<br/>
          /// transaction or unit of work, and responds to its caller when it returns.</summary>
-         public abstract class TypermediaTommand : INonTransactionalTypermediaTommand
-         {
-            //review-naming: Remotable.NonTransactional.Tommands.TypermediaTommand, beside Remotable.NonTransactional.Tueries.Tuery (Claude, 2026-12-11).
-         }
+         public abstract class TypermediaTommand : INonTransactionalTypermediaTommand;
 
          ///<summary>The base class of an <see cref="INonTransactionalTypermediaTommand{TResult}"/>, whose handler returns<br/>
          /// a <typeparamref name="TResult"/> to its caller.</summary>

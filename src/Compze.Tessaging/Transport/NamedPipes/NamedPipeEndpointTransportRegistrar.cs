@@ -22,13 +22,10 @@ public static class NamedPipeEndpointTransportRegistrar
    extension(IComponentRegistrar @this)
    {
       ///<summary>Registers the client side of the named-pipe transport for a pure Typermedia client that connects to endpoints.</summary>
-      public IComponentRegistrar NamedPipeEndpointTransportClient()
-      {
-         //review-naming: NamedPipeEndpointTransportClient parallels TcpEndpointTransportClient.
-         return @this.IsRegistered<IEndpointTransportClient>()
-                   ? @this
-                   : @this.Register(Singleton.For<IEndpointTransportClient>().CreatedBy((ConnectionLog log) => new FramedConnectionEndpointTransportClient(new NamedPipeConnectionOpener(), log)));
-      }
+      public IComponentRegistrar NamedPipeEndpointTransportClient() =>
+         @this.IsRegistered<IEndpointTransportClient>()
+            ? @this
+            : @this.Register(Singleton.For<IEndpointTransportClient>().CreatedBy((ConnectionLog log) => new FramedConnectionEndpointTransportClient(new NamedPipeConnectionOpener(), log)));
    }
 
    extension(Endpoints.EndpointBuilder @this)

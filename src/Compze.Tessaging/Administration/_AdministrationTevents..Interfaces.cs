@@ -12,9 +12,6 @@ namespace Compze.Tessaging.Administration;
 /// <see cref="IAdministrationTeventsDropped"/> are notified.</remarks>
 public interface IAdministrationTevent
 {
-   //review-naming:administration: IAdministrationTevent, ITessageMarkedFailed and
-   //   IAdministrationTeventsDropped, as src/Compze.Tessaging/dev_docs/TODO/tessaging-administration-bus.md names them.
-
    ///<summary>The endpoint the tevent is about, which published it.</summary>
    EndpointId Endpoint { get; }
 }

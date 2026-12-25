@@ -8,8 +8,6 @@ namespace Compze.Tessaging.Administration;
 /// transaction fails, as it does on every navigator of remote APIs.</remarks>
 public interface IAdministrationNavigator
 {
-   //review-naming:administration: IAdministrationNavigator, as Magnus approved on topic 6 of the administration bus's helper.
-
    ///<summary>Gets the result of <paramref name="tuery"/>.</summary>
    ///<param name="tuery">What to get, such as a page of the tessages the endpoint's inbox marked failed.</param>
    ///<param name="cancellationToken">Ends the wait for the result, such as a page read blocked by the database.</param>

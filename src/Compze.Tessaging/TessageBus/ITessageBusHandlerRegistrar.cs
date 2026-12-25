@@ -8,7 +8,6 @@ namespace Compze.Tessaging.TessageBus;
 /// Matching tevent handlers run in registration order across both tevent registrars.</summary>
 public interface ITessageBusHandlerRegistrar
 {
-   //review-naming: ITessageBusHandlerRegistrar and its ExactlyOnceTommands, ExactlyOnceTevents and BestEffortTevents properties identify the subscription being declared.
    IExactlyOnceTommandHandlerRegistrar ExactlyOnceTommands { get; }
    IExactlyOnceTeventHandlerRegistrar ExactlyOnceTevents { get; }
    IBestEffortTeventHandlerRegistrar BestEffortTevents { get; }

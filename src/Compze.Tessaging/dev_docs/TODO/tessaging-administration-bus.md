@@ -144,7 +144,6 @@ the application's `IRemotableTypermediaNavigator`, and rejected the other bus's 
 ```csharp
 namespace Compze.Tessaging.Administration;
 
-//review-naming:administration:
 ///The administration bus as this endpoint sees it. In every endpoint's container, as a singleton.
 public interface ITessagingAdministration
 {
@@ -155,7 +154,6 @@ public interface ITessagingAdministration
    IReadOnlyCollection<IAdministeredEndpoint> DiscoveredEndpoints { get; }
 }
 
-//review-naming:administration:
 ///An endpoint on the administration bus.
 public interface IAdministeredEndpoint
 {
@@ -178,7 +176,6 @@ public interface IAdministrationNavigator
 public interface IAdministrationTuery<TResult>;
 public interface IAdministrationTommand;
 
-//review-naming:administration:
 ///Where an endpoint's administration API starts: a tuery of each part of it. Made in the caller's process; they hold
 ///nothing of any endpoint's state.
 public static class EndpointAdministration
@@ -241,8 +238,8 @@ foreach(var tessage in failed.FailedTessages.Where(it => it.TessageTypeName.Cont
 - **Parameterized entry tueries,** such as the failed tessages marked failed since a time, come when a consumer needs one:
   a filter on `MarkedFailedUtc` wants the index the inbox table lacks (the `todo:urgent:` in `IInboxSqlLayer`).
 
-The names marked `review-naming:` are chosen, not decisions. `TessageTypeName` is text on purpose, and meets the existing
-todo on `PersistedPeer.HandledTessageTypes` that type ids travel as plain strings.
+`TessageTypeName` is text on purpose, and meets the existing todo on `PersistedPeer.HandledTessageTypes` that type ids
+travel as plain strings.
 
 "Retry" is the administrative act. "Try again" stays the retry policy's word for its own handling attempts, as in the inbox today.
 
@@ -289,7 +286,6 @@ every application API: the application's publishers and `ObserveTevents` can't t
 ```csharp
 namespace Compze.Tessaging.Administration;
 
-//review-naming:administration:
 ///A tevent an endpoint publishes about itself on the administration bus. Observed, never handled; delivered only to
 ///observers connected when it is published. Unlike the application's tevents, it may report a unit of work that rolled
 ///back, or one still running.
@@ -345,13 +341,11 @@ public interface IAdministrationTeventsDropped : IAdministrationTevent;
 ```csharp
 public abstract class EndpointDeclaration
 {
-   //review-naming:administration:
    ///Declares this endpoint's observers of administration tevents: its own, in its process, and other endpoints', on the
    ///administration bus.
    protected virtual void ObserveAdministrationTevents(IAdministrationTeventObservationRegistrar observe) {}
 }
 
-//review-naming:administration:
 public interface IAdministrationTeventObservationRegistrar
 {
    ///Observes the administration tevents compatible with TAdministrationTevent.
@@ -450,7 +444,6 @@ counterpart.
   `ConfigureTransport`:
 
 ```csharp
-//review-naming:administration:
 public EndpointBuilder AdministrationTransportProtocol(Action<IComponentRegistrar> registerProtocol);
 ```
 
