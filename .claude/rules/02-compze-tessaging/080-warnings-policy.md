@@ -1,4 +1,4 @@
-# Warnings: fix the problem, never suppress the warning
+# Warnings: fix the problem instead of suppressing the warning
 
 **Fixing warnings well is always welcome.** This rule exists to prevent *suppressing* warnings instead of
 fixing what they point at — pragma disables, `// ReSharper disable`, attribute suppressions, severity

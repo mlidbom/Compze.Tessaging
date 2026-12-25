@@ -1,7 +1,7 @@
 # A Compze API spends nothing on what its callers can do equally well
 
-Every caller pays for the processor time and memory that an API uses on each call, including callers that don't need the
-result. So a Compze API does only the work that nearly every caller needs, and that callers couldn't do as cheaply
+Every caller pays for the processor time and memory that an API uses on each call, including callers that don't need
+that work. So a Compze API does only the work that nearly every caller needs, and that callers couldn't do as cheaply
 themselves. Magnus, 2026-11-17: "we should not do anything that costs CPU or memory that is not pretty certain to be
 what the great majority of clients want and need. Even if it is the great majority, if they can do it themselves with
 the same performance with a single call to a sort.... Then they should..."
