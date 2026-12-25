@@ -41,14 +41,14 @@ public class Given_a_receiver_that_marked_failed_tevents_of_an_interface_and_a_c
    public class when_it_is_restarted_without_the_interface : Given_a_receiver_that_marked_failed_tevents_of_an_interface_and_a_class_of_different_assemblies
    {
       FailedTessagesPage<RegularArrived> _typedPage = null!;
-      Option<FailedTessageResource<RegularArrived>> _typedLookup = null!;
+      Option<FailedTessageResource<RegularArrived>> _lookupByIdAndType = null!;
 
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
          await RestartReceiverAndListAsync(AvailableTypes.Specifications);
          _typedPage = await Administration.GetAsync(EndpointAdministration.FailedTessagesOf<RegularArrived>());
-         _typedLookup = await Administration.GetAsync(EndpointAdministration.FailedTessageWithId<RegularArrived>(_teventInInterfaceWrapper.Id));
+         _lookupByIdAndType = await Administration.GetAsync(EndpointAdministration.FailedTessageWithId<RegularArrived>(_teventInInterfaceWrapper.Id));
       }
 
       [PCT] public void both_are_listed_under_the_type_names_they_had() => _failedTessagesAfterRestart.Select(it => it.TessageTypeName).Must().SequenceEqual(_failedTessagesBeforeRestart.Select(it => it.TessageTypeName));
@@ -56,7 +56,7 @@ public class Given_a_receiver_that_marked_failed_tevents_of_an_interface_and_a_c
       [PCT] public void only_the_mark_of_the_tevent_in_the_wrapper_of_its_class_has_its_tevent() =>
          _marksObservedOnRestart.OfType<ITessageMarkedFailed<RegularArrived>>().Select(it => it.TessageId).Must().SequenceEqual([_teventInClassWrapper.Id]);
       [PCT] public void only_the_tevent_in_the_wrapper_of_its_class_is_listed_by_type() => _typedPage.FailedTessages.Select(it => it.Id).Must().SequenceEqual([_teventInClassWrapper.Id]);
-      [PCT] public void the_tevent_in_the_wrapper_of_the_interface_is_not_found_by_id_and_type() => _typedLookup.Must().BeExactType<Option<FailedTessageResource<RegularArrived>>.None>();
+      [PCT] public void the_tevent_in_the_wrapper_of_the_interface_is_not_found_by_id_and_type() => _lookupByIdAndType.Must().BeExactType<Option<FailedTessageResource<RegularArrived>>.None>();
    }
 
    public class when_it_is_restarted_without_the_class : Given_a_receiver_that_marked_failed_tevents_of_an_interface_and_a_class_of_different_assemblies

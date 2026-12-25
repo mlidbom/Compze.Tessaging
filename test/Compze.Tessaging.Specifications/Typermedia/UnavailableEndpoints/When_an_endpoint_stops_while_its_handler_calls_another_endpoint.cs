@@ -10,7 +10,7 @@ namespace Compze.Tessaging.Specifications.Typermedia.UnavailableEndpoints;
 
 public abstract class When_an_endpoint_stops_while_its_handler_calls_another_endpoint : CallerSpecification
 {
-   async Task<string> GetFailureOfCallWaitingBeforeStopAsync<TException>()
+   async Task<string> GetFailureOfCallAlreadyWaitingAtStopAsync<TException>()
    {
       var callToHandler = await StartCallToCallerHandlerAsync();
       AllowCallerHandlerToCallServer();
@@ -21,7 +21,7 @@ public abstract class When_an_endpoint_stops_while_its_handler_calls_another_end
       return await GetHandlerFailureAsync<TException>(callToHandler);
    }
 
-   async Task<string> GetFailureOfCallDuringStopAsync<TException>()
+   async Task<string> GetFailureOfCallMadeDuringStopAsync<TException>()
    {
       var callToHandler = await StartCallToCallerHandlerAsync();
       var stopTask = Caller.StopAsync();
@@ -41,10 +41,10 @@ public abstract class When_an_endpoint_stops_while_its_handler_calls_another_end
    public class that_the_endpoint_has_not_discovered : When_an_endpoint_stops_while_its_handler_calls_another_endpoint
    {
       [PCT] public async Task a_call_that_already_waited_fails_at_once_saying_that_the_endpoint_was_stopping() =>
-         (await GetFailureOfCallWaitingBeforeStopAsync<NoHandlerForTypermediaTypeException>()).Must().Contain("the endpoint was stopping");
+         (await GetFailureOfCallAlreadyWaitingAtStopAsync<NoHandlerForTypermediaTypeException>()).Must().Contain("the endpoint was stopping");
 
       [PCT] public async Task a_call_made_during_the_stop_fails_at_once_saying_that_the_endpoint_was_stopping() =>
-         (await GetFailureOfCallDuringStopAsync<NoHandlerForTypermediaTypeException>()).Must().Contain("the endpoint was stopping");
+         (await GetFailureOfCallMadeDuringStopAsync<NoHandlerForTypermediaTypeException>()).Must().Contain("the endpoint was stopping");
    }
 
    public class and_two_that_handle_the_calls_type_are_connected : When_an_endpoint_stops_while_its_handler_calls_another_endpoint
@@ -59,7 +59,7 @@ public abstract class When_an_endpoint_stops_while_its_handler_calls_another_end
       }
 
       [PCT] public async Task a_call_that_already_waited_fails_at_once_saying_that_the_endpoint_was_stopping() =>
-         (await GetFailureOfCallWaitingBeforeStopAsync<MultipleHandlersForTypermediaTypeException>()).Must().Contain("the endpoint was stopping");
+         (await GetFailureOfCallAlreadyWaitingAtStopAsync<MultipleHandlersForTypermediaTypeException>()).Must().Contain("the endpoint was stopping");
    }
 
    public class that_is_connected : When_an_endpoint_stops_while_its_handler_calls_another_endpoint

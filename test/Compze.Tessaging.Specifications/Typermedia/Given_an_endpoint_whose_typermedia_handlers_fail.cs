@@ -78,7 +78,7 @@ public class Given_an_endpoint_whose_typermedia_handlers_fail : UniversalTestBas
       static string UnpairedSurrogate => char.ConvertFromUtf32(0x1F642)[..1];
 
       public because_the_handler_throws_an_exception_whose_message_has_half_a_surrogate_pair() =>
-         HandlerBehavior = () => throw new MessageOmittingException(UnpairedSurrogate);
+         HandlerBehavior = () => throw new MessageOmittingToStringException(UnpairedSurrogate);
 
       [PCT] public void each_caller_gets_the_type_of_the_exception_that_the_encoding_failed_with() => AssertEachCallerFailure(it => it.OriginalExceptionType, typeof(EncoderFallbackException).FullName!);
 
@@ -87,9 +87,9 @@ public class Given_an_endpoint_whose_typermedia_handlers_fail : UniversalTestBas
 
    public class because_the_handler_throws_an_exception_whose_message_is_null : Given_an_endpoint_whose_typermedia_handlers_fail
    {
-      public because_the_handler_throws_an_exception_whose_message_is_null() => HandlerBehavior = () => throw new MessageOmittingException(null!);
+      public because_the_handler_throws_an_exception_whose_message_is_null() => HandlerBehavior = () => throw new MessageOmittingToStringException(null!);
 
-      [PCT] public void each_caller_gets_the_full_name_of_the_exceptions_type() => AssertEachCallerFailure(it => it.OriginalExceptionType, typeof(MessageOmittingException).FullName!);
+      [PCT] public void each_caller_gets_the_full_name_of_the_exceptions_type() => AssertEachCallerFailure(it => it.OriginalExceptionType, typeof(MessageOmittingToStringException).FullName!);
       [PCT] public void each_caller_gets_an_empty_message() => AssertEachCallerFailure(it => it.OriginalExceptionMessage, "");
    }
 
@@ -121,9 +121,9 @@ public class Given_an_endpoint_whose_typermedia_handlers_fail : UniversalTestBas
 
    sealed class ArchiveLockedException(string message) : InvalidOperationException(message);
 
-   sealed class MessageOmittingException(string message) : Exception
+   sealed class MessageOmittingToStringException(string message) : Exception
    {
       public override string Message { get; } = message;
-      public override string ToString() => nameof(MessageOmittingException);
+      public override string ToString() => nameof(MessageOmittingToStringException);
    }
 }

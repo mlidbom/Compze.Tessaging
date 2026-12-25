@@ -105,8 +105,8 @@ abstract class DeliveryRelay : IAsyncDisposable
       }
    }
 
-   internal int BlockedConnectionCount => Volatile.Read(ref _blockedConnectionCount);
-   int _blockedConnectionCount;
+   internal int ConnectionCountWhileBlocked => Volatile.Read(ref _connectionCountWhileBlocked);
+   int _connectionCountWhileBlocked;
 
    volatile Blockade? _blockade;
    volatile CancellationTokenSource _connectionsCancellation = new();
@@ -131,7 +131,7 @@ abstract class DeliveryRelay : IAsyncDisposable
    protected async Task<bool> AwaitEndOfBlockedConnectionAsync(CancellationToken stopping)
    {
       if(_blockade is not {} blockade) return false;
-      Interlocked.Increment(ref _blockedConnectionCount);
+      Interlocked.Increment(ref _connectionCountWhileBlocked);
       await blockade.HoldConnectionAsync(stopping);
       return true;
    }

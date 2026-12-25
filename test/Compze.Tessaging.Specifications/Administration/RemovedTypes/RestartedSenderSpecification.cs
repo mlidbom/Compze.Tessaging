@@ -27,15 +27,15 @@ public abstract partial class RestartedSenderSpecification : RestartedHostSpecif
    ExactlyOnceEndpoint? _sender;
 
    protected ExactlyOnceEndpoint Sender => _sender._assert().NotNull();
-   protected ReceivingEndpoint Receiver { get; } = new(ReceiverDeclaration.Id, (host, receiver) => host.RegisterEndpoint(new ReceiverDeclaration(receiver), CreateSenderDatabaseEnvironment(host)));
+   protected ReceivingEndpoint Receiver { get; } = new(ReceiverDeclaration.Id, (host, receiver) => host.RegisterEndpoint(new ReceiverDeclaration(receiver), CreateEnvironmentSharingSenderDatabase(host)));
    protected ReceivingEndpoint OtherReceiver { get; } = new(OtherReceiverDeclaration.Id, (host, receiver) => host.RegisterEndpoint(new OtherReceiverDeclaration(receiver)));
 
-   static NamedDomainDatabaseEnvironment CreateSenderDatabaseEnvironment(TestingEndpointHost host) => new(host.Environment, SenderDatabaseName);
+   static NamedDomainDatabaseEnvironment CreateEnvironmentSharingSenderDatabase(TestingEndpointHost host) => new(host.Environment, SenderDatabaseName);
 
    protected async Task StartAsync(AvailableTypes senderTypes)
    {
       var host = await BuildNextHostAsync();
-      _sender = host.RegisterEndpoint(new SenderDeclaration(senderTypes, _senderClock), CreateSenderDatabaseEnvironment(host));
+      _sender = host.RegisterEndpoint(new SenderDeclaration(senderTypes, _senderClock), CreateEnvironmentSharingSenderDatabase(host));
       Receiver.RegisterIn(host);
       OtherReceiver.RegisterIn(host);
       await host.StartAsync();

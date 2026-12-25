@@ -18,8 +18,8 @@ namespace Compze.Tessaging.Specifications.BestEffort;
 public class When_a_subscription_notification_handler_leaves_work_running : UniversalTestBase
 {
    static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(30);
-   const string EndpointRegistrationAsyncLocalValue = "set by what builds the endpoint";
-   static readonly AsyncLocal<string?> EndpointRegistrationAsyncLocal = new();
+   const string EndpointCreatorAsyncLocalValue = "set by what builds the endpoint";
+   static readonly AsyncLocal<string?> EndpointCreatorAsyncLocal = new();
 
    readonly TaskCompletionSource _firstUnitOfWorkStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly TaskCompletionSource _firstUnitOfWorkRelease = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -33,9 +33,9 @@ public class When_a_subscription_notification_handler_leaves_work_running : Univ
    {
       _host = MatrixEndpointHost.Create();
       _host.RegisterEndpoint(new PublisherDeclaration());
-      EndpointRegistrationAsyncLocal.Value = EndpointRegistrationAsyncLocalValue;
+      EndpointCreatorAsyncLocal.Value = EndpointCreatorAsyncLocalValue;
       _subscriber = _host.RegisterEndpoint(new SubscriberDeclaration(this));
-      EndpointRegistrationAsyncLocal.Value = null;
+      EndpointCreatorAsyncLocal.Value = null;
    }
 
    protected override async Task InitializeAsyncInternal()
@@ -52,7 +52,7 @@ public class When_a_subscription_notification_handler_leaves_work_running : Univ
 
    [PCT] public void the_handler_runs_outside_any_transaction() => _transactionInHandler.Must().BeNull();
 
-   [PCT] public void the_handler_sees_the_async_local_values_of_what_built_the_endpoint() => _asyncLocalInHandler.Must().Be(EndpointRegistrationAsyncLocalValue);
+   [PCT] public void the_handler_sees_the_async_local_values_of_what_built_the_endpoint() => _asyncLocalInHandler.Must().Be(EndpointCreatorAsyncLocalValue);
 
    public class and_the_endpoint_stops_while_the_work_runs_a_unit_of_work : When_a_subscription_notification_handler_leaves_work_running
    {
@@ -68,7 +68,7 @@ public class When_a_subscription_notification_handler_leaves_work_running : Univ
 
    Task HandleDeliveryStarted()
    {
-      _asyncLocalInHandler = EndpointRegistrationAsyncLocal.Value;
+      _asyncLocalInHandler = EndpointCreatorAsyncLocal.Value;
       _transactionInHandler = Transaction.Current;
       _work = RunWorkAsync();
       return Task.CompletedTask;

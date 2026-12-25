@@ -35,22 +35,22 @@ public abstract class When_a_receiver_stops_while_a_delivery_or_its_acknowledgem
       using var discovery = new ControlledEndpointDiscovery();
 
       var stopped = new SubscribedReceiver { Clock = receiverClock };
-      var stoppedEndpoint = stopped.Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment());
-      await stoppedEndpoint.StartAsync();
-      await using var relay = await DeliveryRelay.StartAsync(stoppedEndpoint.Address!);
+      var receiverEndpoint = stopped.Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment());
+      await receiverEndpoint.StartAsync();
+      await using var relay = await DeliveryRelay.StartAsync(receiverEndpoint.Address!);
       await using var senderEndpoint = new Sender().Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment(discovery));
       await senderEndpoint.StartAsync();
-      await discovery.DiscoverAsync(senderEndpoint, new ControlledEndpointDiscovery.Peer(stoppedEndpoint, typeof(AddTuery), relay.Address));
+      await discovery.DiscoverAsync(senderEndpoint, new ControlledEndpointDiscovery.Peer(receiverEndpoint, typeof(AddTuery), relay.Address));
 
       var interruption = relay.Interrupt(DeliveryRelay.Exchange.ExactlyOnceTessages, _heldPhase);
       await PublishAsync(_heldTevent);
       await interruption.Arrived;
       var clientCloseTimerCreation = receiverClock.AwaitTimerCreationAsync(ClientCloseTimeout);
-      var stopTask = stoppedEndpoint.StopAsync();
+      var stopTask = receiverEndpoint.StopAsync();
       await clientCloseTimerCreation.WaitAsync(WaitTimeout);
       interruption.Forward();
       await stopTask.WaitAsync(WaitTimeout);
-      await stoppedEndpoint.DisposeAsync();
+      await receiverEndpoint.DisposeAsync();
       while(stopped.Commits.TryRead(out var handled)) _handledByStoppedProcess.Add(handled);
 
       var successor = new SubscribedReceiver();

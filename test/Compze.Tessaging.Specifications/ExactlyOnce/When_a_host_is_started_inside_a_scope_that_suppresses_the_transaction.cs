@@ -24,8 +24,8 @@ namespace Compze.Tessaging.Specifications.ExactlyOnce;
 public abstract class When_a_host_is_started_inside_a_scope_that_suppresses_the_transaction : UniversalTestBase
 {
    static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(30);
-   const string HostStartAsyncLocalValue = "set by what starts the host";
-   static readonly AsyncLocal<string?> HostStartAsyncLocal = new();
+   const string HostStarterAsyncLocalValue = "set by what starts the host";
+   static readonly AsyncLocal<string?> HostStarterAsyncLocal = new();
 
    readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
    readonly IThreadGate _stepGate = IThreadGate.NewOpen(new WaitTimeout(TestTimeout), "a step handled");
@@ -38,7 +38,7 @@ public abstract class When_a_host_is_started_inside_a_scope_that_suppresses_the_
 
    protected override async Task InitializeAsyncInternal()
    {
-      HostStartAsyncLocal.Value = HostStartAsyncLocalValue;
+      HostStarterAsyncLocal.Value = HostStarterAsyncLocalValue;
       await StartHostInsideScopeAsync();
    }
 
@@ -69,7 +69,7 @@ public abstract class When_a_host_is_started_inside_a_scope_that_suppresses_the_
 
    void HandleStep()
    {
-      _asyncLocalInHandler = HostStartAsyncLocal.Value;
+      _asyncLocalInHandler = HostStarterAsyncLocal.Value;
       _stepGate.AwaitPassThrough();
    }
 
@@ -95,7 +95,7 @@ public abstract class When_a_host_is_started_inside_a_scope_that_suppresses_the_
       [PCT] public async Task its_endpoints_handlers_see_the_async_local_values_of_what_started_it()
       {
          await AssertHandlesTwoTommandsAsync();
-         _asyncLocalInHandler.Must().Be(HostStartAsyncLocalValue);
+         _asyncLocalInHandler.Must().Be(HostStarterAsyncLocalValue);
       }
 
       [PCT] public async Task it_stops_its_other_endpoints_when_one_stops_on_a_fatal_failure()

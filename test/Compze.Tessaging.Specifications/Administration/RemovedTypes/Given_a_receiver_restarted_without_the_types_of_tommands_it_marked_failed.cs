@@ -59,20 +59,20 @@ public class Given_a_receiver_restarted_without_the_types_of_tommands_it_marked_
 
    public class when_looking_up_tessages_by_type_and_by_id : Given_a_receiver_restarted_without_the_types_of_tommands_it_marked_failed
    {
-      FailedTessagesPage<ITessage> _typedPage = null!;
-      Option<FailedTessageResource> _untypedLookup = null!;
-      Option<FailedTessageResource<ITessage>> _typedLookup = null!;
+      FailedTessagesPage<ITessage> _allTessagesTypedPage = null!;
+      Option<FailedTessageResource> _lookupById = null!;
+      Option<FailedTessageResource<ITessage>> _lookupByIdAndType = null!;
 
       protected override async Task OnRestartedAsync()
       {
-         _typedPage = await Administration.GetAsync(EndpointAdministration.FailedTessagesOf<ITessage>());
-         _untypedLookup = await Administration.GetAsync(EndpointAdministration.FailedTessageWithId(_tommand.Id));
-         _typedLookup = await Administration.GetAsync(EndpointAdministration.FailedTessageWithId<ITessage>(_tommand.Id));
+         _allTessagesTypedPage = await Administration.GetAsync(EndpointAdministration.FailedTessagesOf<ITessage>());
+         _lookupById = await Administration.GetAsync(EndpointAdministration.FailedTessageWithId(_tommand.Id));
+         _lookupByIdAndType = await Administration.GetAsync(EndpointAdministration.FailedTessageWithId<ITessage>(_tommand.Id));
       }
 
-      [PCT] public void the_receiver_lists_only_the_tevent_by_type() => _typedPage.FailedTessages.Select(it => it.Id).Must().SequenceEqual([_tevent.Id]);
-      [PCT] public void the_tommand_is_found_by_id() => ((Option<FailedTessageResource>.Some)_untypedLookup).Value.Id.Must().Be(_tommand.Id);
-      [PCT] public void the_tommand_is_not_found_by_id_and_type() => _typedLookup.Must().BeExactType<Option<FailedTessageResource<ITessage>>.None>();
+      [PCT] public void the_receiver_lists_only_the_tevent_by_type() => _allTessagesTypedPage.FailedTessages.Select(it => it.Id).Must().SequenceEqual([_tevent.Id]);
+      [PCT] public void the_tommand_is_found_by_id() => ((Option<FailedTessageResource>.Some)_lookupById).Value.Id.Must().Be(_tommand.Id);
+      [PCT] public void the_tommand_is_not_found_by_id_and_type() => _lookupByIdAndType.Must().BeExactType<Option<FailedTessageResource<ITessage>>.None>();
    }
 
    public class when_the_retry_the_tommand_had_before_the_restart_is_posted : Given_a_receiver_restarted_without_the_types_of_tommands_it_marked_failed

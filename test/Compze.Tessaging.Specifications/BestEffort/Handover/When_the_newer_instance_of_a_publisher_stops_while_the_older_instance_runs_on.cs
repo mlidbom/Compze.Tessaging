@@ -13,7 +13,7 @@ public class When_the_newer_instance_of_a_publisher_stops_while_the_older_instan
 
    HandoverTopology _topology = null!;
    DeliveryRelay _olderInstanceRelay = null!;
-   int _firstTeventNumberAfterResumption;
+   int _firstTeventNumberAfterDeliveryResumption;
 
    protected override async Task InitializeAsyncInternal()
    {
@@ -34,9 +34,9 @@ public class When_the_newer_instance_of_a_publisher_stops_while_the_older_instan
       await _topology.OccurrenceRecorder.AwaitAsync(StartNotice, times: 2);
       await newerInstance.DisposeAsync();
 
-      _firstTeventNumberAfterResumption = await PublishUntilHandlingResumesAsync(olderInstance, firstNumber: 3);
-      await olderInstance.PublishAsync(_firstTeventNumberAfterResumption + 1);
-      await _topology.OccurrenceRecorder.AwaitAsync(FormatHandled(_firstTeventNumberAfterResumption + 1));
+      _firstTeventNumberAfterDeliveryResumption = await PublishUntilHandlingResumesAsync(olderInstance, firstNumber: 3);
+      await olderInstance.PublishAsync(_firstTeventNumberAfterDeliveryResumption + 1);
+      await _topology.OccurrenceRecorder.AwaitAsync(FormatHandled(_firstTeventNumberAfterDeliveryResumption + 1));
       await _topology.OccurrenceRecorder.AwaitAsync(StartNotice, times: 3);
    }
 
@@ -60,7 +60,7 @@ public class When_the_newer_instance_of_a_publisher_stops_while_the_older_instan
    }
 
    [PCT] public void the_subscriber_handles_the_older_instances_tevents_again() =>
-      _topology.OccurrenceRecorder.Occurrences.Must().Satisfy(it => it.Contains(FormatHandled(_firstTeventNumberAfterResumption)) && it.Contains(FormatHandled(_firstTeventNumberAfterResumption + 1)));
+      _topology.OccurrenceRecorder.Occurrences.Must().Satisfy(it => it.Contains(FormatHandled(_firstTeventNumberAfterDeliveryResumption)) && it.Contains(FormatHandled(_firstTeventNumberAfterDeliveryResumption + 1)));
 
    [PCT] public void the_start_notice_handler_runs_again_though_the_older_instance_sends_no_new_start_notice() =>
       _topology.OccurrenceRecorder.Occurrences.Must().Satisfy(it => it.Count(occurrence => occurrence == StartNotice) == 3);

@@ -29,7 +29,7 @@ public abstract class When_the_publisher_stops_as_it_decides_what_becomes_of_the
 
    long CountHeldTevents() => ShopDatabase.CountRowsByTableSuffix("OutboxHeldTevents");
 
-   async Task<IReadOnlyList<string>> RestartPublisherAndAwaitHandledTessagesAsync()
+   async Task<IReadOnlyList<string>> RestartPublisherAndAwaitTessagesHandledByPeerAsync()
    {
       await StartShopAsync(Billing);
       await DiscoverAsync(Billing);
@@ -46,7 +46,7 @@ public abstract class When_the_publisher_stops_as_it_decides_what_becomes_of_the
       [PCT] public void every_tevent_is_still_held() => CountHeldTevents().Must().Be(3L);
 
       [PCT] public async Task the_peer_receives_every_number_in_order_and_nothing_else_once_the_publisher_has_restarted_and_discovered_it() =>
-         (await RestartPublisherAndAwaitHandledTessagesAsync()).Must().SequenceEqual(["number 1", "number 2", "number 3"]);
+         (await RestartPublisherAndAwaitTessagesHandledByPeerAsync()).Must().SequenceEqual(["number 1", "number 2", "number 3"]);
    }
 
    public class while_the_database_server_holds_the_last_statement_of_the_transaction : When_the_publisher_stops_as_it_decides_what_becomes_of_the_tevents_held_for_a_peer
@@ -58,6 +58,6 @@ public abstract class When_the_publisher_stops_as_it_decides_what_becomes_of_the
       [PCT] public void every_tevent_is_still_held() => CountHeldTevents().Must().Be(3L);
 
       [PCT] public async Task the_peer_receives_every_number_in_order_and_nothing_else_once_the_publisher_has_restarted_and_discovered_it() =>
-         (await RestartPublisherAndAwaitHandledTessagesAsync()).Must().SequenceEqual(["number 1", "number 2", "number 3"]);
+         (await RestartPublisherAndAwaitTessagesHandledByPeerAsync()).Must().SequenceEqual(["number 1", "number 2", "number 3"]);
    }
 }

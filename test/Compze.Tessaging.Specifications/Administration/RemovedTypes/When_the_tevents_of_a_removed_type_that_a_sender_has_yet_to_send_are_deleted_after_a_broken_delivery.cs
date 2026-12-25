@@ -25,7 +25,7 @@ public abstract class When_the_tevents_of_a_removed_type_that_a_sender_has_yet_t
 {
    static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(30);
 
-   readonly DeliveryRelay.ExchangePhase _brokenPhase;
+   readonly DeliveryRelay.ExchangePhase _interruptionPhase;
    readonly bool _restartedReceiverHandlesDepartures;
    readonly Channel<string> _handled = Channel.CreateUnbounded<string>();
    IDependencyInjectionContainer _root = null!;
@@ -33,9 +33,9 @@ public abstract class When_the_tevents_of_a_removed_type_that_a_sender_has_yet_t
    IReadOnlyList<string> _handledBeforeDeletion = [];
    IReadOnlyList<string> _handledAfterDeletion = [];
 
-   When_the_tevents_of_a_removed_type_that_a_sender_has_yet_to_send_are_deleted_after_a_broken_delivery(DeliveryRelay.ExchangePhase brokenPhase, bool restartedReceiverHandlesDepartures)
+   When_the_tevents_of_a_removed_type_that_a_sender_has_yet_to_send_are_deleted_after_a_broken_delivery(DeliveryRelay.ExchangePhase interruptionPhase, bool restartedReceiverHandlesDepartures)
    {
-      _brokenPhase = brokenPhase;
+      _interruptionPhase = interruptionPhase;
       _restartedReceiverHandlesDepartures = restartedReceiverHandlesDepartures;
    }
 
@@ -64,7 +64,7 @@ public abstract class When_the_tevents_of_a_removed_type_that_a_sender_has_yet_t
       await DeliverAsync(sender, relay, new GuestArrived { Name = "Ada" });
       (await AwaitNextHandledAsync()).Must().Be("Ada");
 
-      var broken = relay.Interrupt(DeliveryRelay.Exchange.ExactlyOnceTessages, _brokenPhase);
+      var broken = relay.Interrupt(DeliveryRelay.Exchange.ExactlyOnceTessages, _interruptionPhase);
       await PublishInUnitOfWorkAsync(sender, new NumberedExactlyOnceTevent(1), new GuestLeft { Name = "Ada left" }, new NumberedExactlyOnceTevent(2));
       await broken.Arrived;
       await sender.StopAsync();

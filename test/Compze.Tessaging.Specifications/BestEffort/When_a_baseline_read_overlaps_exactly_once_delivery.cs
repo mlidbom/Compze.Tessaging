@@ -27,9 +27,9 @@ public class When_a_baseline_read_overlaps_exactly_once_delivery
       var original = new OriginalReceiver();
       var replacement = new OtherReceiver();
       await using var originalEndpoint = original.Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment());
-      await using var replacementEndpoint = replacement.Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment());
+      await using var competingEndpoint = replacement.Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment());
       await originalEndpoint.StartAsync();
-      await replacementEndpoint.StartAsync();
+      await competingEndpoint.StartAsync();
       await using var relay = await DeliveryRelay.StartAsync(originalEndpoint.Address!);
 
       using(var discovery = new ControlledEndpointDiscovery())
@@ -51,7 +51,7 @@ public class When_a_baseline_read_overlaps_exactly_once_delivery
       using var restartedDiscovery = new ControlledEndpointDiscovery();
       await using var restarted = new Sender().Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment(restartedDiscovery));
       await restarted.StartAsync();
-      await restartedDiscovery.DiscoverAsync(restarted, new ControlledEndpointDiscovery.Peer(replacementEndpoint, typeof(NumberTuery)));
+      await restartedDiscovery.DiscoverAsync(restarted, new ControlledEndpointDiscovery.Peer(competingEndpoint, typeof(NumberTuery)));
       await restartedDiscovery.DiscoverAsync(restarted, new ControlledEndpointDiscovery.Peer(originalEndpoint, typeof(AddTuery), relay.Address));
       (await original.AwaitNextCommitAsync()).Must().Be(2);
       (await original.AwaitNextCommitAsync()).Must().Be(3);

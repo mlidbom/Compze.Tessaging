@@ -24,8 +24,8 @@ public class When_an_endpoint_cannot_be_reached_for_a_time : ReplacedServerSpeci
       using var log = new RecordedLog();
       _relay.Block().EndConnections();
       var call = await StartWaitingCallAsync(navigator => navigator.GetAsync(new NumberTuery()));
-      var previousBlockedConnectionCount = _relay.BlockedConnectionCount;
-      await ReconcileUntilAsync(() => _relay.BlockedConnectionCount > previousBlockedConnectionCount + 1); //Discovery has failed to connect too.
+      var previousConnectionCount = _relay.ConnectionCountWhileBlocked;
+      await ReconcileUntilAsync(() => _relay.ConnectionCountWhileBlocked > previousConnectionCount + 1); //Discovery has failed to connect too.
       _relay.Unblock();
       await ReconcileUntilCompletedAsync(call);
 

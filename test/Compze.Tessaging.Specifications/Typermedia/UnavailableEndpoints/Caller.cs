@@ -69,7 +69,7 @@ sealed class CallingClient : Caller
    internal override IRemotableTypermediaNavigator Navigator => _client.Navigator;
    internal override Task StartAsync() => Task.CompletedTask;
 
-   internal override Task AwaitFirstDiscoveryAsync() => CanCallAsync(isServer: true, CancellationToken.None);
+   internal override Task AwaitFirstDiscoveryAsync() => TryCallAsync(isServer: true, CancellationToken.None);
 
    internal override async Task AwaitDiscoveredAsync(ControlledEndpointDiscovery.Peer peer, CancellationToken cancellationToken)
    {
@@ -82,10 +82,10 @@ sealed class CallingClient : Caller
    internal override async Task AwaitRouteRetiredAsync(Type tuery, CancellationToken cancellationToken)
    {
       _discovered.Clear();
-      while(await CanCallAsync(isServer: tuery != typeof(SecondEndpointOnlyTuery), cancellationToken)) {}
+      while(await TryCallAsync(isServer: tuery != typeof(SecondEndpointOnlyTuery), cancellationToken)) {}
    }
 
-   async Task<bool> CanCallAsync(bool isServer, CancellationToken cancellationToken)
+   async Task<bool> TryCallAsync(bool isServer, CancellationToken cancellationToken)
    {
       using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
       var previousTimedWaitCount = _clock.StartedTimedWaitCount;

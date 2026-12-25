@@ -129,17 +129,17 @@ public abstract partial class RequiredPeerSpecification : UniversalTestBase
       }
    }
 
-   sealed class ShopDeclaration(AvailableTypes types, TimeProvider clock, IReadOnlyList<EndpointId> requiredPeers, Action<ExactlyOnceEndpointBuilder> configureEndpoint) : ExactlyOnceEndpointDeclaration<ShopDeclaration>, IEndpointIdentity
+   sealed class ShopDeclaration(AvailableTypes types, TimeProvider clock, IReadOnlyList<EndpointId> requiredPeers, Action<ExactlyOnceEndpointBuilder> additionalConfiguration) : ExactlyOnceEndpointDeclaration<ShopDeclaration>, IEndpointIdentity
    {
       public static string Name => "Shop";
       public static EndpointId Id { get; } = new(Guid.Parse("0f3b7a9d-5c42-4e1b-8d76-2a9c4f1e6b03"));
 
       readonly AvailableTypes _types = types;
       readonly TimeProvider _clock = clock;
-      readonly Action<ExactlyOnceEndpointBuilder> _configureEndpoint = configureEndpoint;
+      readonly Action<ExactlyOnceEndpointBuilder> _additionalConfiguration = additionalConfiguration;
 
       protected override IReadOnlyList<EndpointId> RequiredPeers { get; } = requiredPeers;
-      protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => _configureEndpoint(endpoint);
+      protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => _additionalConfiguration(endpoint);
 
       protected override void RegisterComponents(IComponentRegistrar registrar)
       {
