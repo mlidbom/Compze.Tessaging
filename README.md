@@ -53,7 +53,8 @@ to main. On another branch, start it by hand: `gh workflow run ci.yml --ref <bra
 1. Describe each change that a package's users notice under `## Unreleased` at the top of the package's CHANGELOG.md, as part of the
    change.
 2. On a branch that has all of main, `C-Prepare-Release` raises the version and gives the changelogs' notes its heading.
-   `C-SimulateRelease` then packs everything, checks it as publishing will, and shows the release notes. Commit and push.
+   `C-SimulateRelease` then packs everything, checks it as publishing will, and shows the release notes. `C-Build-Website` checks
+   the links in the pages, which nothing else does before the packages are out. Commit and push.
 3. `C-Verify-ReleaseCommit` waits for a CI run of the pushed commit to pass. Fast-forward main to that commit. If main has changed
    meanwhile, merge it first. The merge needs no CI run of its own if it changes only `.aigents`.
 4. `C-Release -Commit <full SHA>` starts the workflow [Publish](.github/workflows/publish.yml), and waits until the shared feed,
