@@ -89,12 +89,12 @@ public class Given_an_endpoint_awaiting_readiness : UniversalTestBase
    }
 
    [PCT] public async Task readiness_that_waits_for_a_tommands_handler_fails_when_the_endpoint_stops_without_waiting_out_its_timeout() =>
-      await AssertStopEndsWaitForReadinessAsync(typeof(LateEndpointExactlyOnceTommand));
+      await AssertStopEndsReadinessWaitAsync(typeof(LateEndpointExactlyOnceTommand));
 
    [PCT] public async Task readiness_that_waits_for_a_tueries_handler_fails_when_the_endpoint_stops_without_waiting_out_its_timeout() =>
-      await AssertStopEndsWaitForReadinessAsync(typeof(LateEndpointTuery));
+      await AssertStopEndsReadinessWaitAsync(typeof(LateEndpointTuery));
 
-   async Task AssertStopEndsWaitForReadinessAsync(Type awaitedType)
+   async Task AssertStopEndsReadinessWaitAsync(Type awaitedType)
    {
       var readinessTask = _awaitingEndpoint.AwaitReadinessAsync(ReadinessTypes.From(awaitedType), timeout: TimeSpan.FromHours(1));
 

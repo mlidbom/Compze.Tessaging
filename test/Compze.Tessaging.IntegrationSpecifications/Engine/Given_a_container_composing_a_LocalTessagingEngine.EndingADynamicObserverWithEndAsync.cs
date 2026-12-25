@@ -39,25 +39,25 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       public class ending_it_with_EndAsync_then_publishing_tevent_2_then_letting_the_call_go_on : with_a_dynamic_observer_of_numbered_tevents_that_waits_at_a_closed_gate_and_then_publishes_tevent_3_when_it_observes_tevent_1
       {
          bool _endCompletedBeforeObserverRelease;
-         TaskStatus _secondEndStatusOnReturn;
+         TaskStatus _secondEndCallStatusOnReturn;
          Task _subsequentEngineStop = Task.CompletedTask;
 
          protected override async Task InitializeAsyncInternal()
          {
             await AwaitBlockedObserverAsync();
-            var ending = _observation.EndAsync();
-            _endCompletedBeforeObserverRelease = ending.IsCompleted;
+            var endTask = _observation.EndAsync();
+            _endCompletedBeforeObserverRelease = endTask.IsCompleted;
             PublishInUnitOfWork(new NumberedTevent(2));
             _observerCallGate.Open();
-            await ending;
-            _secondEndStatusOnReturn = _observation.EndAsync().Status;
+            await endTask;
+            _secondEndCallStatusOnReturn = _observation.EndAsync().Status;
             await Task.WhenAny(_subsequentEngineStop = Engine.StopAsync());
          }
 
          [PCT] public void the_end_completes_only_once_the_call_has_returned() => _endCompletedBeforeObserverRelease.Must().BeFalse();
          [PCT] public void it_observes_nothing_published_after_it_was_ended() => _observedSequenceNumbers.Must().SequenceEqual([1]);
          [PCT] public void the_tevent_3_its_call_published_after_the_end_began_is_handled() => _handledSequenceNumbers.Must().SequenceEqual([1, 2, 3]);
-         [PCT] public void a_second_end_has_completed_when_EndAsync_returns() => _secondEndStatusOnReturn.Must().Be(TaskStatus.RanToCompletion);
+         [PCT] public void a_second_end_has_completed_when_EndAsync_returns() => _secondEndCallStatusOnReturn.Must().Be(TaskStatus.RanToCompletion);
          [PCT] public void the_engine_then_stops_without_failing() => _subsequentEngineStop.Status.Must().Be(TaskStatus.RanToCompletion);
       }
 
@@ -77,10 +77,10 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
          async Task<TaskStatus> CancelEndWaitAndGetStatusAsync()
          {
             using var cancellation = new CancellationTokenSource();
-            var ending = _observation.EndAsync(cancellation.Token);
+            var endTask = _observation.EndAsync(cancellation.Token);
             await cancellation.CancelAsync();
-            await Task.WhenAny(ending);
-            return ending.Status;
+            await Task.WhenAny(endTask);
+            return endTask.Status;
          }
 
          [PCT] public void the_end_is_cancelled_while_the_call_is_still_under_way() => _endStatusBeforeObserverRelease.Must().Be(TaskStatus.Canceled);
@@ -94,9 +94,9 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
          protected override async Task InitializeAsyncInternal()
          {
             await AwaitBlockedObserverAsync();
-            var ending = _observation.EndAsync();
+            var endTask = _observation.EndAsync();
 #pragma warning disable VSTHRD002 // Blocking on the end's task is what this specifies: a caller may, such as in a synchronous callback.
-            var waitingThread = new Thread(() => ending.GetAwaiter().GetResult());
+            var waitingThread = new Thread(() => endTask.GetAwaiter().GetResult());
 #pragma warning restore VSTHRD002
             waitingThread.Start();
             _observerCallGate.Open();

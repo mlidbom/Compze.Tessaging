@@ -25,7 +25,7 @@ public class The_remotable_typermedia_navigator_calling_another_process : Given_
 
    [PCT] public void a_synchronous_Get_receives_a_response_from_the_other_process() =>
       ExhaustedThreadPool.RunWithTimeoutDump(() => Navigator.Get(new HostEndpointIdentityTuery()))
-                         .AnsweredBy.Must().Be(EndpointHostProcessEndpointIdentity.Name);
+                         .ResponderName.Must().Be(EndpointHostProcessEndpointIdentity.Name);
 
    [PCT] public void a_synchronous_Post_of_a_tommand_with_a_result_returns_the_result_of_its_execution_there() =>
       ExhaustedThreadPool.RunWithTimeoutDump(() => Navigator.Post(new HostProcessResultTommand()))

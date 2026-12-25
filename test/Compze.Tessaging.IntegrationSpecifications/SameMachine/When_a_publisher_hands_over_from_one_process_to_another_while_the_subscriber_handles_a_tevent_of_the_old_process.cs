@@ -27,8 +27,8 @@ namespace Compze.Tessaging.IntegrationSpecifications.SameMachine;
 public class When_a_publisher_hands_over_from_one_process_to_another_while_the_subscriber_handles_a_tevent_of_the_old_process : UniversalTestBase
 {
    const string StartNotice = "start notice";
-   static string HandlingStarted(int number) => $"{number} began";
-   static string Handled(int number) => $"{number} handled";
+   static string FormatHandlingStarted(int number) => $"{number} began";
+   static string FormatHandled(int number) => $"{number} handled";
    static readonly TimeSpan ProcessTimeout = TimeSpan.FromSeconds(60);
    static readonly TimeSpan OvertakingWindow = TimeSpan.FromSeconds(1);
 
@@ -56,14 +56,14 @@ public class When_a_publisher_hands_over_from_one_process_to_another_while_the_s
       await _oldProcess.AwaitSpecificationEndpointDiscoveryAsync(processCancellation.Token);
       await _occurrenceRecorder.AwaitAsync(StartNotice);
       await _oldProcess.PublishAsync(1, processCancellation.Token);
-      await _occurrenceRecorder.AwaitAsync(HandlingStarted(1));
+      await _occurrenceRecorder.AwaitAsync(FormatHandlingStarted(1));
 
       _newProcess = EndpointHostProcessHandle.Start(_workDirectory.Directory.Name, _workDirectory.Directory, EndpointHostProcessProgram.BestEffortPublisherComposition);
       await _newProcess.AwaitSpecificationEndpointDiscoveryAsync(processCancellation.Token);
       await _newProcess.PublishAsync(2, processCancellation.Token);
-      await _occurrenceRecorder.WaitForPossibleOccurrenceAsync(HandlingStarted(2), OvertakingWindow);
+      await _occurrenceRecorder.WaitForPossibleOccurrenceAsync(FormatHandlingStarted(2), OvertakingWindow);
       _resumeOldTeventHandling.SetResult();
-      await _occurrenceRecorder.AwaitAsync(Handled(2));
+      await _occurrenceRecorder.AwaitAsync(FormatHandled(2));
       await _occurrenceRecorder.AwaitAsync(StartNotice, times: 2);
    }
 
@@ -78,10 +78,10 @@ public class When_a_publisher_hands_over_from_one_process_to_another_while_the_s
    }
 
    [PCT] public void the_subscriber_handles_the_old_processs_tevent_to_the_end_before_it_begins_the_new_processs_tevent() =>
-      _occurrenceRecorder.Occurrences.Must().Satisfy(it => it.IndexOf(Handled(1)) < it.IndexOf(HandlingStarted(2)));
+      _occurrenceRecorder.Occurrences.Must().Satisfy(it => it.IndexOf(FormatHandled(1)) < it.IndexOf(FormatHandlingStarted(2)));
 
    [PCT] public void the_start_notice_handler_runs_for_the_new_process_only_after_the_old_processs_tevent_is_handled() =>
-      _occurrenceRecorder.Occurrences.Must().Satisfy(it => it.IndexOf(Handled(1)) < it.LastIndexOf(StartNotice));
+      _occurrenceRecorder.Occurrences.Must().Satisfy(it => it.IndexOf(FormatHandled(1)) < it.LastIndexOf(StartNotice));
 
    sealed class SharedRegistryEnvironment(InterprocessEndpointRegistry registry) : IEndpointEnvironment
    {
@@ -104,14 +104,14 @@ public class When_a_publisher_hands_over_from_one_process_to_another_while_the_s
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireMappedTypesFromAssemblyContaining<HostProcessTommand>();
 
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) =>
-         handle.ForTuery((SpecificationReadinessTuery _) => new ResponderIdentity(answeredBy: SpecificationProcessEndpointIdentity.Name));
+         handle.ForTuery((SpecificationReadinessTuery _) => new ResponderIdentity(responderName: SpecificationProcessEndpointIdentity.Name));
 
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) =>
          handle.ForTevent(async (IEndpointHostProcessTevent.NumberPublished it, IUnitOfWorkResolver _) =>
          {
-            _specification._occurrenceRecorder.Record(HandlingStarted(it.Number));
+            _specification._occurrenceRecorder.Record(FormatHandlingStarted(it.Number));
             if(it.Number == 1) await _specification._resumeOldTeventHandling.Task.WaitAsync(ProcessTimeout);
-            _specification._occurrenceRecorder.Record(Handled(it.Number));
+            _specification._occurrenceRecorder.Record(FormatHandled(it.Number));
          });
 
       protected override void Declare(BestEffortEndpointBuilder endpoint) =>

@@ -21,8 +21,8 @@ sealed class Conversation
       var elapsed = Stopwatch.StartNew();
       for(var round = 1; _options.Duration is not {} duration || elapsed.Elapsed < duration; round++)
       {
-         var thisRound = round;
-         await Task.WhenAll(Enumerable.Range(1, _options.TueriesPerRound).Select(numberInRound => SendTueryAndReportAsync($"{thisRound}.{numberInRound}")));
+         var roundNumber = round;
+         await Task.WhenAll(Enumerable.Range(1, _options.TueriesPerRound).Select(numberInRound => SendTueryAndReportAsync($"{roundNumber}.{numberInRound}")));
          await Task.Delay(_options.PauseBetweenRounds);
       }
    }
@@ -33,7 +33,7 @@ sealed class Conversation
       try
       {
          var response = await _navigator.GetAsync(new RemoteLabTuery(_options.ResponsePayloadCharacters, _options.ResponseDelay), deadline: _options.NewTueryDeadline);
-         LabReport.WriteLine($"tuery {tueryNumber} received a response from {response.AnsweredByMachine} in {LabReport.FormatElapsedMilliseconds(tueryTimer)} ms, carrying {response.Payload.Length} characters");
+         LabReport.WriteLine($"tuery {tueryNumber} received a response from {response.RespondingMachine} in {LabReport.FormatElapsedMilliseconds(tueryTimer)} ms, carrying {response.Payload.Length} characters");
       }
 #pragma warning disable CA1031 // Whatever a tuery fails with is what the lab exists to observe: it is reported, and the conversation goes on to see what the next tuery experiences.
       catch(Exception failure)

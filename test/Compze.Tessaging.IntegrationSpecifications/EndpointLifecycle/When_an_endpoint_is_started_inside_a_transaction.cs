@@ -39,17 +39,17 @@ public abstract class When_an_endpoint_is_started_inside_a_transaction : Endpoin
          await base.DisposeAsyncInternal();
       }
 
-      void AssertRejectionSaysToStartOutsideTheTransaction(string endpointName) =>
+      void AssertRejectionRequiresStartOutsideTransaction(string endpointName) =>
          _rejection.Message.Must().Contain($"Endpoint '{endpointName}'").Contain("inside a transaction").Contain("Start it outside the transaction");
 
-      void AssertNothingHasStarted()
+      void AssertEndpointNotStarted()
       {
          _endpoint.IsRunning.Must().BeFalse();
          _endpoint.Address.Must().BeNull();
          AnnouncedAddresses.Must().BeEmpty();
       }
 
-      async Task AssertStartsOutsideTheTransactionAsync()
+      async Task AssertStartsOutsideTransactionAsync()
       {
          await _endpoint.StartAsync();
          _endpoint.IsRunning.Must().BeTrue();
@@ -59,9 +59,9 @@ public abstract class When_an_endpoint_is_started_inside_a_transaction : Endpoin
       {
          protected override Endpoint CreateEndpoint() => CreateAnnouncer();
 
-         [PCT] public void the_start_is_rejected_saying_to_start_it_outside_the_transaction() => AssertRejectionSaysToStartOutsideTheTransaction("Announcer");
-         [PCT] public void nothing_has_started() => AssertNothingHasStarted();
-         [PCT] public async Task it_starts_afterwards_outside_the_transaction() => await AssertStartsOutsideTheTransactionAsync();
+         [PCT] public void the_start_is_rejected_saying_to_start_it_outside_the_transaction() => AssertRejectionRequiresStartOutsideTransaction("Announcer");
+         [PCT] public void nothing_has_started() => AssertEndpointNotStarted();
+         [PCT] public async Task it_starts_afterwards_outside_the_transaction() => await AssertStartsOutsideTransactionAsync();
 
          [PCT] public async Task another_instance_of_it_can_start() => await CreateAnnouncer().StartAsync();
       }
@@ -70,9 +70,9 @@ public abstract class When_an_endpoint_is_started_inside_a_transaction : Endpoin
       {
          protected override Endpoint CreateEndpoint() => new BestEffortDeclaration().Build(RootContainer.CreateCloneContainerBuilder(), AnnouncerEnvironment);
 
-         [PCT] public void the_start_is_rejected_saying_to_start_it_outside_the_transaction() => AssertRejectionSaysToStartOutsideTheTransaction(BestEffortDeclaration.Name);
-         [PCT] public void nothing_has_started() => AssertNothingHasStarted();
-         [PCT] public async Task it_starts_afterwards_outside_the_transaction() => await AssertStartsOutsideTheTransactionAsync();
+         [PCT] public void the_start_is_rejected_saying_to_start_it_outside_the_transaction() => AssertRejectionRequiresStartOutsideTransaction(BestEffortDeclaration.Name);
+         [PCT] public void nothing_has_started() => AssertEndpointNotStarted();
+         [PCT] public async Task it_starts_afterwards_outside_the_transaction() => await AssertStartsOutsideTransactionAsync();
       }
    }
 

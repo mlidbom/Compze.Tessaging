@@ -54,14 +54,14 @@ public class Given_two_best_effort_endpoints_conversing_in_typermedia : Universa
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar
          .RequireIntegrationSpecificationTypeMappings()
-         ._mutate(it => it.Register(Scoped.For<GreetingFlourisher>().CreatedBy(() => new GreetingFlourisher())));
+         ._mutate(it => it.Register(Scoped.For<GreetingDecorator>().CreatedBy(() => new GreetingDecorator())));
 
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
          .ForTuery((ResponderIdentityTuery _) => new ResponderIdentityResource(Name));
 
       protected override void RegisterTypermediaTommandHandlers(ITypermediaTommandHandlerRegistrar handle) => handle
          .ForTommand((RegisterGreetingTypermediaTommand tommand) => new GreetingRegisteredConfirmationResource(tommand.Greeting))
-         .ForTommand((RegisterGreetingWithFlourishTommand tommand, GreetingFlourisher flourisher) => new GreetingRegisteredConfirmationResource(flourisher.AddFlourish(tommand.Greeting)))
+         .ForTommand((RegisterGreetingWithFlourishTommand tommand, GreetingDecorator greetingDecorator) => new GreetingRegisteredConfirmationResource(greetingDecorator.AddFlourish(tommand.Greeting)))
          .ForTommand((AsyncRegisterGreetingTommand tommand, IUnitOfWorkResolver _) => Task.FromResult(new GreetingRegisteredConfirmationResource(tommand.Greeting)));
    }
 
@@ -75,7 +75,7 @@ public class Given_two_best_effort_endpoints_conversing_in_typermedia : Universa
 
    [PCT] public void a_remote_tuery_returns_the_responding_endpoints_identity_in_a_record_member_renamed_by_JsonPropertyName() =>
       NavigateFromRequester(navigator => navigator.Get(new ResponderIdentityTuery()))
-        .AnsweredBy.Must().Be(RespondingEndpointDeclaration.Name);
+        .ResponderName.Must().Be(RespondingEndpointDeclaration.Name);
 
    [PCT] public void a_tommand_posted_on_one_endpoint_is_handled_by_the_endpoint_handling_its_type_and_its_result_comes_back() =>
       NavigateFromRequester(navigator => navigator.Post(RegisterGreetingTypermediaTommand.Create("hello from the asking endpoint")))
@@ -101,9 +101,9 @@ public class Given_two_best_effort_endpoints_conversing_in_typermedia : Universa
 
    protected internal class UnhandledTuery : Remotable.NonTransactional.Tueries.Tuery<ResponderIdentityResource>;
 
-   protected internal sealed class ResponderIdentityResource(string answeredBy)
+   protected internal sealed class ResponderIdentityResource(string responderName)
    {
-      [JsonPropertyName("endpoint")] public string AnsweredBy { get; } = answeredBy;
+      [JsonPropertyName("endpoint")] public string ResponderName { get; } = responderName;
    }
 
    protected internal class RegisterGreetingTypermediaTommand : Remotable.AtMostOnce.AtMostOnceTypermediaTommand<GreetingRegisteredConfirmationResource>
@@ -150,7 +150,7 @@ public class Given_two_best_effort_endpoints_conversing_in_typermedia : Universa
       public string Greeting { get; private init; } = "";
    }
 
-   class GreetingFlourisher
+   class GreetingDecorator
    {
       public string AddFlourish(string greeting) => $"{greeting}, with a flourish!";
    }

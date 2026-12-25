@@ -147,15 +147,15 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
 
    public class after_publishing_a_tevent_inside_a_transaction_that_rolls_back : Given_a_container_composing_a_LocalTessagingEngine
    {
-      readonly List<IGreetingTevent.Requested> _receivedBySubscriber = [];
-      readonly List<IGreetingTevent.Requested> _observedByObserver = [];
+      readonly List<IGreetingTevent.Requested> _subscriberDeliveries = [];
+      readonly List<IGreetingTevent.Requested> _observations = [];
       readonly SpecialGreetingRequestedTevent _publishedTevent = new();
 
       public after_publishing_a_tevent_inside_a_transaction_that_rolls_back()
       {
          ComposeContainerWithEngine(engine => engine
-            .RegisterTessageBusHandlers(handle => handle.BestEffortTevents.ForTevent((IGreetingTevent.Requested tevent) => _receivedBySubscriber.Add(tevent)))
-            .ObserveTevents(observe => observe.ForTevent((IGreetingTevent.Requested tevent) => _observedByObserver.Add(tevent))));
+            .RegisterTessageBusHandlers(handle => handle.BestEffortTevents.ForTevent((IGreetingTevent.Requested tevent) => _subscriberDeliveries.Add(tevent)))
+            .ObserveTevents(observe => observe.ForTevent((IGreetingTevent.Requested tevent) => _observations.Add(tevent))));
 
          Invoking(() => Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
                        {
@@ -165,9 +165,9 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
                       .Must().Throw<TransactionAbortedException>();
       }
 
-      [PCT] public void the_subscriber_received_the_tevent_inside_the_doomed_transaction() => _receivedBySubscriber.Single().Must().ReferenceEqual(_publishedTevent);
+      [PCT] public void the_subscriber_received_the_tevent_inside_the_doomed_transaction() => _subscriberDeliveries.Single().Must().ReferenceEqual(_publishedTevent);
       //Deterministic without any waiting: a tevent is queued for its observers only when its publishing unit of work commits, and this one never did.
-      [PCT] public void the_observer_observed_nothing_because_observers_observe_committed_facts_only() => _observedByObserver.Must().BeEmpty();
+      [PCT] public void the_observer_observed_nothing_because_observers_observe_committed_facts_only() => _observations.Must().BeEmpty();
    }
 
    public class after_publishing_a_tevent_that_an_observer_observes : Given_a_container_composing_a_LocalTessagingEngine
@@ -375,20 +375,20 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
 
    public class after_publishing_a_tevent_when_the_first_of_two_observers_throws : Given_a_container_composing_a_LocalTessagingEngine
    {
-      readonly List<IGreetingTevent.Requested> _receivedBySubscriber = [];
-      readonly List<IGreetingTevent.Requested> _observedBySecondObserver = [];
+      readonly List<IGreetingTevent.Requested> _subscriberDeliveries = [];
+      readonly List<IGreetingTevent.Requested> _secondObserverObservations = [];
       readonly IThreadGate _secondObserverGate = IThreadGate.NewOpen(WaitTimeout.Seconds(10), nameof(_secondObserverGate));
       readonly SpecialGreetingRequestedTevent _publishedTevent = new();
 
       public after_publishing_a_tevent_when_the_first_of_two_observers_throws()
       {
          ComposeContainerWithEngine(engine => engine
-            .RegisterTessageBusHandlers(handle => handle.BestEffortTevents.ForTevent((IGreetingTevent.Requested tevent) => _receivedBySubscriber.Add(tevent)))
+            .RegisterTessageBusHandlers(handle => handle.BestEffortTevents.ForTevent((IGreetingTevent.Requested tevent) => _subscriberDeliveries.Add(tevent)))
             .ObserveTevents(observe => observe
                .ForTevent((IGreetingTevent.Requested _) => throw new Exception("thrown by the first observer"))
                .ForTevent((IGreetingTevent.Requested tevent) =>
                 {
-                   _observedBySecondObserver.Add(tevent);
+                   _secondObserverObservations.Add(tevent);
                    _secondObserverGate.AwaitPassThrough();
                 })));
 
@@ -397,22 +397,22 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
 
       protected override async Task InitializeAsyncInternal() => await _secondObserverGate.AwaitPassedThroughCountEqualToAsync(1);
 
-      [PCT] public void the_publish_completes_and_the_subscriber_receives_the_tevent() => _receivedBySubscriber.Single().Must().ReferenceEqual(_publishedTevent);
-      [PCT] public void the_second_observer_still_observes_the_tevent() => _observedBySecondObserver.Single().Must().ReferenceEqual(_publishedTevent);
+      [PCT] public void the_publish_completes_and_the_subscriber_receives_the_tevent() => _subscriberDeliveries.Single().Must().ReferenceEqual(_publishedTevent);
+      [PCT] public void the_second_observer_still_observes_the_tevent() => _secondObserverObservations.Single().Must().ReferenceEqual(_publishedTevent);
    }
 
    public class after_publishing_a_tevent_through_the_independent_tevent_publisher_resolved_from_the_root : Given_a_container_composing_a_LocalTessagingEngine
    {
-      readonly List<IGreetingTevent.Requested> _receivedBySubscriber = [];
+      readonly List<IGreetingTevent.Requested> _subscriberDeliveries = [];
       readonly SpecialGreetingRequestedTevent _publishedTevent = new();
 
       public after_publishing_a_tevent_through_the_independent_tevent_publisher_resolved_from_the_root()
       {
-         ComposeContainerWithEngine(engine => engine.RegisterTessageBusHandlers(handle => handle.BestEffortTevents.ForTevent((IGreetingTevent.Requested tevent) => _receivedBySubscriber.Add(tevent))));
+         ComposeContainerWithEngine(engine => engine.RegisterTessageBusHandlers(handle => handle.BestEffortTevents.ForTevent((IGreetingTevent.Requested tevent) => _subscriberDeliveries.Add(tevent))));
          Container.RootResolver.Resolve<IIndependentTeventPublisher>().Publish(_publishedTevent);
       }
 
-      [PCT] public void the_subscriber_receives_the_published_tevent() => _receivedBySubscriber.Single().Must().ReferenceEqual(_publishedTevent);
+      [PCT] public void the_subscriber_receives_the_published_tevent() => _subscriberDeliveries.Single().Must().ReferenceEqual(_publishedTevent);
    }
 
    public class the_independent_tevent_publisher : Given_a_container_composing_a_LocalTessagingEngine
@@ -457,14 +457,14 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
       [PCT] public void its_registrar_rejects_further_registration_even_before_the_engine_is_built() =>
          ComposeContainerWithEngine(engine =>
          {
-            IBestEffortTeventHandlerRegistrar escaped = null!;
+            IBestEffortTeventHandlerRegistrar escapedRegistrar = null!;
             Invoking(() => engine.RegisterTessageBusHandlers(handle =>
             {
-               escaped = handle.BestEffortTevents;
+               escapedRegistrar = handle.BestEffortTevents;
                throw new InvalidOperationException("Registration failed.");
             })).Must().Throw<InvalidOperationException>().Which.Message.Must().Be("Registration failed.");
 
-            Invoking(() => escaped.ForTevent((IGreetingTevent.Requested _) => {}))
+            Invoking(() => escapedRegistrar.ForTevent((IGreetingTevent.Requested _) => {}))
                .Must().Throw<InvalidOperationException>().Which.Message.Must().Contain("the registrar exists only inside it");
          });
    }

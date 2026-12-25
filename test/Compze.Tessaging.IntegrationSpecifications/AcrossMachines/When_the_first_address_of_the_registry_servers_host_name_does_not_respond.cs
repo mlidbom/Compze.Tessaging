@@ -30,9 +30,9 @@ public class When_the_first_address_of_the_registry_servers_host_name_does_not_r
       pending.Poll(0, SelectMode.SelectError).Must().BeFalse();
 
       await using var registry = NetworkEndpointRegistry.Open("a server on the second address", new DnsEndPoint("localhost", server.Address.Port));
-      var announced = new EndpointAddress(new Uri("compze.tcp://192.0.2.1:1001/"));
-      registry.AnnounceEndpointAddress(new EndpointId(Guid.NewGuid()), announced);
-      registry.AwaitListedAddresses(announced).Must().SequenceEqual([announced]);
+      var announcedAddress = new EndpointAddress(new Uri("compze.tcp://192.0.2.1:1001/"));
+      registry.AnnounceEndpointAddress(new EndpointId(Guid.NewGuid()), announcedAddress);
+      registry.AwaitListedAddresses(announcedAddress).Must().SequenceEqual([announcedAddress]);
 
       //Windows eventually refuses the pending handshake. The registry must have responded before then.
       pending.Poll(0, SelectMode.SelectError).Must().BeFalse();

@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.BestEffort;
@@ -25,7 +26,7 @@ public static class EndpointInstances
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationSpecificationTypeMappings();
 
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
-         .ForTuery((RespondingInstanceTuery _) => new InstanceResponse(answeredBy: OlderInstance));
+         .ForTuery((RespondingInstanceTuery _) => new InstanceResponse(responderName: OlderInstance));
    }
 
    public sealed class NewerInstanceDeclaration : BestEffortEndpointDeclaration<SharedEndpointIdentity>
@@ -33,8 +34,8 @@ public static class EndpointInstances
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationSpecificationTypeMappings();
 
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
-         .ForTuery((RespondingInstanceTuery _) => new InstanceResponse(answeredBy: NewerInstance))
-         .ForTuery((NewerInstanceOnlyTuery _) => new InstanceResponse(answeredBy: NewerInstance));
+         .ForTuery((RespondingInstanceTuery _) => new InstanceResponse(responderName: NewerInstance))
+         .ForTuery((NewerInstanceOnlyTuery _) => new InstanceResponse(responderName: NewerInstance));
    }
 
    public sealed class PeerDeclaration : BestEffortEndpointDeclaration<PeerDeclaration>, IEndpointIdentity
@@ -49,8 +50,8 @@ public static class EndpointInstances
 
    public class NewerInstanceOnlyTuery : Remotable.NonTransactional.Tueries.Tuery<InstanceResponse>;
 
-   public class InstanceResponse(string answeredBy)
+   public class InstanceResponse(string responderName)
    {
-      public string AnsweredBy { get; private set; } = answeredBy;
+      [JsonPropertyName("AnsweredBy")] public string ResponderName { get; private set; } = responderName;
    }
 }

@@ -75,14 +75,14 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       {
          using var cancellation = new CancellationTokenSource();
          Task call = Task.CompletedTask;
-         var callersUnitOfWork = Container.ScopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork =>
+         var callerUnitOfWork = Container.ScopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork =>
          {
             call = unitOfWork.Resolve<ILocalTypermediaNavigatorSession>().ExecuteAsync(new RegisterGreeterStrictlyLocalTommand { Name = "Greta" }, cancellation.Token);
             await _handlerEntered.Task.WaitAsync(CallTimeout);
             await cancellation.CancelAsync();
             await call;
          });
-         await GetCallStatusAfterWaitAsync(callersUnitOfWork);
+         await GetCallStatusAfterWaitAsync(callerUnitOfWork);
          new { Call = call.Status, UnitOfWork = await _handlerTransactionStatus.Task.WaitAsync(CallTimeout) }
            .Must().DeepEqual(new { Call = TaskStatus.Canceled, UnitOfWork = TransactionStatus.Aborted });
       }

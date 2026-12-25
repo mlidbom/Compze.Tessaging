@@ -2,7 +2,7 @@ namespace Compze.Tessaging.Tests.CodePolicies.Infrastructure;
 
 static class DependencyPaths
 {
-   public static IEnumerable<string> Find(string root, Func<string, bool> isSought)
+   public static IEnumerable<string> Find(string root, Func<string, bool> isTarget)
    {
       var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { root };
       var pending = new Queue<(string Package, string Path)>();
@@ -12,7 +12,7 @@ static class DependencyPaths
       {
          if(!visited.Add(dependency)) continue;
          var path = $"{current.Path} -> {dependency}";
-         if(isSought(dependency)) yield return path;
+         if(isTarget(dependency)) yield return path;
          else pending.Enqueue((dependency, path));
       }
    }

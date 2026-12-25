@@ -24,23 +24,23 @@ public abstract class Given_a_running_instance_of_an_endpoint_that_hands_over_an
    readonly SharedVocab _vocab = new();
    readonly BestEffortEndpoint _peer;
 
-   private protected VocabEndpointInstance First { get; }
-   private protected VocabEndpointInstance Second { get; }
+   private protected VocabEndpointInstance FirstInstance { get; }
+   private protected VocabEndpointInstance SecondInstance { get; }
 
    protected Given_a_running_instance_of_an_endpoint_that_hands_over_and_a_peer_that_requests_its_vocabs_meaning()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.RegisterMatrixDbPoolIfNeeded();
       _root = builder.Build();
-      First = new VocabEndpointInstance(_root, _vocab, WaitTimeout.Seconds(30), registry: _registry.Registry);
-      Second = new VocabEndpointInstance(_root, _vocab, WaitTimeout.Seconds(30));
+      FirstInstance = new VocabEndpointInstance(_root, _vocab, WaitTimeout.Seconds(30), registry: _registry.Registry);
+      SecondInstance = new VocabEndpointInstance(_root, _vocab, WaitTimeout.Seconds(30));
       _peer = new VocabReader().Build(_root.CreateCloneContainerBuilder(), MatrixBestEffortEnvironment.WithDiscovery(_registry.Registry));
    }
 
    protected override async Task InitializeAsyncInternal()
    {
-      await First.Endpoint.StartAsync();
-      First.ChangeMeaning("to eat", onPrepare: () => {});
+      await FirstInstance.Endpoint.StartAsync();
+      FirstInstance.ChangeMeaning("to eat", onPrepare: () => {});
       await _peer.StartAsync();
       await _peer.AwaitReadinessAsync(ReadinessTypes.From(typeof(VocabMeaningTuery)));
    }
@@ -51,8 +51,8 @@ public abstract class Given_a_running_instance_of_an_endpoint_that_hands_over_an
    protected override async Task DisposeAsyncInternal()
    {
       await _peer.DisposeAsync();
-      await Second.DisposeAsync();
-      await First.DisposeAsync();
+      await SecondInstance.DisposeAsync();
+      await FirstInstance.DisposeAsync();
       await _root.DisposeAsync();
       _registry.Dispose();
    }
@@ -63,27 +63,27 @@ public abstract class Given_a_running_instance_of_an_endpoint_that_hands_over_an
       string _returnedMeaning = "";
 
       public when_the_second_starts_and_the_peer_requests_the_meaning_from_the_first_while_the_firsts_handover_request_callback_is_held() =>
-         First.HandoverRequestCallback = cancellationToken => _firstHandoverGate.AwaitPassThroughAsync(cancellationToken);
+         FirstInstance.HandoverRequestCallback = cancellationToken => _firstHandoverGate.AwaitPassThroughAsync(cancellationToken);
 
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         Task starting = Task.CompletedTask;
+         Task startTask = Task.CompletedTask;
          try
          {
-            starting = Second.Endpoint.StartAsync();
+            startTask = SecondInstance.Endpoint.StartAsync();
             await _firstHandoverGate.AwaitQueueLengthEqualToAsync(1);
             _returnedMeaning = await GetVocabMeaningFromPeerAsync();
          }
          finally
          {
             _firstHandoverGate.Open();
-            await starting;
+            await startTask;
          }
       }
 
       [PCT] public void the_first_returns_the_meaning_while_its_handover_request_callback_runs() => _returnedMeaning.Must().Be("to eat");
 
-      [PCT] public void the_second_runs() => Second.Endpoint.IsRunning.Must().BeTrue();
+      [PCT] public void the_second_runs() => SecondInstance.Endpoint.IsRunning.Must().BeTrue();
    }
 }

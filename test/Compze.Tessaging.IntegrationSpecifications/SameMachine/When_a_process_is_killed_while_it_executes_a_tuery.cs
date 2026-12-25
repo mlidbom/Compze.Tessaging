@@ -56,20 +56,20 @@ public class When_a_process_is_killed_while_it_executes_a_tuery : UniversalTestB
       return process;
    }
 
-   async Task AssertAnsweredByTheNextProcessAsync(Func<IRemotableTypermediaNavigator, ProcessKillingTuery, Task<ResponderIdentity>> call)
+   async Task AssertSuccessorRespondsAsync(Func<IRemotableTypermediaNavigator, ProcessKillingTuery, Task<ResponderIdentity>> call)
    {
       using var timeout = new CancellationTokenSource(ProcessTimeout);
-      var killed = await StartProcessAsync(timeout.Token);
-      var response = call(_caller.ServiceLocator.Resolve<IRemotableTypermediaNavigator>(), new ProcessKillingTuery(killed.ProcessId));
-      await killed.WaitForExitAsync(timeout.Token);
-      var next = await StartProcessAsync(timeout.Token);
+      var killedProcess = await StartProcessAsync(timeout.Token);
+      var responseTask = call(_caller.ServiceLocator.Resolve<IRemotableTypermediaNavigator>(), new ProcessKillingTuery(killedProcess.ProcessId));
+      await killedProcess.WaitForExitAsync(timeout.Token);
+      var successorProcess = await StartProcessAsync(timeout.Token);
 
-      (await response.WaitAsync(timeout.Token)).AnsweredBy.Must().Be(EndpointHostProcessProgram.FormatProcessIdentity(next.ProcessId));
+      (await responseTask.WaitAsync(timeout.Token)).ResponderName.Must().Be(EndpointHostProcessProgram.FormatProcessIdentity(successorProcess.ProcessId));
    }
 
-   [PCT] public Task the_endpoints_next_process_answers_an_asynchronous_tuery() => AssertAnsweredByTheNextProcessAsync((navigator, tuery) => navigator.GetAsync(tuery));
+   [PCT] public Task the_endpoints_next_process_answers_an_asynchronous_tuery() => AssertSuccessorRespondsAsync((navigator, tuery) => navigator.GetAsync(tuery));
 
-   [PCT] public Task the_endpoints_next_process_answers_a_synchronous_tuery() => AssertAnsweredByTheNextProcessAsync((navigator, tuery) => Task.Run(() => navigator.Get(tuery)));
+   [PCT] public Task the_endpoints_next_process_answers_a_synchronous_tuery() => AssertSuccessorRespondsAsync((navigator, tuery) => Task.Run(() => navigator.Get(tuery)));
 
    class CallerDeclaration : BestEffortEndpointDeclaration<CallerDeclaration>, IEndpointIdentity
    {

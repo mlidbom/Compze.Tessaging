@@ -15,7 +15,7 @@ sealed class VocabEndpoint : ExactlyOnceEndpointDeclaration<VocabEndpoint>, IEnd
 {
    readonly SharedVocab _vocab;
    readonly WaitTimeout? _handoverTimeout;
-   readonly IThreadGate _containerDisposal;
+   readonly IThreadGate _containerDisposalGate;
    readonly IThreadGate _appendAttemptGate;
    readonly Func<bool> _shouldFailAppend;
    readonly Func<IReadOnlyList<int>> _getClaimAppendNumbers;
@@ -23,11 +23,11 @@ sealed class VocabEndpoint : ExactlyOnceEndpointDeclaration<VocabEndpoint>, IEnd
    readonly Func<IRootResolver, CancellationToken, Task>? _handoverRequestCallback;
    readonly TimeProvider _clock;
 
-   internal VocabEndpoint(SharedVocab vocab, WaitTimeout? handoverTimeout, IThreadGate containerDisposal, IThreadGate appendAttemptGate, Func<bool> shouldFailAppend, Func<IReadOnlyList<int>> getClaimAppendNumbers, IThreadGate claimCallbackGate, Func<IRootResolver, CancellationToken, Task>? handoverRequestCallback, TimeProvider clock)
+   internal VocabEndpoint(SharedVocab vocab, WaitTimeout? handoverTimeout, IThreadGate containerDisposalGate, IThreadGate appendAttemptGate, Func<bool> shouldFailAppend, Func<IReadOnlyList<int>> getClaimAppendNumbers, IThreadGate claimCallbackGate, Func<IRootResolver, CancellationToken, Task>? handoverRequestCallback, TimeProvider clock)
    {
       _vocab = vocab;
       _handoverTimeout = handoverTimeout;
-      _containerDisposal = containerDisposal;
+      _containerDisposalGate = containerDisposalGate;
       _appendAttemptGate = appendAttemptGate;
       _shouldFailAppend = shouldFailAppend;
       _getClaimAppendNumbers = getClaimAppendNumbers;
@@ -39,11 +39,11 @@ sealed class VocabEndpoint : ExactlyOnceEndpointDeclaration<VocabEndpoint>, IEnd
    public static string Name => nameof(VocabEndpoint);
    public static EndpointId Id { get; } = new(Guid.Parse("4285779B-ADBE-4748-9E4F-AF2EE389D768"));
 
-   internal string? MeaningReadWhenClaimed { get; private set; }
+   internal string? MeaningAtClaim { get; private set; }
 
    protected override void RegisterComponents(IComponentRegistrar registrar) =>
       registrar.RequireIntegrationSpecificationTypeMappings()
-               .Register(Singleton.For<GatedDisposable>().CreatedBy(() => new GatedDisposable(_containerDisposal)));
+               .Register(Singleton.For<GatedDisposable>().CreatedBy(() => new GatedDisposable(_containerDisposalGate)));
 
    protected override void RegisterDeferredTommandHandlers(IDeferredTommandHandlerRegistrar handle) => handle
       .ForTommand<AppendMeaningTommand>(async (tommand, unitOfWork) =>
@@ -64,7 +64,7 @@ sealed class VocabEndpoint : ExactlyOnceEndpointDeclaration<VocabEndpoint>, IEnd
       endpoint.OnClaimed(async (resolver, cancellationToken) =>
       {
          resolver.Resolve<GatedDisposable>(); //Created, so that the container disposes it.
-         MeaningReadWhenClaimed = _vocab.Meaning;
+         MeaningAtClaim = _vocab.Meaning;
 
          if(_getClaimAppendNumbers() is [_, ..] numbers) await SendAppendTommandsToSelfAsync(resolver, numbers);
          await _claimCallbackGate.AwaitPassThroughAsync(cancellationToken);

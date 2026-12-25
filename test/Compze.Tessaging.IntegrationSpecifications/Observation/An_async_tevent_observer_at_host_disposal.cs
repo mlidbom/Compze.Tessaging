@@ -63,24 +63,24 @@ public class An_async_tevent_observer_at_host_disposal : UniversalTestBase
    {
       [PCT] public async Task an_observer_can_navigate_loopback_after_listening_stops_and_loopback_closes_after_the_observer_drains()
       {
-         var observing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-         var navigate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+         var observationStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+         var navigationSignal = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
          await StartHostWithObservingEndpointAsync(async _ =>
          {
-            observing.TrySetResult();
-            await navigate.Task;
+            observationStarted.TrySetResult();
+            await navigationSignal.Task;
             await _endpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>().GetAsync(new SampleTuery());
          });
          PublishObservedTevent();
          using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-         await observing.Task.WaitAsync(timeout.Token);
-         var stopping = _endpoint.StopAsync();
+         await observationStarted.Task.WaitAsync(timeout.Token);
+         var stopTask = _endpoint.StopAsync();
          try
          {
             while(_endpoint.Address != null) await Task.Delay(TimeSpan.FromMilliseconds(10), timeout.Token);
          }
-         finally { navigate.TrySetResult(); }
-         await stopping.WaitAsync(timeout.Token);
+         finally { navigationSignal.TrySetResult(); }
+         await stopTask.WaitAsync(timeout.Token);
          var navigator = _endpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>();
          await InvokingAsync(() => navigator.GetAsync(new SampleTuery())).Must().ThrowAsync<EndpointStoppingBeforeExecutionException>();
       }
@@ -96,12 +96,12 @@ public class An_async_tevent_observer_at_host_disposal : UniversalTestBase
          await StartHostWithObservingEndpointAsync(_ => _observerGate.AwaitPassThroughAsync());
          PublishObservedTevent();
 
-         var disposal = Host.DisposeAsync().AsTask();
+         var disposalTask = Host.DisposeAsync().AsTask();
          await _observerGate.AwaitQueueLengthEqualToAsync(1);
          //Time enough for a disposal that did not wait for the observation to complete.
-         _disposalCompletedBeforeObserverRelease = await disposal.TryAwaitCompletionWithinAsync(TimeSpan.FromMilliseconds(500));
+         _disposalCompletedBeforeObserverRelease = await disposalTask.TryAwaitCompletionWithinAsync(TimeSpan.FromMilliseconds(500));
          _observerGate.Open();
-         await disposal;
+         await disposalTask;
       }
 
       [PCT] public void the_disposal_does_not_complete_while_the_observer_awaits() => _disposalCompletedBeforeObserverRelease.Must().BeFalse();

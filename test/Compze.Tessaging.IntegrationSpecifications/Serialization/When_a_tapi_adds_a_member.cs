@@ -19,14 +19,14 @@ namespace Compze.Tessaging.IntegrationSpecifications.Serialization;
 public class When_a_tapi_adds_a_member : UniversalTestBase
 {
    readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
-   readonly ExactlyOnceEndpoint _newer;
-   readonly ExactlyOnceEndpoint _older;
+   readonly ExactlyOnceEndpoint _newerEndpoint;
+   readonly ExactlyOnceEndpoint _olderEndpoint;
    readonly Subscriber _subscriber = new();
 
    public When_a_tapi_adds_a_member()
    {
-      _newer = BuildWithNewerTapi(() => _host.RegisterEndpoint(new Publisher()));
-      _older = _host.RegisterEndpoint(_subscriber);
+      _newerEndpoint = BuildWithNewerTapi(() => _host.RegisterEndpoint(new Publisher()));
+      _olderEndpoint = _host.RegisterEndpoint(_subscriber);
    }
 
    protected override async Task InitializeAsyncInternal()
@@ -39,20 +39,20 @@ public class When_a_tapi_adds_a_member : UniversalTestBase
 
    [PCT] public async Task the_older_client_reads_the_members_it_knows_in_each_result_and_the_extension_data_it_requested()
    {
-      var runs = await _older.ServiceLocator.Resolve<IRemotableTypermediaNavigator>().GetAsync(new Older.Runs());
+      var runs = await _olderEndpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>().GetAsync(new Older.Runs());
       runs.Select(it => it.Number).Must().SequenceEqual([17, 18]);
       runs[0].Details.Extra["Queue"].GetString().Must().Be("builds");
    }
 
    [PCT] public async Task the_older_subscriber_handles_the_exactly_once_tevent()
    {
-      await _newer.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new Newer.Completed { Number = 17, Worker = "Ada" });
+      await _newerEndpoint.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new Newer.Completed { Number = 17, Worker = "Ada" });
       (await _subscriber.Completed.Task.WaitAsync(TimeSpan.FromSeconds(15))).Must().Be(17);
    }
 
    [PCT] public async Task sending_the_result_back_omits_the_skipped_member_but_preserves_explicit_extension_data()
    {
-      var client = _older.ServiceLocator.Resolve<IRemotableTypermediaNavigator>();
+      var client = _olderEndpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>();
       var run = (await client.GetAsync(new Older.Runs()))[0];
       run.Details.Extra["Queue"] = JsonElement.Parse("\"urgent\"");
       var receipt = await client.PostAsync(new Older.Report(run));
@@ -62,27 +62,27 @@ public class When_a_tapi_adds_a_member : UniversalTestBase
 
    [PCT] public async Task the_older_subscriber_handles_the_best_effort_tevent()
    {
-      await _newer.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new Newer.Progress { Percent = 75, Worker = "Ada" });
+      await _newerEndpoint.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new Newer.Progress { Percent = 75, Worker = "Ada" });
       (await _subscriber.Progress.Task.WaitAsync(TimeSpan.FromSeconds(15))).Must().Be(75);
    }
 
    [PCT] public async Task the_older_endpoint_reports_to_the_caller_which_tuery_member_it_rejected()
    {
-      var caller = _newer.ServiceLocator.Resolve<IRemotableTypermediaNavigator>();
+      var caller = _newerEndpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>();
       var rejection = await InvokingAsync(() => caller.GetAsync(new Newer.Find { Worker = "Ada" })).Must().ThrowAsync<TessageNotExecutedException>();
       rejection.Which.Message.Must().Contain("Worker");
    }
 
    [PCT] public async Task the_older_endpoint_reports_to_the_caller_which_tommand_member_it_rejected()
    {
-      var caller = _newer.ServiceLocator.Resolve<IRemotableTypermediaNavigator>();
+      var caller = _newerEndpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>();
       var rejection = await InvokingAsync(() => caller.PostAsync(new Newer.Cancel { Worker = "Ada" })).Must().ThrowAsync<TessageNotExecutedException>();
       rejection.Which.Message.Must().Contain("Worker");
    }
 
    [PCT] public async Task the_older_inbox_marks_the_durable_tommand_failed()
    {
-      await _newer.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new Newer.Archive { Worker = "Ada" });
+      await _newerEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new Newer.Archive { Worker = "Ada" });
       var failure = await _host.AwaitHandlingFailureAsync<Older.Archive>();
       failure.Exception.Message.Must().Contain("Worker");
    }

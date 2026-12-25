@@ -23,23 +23,23 @@ public class When_the_operating_system_forbids_a_registry_server_to_accept_conne
    readonly DirectoryInfo _workDirectory = TestProcessDirectory.GetOrCreateSubdirectory("registry-server-forbidden-to-accept").CreateSubdirectory(Guid.NewGuid().ToString("N"));
    readonly EndpointAddress _announcedAddress = new(new Uri("compze.tcp://192.0.2.1:1001/"));
    EndpointHostProcessHandle? _serverProcess;
-   NetworkEndpointRegistry? _registryOpenedBefore;
+   NetworkEndpointRegistry? _previouslyOpenedRegistry;
    Socket? _client;
    IPEndPoint _serverAddress = null!;
    string _serverFailureType = null!;
 
-   public static bool OnLinux => OperatingSystem.IsLinux();
+   public static bool IsLinux => OperatingSystem.IsLinux();
 
    protected override async Task InitializeAsyncInternal()
    {
       await base.InitializeAsyncInternal();
-      if(!OnLinux) return;
+      if(!IsLinux) return;
 
       _serverProcess = EndpointHostProcessHandle.StartRegistryServer(_workDirectory, enableAcceptRestriction: true);
       _serverAddress = _serverProcess.AwaitRegistryServerAddress();
-      _registryOpenedBefore = NetworkEndpointRegistry.Open("the registry opened before", _serverAddress);
-      _registryOpenedBefore.AnnounceEndpointAddress(new EndpointId(Guid.NewGuid()), _announcedAddress);
-      _registryOpenedBefore.AwaitListedAddresses(_announcedAddress); //By now the server serves the registry.
+      _previouslyOpenedRegistry = NetworkEndpointRegistry.Open("the registry opened before", _serverAddress);
+      _previouslyOpenedRegistry.AnnounceEndpointAddress(new EndpointId(Guid.NewGuid()), _announcedAddress);
+      _previouslyOpenedRegistry.AwaitListedAddresses(_announcedAddress); //By now the server serves the registry.
 
       using var connectionCancellation = new CancellationTokenSource(ConnectionTimeout);
       await _serverProcess.DisableRegistryServerAcceptAsync(connectionCancellation.Token);
@@ -57,20 +57,20 @@ public class When_the_operating_system_forbids_a_registry_server_to_accept_conne
    protected override async Task DisposeAsyncInternal()
    {
       _client?.Dispose();
-      if(_registryOpenedBefore != null) await _registryOpenedBefore.DisposeAsync();
+      if(_previouslyOpenedRegistry != null) await _previouslyOpenedRegistry.DisposeAsync();
       if(_serverProcess != null) await _serverProcess.DisposeAsync();
       _workDirectory.Delete(recursive: true);
       await base.DisposeAsyncInternal();
    }
 
-   [XF(Skip = LinuxOnlyReason, SkipUnless = nameof(OnLinux))]
+   [XF(Skip = LinuxOnlyReason, SkipUnless = nameof(IsLinux))]
    public void the_servers_Stopped_task_fails_with_the_SocketException_accepting_failed_with() =>
       _serverFailureType.Must().Be(typeof(SocketException).FullName);
 
-   [XF(Skip = LinuxOnlyReason, SkipUnless = nameof(OnLinux))]
-   public void the_registry_opened_before_lists_no_address() => _registryOpenedBefore!.AwaitListedAddresses().Must().BeEmpty();
+   [XF(Skip = LinuxOnlyReason, SkipUnless = nameof(IsLinux))]
+   public void the_registry_opened_before_lists_no_address() => _previouslyOpenedRegistry!.AwaitListedAddresses().Must().BeEmpty();
 
-   [XF(Skip = LinuxOnlyReason, SkipUnless = nameof(OnLinux))]
+   [XF(Skip = LinuxOnlyReason, SkipUnless = nameof(IsLinux))]
    public async Task the_server_refuses_connections()
    {
       using var anotherClient = new Socket(_serverAddress.AddressFamily, SocketType.Stream, ProtocolType.Tcp);

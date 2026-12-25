@@ -41,7 +41,7 @@ public class Given_a_generic_host_whose_container_composes_a_LocalTessagingEngin
       _host = hostBuilder.Build();
    }
 
-   async Task RunThenPublishAsync()
+   async Task StartHostAndPublishTeventsAsync()
    {
       await _host.StartAsync();
       var scopeFactory = _host.Services.GetRequiredService<IScopeFactory>();
@@ -67,7 +67,7 @@ public class Given_a_generic_host_whose_container_composes_a_LocalTessagingEngin
 
       protected override async Task InitializeAsyncInternal()
       {
-         await RunThenPublishAsync();
+         await StartHostAndPublishTeventsAsync();
          await StopAndDisposeHostAsync();
          _observationsAtDisposal = [.._observedSequenceNumbers];
       }
@@ -91,7 +91,7 @@ public class Given_a_generic_host_whose_container_composes_a_LocalTessagingEngin
 
       protected override async Task InitializeAsyncInternal()
       {
-         await RunThenPublishAsync();
+         await StartHostAndPublishTeventsAsync();
          _disposalFailure = (await InvokingAsync(StopAndDisposeHostAsync).Must().ThrowAsync<Exception>()).Which;
       }
 

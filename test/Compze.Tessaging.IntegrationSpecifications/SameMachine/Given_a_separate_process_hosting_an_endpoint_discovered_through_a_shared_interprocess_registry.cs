@@ -119,9 +119,9 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
       var step = new ExternalStepTommand();
       var database = await GetHostProcessDatabaseAsync();
       using var receipt = new NamedPipeServerStream(step.ReceiptPipe, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
-      await using(var first = StartWorker(originalAccount))
+      await using(var firstWorker = StartWorker(originalAccount))
       {
-         await first.AwaitOutsideWorkerStartupAsync(timeout.Token);
+         await firstWorker.AwaitExternalWorkerStartupAsync(timeout.Token);
          await _specificationEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(step);
          (await ReadHandlingAttemptAsync(receipt)).Must().Be((1, 0));
       } //Kill the worker before returning the receipt.
@@ -134,26 +134,26 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
          rejectedWorker.ConsoleOutput.Must().Contain("original machine-local directory");
       }
 
-      await using(var recovered = StartWorker(originalAccount))
+      await using(var recoveredWorker = StartWorker(originalAccount))
       {
-         await recovered.AwaitOutsideWorkerStartupAsync(timeout.Token);
+         await recoveredWorker.AwaitExternalWorkerStartupAsync(timeout.Token);
          (await ReadHandlingAttemptAsync(receipt)).Must().Be((2, 1));
          await receipt.WriteAsync(new byte[] { 1 }, timeout.Token);
          await _replyTommandGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(30));
-         await recovered.StopOutsideWorkCleanlyAsync(timeout.Token);
+         await recoveredWorker.StopExternalWorkerGracefullyAsync(timeout.Token);
       }
 
-      await using var successor = StartWorker(differentAccount);
-      await successor.AwaitOutsideWorkerStartupAsync(timeout.Token);
-      var next = new ExternalStepTommand();
-      using var nextReceipt = new NamedPipeServerStream(next.ReceiptPipe, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
-      await _specificationEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(next);
+      await using var successorWorker = StartWorker(differentAccount);
+      await successorWorker.AwaitExternalWorkerStartupAsync(timeout.Token);
+      var nextStep = new ExternalStepTommand();
+      using var nextReceipt = new NamedPipeServerStream(nextStep.ReceiptPipe, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+      await _specificationEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(nextStep);
       (await ReadHandlingAttemptAsync(nextReceipt)).Must().Be((1, 0));
       await nextReceipt.WriteAsync(new byte[] { 1 }, timeout.Token);
       await _replyTommandGate.AwaitPassedThroughCountEqualToAsync(2, timeout: WaitTimeout.Seconds(30));
 
       EndpointHostProcessHandle StartWorker(DirectoryInfo account) =>
-         EndpointHostProcessHandle.Start(_workDirectory.Directory.Name, _workDirectory.Directory, EndpointHostProcessProgram.OutsideWorkComposition, account, database);
+         EndpointHostProcessHandle.Start(_workDirectory.Directory.Name, _workDirectory.Directory, EndpointHostProcessProgram.ExternalWorkComposition, account, database);
 
       async Task<(int Number, int Previous)> ReadHandlingAttemptAsync(NamedPipeServerStream pipe)
       {
@@ -171,7 +171,7 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
       using var timeout = new CancellationTokenSource();
       using var gate = new NamedPipeServerStream(deadline.PublicationGateName, PipeDirection.Out, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
       await using(var permission = EndpointHostProcessAnnouncement.OpenPermissionPipe(_workDirectory.Directory))
-      await using(var publisher = EndpointHostProcessHandle.Start(_workDirectory.Directory.Name, _workDirectory.Directory, EndpointHostProcessProgram.ExactlyOnceWithDelayedAnnouncement, sharedDatabase: database))
+      await using(var publisher = EndpointHostProcessHandle.Start(_workDirectory.Directory.Name, _workDirectory.Directory, EndpointHostProcessProgram.ExactlyOnceDelayedAnnouncementComposition, sharedDatabase: database))
       {
          await publisher.AwaitReadyToAnnounceAsync(permission);
          await permission.WriteAsync(new byte[] { 1 });
@@ -195,16 +195,16 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
    [PCT] public async Task a_tommand_sent_to_the_process_is_handled_there_and_its_reply_tommand_comes_back()
    {
       await using var permission = EndpointHostProcessAnnouncement.OpenPermissionPipe(_workDirectory.Directory);
-      await using var child = EndpointHostProcessHandle.Start(_workDirectory.Directory.Name, _workDirectory.Directory, EndpointHostProcessProgram.ExactlyOnceWithDelayedAnnouncement,
+      await using var child = EndpointHostProcessHandle.Start(_workDirectory.Directory.Name, _workDirectory.Directory, EndpointHostProcessProgram.ExactlyOnceDelayedAnnouncementComposition,
                                                               sharedDatabase: await GetHostProcessDatabaseAsync());
       await child.AwaitReadyToAnnounceAsync(permission);
       //The child is listening and its database is ready. This send can bind only after the child announces to the shared registry.
       try
       {
-         var send = _specificationEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new HostProcessTommand());
-         send.IsCompletedSuccessfully.Must().BeFalse();
+         var sendTask = _specificationEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new HostProcessTommand());
+         sendTask.IsCompletedSuccessfully.Must().BeFalse();
          await permission.WriteAsync(new byte[] { 1 });
-         await send;
+         await sendTask;
       }
       catch(NoHandlerForTessageTypeException discoveryTimeout)
       {
@@ -216,11 +216,11 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
       {
          await _replyTommandGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(30));
       }
-      catch(Exception replyNeverArrived)
+      catch(Exception replyWaitFailure)
       {
          child.ThrowIfProcessExited();
          //The send succeeded. Include the child process's diagnostics for handling and return delivery.
-         throw new InvalidOperationException($"The reply tommand never arrived, and the endpoint host process is still running.{Environment.NewLine}{child.ConsoleOutput}", replyNeverArrived);
+         throw new InvalidOperationException($"The reply tommand never arrived, and the endpoint host process is still running.{Environment.NewLine}{child.ConsoleOutput}", replyWaitFailure);
       }
    }
 }

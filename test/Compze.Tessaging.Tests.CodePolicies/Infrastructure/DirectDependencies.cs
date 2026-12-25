@@ -6,15 +6,15 @@ namespace Compze.Tessaging.Tests.CodePolicies.Infrastructure;
 
 static class DirectDependencies
 {
-   static readonly IReadOnlyDictionary<string, HashSet<string>> ByProjectOrPackage = ReadRestoreGraph();
+   static readonly IReadOnlyDictionary<string, HashSet<string>> DependenciesByProjectOrPackage = ReadRestoreGraph();
 
-   public static IEnumerable<string> All => ByProjectOrPackage.Keys;
+   public static IEnumerable<string> All => DependenciesByProjectOrPackage.Keys;
 
    public static IReadOnlySet<string> GetFor(string projectOrPackageName)
    {
-      State.Assert(ByProjectOrPackage.ContainsKey(projectOrPackageName),
+      State.Assert(DependenciesByProjectOrPackage.ContainsKey(projectOrPackageName),
                    () => $"The code policy restore graph doesn't list {projectOrPackageName}: make the test project depend on it, directly or not, so that the policies can judge it.");
-      return ByProjectOrPackage[projectOrPackageName];
+      return DependenciesByProjectOrPackage[projectOrPackageName];
    }
 
    static IReadOnlyDictionary<string, HashSet<string>> ReadRestoreGraph()

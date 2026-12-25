@@ -34,11 +34,11 @@ public sealed class ConsumerCompiler
                                         ..disabledWarningIds.Select(it => new KeyValuePair<string, ReportDiagnostic>(it, ReportDiagnostic.Suppress))]);
    }
 
-   public async Task<IReadOnlyList<string>> GetPackageWarningsAsync(string code, string? inAnotherAssembly = null, bool referenceBuiltAssembly = false)
+   public async Task<IReadOnlyList<string>> GetPackageWarningsAsync(string code, string? referencingAssemblyCode = null, bool referenceBuiltAssembly = false)
    {
-      var (source, compilation) = inAnotherAssembly is null
+      var (source, compilation) = referencingAssemblyCode is null
                                      ? Compile("Consumer", code)
-                                     : Compile("ConsumersOtherAssembly", inAnotherAssembly, CreateReference(Compile("Consumer", code).Compilation, referenceBuiltAssembly));
+                                     : Compile("ConsumersOtherAssembly", referencingAssemblyCode, CreateReference(Compile("Consumer", code).Compilation, referenceBuiltAssembly));
       return [..(await GetPackageWarningsAsync(compilation)).Select(it => $"{it.Id} at {GetFlaggedCode(it, source)}")];
    }
 

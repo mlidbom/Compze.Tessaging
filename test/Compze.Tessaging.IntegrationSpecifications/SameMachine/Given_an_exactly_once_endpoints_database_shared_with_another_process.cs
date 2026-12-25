@@ -78,8 +78,8 @@ public class Given_an_exactly_once_endpoints_database_shared_with_another_proces
    {
       protected override async Task InitializeAsyncInternal()
       {
-         var dying = await StartRemoteEndpointAsync();
-         await dying.DisposeAsync(); //Kills it.
+         var processToKill = await StartRemoteEndpointAsync();
+         await processToKill.DisposeAsync(); //Kills it.
       }
 
       [PCT] public async Task another_process_starts_the_endpoint() =>

@@ -133,7 +133,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
 
    public class with_a_dynamic_observer_that_disposes_its_own_observation_and_then_waits_at_a_closed_gate_when_it_observes_a_tevent : Given_a_container_composing_a_LocalTessagingEngine
    {
-      readonly IThreadGate _gateAfterDisposing = IThreadGate.NewClosed(WaitTimeout.Seconds(10), nameof(_gateAfterDisposing));
+      readonly IThreadGate _postDisposalGate = IThreadGate.NewClosed(WaitTimeout.Seconds(10), nameof(_postDisposalGate));
       readonly IDisposable? _observation;
 
       protected with_a_dynamic_observer_that_disposes_its_own_observation_and_then_waits_at_a_closed_gate_when_it_observes_a_tevent()
@@ -142,18 +142,18 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
          _observation = DynamicTeventObservers.ObserveTevents(observe => observe.ForTevent(async (INumberTevent.Published _) =>
          {
             _observation!.Dispose(); //Assigned before the tevent it observes is published.
-            await _gateAfterDisposing.AwaitPassThroughAsync();
+            await _postDisposalGate.AwaitPassThroughAsync();
          }));
          PublishInUnitOfWork(new NumberedTevent(1));
       }
 
       protected async Task<bool> HasCompletedBeforeObserverReturnAsync(Func<Task> wait)
       {
-         await _gateAfterDisposing.AwaitQueueLengthEqualToAsync(1);
-         var waiting = wait();
-         var completedBeforeObserverReturn = waiting.IsCompleted;
-         _gateAfterDisposing.Open();
-         await waiting;
+         await _postDisposalGate.AwaitQueueLengthEqualToAsync(1);
+         var waitTask = wait();
+         var completedBeforeObserverReturn = waitTask.IsCompleted;
+         _postDisposalGate.Open();
+         await waitTask;
          return completedBeforeObserverReturn;
       }
 

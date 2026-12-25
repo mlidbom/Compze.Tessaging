@@ -10,13 +10,13 @@ namespace Compze.Tessaging.Tests.CodePolicies;
 public static class AssemblyScanCoveragePolicy
 {
    [XF] public static void Every_src_projects_assembly_is_loaded_for_scanning() =>
-      ProjectsNotLoadedForScanning(CompzeRepository.LibraryProjectNames).Must().SequenceEqual([]);
+      FindProjectsNotLoadedForScanning(CompzeRepository.LibraryProjectNames).Must().SequenceEqual([]);
 
    [XF] public static void Every_test_projects_assembly_is_loaded_for_scanning() =>
-      ProjectsNotLoadedForScanning(CompzeRepository.TestProjectNames).Must().SequenceEqual([]);
+      FindProjectsNotLoadedForScanning(CompzeRepository.TestProjectNames).Must().SequenceEqual([]);
 
    [XF] public static void Every_website_projects_assembly_is_loaded_for_scanning() =>
-      ProjectsNotLoadedForScanning(CompzeRepository.WebsiteProjectNames).Must().SequenceEqual([]);
+      FindProjectsNotLoadedForScanning(CompzeRepository.WebsiteProjectNames).Must().SequenceEqual([]);
 
    [XF] public static void Every_InternalsVisibleTo_consumer_that_exists_in_the_repo_is_loaded_for_scanning()
    {
@@ -37,7 +37,7 @@ public static class AssemblyScanCoveragePolicy
       violations.Must().SequenceEqual(Array.Empty<string>());
    }
 
-   static IReadOnlyList<string> ProjectsNotLoadedForScanning(IEnumerable<string> projectNames)
+   static IReadOnlyList<string> FindProjectsNotLoadedForScanning(IEnumerable<string> projectNames)
    {
       CompzeAssemblyLoader.EnsureAllCompzeAssembliesAreLoaded();
       var loadedAssemblyNames = AppDomain.CurrentDomain.AllCompzeAssemblies().Select(it => it.GetName().Name!).ToHashSet(StringComparer.Ordinal);

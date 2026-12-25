@@ -25,7 +25,7 @@ public class When_a_testing_host_serves_a_pure_client_without_a_database
          configure.ConfigureTransport(registrar => registrar.NamedPipeEndpointTransportClient());
          configure.DeclareRequiredTypeMappings(registrar => registrar.RequireIntegrationSpecificationTypeMappings());
       });
-      (await client.Navigator.GetAsync(new ResponderIdentityTuery())).AnsweredBy.Must().Be(RespondingEndpointDeclaration.Name);
+      (await client.Navigator.GetAsync(new ResponderIdentityTuery())).ResponderName.Must().Be(RespondingEndpointDeclaration.Name);
    }
 
    [XF] public async Task adding_an_exactly_once_endpoint_that_nothing_binds_a_database_of_fails_naming_the_missing_declaration()
