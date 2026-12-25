@@ -25,14 +25,16 @@ policies in `test/Compze.Tessaging.Tests.CodePolicies` enforce most of the first
   was undecided whether the publisher should wait for the connection instead. The design that Magnus gave his go on 2026-12-04 solves it differently:
   `OnDeliveryStartedOrResumedFrom` notifies the subscriber when delivery starts, and the subscriber then reads the publisher's state again. See
   [Compze tells a subscriber when delivery from a publisher starts or resumes](cloyt:topic?id=58d89563372f43d78778da4e6f35c529).
+- **`EndpointBuilder` keeps its sname,** although ASP.NET Core has a type of the same sname. Magnus decided it on 2026-12-26, on
+  [Naming cleanup 4: the odd public snames, for you to decide](cloyt:topic?id=1fc3fa18fb3c4bd5b3e188f8d8949ab4).
+- **`DoNotQueueTeventsFor` on the builder and `UnqueuedPeers` in the declaration both stay.** Magnus decided it on 2026-12-20, on
+  [Public renames, group 4: peers, discovery and readiness](cloyt:topic?id=5b7cd4ea60234bc3bef8d840edf033f0).
 
 **Left open. All of it is public API, so Magnus decides:**
 - **The transaction markers contradict each other.** A strictly local tommand must be sent within a transaction but can't be sent remotely from one,
   and `TessageTypeInspector` exempts it. Magnus: "papering over a design contradiction with an if clause. We will definitely not keep this, what we
   will do instead is up for debate".
-- **Names:** `EndpointBuilder` conflicts with ASP.NET Core's type of the same name. `Declare`, the general override of an endpoint declaration, was a
-  placeholder.
-- **`DoNotQueueTeventsFor` on the builder is `UnqueuedPeers` in the declaration:** two names for one concept.
+- **Names:** `Declare`, the general override of an endpoint declaration, was a placeholder.
 - **Postponed ideas:** a description of what a system's endpoints exchange that contains only data and references no assembly with tessages, which
   Magnus required, and a model in which a declaration names its database and the environment specifies its location.
 
