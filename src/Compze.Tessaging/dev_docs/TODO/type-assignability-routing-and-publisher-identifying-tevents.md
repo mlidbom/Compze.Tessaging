@@ -224,7 +224,7 @@ unhandled-tevent ignore configuration is translated the same way subscriptions a
   `ITypeMap.GetId` for an unmapped concrete wrapper.
 - Publisher-conscious subscription crosses endpoints: specified end to end in
   `Publisher_conscious_subscription_tests` (a remote endpoint subscribing to
-  `IMyShopTevent<IMyPaymentTevent>` receives the wrapped tevent the publisher published).
+  `IShopTevent<IPaymentTevent>` receives the wrapped tevent the publisher published).
 - `IOutbox.PublishTransactionally`/`ITessagingRouter.SubscriberConnectionsFor` take
   `IPublisherTevent<IExactlyOnceTevent>` (covariance makes the wrapped tevent statically
   exactly-once), making an unwrapped hand-off - which no wrapper-typed route would match - a compile error

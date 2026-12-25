@@ -52,7 +52,7 @@ public class When_an_endpoint_stops_on_a_fatal_failure_while_its_start_waits_in_
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingTestTypeMappings();
 
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) => handle
-         .ForTevent((IMyPriceTevent.Quoted _) => {});
+         .ForTevent((IPriceTevent.Quoted _) => {});
    }
 
    class IntegrationTypesPublisher : BestEffortEndpointDeclaration<IntegrationTypesPublisher>, IEndpointIdentity

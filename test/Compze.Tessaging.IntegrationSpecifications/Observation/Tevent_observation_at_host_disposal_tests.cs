@@ -30,7 +30,7 @@ public class Tevent_observation_at_host_disposal_tests : UniversalTestBase
    //TestingEndpointHost.DisposeAsync is idempotent, so the spec that disposes (and catches the rethrown failures) itself is not disturbed by this second call.
    protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync();
 
-   void CreateHostWithObservingEndpoint(Action<IMyGreetingTevent.Requested> observer)
+   void CreateHostWithObservingEndpoint(Action<IGreetingTevent.Requested> observer)
    {
       _host = MatrixEndpointHost.Create();
       _endpoint = _host.RegisterEndpoint(new ObservingEndpointDeclaration(observer));
@@ -41,18 +41,18 @@ public class Tevent_observation_at_host_disposal_tests : UniversalTestBase
       public static string Name => "Observing";
       public static EndpointId Id => new(Guid.Parse("2F8B5C1A-9D64-4E07-B3A2-6C815E9D40F7"));
 
-      readonly Action<IMyGreetingTevent.Requested> _observer;
-      internal ObservingEndpointDeclaration(Action<IMyGreetingTevent.Requested> observer) => _observer = observer;
+      readonly Action<IGreetingTevent.Requested> _observer;
+      internal ObservingEndpointDeclaration(Action<IGreetingTevent.Requested> observer) => _observer = observer;
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationSpecificationTypeMappings();
 
       protected override void ObserveTevents(ITeventObservationRegistrar observe) =>
-         observe.ForTevent<IMyGreetingTevent.Requested>((tevent, _) => _observer(tevent));
+         observe.ForTevent<IGreetingTevent.Requested>((tevent, _) => _observer(tevent));
    }
 
    void PublishObservedTevent() =>
       _endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
-         unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new MySpecialGreetingRequestedTevent()));
+         unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new SpecialGreetingRequestedTevent()));
 
    [PCT] public async Task disposal_does_not_complete_while_an_observation_is_in_flight_and_the_queued_observation_is_dispatched_not_discarded()
    {
@@ -66,7 +66,7 @@ public class Tevent_observation_at_host_disposal_tests : UniversalTestBase
       (await observerGate.TryAwaitAsync(it => it.Queued == 1)).Must().BeTrue();
 
       //Time enough for a disposal that did not wait for the observation to complete.
-      (await disposeTask.CompletesWithinAsync(TimeSpan.FromMilliseconds(500))).Must().BeFalse();
+      (await disposeTask.TryAwaitCompletionWithinAsync(TimeSpan.FromMilliseconds(500))).Must().BeFalse();
 
       observerGate.Open();
       await disposeTask;

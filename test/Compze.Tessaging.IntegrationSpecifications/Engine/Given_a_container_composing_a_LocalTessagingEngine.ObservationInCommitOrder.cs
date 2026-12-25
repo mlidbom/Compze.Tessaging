@@ -25,8 +25,8 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
 
       protected with_one_observer_per_tevent_and_one_per_unit_of_work() =>
          ComposeContainerWithEngine(engine => engine.ObserveTevents(observe => observe
-                                                                       .ForTevent((IMyNumberTevent.Published tevent) => ObservedPerTevent.Enqueue(tevent.SequenceNumber))
-                                                                       .ForTeventsPerUnitOfWork((IReadOnlyList<IMyNumberTevent.Published> tevents) => ObservedPerUnitOfWork.Enqueue([..tevents.Select(it => it.SequenceNumber)]))));
+                                                                       .ForTevent((INumberTevent.Published tevent) => ObservedPerTevent.Enqueue(tevent.SequenceNumber))
+                                                                       .ForTeventsPerUnitOfWork((IReadOnlyList<INumberTevent.Published> tevents) => ObservedPerUnitOfWork.Enqueue([..tevents.Select(it => it.SequenceNumber)]))));
 
       public class when_a_unit_of_work_commits_tevent_2_while_the_one_that_committed_tevent_1_before_it_is_held_as_it_completes : with_one_observer_per_tevent_and_one_per_unit_of_work
       {
@@ -38,12 +38,12 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
             {
                //Registered before the publish, so that it runs before what the engine registers for the unit of work's completion.
                Transaction.Current!.TransactionCompleted += (_, _) => _firstCompletionGate.AwaitPassThrough();
-               unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new MyNumberedTevent(1));
+               unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new NumberedTevent(1));
             }));
             try
             {
                await _firstCompletionGate.AwaitQueueLengthEqualToAsync(1);
-               PublishInUnitOfWork(new MyNumberedTevent(2));
+               PublishInUnitOfWork(new NumberedTevent(2));
             }
             finally { _firstCompletionGate.Open(); }
 
@@ -61,12 +61,12 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
          {
             Invoking(() => Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
                           {
-                             unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new MyNumberedTevent(1));
+                             unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new NumberedTevent(1));
                              //Its prepare fails after the engine's, which the publish enlisted first.
                              Transaction.Current!.FailOnPrepare();
                           }))
               .Must().Throw<TransactionAbortedException>();
-            PublishInUnitOfWork(new MyNumberedTevent(2));
+            PublishInUnitOfWork(new NumberedTevent(2));
             await Engine.AwaitNoTessagesInFlightAsync();
          }
 

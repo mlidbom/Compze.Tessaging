@@ -20,24 +20,24 @@ public class When_a_unit_of_work_publishes_while_another_that_published_to_the_s
       var firstCommit = new CommitBlockingPrepareParticipant();
       var first = Task.Run(() => scopes.ExecuteUnitOfWorkAsync(async unitOfWork =>
       {
-         await unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(new MyExactlyOnceTevent());
+         await unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(new SampleExactlyOnceTevent());
          firstCommit.EnlistInAmbientTransaction();
       }));
       await firstCommit.AwaitBlockedPrepareAsync();
 
       var second = Task.Run(() => scopes.ExecuteUnitOfWorkAsync(async unitOfWork =>
-                                     await unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(new MyExactlyOnceTevent())));
-      var secondCommittedBeforeFirstRelease = await CompletesWithinAsync(second, CommitTimeout);
+                                     await unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(new SampleExactlyOnceTevent())));
+      var secondCommittedBeforeFirstRelease = await TryAwaitCompletionWithinAsync(second, CommitTimeout);
 
       firstCommit.AllowCommit();
       await first.WaitAsync(CommitTimeout);
       await second.WaitAsync(CommitTimeout);
-      await MyExactlyOnceTeventRemoteHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(2, timeout: WaitTimeout.Seconds(15));
+      await RemoteExactlyOnceTeventHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(2, timeout: WaitTimeout.Seconds(15));
 
       secondCommittedBeforeFirstRelease.Must().BeTrue();
    }
 
-   static async Task<bool> CompletesWithinAsync(Task task, TimeSpan time)
+   static async Task<bool> TryAwaitCompletionWithinAsync(Task task, TimeSpan time)
    {
       try
       {

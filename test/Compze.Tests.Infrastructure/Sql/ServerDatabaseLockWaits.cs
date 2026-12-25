@@ -19,15 +19,15 @@ public static class ServerDatabaseLockWaits
          await using var count = control.CreateCommand();
          count.CommandText = GetLockWaiterCountSql(control);
          using var deadline = new CancellationTokenSource(timeout);
-         var waiting = 0;
+         var waiterCount = 0;
          try
          {
-            while((waiting = Convert.ToInt32(await count.ExecuteScalarAsync(deadline.Token).ConfigureAwait(false), CultureInfo.InvariantCulture)) < sessions)
+            while((waiterCount = Convert.ToInt32(await count.ExecuteScalarAsync(deadline.Token).ConfigureAwait(false), CultureInfo.InvariantCulture)) < sessions)
                await Task.Delay(PollingInterval, deadline.Token).ConfigureAwait(false);
          }
          catch(OperationCanceledException) when(deadline.IsCancellationRequested)
          {
-            throw new TimeoutException($"After {timeout}, the database server showed {waiting} sessions on the database waiting for a lock, not {sessions}.");
+            throw new TimeoutException($"After {timeout}, the database server showed {waiterCount} sessions on the database waiting for a lock, not {sessions}.");
          }
       }
    }

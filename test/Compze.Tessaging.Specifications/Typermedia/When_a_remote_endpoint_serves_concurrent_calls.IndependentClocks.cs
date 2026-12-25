@@ -79,7 +79,7 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
       {
          var remaining = TimeSpan.FromSeconds(40);
          var deadline = new RemoteCallDeadline(remaining, _caller);
-         var advanced = _caller.AdvanceBeforeTimerCounts(remaining, TimeSpan.FromSeconds(15));
+         var advanced = _caller.AdvanceBeforeTimerStartsAsync(remaining, TimeSpan.FromSeconds(15));
          var held = _server.Call("closer");
          var result = _client.Navigator.GetAsync(new GreetingTuery { Name = "closer" }, deadline: deadline);
          try

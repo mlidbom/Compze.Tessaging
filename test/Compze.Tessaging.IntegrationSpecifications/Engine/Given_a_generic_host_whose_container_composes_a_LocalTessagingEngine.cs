@@ -31,7 +31,7 @@ public class Given_a_generic_host_whose_container_composes_a_LocalTessagingEngin
    Given_a_generic_host_whose_container_composes_a_LocalTessagingEngine(Action<IServiceCollection> configureServices)
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.LocalTessagingEngine(engine => engine.ObserveTevents(observe => observe.ForTevent(async (IMyNumberTevent.Published tevent) =>
+      builder.Registrar.LocalTessagingEngine(engine => engine.ObserveTevents(observe => observe.ForTevent(async (INumberTevent.Published tevent) =>
       {
          await Task.Delay(TimeSpan.FromMilliseconds(50));
          _observedSequenceNumbers.Enqueue(tevent.SequenceNumber);
@@ -47,7 +47,7 @@ public class Given_a_generic_host_whose_container_composes_a_LocalTessagingEngin
       var scopeFactory = _host.Services.GetRequiredService<IScopeFactory>();
       for(var sequenceNumber = 1; sequenceNumber <= 5; sequenceNumber++)
       {
-         var publishedTevent = new MyNumberedTevent(sequenceNumber);
+         var publishedTevent = new NumberedTevent(sequenceNumber);
          scopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(publishedTevent));
       }
    }

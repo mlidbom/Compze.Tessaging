@@ -42,7 +42,7 @@ public class Given_an_endpoint_observing_best_effort_tevents_from_other_endpoint
    protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync();
 
    IDisposable ObserveAtSubscriber(ConcurrentQueue<int> observedSequenceNumbers, IThreadGate gate) =>
-      _observingEndpoint.ServiceLocator.Resolve<IDynamicTeventObservers>().ObserveTevents(observe => observe.ForTevent((IMyPriceTevent.Quoted tevent) =>
+      _observingEndpoint.ServiceLocator.Resolve<IDynamicTeventObservers>().ObserveTevents(observe => observe.ForTevent((IPriceTevent.Quoted tevent) =>
       {
          observedSequenceNumbers.Enqueue(tevent.SequenceNumber);
          gate.AwaitPassThrough();
@@ -50,7 +50,7 @@ public class Given_an_endpoint_observing_best_effort_tevents_from_other_endpoint
 
    void PublishAtSource(int sequenceNumber) =>
       _publishingEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
-         unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new MyBestEffortTevent { SequenceNumber = sequenceNumber }));
+         unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new SampleBestEffortTevent { SequenceNumber = sequenceNumber }));
 
    public class with_a_dynamic_observer_created_right_before_tevent_1_is_published : Given_an_endpoint_observing_best_effort_tevents_from_other_endpoints_and_an_endpoint_publishing_them
    {
@@ -106,6 +106,6 @@ public class Given_an_endpoint_observing_best_effort_tevents_from_other_endpoint
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationSpecificationTypeMappings();
 
-      protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.SubscribeForDynamicObservers<IMyPriceTevent.Quoted>();
+      protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.SubscribeForDynamicObservers<IPriceTevent.Quoted>();
    }
 }

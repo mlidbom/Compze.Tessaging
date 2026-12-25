@@ -28,7 +28,7 @@ public abstract class When_a_known_peer_is_discovered_while_the_outbox_numbers_w
    }
 
    Task<ServerDatabaseCommandBlocker> HoldNextNumberingRoundAsync() =>
-      ServerDatabaseCommandBlocker.HoldAsync(ShopsDatabase, sql => sql.Contains("SET LastAssignedSequenceNumber = @LastAssigned", StringComparison.Ordinal));
+      ServerDatabaseCommandBlocker.BlockNextCommandAsync(ShopsDatabase, sql => sql.Contains("SET LastAssignedSequenceNumber = @LastAssigned", StringComparison.Ordinal));
 
    public class in_an_endpoint_that_requires_nobody : When_a_known_peer_is_discovered_while_the_outbox_numbers_what_is_stored_for_it
    {

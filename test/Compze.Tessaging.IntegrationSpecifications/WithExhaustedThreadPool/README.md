@@ -6,11 +6,11 @@ Compze.Tests.Infrastructure). An operation that finishes needs no pool thread. O
 waits for one stalls whenever the pool is busy, as it is under load, and fails here at once: its timeout names the stack the
 call waited in. Two use the hold for another purpose: see [pending TCP connections](#pending-tcp-connections).
 
-- **The list is complete by policy.** `CodePolicies.EveryThreadPoolThreadHeldNamespacePolicy`, in Compze.Tessaging.Tests.CodePolicies, fails when
-  a test project holds the pool outside its `WithEveryThreadPoolThreadHeld` namespace, or when a specification here doesn't.
+- **The list is complete by policy.** `CodePolicies.ExhaustedThreadPoolNamespacePolicy`, in Compze.Tessaging.Tests.CodePolicies, fails when
+  a test project holds the pool outside its `WithExhaustedThreadPool` namespace, or when a specification here doesn't.
 - **One class per surface, one fact per operation.** A gap is a surface without a class, or an operation without a fact.
 - **A stall not yet fixed is skipped, naming its topic.**
-- **Run them** with `C-Test -Filter "FullyQualifiedName~.WithEveryThreadPoolThreadHeld."`. The
+- **Run them** with `C-Test -Filter "FullyQualifiedName~.WithExhaustedThreadPool."`. The
   specifications for the database providers' own connections belong to Compze.DbPool.
 
 On Linux with PostgreSQL, MySQL or SQL Server, start the filtered test run with
@@ -56,7 +56,7 @@ The stack each timeout named, and the topic each skip names:
 ## Pending TCP connections
 
 Two specifications hold the pool to prevent a TCP listener in this process from accepting, while a client makes connections to
-it and resets them at once (`WithEveryThreadPoolThreadHeld.TcpConnectionResetsBeforeAccept`). The connections wait in the listening socket's queue,
+it and resets them at once (`WithExhaustedThreadPool.TcpConnectionResetsBeforeAccept`). The connections wait in the listening socket's queue,
 reset, as they do whenever a server is too busy to accept. On Windows, accepting such a connection fails, for that connection
 alone. Each specification shows that the listener goes on accepting the connections after them. Both failed on Windows before
 2026-12-05, when the listeners stopped accepting at the first such failure.

@@ -13,28 +13,28 @@ namespace Compze.Tessaging.IntegrationSpecifications.Given_a_backend_endpoint_wi
 public class Transaction_policies_internal : EndpointHostTestBase
 {
    [PCT] public async Task Calling_PostRemoteAsync_within_a_transaction_with_AtLeastOnceTommand_throws_TransactionPolicyViolationException() =>
-      await InvokingAsync(() => TransactionScopeBX.ExecuteAsync(() => Navigator.PostAsync(MyAtMostOnceTypermediaTommandWithResult.Create())))
+      await InvokingAsync(() => TransactionScopeBX.ExecuteAsync(() => Navigator.PostAsync(SampleAtMostOnceTypermediaTommandWithResult.Create())))
            .Must().ThrowAsync<TransactionPolicyViolationException>();
 
    [PCT] public async Task Calling_GetRemoteAsync_within_a_transaction_with_Tuery_throws_TransactionPolicyViolationException() =>
-      await InvokingAsync(() => TransactionScopeBX.ExecuteAsync(() => Navigator.GetAsync(new MyTuery())))
+      await InvokingAsync(() => TransactionScopeBX.ExecuteAsync(() => Navigator.GetAsync(new SampleTuery())))
            .Must().ThrowAsync<TransactionPolicyViolationException>();
 
    [PCT] public void Calling_PostRemoteAsync_within_a_transaction_AtLeastOnceTommand_throws_TransactionPolicyViolationException() =>
-      Invoking(() => TransactionScopeBX.Execute(() => Navigator.Post(MyAtMostOnceTypermediaTommandWithResult.Create())))
+      Invoking(() => TransactionScopeBX.Execute(() => Navigator.Post(SampleAtMostOnceTypermediaTommandWithResult.Create())))
         .Must().Throw<TransactionPolicyViolationException>();
 
    [PCT] public async Task Sending_an_ExactlyOnceTommand_through_the_unit_of_work_tommand_sender_in_a_scope_without_a_transaction_throws_TransactionPolicyViolationException() =>
       await InvokingAsync(async () => await RemoteEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteInIsolatedScopeAsync(async scope =>
-              await scope.Resolve<IUnitOfWorkTommandSender>().SendAsync(new MyExactlyOnceTommand())))
+              await scope.Resolve<IUnitOfWorkTommandSender>().SendAsync(new SampleExactlyOnceTommand())))
         .Must().ThrowAsync<TransactionPolicyViolationException>();
 
    [PCT] public async Task Sending_an_ExactlyOnceTommand_through_the_independent_tommand_sender_from_within_an_ambient_transaction_throws() =>
-      (await InvokingAsync(async () => await TransactionScopeBX.ExecuteAsync(async () => await RemoteEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new MyExactlyOnceTommand())))
+      (await InvokingAsync(async () => await TransactionScopeBX.ExecuteAsync(async () => await RemoteEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new SampleExactlyOnceTommand())))
         .Must().ThrowAsync<Exception>())
         .Which.Message.Must().Contain("ambient transaction");
 
    [PCT] public void Calling_GetRemote_within_a_transaction_with_Tuery_throws_TransactionPolicyViolationException() =>
-      Invoking(() => TransactionScopeBX.Execute(() => Navigator.Get(new MyTuery())))
+      Invoking(() => TransactionScopeBX.Execute(() => Navigator.Get(new SampleTuery())))
         .Must().Throw<TransactionPolicyViolationException>();
 }

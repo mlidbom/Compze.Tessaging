@@ -53,7 +53,7 @@ public class When_an_endpoint_of_a_host_stops_on_a_fatal_failure : UniversalTest
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingTestTypeMappings();
 
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) => handle
-         .ForTevent((IMyPriceTevent.Quoted _) => {});
+         .ForTevent((IPriceTevent.Quoted _) => {});
    }
 
    class OtherHostedEndpoint : BestEffortEndpointDeclaration<OtherHostedEndpoint>, IEndpointIdentity

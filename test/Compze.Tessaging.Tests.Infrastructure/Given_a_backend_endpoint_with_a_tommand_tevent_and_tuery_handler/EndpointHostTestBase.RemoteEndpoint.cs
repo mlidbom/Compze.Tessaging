@@ -41,19 +41,19 @@ public abstract partial class EndpointHostTestBase
       {
          if(!_subscribeToTevents) return;
 
-         handle.ForTevent((IMyPaymentTevent.Received _) => _fixture.MyExactlyOnceTeventRemoteHandlerThreadGate.AwaitPassThroughAsync())
+         handle.ForTevent((IPaymentTevent.Received _) => _fixture.RemoteExactlyOnceTeventHandlerThreadGate.AwaitPassThroughAsync())
                //Publisher-conscious subscription: subscribing to the publisher's wrapper type receives the wrapped tevent as the Backend published it.
-               .ForTevent((IMyShopTevent<IMyPaymentTevent> _) => _fixture.MyRemotePublisherConsciousTeventHandlerThreadGate.AwaitPassThroughAsync());
+               .ForTevent((IShopTevent<IPaymentTevent> _) => _fixture.RemotePublisherConsciousTeventHandlerThreadGate.AwaitPassThroughAsync());
       }
 
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle)
       {
          if(!_subscribeToTevents) return;
 
-         handle.ForTevent((IMyPriceTevent.Quoted tevent) =>
+         handle.ForTevent((IPriceTevent.Quoted tevent) =>
          {
             _fixture.RemotelyReceivedBestEffortTevents.Enqueue(tevent);
-            _fixture.MyBestEffortTeventRemoteHandlerThreadGate.AwaitPassThrough();
+            _fixture.RemoteBestEffortTeventHandlerThreadGate.AwaitPassThrough();
          });
       }
 
@@ -63,8 +63,8 @@ public abstract partial class EndpointHostTestBase
       {
          if(!_subscribeToTevents) return;
 
-         observe.ForTevent((IMyPaymentTevent.Received _) => _fixture.MyExactlyOnceTeventRemoteObserverThreadGate.AwaitPassThrough())
-                .ForTevent((IMyPriceTevent.Quoted _) => _fixture.MyBestEffortTeventRemoteObserverThreadGate.AwaitPassThrough());
+         observe.ForTevent((IPaymentTevent.Received _) => _fixture.RemoteExactlyOnceTeventObserverThreadGate.AwaitPassThrough())
+                .ForTevent((IPriceTevent.Quoted _) => _fixture.RemoteBestEffortTeventObserverThreadGate.AwaitPassThrough());
       }
    }
 }

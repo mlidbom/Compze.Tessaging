@@ -22,7 +22,7 @@ public class When_a_publisher_hands_over_to_a_new_instance_while_the_old_instanc
 
       var oldInstance = await _topology.StartPublisherInstanceAsync();
       await oldInstance.DiscoverSubscriberAsync(_oldInstanceRelay.Address);
-      await _topology.Happenings.AwaitAsync(StartNotice);
+      await _topology.OccurrenceRecorder.AwaitAsync(StartNotice);
       var delayedOldInstanceTevent = _oldInstanceRelay.Interrupt(Exchange.BestEffortTevent, At.Request);
       await oldInstance.PublishAsync(1);
       await delayedOldInstanceTevent.Arrived;
@@ -35,17 +35,17 @@ public class When_a_publisher_hands_over_to_a_new_instance_while_the_old_instanc
       notice.Forward();
       await newInstance.PublishAsync(2);
       clock.Advance(TimeSpan.FromMilliseconds(9_999));
-      _beforeExpiry = _topology.Happenings.SoFar;
+      _beforeExpiry = _topology.OccurrenceRecorder.Occurrences;
       clock.Advance(TimeSpan.FromMilliseconds(1));
-      await _topology.Happenings.AwaitAsync(StartNotice, times: 2);
-      await _topology.Happenings.AwaitAsync(Handled(2));
+      await _topology.OccurrenceRecorder.AwaitAsync(StartNotice, times: 2);
+      await _topology.OccurrenceRecorder.AwaitAsync(Handled(2));
 
       var oldInstanceTeventReply = _oldInstanceRelay.Interrupt(Exchange.BestEffortTevent, At.Reply);
       delayedOldInstanceTevent.Forward();
       await oldInstanceTeventReply.Arrived;
       oldInstanceTeventReply.Forward();
       await newInstance.PublishAsync(3);
-      await _topology.Happenings.AwaitAsync(Handled(3));
+      await _topology.OccurrenceRecorder.AwaitAsync(Handled(3));
    }
 
    protected override async Task DisposeAsyncInternal()
@@ -61,5 +61,5 @@ public class When_a_publisher_hands_over_to_a_new_instance_while_the_old_instanc
       _beforeExpiry.Count(it => it == StartNotice).Must().Be(1);
 
    [PCT] public void the_old_instances_tevent_that_its_connection_delivers_after_the_handover_is_never_handled() =>
-      _topology.Happenings.SoFar.Must().Satisfy(it => !it.Contains(Began(1)));
+      _topology.OccurrenceRecorder.Occurrences.Must().Satisfy(it => !it.Contains(Began(1)));
 }

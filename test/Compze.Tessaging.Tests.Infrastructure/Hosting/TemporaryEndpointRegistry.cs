@@ -28,11 +28,11 @@ public sealed class TemporaryEndpointRegistry : IDisposable
 
    static FileInfo GetBackingFile(DirectoryInfo directory) => directory.EnumerateFiles("*.mmf", SearchOption.AllDirectories).Single();
 
-   public static IAwaitableMutex OpenMutexIn(DirectoryInfo directory) => IAwaitableMutex.NewGlobal(new FileInfo($"{GetBackingFile(directory).FullName}.signal"));
+   public static IAwaitableMutex OpenRegistryMutex(DirectoryInfo directory) => IAwaitableMutex.NewGlobal(new FileInfo($"{GetBackingFile(directory).FullName}.signal"));
 
    public byte[] CorruptBackingFile()
    {
-      using var mutex = OpenMutexIn(Directory);
+      using var mutex = OpenRegistryMutex(Directory);
       return mutex.Update(() =>
       {
          OverwriteStartOfBackingFile([1, 0, 0, 0, 0xff]);
@@ -42,7 +42,7 @@ public sealed class TemporaryEndpointRegistry : IDisposable
 
    public void RestoreBackingFile(byte[] bytes)
    {
-      using var mutex = OpenMutexIn(Directory);
+      using var mutex = OpenRegistryMutex(Directory);
       mutex.Update(() => OverwriteStartOfBackingFile(bytes));
    }
 

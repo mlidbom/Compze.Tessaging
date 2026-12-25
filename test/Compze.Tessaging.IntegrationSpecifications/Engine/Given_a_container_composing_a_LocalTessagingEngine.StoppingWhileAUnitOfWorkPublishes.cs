@@ -25,13 +25,13 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       int[] _observationsAtStopCompletion = [];
 
       public when_the_engine_stops_while_a_unit_of_work_that_has_published_a_tevent_has_not_committed() =>
-         ComposeContainerWithEngine(engine => engine.ObserveTevents(observe => observe.ForTevent((IMyNumberTevent.Published tevent) => _observedSequenceNumbers.Enqueue(tevent.SequenceNumber))));
+         ComposeContainerWithEngine(engine => engine.ObserveTevents(observe => observe.ForTevent((INumberTevent.Published tevent) => _observedSequenceNumbers.Enqueue(tevent.SequenceNumber))));
 
       protected override async Task InitializeAsyncInternal()
       {
          var publishing = Task.Run(() => Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
          {
-            unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new MyNumberedTevent(1));
+            unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new NumberedTevent(1));
             _gateAfterPublishing.AwaitPassThrough();
          }));
          await _gateAfterPublishing.AwaitQueueLengthEqualToAsync(1);
@@ -39,8 +39,8 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
          var stopping = Container.RootResolver.Resolve<ILocalTessagingEngine>().StopAsync();
          var observationsAtStopCompletion = stopping.ContinueWith(_ => _observedSequenceNumbers.ToArray(), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
          //Time enough for a stop that didn't wait for the unit of work to complete.
-         _stopCompletedBeforeUnitOfWorkRelease = await stopping.CompletesWithinAsync(TimeSpan.FromMilliseconds(500));
-         try { Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new MyNumberedTevent(2))); }
+         _stopCompletedBeforeUnitOfWorkRelease = await stopping.TryAwaitCompletionWithinAsync(TimeSpan.FromMilliseconds(500));
+         try { Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new NumberedTevent(2))); }
          catch(InvalidOperationException rejection) { _publicationRejectionDuringStop = rejection; }
 
          _gateAfterPublishing.Open();
@@ -67,10 +67,10 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
 
       public when_the_engine_is_stopped_in_a_unit_of_work_that_has_published_a_tevent()
       {
-         ComposeContainerWithEngine(engine => engine.ObserveTevents(observe => observe.ForTevent((IMyNumberTevent.Published tevent) => _observedSequenceNumbers.Enqueue(tevent.SequenceNumber))));
+         ComposeContainerWithEngine(engine => engine.ObserveTevents(observe => observe.ForTevent((INumberTevent.Published tevent) => _observedSequenceNumbers.Enqueue(tevent.SequenceNumber))));
          Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
          {
-            unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new MyNumberedTevent(1));
+            unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new NumberedTevent(1));
             var stopping = Container.RootResolver.Resolve<ILocalTessagingEngine>().StopAsync();
             _stopFaultedOnReturn = stopping.IsFaulted;
             _stopFailureMessage = stopping.Exception?.InnerException?.Message ?? "";

@@ -19,13 +19,13 @@ public class Tevent_delivery_to_peers_that_are_down_tests : EndpointHostTestBase
       //The Backend's peer registry loaded Remote and its subscriptions from the Backend's database.
       BackendKnownPeers.Peers.Select(peer => peer.Id).Must().Contain(RemoteEndpointDeclaration.Id);
 
-      //Publishes IMyPaymentTevent.Received - which Remote subscribes to - exactly-once, while Remote is down.
-      await Navigator.PostAsync(MyReceivePaymentTommand.Create());
+      //Publishes IPaymentTevent.Received - which Remote subscribes to - exactly-once, while Remote is down.
+      await Navigator.PostAsync(ReceivePaymentTommand.Create());
 
       await Host.DisposeWithoutAwaitingTessagesInFlightAsync(); //The tevent is undelivered: waiting for no tessages in flight would wait for Remote's return.
       await StartHostAsync();
 
-      await MyExactlyOnceTeventRemoteHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
+      await RemoteExactlyOnceTeventHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
    }
 
    IKnownPeers BackendKnownPeers => BackendEndpoint.ServiceLocator.Resolve<IKnownPeers>();

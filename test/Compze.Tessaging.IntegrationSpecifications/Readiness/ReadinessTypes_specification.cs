@@ -12,9 +12,9 @@ namespace Compze.Tessaging.IntegrationSpecifications.Readiness;
 public class ReadinessTypes_specification
 {
    [XF] public void an_explicit_set_containing_a_tevent_type_fails_loud_naming_the_type_and_the_allowed_kinds() =>
-      Invoking(() => ReadinessTypes.From(typeof(MyBestEffortTevent)))
+      Invoking(() => ReadinessTypes.From(typeof(SampleBestEffortTevent)))
          .Must().Throw<Exception>()
-         .Which.Message.Must().Contain(nameof(MyBestEffortTevent))
+         .Which.Message.Must().Contain(nameof(SampleBestEffortTevent))
          .Contain("not a remotable single-handler tessage type");
 
    [XF] public void an_explicit_empty_set_fails_loud() =>

@@ -43,7 +43,7 @@ public class Given_a_client_connected_to_an_endpoint_advertising_types_the_clien
       await _host.DisposeAsync();
    }
 
-   [PCT] public void the_client_gets_the_result_of_a_tuery_it_maps() => _client.Navigator.Get(new MyTuery()).Must().NotBeNull();
+   [PCT] public void the_client_gets_the_result_of_a_tuery_it_maps() => _client.Navigator.Get(new SampleTuery()).Must().NotBeNull();
 
    class ClientUnmappedTueryEndpoint : BestEffortEndpointDeclaration<ClientUnmappedTueryEndpoint>, IEndpointIdentity
    {
@@ -53,7 +53,7 @@ public class Given_a_client_connected_to_an_endpoint_advertising_types_the_clien
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationSpecificationTypeMappings();
 
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
-        .ForTuery((MyTuery _) => new MyTueryResult())
+        .ForTuery((SampleTuery _) => new SampleTueryResult())
         .ForTuery((IntegrationTuery _) => "the integration tests' tuery");
    }
 }

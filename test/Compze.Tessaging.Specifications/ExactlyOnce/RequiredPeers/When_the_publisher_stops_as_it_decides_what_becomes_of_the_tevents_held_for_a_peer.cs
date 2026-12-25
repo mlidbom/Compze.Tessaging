@@ -20,7 +20,7 @@ public abstract class When_the_publisher_stops_as_it_decides_what_becomes_of_the
       await PublishAsync(Number(1), Arrival("Ada"), Number(2));
       await AwaitNumberedAsync(Billing); //A numbering round that runs once Billing is discovered decides on the tevents that it comes upon itself.
       await Billing.StartAsync(Subscriptions.Numbers);
-      await using var blocked = await ServerDatabaseCommandBlocker.HoldAsync(ShopsDatabase, IsHeldByTheDatabaseServer);
+      await using var blocked = await ServerDatabaseCommandBlocker.BlockNextCommandAsync(ShopsDatabase, IsHeldByTheDatabaseServer);
       Announce(Billing);
       await blocked.AwaitBlockedAsync(Timeout);
       _stop = Shop.StopAsync().WaitAsync(Timeout);

@@ -24,15 +24,15 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       ConcurrentQueue<int> DynamicObserverSequenceNumbers { get; } = [];
 
       protected with_an_observer_of_numbered_tevents_composed_with_the_engine() =>
-         ComposeContainerWithEngine(engine => engine.ObserveTevents(observe => observe.ForTevent((IMyNumberTevent.Published tevent) => ComposedObserverSequenceNumbers.Enqueue(tevent.SequenceNumber))));
+         ComposeContainerWithEngine(engine => engine.ObserveTevents(observe => observe.ForTevent((INumberTevent.Published tevent) => ComposedObserverSequenceNumbers.Enqueue(tevent.SequenceNumber))));
 
       void CreateDynamicObserver() =>
-         DynamicTeventObservers.ObserveTevents(observe => observe.ForTevent((IMyNumberTevent.Published tevent) => DynamicObserverSequenceNumbers.Enqueue(tevent.SequenceNumber)));
+         DynamicTeventObservers.ObserveTevents(observe => observe.ForTevent((INumberTevent.Published tevent) => DynamicObserverSequenceNumbers.Enqueue(tevent.SequenceNumber)));
 
       Task PublishWithBlockedCommitAsync(int sequenceNumber, CommitBlockingPrepareParticipant heldCommit, Action? beforeCommit = null) =>
          Task.RunOnDedicatedThreadAsync(() => Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
          {
-            unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new MyNumberedTevent(sequenceNumber));
+            unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new NumberedTevent(sequenceNumber));
             heldCommit.EnlistInAmbientTransaction();
             beforeCommit?.Invoke();
          }));
@@ -70,7 +70,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
             {
                await RegisterObserverDuringCommitAndReleaseAsync(heldCommit => heldCommit.ForceRollback());
                await InvokingAsync(async () => await PublishingUnitOfWork).Must().ThrowAsync<TransactionAbortedException>();
-               PublishInUnitOfWork(new MyNumberedTevent(2));
+               PublishInUnitOfWork(new NumberedTevent(2));
                await Engine.AwaitNoTessagesInFlightAsync();
             }
 

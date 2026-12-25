@@ -14,7 +14,7 @@ public sealed class TemporaryDirectory : IDisposable
 
    public void Dispose()
    {
-      var waiting = Stopwatch.StartNew();
+      var stopwatch = Stopwatch.StartNew();
       while(true)
       {
          try
@@ -24,7 +24,7 @@ public sealed class TemporaryDirectory : IDisposable
          }
          catch(Exception exception) when(IsFileInUse(exception))
          {
-            if(waiting.Elapsed > FileReleaseTimeout)
+            if(stopwatch.Elapsed > FileReleaseTimeout)
 #pragma warning disable CA1065 // rationale:violation-approved:Magnus-2026-12-05: a directory a test leaves behind is a failure the run must report, and only this exception names who holds the file. CA1065 objects that it can hide an exception thrown in a using's body: specifications that dispose it with the specification class, as most do, have xUnit report both.
                throw new IOException($"""
                                       Couldn't delete the temporary directory {Directory.FullName} in {FileReleaseTimeout}: a process still holds one of its files.

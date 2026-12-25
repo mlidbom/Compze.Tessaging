@@ -10,9 +10,9 @@ using static Compze.Must.MustActions;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
-namespace Compze.Tessaging.IntegrationSpecifications.WithEveryThreadPoolThreadHeld;
+namespace Compze.Tessaging.IntegrationSpecifications.WithExhaustedThreadPool;
 
-[Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
+[Collection(nameof(ExhaustedThreadPoolSpecifications))]
 public class The_remotable_typermedia_navigator_calling_another_process : Given_a_separate_process_hosting_a_typermedia_endpoint_discovered_through_a_shared_interprocess_registry.after_a_first_synchronous_tuery
 {
    readonly CancellationTokenSource _callerCancellation = new();

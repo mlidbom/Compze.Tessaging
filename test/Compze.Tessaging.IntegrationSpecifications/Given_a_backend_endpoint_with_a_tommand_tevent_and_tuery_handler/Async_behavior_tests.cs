@@ -9,7 +9,7 @@ public class Async_behavior_test : EndpointHostTestBase
    {
       TueryHandlerThreadGate.Close();
 
-      var tuery = Navigator.GetAsync(new MyTuery());
+      var tuery = Navigator.GetAsync(new SampleTuery());
       TueryHandlerThreadGate.Open();
       await tuery;
    }

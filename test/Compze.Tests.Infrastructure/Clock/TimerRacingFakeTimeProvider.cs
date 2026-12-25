@@ -8,17 +8,17 @@ public sealed class TimerRacingFakeTimeProvider(DateTimeOffset start) : FakeTime
    readonly IMonitor _monitor = IMonitor.New();
    readonly List<Race> _races = [];
 
-   public Task AdvanceBeforeTimerCounts(TimeSpan dueTime, params TimeSpan[] steps) => AddRace(new Race(dueTime, afterTimerCounts: false, steps));
+   public Task AdvanceBeforeTimerStartsAsync(TimeSpan dueTime, params TimeSpan[] steps) => AddRace(new Race(dueTime, advanceAfterTimerStarts: false, steps));
 
-   public Task AdvanceOnceTimerCounts(TimeSpan dueTime, TimeSpan step) => AddRace(new Race(dueTime, afterTimerCounts: true, [step]));
+   public Task AdvanceAfterTimerStartsAsync(TimeSpan dueTime, TimeSpan step) => AddRace(new Race(dueTime, advanceAfterTimerStarts: true, [step]));
 
    Task AddRace(Race race)
    {
       _monitor.Locked(() => _races.Add(race));
-      return race.Begun;
+      return race.Started;
    }
 
-   Race? TakeRace(TimeSpan dueTime) => _monitor.Locked(() =>
+   Race? FindAndRemoveRace(TimeSpan dueTime) => _monitor.Locked(() =>
    {
       var race = _races.Find(it => it.DueTime == dueTime);
       if(race != null) _races.Remove(race);
@@ -32,27 +32,27 @@ public sealed class TimerRacingFakeTimeProvider(DateTimeOffset start) : FakeTime
       return timer;
    }
 
-   sealed class Race(TimeSpan dueTime, bool afterTimerCounts, IEnumerable<TimeSpan> steps)
+   sealed class Race(TimeSpan dueTime, bool advanceAfterTimerStarts, IEnumerable<TimeSpan> steps)
    {
-      readonly bool _afterTimerCounts = afterTimerCounts;
+      readonly bool _advanceAfterTimerStarts = advanceAfterTimerStarts;
       readonly Queue<TimeSpan> _steps = new(steps);
-      readonly TaskCompletionSource _begun = new(TaskCreationOptions.RunContinuationsAsynchronously);
+      readonly TaskCompletionSource _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
       internal TimeSpan DueTime { get; } = dueTime;
-      internal Task Begun => _begun.Task;
+      internal Task Started => _started.Task;
 
       internal bool SetTimer(FakeTimeProvider clock, Func<bool> setTimer)
       {
-         if(!_afterTimerCounts) TakeStep();
+         if(!_advanceAfterTimerStarts) AdvanceNextStep();
          var set = setTimer();
-         if(_afterTimerCounts) TakeStep();
+         if(_advanceAfterTimerStarts) AdvanceNextStep();
          return set;
 
-         void TakeStep()
+         void AdvanceNextStep()
          {
             if(!_steps.TryDequeue(out var step)) return;
             clock.Advance(step);
-            _begun.TrySetResult();
+            _started.TrySetResult();
          }
       }
    }
@@ -66,7 +66,7 @@ public sealed class TimerRacingFakeTimeProvider(DateTimeOffset start) : FakeTime
       public bool Change(TimeSpan dueTime, TimeSpan period)
       {
          if(dueTime == Timeout.InfiniteTimeSpan) return _timer.Change(dueTime, period);
-         _race ??= _clock.TakeRace(dueTime);
+         _race ??= _clock.FindAndRemoveRace(dueTime);
          return _race?.SetTimer(_clock, SetTimer) ?? SetTimer();
 
          bool SetTimer() => _timer.Change(dueTime, period);

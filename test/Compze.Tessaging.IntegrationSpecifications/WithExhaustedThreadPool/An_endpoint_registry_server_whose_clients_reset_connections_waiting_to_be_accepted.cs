@@ -12,9 +12,9 @@ using Xunit;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
-namespace Compze.Tessaging.IntegrationSpecifications.WithEveryThreadPoolThreadHeld;
+namespace Compze.Tessaging.IntegrationSpecifications.WithExhaustedThreadPool;
 
-[Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
+[Collection(nameof(ExhaustedThreadPoolSpecifications))]
 public class An_endpoint_registry_server_whose_clients_reset_connections_waiting_to_be_accepted : UniversalTestBase
 {
    const string RegistryName = "the registry opened after the resets";

@@ -34,7 +34,7 @@ public class Given_an_endpoint_whose_stop_fails_retracting_its_address : Univers
                                                                                     MatrixBestEffortEnvironment.WithAnnouncement(registry.Registry));
       await FailingEndpoint.StartAsync();
       if(ComponentDisposalFailure != null) FailingEndpoint.ServiceLocator.Resolve<DisposalFailingComponent>();
-      if(ObserverFailure != null) await FailingEndpoint.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new MySpecialGreetingRequestedTevent());
+      if(ObserverFailure != null) await FailingEndpoint.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new SpecialGreetingRequestedTevent());
    }
 
    private protected async Task<Exception> GetStopFailureAsync() =>
@@ -123,10 +123,10 @@ public class Given_an_endpoint_whose_stop_fails_retracting_its_address : Univers
 
       protected override void ObserveTevents(ITeventObservationRegistrar observe)
       {
-         if(_observerFailure != null) observe.ForTevent<IMyGreetingTevent.Requested>(ThrowObservationFailure);
+         if(_observerFailure != null) observe.ForTevent<IGreetingTevent.Requested>(ThrowObservationFailure);
       }
 
-      void ThrowObservationFailure(IMyGreetingTevent.Requested tevent, IScopeResolver scope) => throw _observerFailure!;
+      void ThrowObservationFailure(IGreetingTevent.Requested tevent, IScopeResolver scope) => throw _observerFailure!;
    }
 
    sealed class DisposalFailingComponent : IDisposable

@@ -7,36 +7,36 @@ using Compze.xUnitBDD;
 
 namespace Compze.Tessaging.Tests.CodePolicies;
 
-public static class EveryThreadPoolThreadHeldNamespacePolicy
+public static class ExhaustedThreadPoolNamespacePolicy
 {
-   const string EveryThreadPoolThreadHeldNamespace = "WithEveryThreadPoolThreadHeld";
+   const string ExhaustedThreadPoolNamespace = "WithExhaustedThreadPool";
 
    const int MaxCallDepth = 6;
 
-   [XF] public static void No_test_project_holds_every_thread_pool_thread_outside_its_WithEveryThreadPoolThreadHeld_namespace() =>
-      GetTestAssemblyMethods(type => !IsInEveryThreadPoolThreadHeldNamespace(type))
-        .Where(method => method.GetCalledMethods().Any(IsThreadPoolHoldMethod))
-        .Select(method => $"{method.GetSourceMemberFullName()} holds every thread-pool thread outside {method.DeclaringType!.Assembly.GetName().Name}.{EveryThreadPoolThreadHeldNamespace}")
+   [XF] public static void No_test_project_holds_every_thread_pool_thread_outside_its_WithExhaustedThreadPool_namespace() =>
+      GetTestAssemblyMethods(type => !IsInExhaustedThreadPoolNamespace(type))
+        .Where(method => method.GetCalledMethods().Any(IsThreadPoolExhaustingMethod))
+        .Select(method => $"{method.GetSourceMemberFullName()} holds every thread-pool thread outside {method.DeclaringType!.Assembly.GetName().Name}.{ExhaustedThreadPoolNamespace}")
         .Distinct()
         .Order(StringComparer.Ordinal)
         .Must().SequenceEqual([]);
 
-   [XF] public static void Every_specification_in_a_WithEveryThreadPoolThreadHeld_namespace_holds_every_thread_pool_thread()
+   [XF] public static void Every_specification_in_a_WithExhaustedThreadPool_namespace_holds_every_thread_pool_thread()
    {
-      var specifications = GetTestAssemblyMethods(IsInEveryThreadPoolThreadHeldNamespace).Where(IsSpecification).ToList();
+      var specifications = GetTestAssemblyMethods(IsInExhaustedThreadPoolNamespace).Where(IsSpecification).ToList();
       specifications.Must().NotBeEmpty();
-      specifications.Where(specification => !CallsTarget(specification, IsThreadPoolHoldMethod))
+      specifications.Where(specification => !CallsTarget(specification, IsThreadPoolExhaustingMethod))
                     .Select(specification => $"{specification.DeclaringType!.FullName}.{specification.Name} doesn't hold every thread-pool thread")
                     .Order(StringComparer.Ordinal)
                     .Must().SequenceEqual([]);
    }
 
-   static bool IsInEveryThreadPoolThreadHeldNamespace(Type type) =>
-      type.Namespace == $"{type.Assembly.GetName().Name}.{EveryThreadPoolThreadHeldNamespace}";
+   static bool IsInExhaustedThreadPoolNamespace(Type type) =>
+      type.Namespace == $"{type.Assembly.GetName().Name}.{ExhaustedThreadPoolNamespace}";
 
-   static bool IsThreadPoolHoldMethod(MethodBase method) => IsThreadPoolHoldType(method.DeclaringType);
+   static bool IsThreadPoolExhaustingMethod(MethodBase method) => IsThreadPoolExhaustingType(method.DeclaringType);
 
-   static bool IsThreadPoolHoldType(Type? type) => type is not null && (type == typeof(ExhaustedThreadPool) || type == typeof(ExhaustedThreadPoolBX) || IsThreadPoolHoldType(type.DeclaringType));
+   static bool IsThreadPoolExhaustingType(Type? type) => type is not null && (type == typeof(ExhaustedThreadPool) || type == typeof(ExhaustedThreadPoolBX) || IsThreadPoolExhaustingType(type.DeclaringType));
 
    static bool IsSpecification(MethodBase method) => method.GetCustomAttributes(inherit: false).Any(attribute => IsXunitFactAttribute(attribute.GetType()));
 
@@ -50,7 +50,7 @@ public static class EveryThreadPoolThreadHeldNamespacePolicy
       return AppDomain.CurrentDomain.AllCompzeAssemblies()
                       .Where(IsTestAssembly)
                       .SelectMany(assembly => assembly.GetTypes())
-                      .Where(type => isIncluded(type) && !IsThreadPoolHoldType(type))
+                      .Where(type => isIncluded(type) && !IsThreadPoolExhaustingType(type))
                       .SelectMany(type => type.GetMethods(AllDeclaredMembers).Concat<MethodBase>(type.GetConstructors(AllDeclaredMembers)));
    }
 

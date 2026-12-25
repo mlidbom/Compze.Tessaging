@@ -13,7 +13,7 @@ is made reliable under any realistic conditions. Never fix one by tuning a timeo
 
 - **Every thread-pool thread was waiting.** On a runner with few processors, a few synchronous waits, one of them in a database driver, blocked the
   entire pool. The specification passed 200 times here and failed in one CI run in nine. Hence
-  `test/Compze.Tessaging.IntegrationSpecifications/WithEveryThreadPoolThreadHeld`, which CI runs in a separate step.
+  `test/Compze.Tessaging.IntegrationSpecifications/WithExhaustedThreadPool`, which CI runs in a separate step.
 - **Our own close, mistaken for a failure.** Closing a TCP connection just as a read on it begins makes the read fail with an exception that nobody
   had listed, and the endpoint stopped fatally. Before closing, record that we are closing. Never infer it from the kind of exception.
 - **Our own cancellation, mistaken for a failure.** On Windows, a socket read or write that is cancelled just as it begins can fail as if the

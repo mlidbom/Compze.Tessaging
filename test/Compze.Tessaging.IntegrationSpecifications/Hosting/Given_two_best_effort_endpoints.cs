@@ -34,7 +34,7 @@ public class Given_two_best_effort_endpoints : UniversalTestBase
    readonly IEndpointHost _host;
    readonly BestEffortEndpoint _publisherEndpoint;
    readonly IThreadGate _subscriberBestEffortTeventHandlerGate = IThreadGate.NewOpen(HandlerTimeout, "subscriberBestEffortTeventHandler");
-   readonly ConcurrentQueue<IMyPriceTevent.Quoted> _receivedBestEffortTevents = new();
+   readonly ConcurrentQueue<IPriceTevent.Quoted> _receivedBestEffortTevents = new();
 
    public Given_two_best_effort_endpoints()
    {
@@ -66,7 +66,7 @@ public class Given_two_best_effort_endpoints : UniversalTestBase
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationSpecificationTypeMappings();
 
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) => handle
-         .ForTevent((IMyPriceTevent.Quoted tevent) =>
+         .ForTevent((IPriceTevent.Quoted tevent) =>
           {
              _specification._receivedBestEffortTevents.Enqueue(tevent);
              _specification._subscriberBestEffortTeventHandlerGate.AwaitPassThrough();
@@ -83,7 +83,7 @@ public class Given_two_best_effort_endpoints : UniversalTestBase
 
    [PCT] public async Task a_best_effort_tevent_published_on_one_endpoint_is_handled_on_the_other()
    {
-      PublishSynchronouslyInTransaction(new MyBestEffortTevent { SequenceNumber = 1 });
+      PublishSynchronouslyInTransaction(new SampleBestEffortTevent { SequenceNumber = 1 });
 
       await _subscriberBestEffortTeventHandlerGate.AwaitPassedThroughCountEqualToAsync(1);
       _receivedBestEffortTevents.Single().SequenceNumber.Must().Be(1);

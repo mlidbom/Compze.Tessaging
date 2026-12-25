@@ -29,7 +29,7 @@ public class When_an_administration_call_held_by_the_database_server_is_cancelle
    {
       var mark = await FailFirstTommandAsync();
       using var cancellation = new CancellationTokenSource();
-      await using(var blocked = await ServerDatabaseCommandBlocker.HoldAsync(ReceiversDatabase, sql => sql.ContainsOrdinal("@PageSize") && sql.ContainsOrdinal("MarkedFailedUtc")))
+      await using(var blocked = await ServerDatabaseCommandBlocker.BlockNextCommandAsync(ReceiversDatabase, sql => sql.ContainsOrdinal("@PageSize") && sql.ContainsOrdinal("MarkedFailedUtc")))
       {
          var reading = ReceiversAdministration.Navigator.GetAsync(EndpointAdministration.FailedTessages, cancellation.Token);
          await blocked.AwaitBlockedAsync(CancellationTimeout);
@@ -44,7 +44,7 @@ public class When_an_administration_call_held_by_the_database_server_is_cancelle
    {
       var mark = await FailFirstTommandAsync();
       using var cancellation = new CancellationTokenSource();
-      await using(var blocked = await ServerDatabaseCommandBlocker.HoldAsync(ReceiversDatabase, sql => sql.ContainsOrdinal("FailedWrappedTeventTypeId = NULL")))
+      await using(var blocked = await ServerDatabaseCommandBlocker.BlockNextCommandAsync(ReceiversDatabase, sql => sql.ContainsOrdinal("FailedWrappedTeventTypeId = NULL")))
       {
          var retrying = ReceiversAdministration.Navigator.PostAsync(mark.Retry._assert().NotNull(), cancellation.Token);
          await blocked.AwaitBlockedAsync(CancellationTimeout);

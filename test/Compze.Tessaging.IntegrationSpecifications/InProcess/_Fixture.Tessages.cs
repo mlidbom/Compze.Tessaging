@@ -5,44 +5,44 @@ using Compze.Tessaging.TessageTypes;
 namespace Compze.Tessaging.IntegrationSpecifications.InProcess;
 
 #pragma warning disable CA1040 // Marker interfaces used for type-routing — a tevent's interface hierarchy IS its routing
-public interface IMyGreetingTevent : ITevent
+public interface IGreetingTevent : ITevent
 {
-   interface Requested : IMyGreetingTevent;
+   interface Requested : IGreetingTevent;
 
    interface SpeciallyRequested : Requested;
 }
 
-public interface IMyWeatherTevent : ITevent
+public interface IWeatherTevent : ITevent
 {
-   interface Changed : IMyWeatherTevent;
+   interface Changed : IWeatherTevent;
 }
 #pragma warning restore CA1040
 
-class MySpecialGreetingRequestedTevent : IMyGreetingTevent.SpeciallyRequested;
+class SpecialGreetingRequestedTevent : IGreetingTevent.SpeciallyRequested;
 
-public interface IMyNumberTevent : ITevent
+public interface INumberTevent : ITevent
 {
    int SequenceNumber { get; }
 
-   interface Published : IMyNumberTevent;
+   interface Published : INumberTevent;
 }
 
-class MyNumberedTevent(int sequenceNumber) : IMyNumberTevent.Published
+class NumberedTevent(int sequenceNumber) : INumberTevent.Published
 {
    public int SequenceNumber { get; } = sequenceNumber;
 }
 
-public class MyGreeting
+public class Greeting
 {
    public string Message { get; set; } = "";
 }
 
-public class MyStrictlyLocalGreetingTuery : StrictlyLocal.Tueries.StrictlyLocalTuery<MyStrictlyLocalGreetingTuery, MyGreeting>
+public class GetGreetingStrictlyLocalTuery : StrictlyLocal.Tueries.StrictlyLocalTuery<GetGreetingStrictlyLocalTuery, Greeting>
 {
    public string Name { get; set; } = "";
 }
 
-public class MyStrictlyLocalRegisterGreeterTommand : StrictlyLocal.Tommands.StrictlyLocalTommand
+public class RegisterGreeterStrictlyLocalTommand : StrictlyLocal.Tommands.StrictlyLocalTommand
 {
    public string Name { get; set; } = "";
 }
@@ -52,7 +52,7 @@ sealed class RegisteredGreeterCount(int value)
    internal int Value { get; } = value;
 }
 
-class MyStrictlyLocalRegisterGreeterReturningTotalCountTommand : StrictlyLocal.Tommands.StrictlyLocalTommand<RegisteredGreeterCount>
+class RegisterGreeterAndGetTotalCountStrictlyLocalTommand : StrictlyLocal.Tommands.StrictlyLocalTommand<RegisteredGreeterCount>
 {
    public string Name { get; init; } = "";
 }

@@ -10,7 +10,7 @@ public sealed class RunningFakeTimeProvider : FakeTimeProvider, IDisposable
    readonly IMonitor _monitor = IMonitor.New();
    readonly List<(TimeSpan DueTime, TaskCompletionSource Created)> _awaitedTimers = [];
 
-   public RunningFakeTimeProvider() : base(DateTimeOffset.UtcNow) => _ = Task.Run(FollowRealTimeUntilDisposedAsync);
+   public RunningFakeTimeProvider() : base(DateTimeOffset.UtcNow) => _ = Task.Run(AdvanceInRealTimeUntilDisposedAsync);
 
    public Task AwaitTimerCreationAsync(TimeSpan dueTime) => _monitor.Locked(() =>
    {
@@ -41,15 +41,15 @@ public sealed class RunningFakeTimeProvider : FakeTimeProvider, IDisposable
 
    public void Dispose() => _ticks.Dispose();
 
-   async Task FollowRealTimeUntilDisposedAsync()
+   async Task AdvanceInRealTimeUntilDisposedAsync()
    {
       var realTime = Stopwatch.StartNew();
-      var followedUntil = TimeSpan.Zero;
+      var previousElapsed = TimeSpan.Zero;
       while(await _ticks.WaitForNextTickAsync().ConfigureAwait(false))
       {
-         var now = realTime.Elapsed;
-         Advance(now - followedUntil);
-         followedUntil = now;
+         var elapsed = realTime.Elapsed;
+         Advance(elapsed - previousElapsed);
+         previousElapsed = elapsed;
       }
    }
 

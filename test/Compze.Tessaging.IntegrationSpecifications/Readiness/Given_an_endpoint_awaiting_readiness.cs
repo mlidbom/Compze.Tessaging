@@ -37,10 +37,10 @@ public class Given_an_endpoint_awaiting_readiness : UniversalTestBase
 
       //The endpoint registers handlers for both types checked for readiness.
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) => handle
-         .ForTommand((MyExactlyOnceTommand _) => Task.CompletedTask);
+         .ForTommand((SampleExactlyOnceTommand _) => Task.CompletedTask);
 
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
-         .ForTuery((MyTuery _) => new MyTueryResult());
+         .ForTuery((SampleTuery _) => new SampleTueryResult());
    }
 
    class LateHandlerEndpointDeclaration : ExactlyOnceEndpointDeclaration<LateHandlerEndpointDeclaration>, IEndpointIdentity
@@ -54,7 +54,7 @@ public class Given_an_endpoint_awaiting_readiness : UniversalTestBase
          .ForTommand((LateEndpointExactlyOnceTommand _) => Task.CompletedTask);
 
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
-         .ForTuery((LateEndpointTuery _) => new MyTueryResult());
+         .ForTuery((LateEndpointTuery _) => new SampleTueryResult());
    }
 
    protected override async Task InitializeAsyncInternal() => await _host.StartAsync();
@@ -74,7 +74,7 @@ public class Given_an_endpoint_awaiting_readiness : UniversalTestBase
 
    [PCT] public async Task readiness_for_types_in_the_endpoints_own_handler_map_completes_without_any_other_endpoint() =>
       //The short timeout would expire if readiness ignored the endpoint's own handler map.
-      await _awaitingEndpoint.AwaitReadinessAsync(ReadinessTypes.From(typeof(MyExactlyOnceTommand), typeof(MyTuery)), timeout: TimeSpan.FromMilliseconds(100));
+      await _awaitingEndpoint.AwaitReadinessAsync(ReadinessTypes.From(typeof(SampleExactlyOnceTommand), typeof(SampleTuery)), timeout: TimeSpan.FromMilliseconds(100));
 
    [PCT] public async Task readiness_timeout_throws_naming_every_type_still_unavailable()
    {
@@ -110,4 +110,4 @@ public class Given_an_endpoint_awaiting_readiness : UniversalTestBase
    }
 }
 
-public class LateEndpointTuery : Remotable.NonTransactional.Tueries.Tuery<MyTueryResult>;
+public class LateEndpointTuery : Remotable.NonTransactional.Tueries.Tuery<SampleTueryResult>;

@@ -113,7 +113,7 @@ jobs:
       - name: Test
         run: |
           ./load-development-commands.ps1
-          C-Test -NoBuild -Configuration ${{ matrix.configuration }} -Combinations '${{ matrix.combination }}' -Filter '${{ matrix.filter || 'FullyQualifiedName!~.WithEveryThreadPoolThreadHeld.' }}' -MaxParallelAssemblies 1 -DumpHungTestsAfterMinutes 10 -KeepResultsIn TestResults
+          C-Test -NoBuild -Configuration ${{ matrix.configuration }} -Combinations '${{ matrix.combination }}' -Filter '${{ matrix.filter || 'FullyQualifiedName!~.WithExhaustedThreadPool.' }}' -MaxParallelAssemblies 1 -DumpHungTestsAfterMinutes 10 -KeepResultsIn TestResults
 
       # On Linux, a synchronous call to a database server can need a thread-pool thread to receive its reply, unless .NET completes
       # socket operations inline. These specifications hold every such thread, so they run with that setting, in a run of their own.
@@ -123,7 +123,7 @@ jobs:
           DOTNET_SYSTEM_NET_SOCKETS_INLINE_COMPLETIONS: "1"
         run: |
           ./load-development-commands.ps1
-          C-Test -NoBuild -Configuration ${{ matrix.configuration }} -Combinations '${{ matrix.combination }}' -Filter 'FullyQualifiedName~.WithEveryThreadPoolThreadHeld.' -MaxParallelAssemblies 1 -DumpHungTestsAfterMinutes 10 -KeepResultsIn TestResults
+          C-Test -NoBuild -Configuration ${{ matrix.configuration }} -Combinations '${{ matrix.combination }}' -Filter 'FullyQualifiedName~.WithExhaustedThreadPool.' -MaxParallelAssemblies 1 -DumpHungTestsAfterMinutes 10 -KeepResultsIn TestResults
 
       - name: The DbPool service's log
         if: always() && steps.dbpool-service.outputs.service-script != ''

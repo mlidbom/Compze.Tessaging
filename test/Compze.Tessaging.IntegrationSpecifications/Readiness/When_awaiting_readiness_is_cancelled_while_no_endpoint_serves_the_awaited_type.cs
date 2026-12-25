@@ -64,6 +64,6 @@ public class When_awaiting_readiness_is_cancelled_while_no_endpoint_serves_the_a
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationSpecificationTypeMappings();
 
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
-         .ForTuery((LateEndpointTuery _) => new MyTueryResult());
+         .ForTuery((LateEndpointTuery _) => new SampleTueryResult());
    }
 }

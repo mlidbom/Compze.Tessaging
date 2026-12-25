@@ -9,16 +9,16 @@ public static class EphemeralPortTcpListener
    {
       try
       {
-         return StartedOnce();
+         return StartNewListener();
       }
       catch(SocketException bindFailure) when(bindFailure.SocketErrorCode == SocketError.NoBufferSpaceAvailable)
       {
          //hack: Windows' port tracker fails a bind to port 0 whose random pick is 65535 with WSAENOBUFS. See
          //   windows-port-tracker-fails-a-random-port in dev_docs/hacks-and-fragile-ways.md.
-         return StartedOnce();
+         return StartNewListener();
       }
 
-      static TcpListener StartedOnce()
+      static TcpListener StartNewListener()
       {
          var listener = new TcpListener(IPAddress.Loopback, port: 0);
          try
