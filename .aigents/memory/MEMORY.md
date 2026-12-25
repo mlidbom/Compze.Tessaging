@@ -3,7 +3,7 @@
 - [A flaky specification is usually a hole in production](a-flaky-specification-is-usually-a-hole-in-production.md) — never tune a timeout or a flag; what the flakes of 2026 turned out to be
 - [What the 2026 restructurings decided and left open](what-the-2026-restructurings-decided-and-left-open.md) — read before restructuring or renaming; the contradiction in the transaction markers is still open
 - [Words Magnus rejected in Tessaging](words-magnus-rejected-in-tessaging.md) — paradigm, door, composition, declaration surface, -On, -model, and what to write instead
-- [Who uses Tessaging, and where to see it](who-uses-tessaging-and-where-to-see-it.md) — the published pages in Compze's repository, and the code of Cloyt, Deskmancer and JAStudio
+- [Who uses Tessaging, and where to see it](who-uses-tessaging-and-where-to-see-it.md) — its pages on compze.net, which are in this repository, and the code of Cloyt, Deskmancer and JAStudio
 - [What a short-lived typermedia client costs](what-a-short-lived-typermedia-client-costs.md) — about 360 ms for one call; start-up time shapes no design until proven a real problem (Magnus 2026-12-24)
 - [Named pipe instances are unlimited](named-pipe-instances-are-unlimited.md) — never open all of them to make a listener fail; use the pipe's access control
 - [The lab for several machines runs on threadripper](the-lab-for-several-machines-runs-on-threadripper.md) — by default, by Magnus's wish; what cost time to find out about Hyper-V guests
