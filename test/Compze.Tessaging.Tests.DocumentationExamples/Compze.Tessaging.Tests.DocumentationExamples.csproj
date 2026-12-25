@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+   <!-- Compiles the example code of this repository's pages on compze.net, which is beside them in the _docs folders under src, so that
+        a change to the API that breaks an example breaks the build. It has nothing to run. -->
+   <PropertyGroup>
+      <Nullable>enable</Nullable>
+      <IsPackable>false</IsPackable>
+      <IsTestProject>false</IsTestProject>
+   </PropertyGroup>
+   <ItemGroup>
+      <Compile Include="..\..\src\Compze.Tessaging\**\_docs\**\*.cs" LinkBase="Examples" />
+   </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.DependencyInjection.Microsoft" Version="$(CompzeDependencyInjectionVersion)" />
+   </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.Sql.PostgreSql" Version="$(CompzeInternalsSqlVersion)" />
+   </ItemGroup>
+   <ItemGroup>
+      <ProjectReference Include="..\..\src\Compze.Hosting\Compze.Hosting.csproj" />
+      <ProjectReference Include="..\..\src\Compze.Tessaging\Compze.Tessaging.csproj" />
+      <ProjectReference Include="..\..\src\Compze.Tessaging.PostgreSql\Compze.Tessaging.PostgreSql.csproj" />
+   </ItemGroup>
+</Project>

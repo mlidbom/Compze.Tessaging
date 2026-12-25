@@ -2,7 +2,7 @@
 
 [Compze](https://github.com/mlidbom/Compze)'s tessaging: endpoints that send each other tevents, tommands and tueries, routed by
 their .NET types, on one machine or across several, with exactly-once delivery in order where an application asks for it. The
-documentation is on [compze.net](https://compze.net/).
+documentation is on [compze.net](https://compze.net/docs/tessaging/introduction.html).
 
 | Package | What it is |
 |---|---|
@@ -60,6 +60,18 @@ to main. On another branch, start it by hand: `gh workflow run ci.yml --ref <bra
    nuget.compze.net, serves the packages and each has its GitHub release and tag.
 
 `C-Pack` packs a trial version, for a consumer to try a change before its release.
+
+## The pages on compze.net
+
+The pages on Tessaging and Typermedia are the `_docs` folders in `src/Compze.Tessaging`, with their example code beside them, which
+the project Compze.Tessaging.Tests.DocumentationExamples compiles. `compze.net-pages.json` says which address each folder has. The rest of
+the site, such as Concepts and the navigation, is in [Compze.Website](https://github.com/mlidbom/Compze.Website), which assembles it.
+
+- **To check a change,** `C-Build-Website` builds the site with this checkout's pages, and fails on a broken link in them.
+  `C-Build-Website -Serve` also shows it.
+- **A release publishes its pages.** So change a page in the commit that changes what it describes.
+- **To publish a correction between releases,** make it on a branch from the last release's tag, push the branch, and run
+  `gh workflow run publish-pages.yml --ref <branch>`. Merge it into main too, or the next release takes the correction back.
 
 ## Testing across machines
 

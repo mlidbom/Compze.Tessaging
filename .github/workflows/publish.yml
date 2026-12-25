@@ -2,6 +2,8 @@
 # hand through C-Release. A version that a release has tagged already stops the run before upload. Once the shared feed serves
 # the release, each package gets a GitHub release with its own tag and notes.
 #
+# It also publishes the release's pages on compze.net. publish-pages.yml publishes a correction to them between releases.
+#
 # To the shared feed alone: nuget.org has locked the account since 2026-12-10. The publish.yml of mlidbom/Compze.Infrastructure
 # has the job that publishes there too, paused.
 name: Publish
@@ -142,3 +144,12 @@ jobs:
             mapfile -t files < <(jq -r '.files[]' <<< "$github_release")
             gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$(jq -r .title <<< "$github_release")" --notes-file "$(jq -r .notes <<< "$github_release")" --latest=false $prerelease
           done
+
+  # compze.net describes the release once consumers can restore it. The workflow is Compze.Website's, whose README.md says what it does.
+  pages:
+    needs: shared-feed
+    permissions:
+      contents: write # For the branch published-pages
+    uses: mlidbom/Compze.Website/.github/workflows/publish.yml@main
+    secrets:
+      publishing-key: ${{ secrets.COMPZE_NET_PUBLISHING_KEY }}

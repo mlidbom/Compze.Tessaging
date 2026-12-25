@@ -15,9 +15,6 @@ using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.Transport.NamedPipes;
 using Compze.TypeIdentifiers.DependencyInjection;
 #endregion
-//todo:compze: Compze.Tessaging.Endpoints.EndpointBuilder collides with ASP.NET Core's Microsoft.AspNetCore.Builder.EndpointBuilder, which the Website project's
-//   implicit usings import. Delete this alias once Compze renames its EndpointBuilder.
-using EndpointBuilder = Compze.Tessaging.Endpoints.EndpointBuilder;
 
 #pragma warning disable // Documentation example code: deliberately illustrative, not production code.
 

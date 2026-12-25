@@ -1,0 +1,10 @@
+{
+  "pages": {
+    "docs/tessaging": "src/Compze.Tessaging/_docs",
+    "docs/typermedia": "src/Compze.Tessaging/Typermedia/_docs"
+  },
+  "moved": {
+    "/Compze/Tessaging/_docs/*": "/docs/tessaging/:splat",
+    "/Compze/Tessaging/Typermedia/_docs/*": "/docs/typermedia/:splat"
+  }
+}

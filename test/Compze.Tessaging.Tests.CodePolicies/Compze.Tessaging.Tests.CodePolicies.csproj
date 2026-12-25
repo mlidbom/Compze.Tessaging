@@ -17,6 +17,7 @@
       <ProjectReference Include="..\Compze.Tessaging.SerializedDataMigrations.Specifications\Compze.Tessaging.SerializedDataMigrations.Specifications.csproj" />
       <ProjectReference Include="..\Compze.Tessaging.Specifications\Compze.Tessaging.Specifications.csproj" />
       <ProjectReference Include="..\Compze.Tessaging.StoredFormats.Specifications\Compze.Tessaging.StoredFormats.Specifications.csproj" />
+      <ProjectReference Include="..\Compze.Tessaging.Tests.DocumentationExamples\Compze.Tessaging.Tests.DocumentationExamples.csproj" />
       <ProjectReference Include="..\Compze.Tessaging.Tests.Infrastructure\Compze.Tessaging.Tests.Infrastructure.csproj" />
       <ProjectReference Include="..\Compze.Tests.AbstractionsOnlyTapi\Compze.Tests.AbstractionsOnlyTapi.csproj" />
       <ProjectReference Include="..\Compze.Tests.AcrossMachines.Lab\Compze.Tests.AcrossMachines.Lab.csproj" />
