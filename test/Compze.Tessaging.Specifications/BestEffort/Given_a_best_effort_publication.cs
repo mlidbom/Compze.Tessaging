@@ -35,7 +35,7 @@ public partial class Given_a_best_effort_publication
 
       var independent = sending.ServiceLocator.Resolve<IIndependentTeventPublisher>();
       await independent.PublishAsync(new CountedPublication { Number = 1 });
-      (await subscriber.NextAsync()).Must().Be(1);
+      (await subscriber.AwaitNextAsync()).Must().Be(1);
       await discovery.DiscoverAsync(sending);
 
       var detached = new CountedPublication { Number = 2 };
@@ -56,7 +56,7 @@ public partial class Given_a_best_effort_publication
       attached.PayloadReads.Must().Be(1);
       await discovery.DiscoverAsync(sending, new ControlledEndpointDiscovery.Peer(receiving, typeof(NumberTuery)));
       await independent.PublishAsync(new CountedPublication { Number = 4 });
-      (await subscriber.NextAsync()).Must().Be(4);
+      (await subscriber.AwaitNextAsync()).Must().Be(4);
    }
 
    [PCT] public async Task required_and_known_subscribers_share_one_serialization()
@@ -73,10 +73,10 @@ public partial class Given_a_best_effort_publication
       await ordinary.StartAsync();
       await optOut.StartAsync();
       await discovery.DiscoverAsync(sending, new(ordinary, typeof(AddTuery)), new(optOut, typeof(NumberTuery)));
-      (await first.NextAsync()).Must().Be(1);
+      (await first.AwaitNextAsync()).Must().Be(1);
       Publish(2);
-      (await first.NextAsync()).Must().Be(2);
-      (await second.NextAsync()).Must().Be(2);
+      (await first.AwaitNextAsync()).Must().Be(2);
+      (await second.AwaitNextAsync()).Must().Be(2);
       await discovery.DiscoverAsync(sending);
       await sending.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(async work =>
       {
@@ -85,9 +85,9 @@ public partial class Given_a_best_effort_publication
          publication.PayloadReads.Must().Be(1);
          await discovery.DiscoverAsync(sending, new(ordinary, typeof(AddTuery)), new(optOut, typeof(NumberTuery)));
       });
-      (await first.NextAsync()).Must().Be(3);
+      (await first.AwaitNextAsync()).Must().Be(3);
       Publish(4);
-      (await second.NextAsync()).Must().Be(4);
+      (await second.AwaitNextAsync()).Must().Be(4);
 
       void Publish(int number)
       {
@@ -118,7 +118,7 @@ public partial class Given_a_best_effort_publication
       failure.ToString().Must().Contain("The publication cannot be serialized.");
 
       await sending.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new CountedPublication { Number = 1 });
-      (await optOut.NextAsync()).Must().Be(1);
+      (await optOut.AwaitNextAsync()).Must().Be(1);
       await InvokingAsync(() => scopes.ExecuteUnitOfWorkAsync(async work =>
       {
          var publisher = work.Resolve<IUnitOfWorkTeventPublisher>();
@@ -127,7 +127,7 @@ public partial class Given_a_best_effort_publication
          Invoking(() => publisher.Publish(overflow)).Must().Throw<BestEffortTeventQueueOverflowException>().Which.Message.Must().Contain(OrdinarySubscriber.Id.ToString());
          overflow.PayloadReads.Must().Be(0);
          await discovery.DiscoverAsync(sending, new(first, typeof(NumberTuery)), new(second, typeof(AddTuery)));
-         (await ordinary.NextAsync()).Must().Be(1);
+         (await ordinary.AwaitNextAsync()).Must().Be(1);
          await publisher.PublishAsync(new CountedPublication());
          throw new PublicationRollbackException();
       })).Must().ThrowAsync<PublicationRollbackException>();
@@ -139,8 +139,8 @@ public partial class Given_a_best_effort_publication
          throw new PublicationRollbackException();
       })).Must().Throw<PublicationRollbackException>();
       await sending.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new CountedPublication { Number = 2 });
-      (await ordinary.NextAsync()).Must().Be(2);
-      (await optOut.NextAsync()).Must().Be(2);
+      (await ordinary.AwaitNextAsync()).Must().Be(2);
+      (await optOut.AwaitNextAsync()).Must().Be(2);
    }
 
    [PCT] public async Task a_subscriber_receives_the_tevents_of_units_of_work_in_the_order_they_committed_also_when_the_first_is_slow_to_complete()
@@ -169,8 +169,8 @@ public partial class Given_a_best_effort_publication
       finally { firstCompletionGate.Open(); }
       await first;
 
-      (await subscriber.NextAsync()).Must().Be(1);
-      (await subscriber.NextAsync()).Must().Be(2);
+      (await subscriber.AwaitNextAsync()).Must().Be(1);
+      (await subscriber.AwaitNextAsync()).Must().Be(2);
    }
 
    sealed class PublicationRollbackException : Exception;
@@ -192,7 +192,7 @@ public partial class Given_a_best_effort_publication
    abstract class Subscriber<TIdentity> : BestEffortEndpointDeclaration<TIdentity> where TIdentity : IEndpointIdentity
    {
       readonly Channel<int> _received = Channel.CreateUnbounded<int>();
-      internal Task<int> NextAsync() => _received.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(30));
+      internal Task<int> AwaitNextAsync() => _received.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(30));
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) =>
          handle.ForTevent((ICountTevent.Published it) => { _received.Writer.TryWrite(it.Number); });

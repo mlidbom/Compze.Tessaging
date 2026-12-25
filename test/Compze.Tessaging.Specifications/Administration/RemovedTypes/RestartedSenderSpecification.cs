@@ -14,41 +14,41 @@ using Compze.Tests.Infrastructure.Clock;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.UnitOfWork;
 
-namespace Compze.Tessaging.Specifications.Administration.GoneTypes;
+namespace Compze.Tessaging.Specifications.Administration.RemovedTypes;
 
 using ArchiveBookTommand = Library.ArchiveTommand<Library.Book>;
 
 public abstract partial class RestartedSenderSpecification : RestartedHostSpecification
 {
-   const string SendersDatabase = nameof(SendersDatabase);
+   const string SenderDatabaseName = nameof(SenderDatabaseName);
    static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
 
-   readonly RunningFakeTimeProvider _sendersClock = new();
+   readonly RunningFakeTimeProvider _senderClock = new();
    ExactlyOnceEndpoint? _sender;
 
    protected ExactlyOnceEndpoint Sender => _sender._assert().NotNull();
-   protected ReceivingEndpoint Receiver { get; } = new(ReceiverDeclaration.Id, (host, receiver) => host.RegisterEndpoint(new ReceiverDeclaration(receiver), JoinSendersDatabaseIn(host)));
+   protected ReceivingEndpoint Receiver { get; } = new(ReceiverDeclaration.Id, (host, receiver) => host.RegisterEndpoint(new ReceiverDeclaration(receiver), CreateSenderDatabaseEnvironment(host)));
    protected ReceivingEndpoint OtherReceiver { get; } = new(OtherReceiverDeclaration.Id, (host, receiver) => host.RegisterEndpoint(new OtherReceiverDeclaration(receiver)));
 
-   static NamedDomainDatabaseEnvironment JoinSendersDatabaseIn(TestingEndpointHost host) => new(host.Environment, SendersDatabase);
+   static NamedDomainDatabaseEnvironment CreateSenderDatabaseEnvironment(TestingEndpointHost host) => new(host.Environment, SenderDatabaseName);
 
-   protected async Task StartAsync(AvailableTypes sendersTypes)
+   protected async Task StartAsync(AvailableTypes senderTypes)
    {
       var host = await BuildNextHostAsync();
-      _sender = host.RegisterEndpoint(new SenderDeclaration(sendersTypes, _sendersClock), JoinSendersDatabaseIn(host));
+      _sender = host.RegisterEndpoint(new SenderDeclaration(senderTypes, _senderClock), CreateSenderDatabaseEnvironment(host));
       Receiver.RegisterIn(host);
       OtherReceiver.RegisterIn(host);
       await host.StartAsync();
       await host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
    }
 
-   protected Task<RejectedStart> StartRejectedAsync(AvailableTypes sendersTypes) => RejectedStart.CatchAsync(() => StartAsync(sendersTypes));
+   protected Task<RejectedStart> CaptureRejectedStartAsync(AvailableTypes senderTypes) => RejectedStart.CaptureAsync(() => StartAsync(senderTypes));
 
-   protected IReservedDatabase Database => RootContainer.RootResolver.Resolve<IDbPool>().GetDatabase(SendersDatabase);
+   protected IReservedDatabase Database => RootContainer.RootResolver.Resolve<IDbPool>().GetDatabase(SenderDatabaseName);
 
-   protected Task AwaitOutboxCleanupLeavingAsync(ReceivingEndpoint receiver, params IReadOnlyList<string> expected) => Database.AwaitCleanupLeavingAsync(receiver.Id, _sendersClock, expected);
+   protected Task AwaitDeliveriesRemainingAfterCleanupAsync(ReceivingEndpoint receiver, params IReadOnlyList<string> expected) => Database.AwaitDeliveriesRemainingAfterCleanupAsync(receiver.Id, _senderClock, expected);
 
-   protected Task AwaitNumberedAsync(ReceivingEndpoint receiver) => Database.PollAwaitAsync(it => it.ReadDeliveriesTo(receiver.Id).All(delivery => char.IsAsciiDigit(delivery[0])));
+   protected Task AwaitDeliveriesNumberedAsync(ReceivingEndpoint receiver) => Database.PollAwaitAsync(it => it.ReadDeliveriesTo(receiver.Id).All(delivery => char.IsAsciiDigit(delivery[0])));
 
    protected Task AwaitNoTessagesInFlightAsync() => Host.AwaitNoTessagesInFlightAsync(Timeout);
 
@@ -62,9 +62,9 @@ public abstract partial class RestartedSenderSpecification : RestartedHostSpecif
    protected Task SendUnhandleableTommandToSenderAsync() => SendAsync(new ArchiveBookTommand { Contents = new Library.Book() });
 
    protected async Task ScheduleAsync(IExactlyOnceTevent tevent, int days) =>
-      await Sender.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(unitOfWork => unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAtAsync(tevent, _sendersClock.GetUtcNow().AddDays(days)));
+      await Sender.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(unitOfWork => unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAtAsync(tevent, _senderClock.GetUtcNow().AddDays(days)));
 
-   protected void AdvanceSendersClock(int days) => _sendersClock.Advance(TimeSpan.FromDays(days));
+   protected void AdvanceSenderClock(int days) => _senderClock.Advance(TimeSpan.FromDays(days));
 
    protected static NumberedExactlyOnceTevent Number(int number) => new(number);
    protected static GuestArrived Guest(string name) => new() { Name = name };
@@ -77,7 +77,7 @@ public abstract partial class RestartedSenderSpecification : RestartedHostSpecif
       }
       finally
       {
-         _sendersClock.Dispose();
+         _senderClock.Dispose();
       }
    }
 
@@ -97,7 +97,7 @@ public abstract partial class RestartedSenderSpecification : RestartedHostSpecif
          base.Declare(endpoint);
       }
 
-      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireMappingsOf(_types);
+      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireMappings(_types);
 
       protected override void RegisterDeferredTommandHandlers(IDeferredTommandHandlerRegistrar handle)
       {

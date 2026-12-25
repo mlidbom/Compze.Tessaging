@@ -23,7 +23,7 @@ public class When_the_receiver_cannot_deserialize_an_exactly_once_tommand() : Ex
       await SendAsync(2);
       //The first tommand is ordered, so the second is handled once the first is marked failed.
       await HandledGate.AwaitPassedThroughCountEqualToAsync(1, timeout: TestTimeout);
-      _failedTommand = (await GetFailedTessagesAsync(ReceiversAdministration)).FailedTessages.Single();
+      _failedTommand = (await GetFailedTessagesAsync(ReceiverAdministration)).FailedTessages.Single();
       _tommandFailureMessage = await GetTommandFailureMessageAsync();
       _hostDisposalException = await DisposeHostAsync();
    }

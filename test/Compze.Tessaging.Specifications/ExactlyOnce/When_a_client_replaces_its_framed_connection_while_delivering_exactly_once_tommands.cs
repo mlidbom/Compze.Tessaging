@@ -9,7 +9,7 @@ using Compze.TypeIdentifiers;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce;
 
-public abstract class When_a_client_replaces_its_framed_connection_while_delivering_exactly_once_tommands() : ExactlyOnceSenderAndReceiverSpecification(receiversRetryPolicy: null)
+public abstract class When_a_client_replaces_its_framed_connection_while_delivering_exactly_once_tommands() : ExactlyOnceSenderAndReceiverSpecification(receiverRetryPolicy: null)
 {
    static readonly WaitTimeout HandlingTimeout = WaitTimeout.Seconds(30);
 
@@ -26,7 +26,7 @@ public abstract class When_a_client_replaces_its_framed_connection_while_deliver
 
    private protected abstract Task RespondToFirstTommandOnOriginalConnectionAsync(TestClientConnection connection);
 
-   protected ReadOnlyMemory<byte> FirstTommandFrame => _frames.Batch(1, 1, 0, _firstTommand);
+   protected ReadOnlyMemory<byte> FirstTommandFrame => _frames.EncodeBatch(1, 1, 0, _firstTommand);
 
    protected override async Task InitializeAsyncInternal()
    {
@@ -42,7 +42,7 @@ public abstract class When_a_client_replaces_its_framed_connection_while_deliver
       await _replacement.IntroduceAndAwaitAcceptanceAsync(_clientInstance, connectionNumber: 2, TestTimeout);
       await _replacement.Stream.WriteAsync(FirstTommandFrame, TestTimeout);
       _replacementConnectionOutcomes.Add(await _replacement.ReadOutcomeAsync(TestTimeout));
-      await _replacement.Stream.WriteAsync(_frames.Batch(2, 2, 1, _secondTommand), TestTimeout);
+      await _replacement.Stream.WriteAsync(_frames.EncodeBatch(2, 2, 1, _secondTommand), TestTimeout);
       _replacementConnectionOutcomes.Add(await _replacement.ReadOutcomeAsync(TestTimeout));
 
       //The receiver handles its exactly-once tessages in the order it admitted them, so a first tommand admitted twice

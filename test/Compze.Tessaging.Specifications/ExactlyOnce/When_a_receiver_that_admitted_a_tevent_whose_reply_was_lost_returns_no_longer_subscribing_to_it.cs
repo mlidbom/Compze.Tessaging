@@ -30,35 +30,35 @@ public class When_a_receiver_that_admitted_a_tevent_whose_reply_was_lost_returns
       _tommand = new NumberedExactlyOnceTommand(SentTommandNumber);
 
       var originalReceiver = new SubscribedReceiver();
-      var receiving = originalReceiver.Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment());
-      await receiving.StartAsync();
-      await using var relay = await DeliveryRelay.StartAsync(receiving.Address!);
+      var receiverEndpoint = originalReceiver.Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment());
+      await receiverEndpoint.StartAsync();
+      await using var relay = await DeliveryRelay.StartAsync(receiverEndpoint.Address!);
 
       using(var discovery = new ControlledEndpointDiscovery())
       {
-         await using var sending = new Sender().Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment(discovery));
-         await sending.StartAsync();
-         await discovery.DiscoverAsync(sending, new ControlledEndpointDiscovery.Peer(receiving, typeof(AddTuery), relay.Address));
+         await using var senderEndpoint = new Sender().Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment(discovery));
+         await senderEndpoint.StartAsync();
+         await discovery.DiscoverAsync(senderEndpoint, new ControlledEndpointDiscovery.Peer(receiverEndpoint, typeof(AddTuery), relay.Address));
          var lostReply = relay.Interrupt(DeliveryRelay.Exchange.ExactlyOnceTessages, DeliveryRelay.At.Reply);
-         await sending.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(_tevent);
+         await senderEndpoint.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(_tevent);
          await lostReply.Arrived;
-         _handledBeforeRedeployment = await originalReceiver.NextCommitAsync();
-         await sending.StopAsync();
+         _handledBeforeRedeployment = await originalReceiver.AwaitNextCommitAsync();
+         await senderEndpoint.StopAsync();
          lostReply.Drop();
       }
-      await receiving.DisposeAsync();
+      await receiverEndpoint.DisposeAsync();
 
       var redeployed = new UnsubscribedReceiver();
-      await using var redeployedReceiving = redeployed.Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment());
-      await redeployedReceiving.StartAsync();
-      relay.Destination = redeployedReceiving.Address!;
+      await using var redeployedReceiverEndpoint = redeployed.Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment());
+      await redeployedReceiverEndpoint.StartAsync();
+      relay.Destination = redeployedReceiverEndpoint.Address!;
 
       using var restartedDiscovery = new ControlledEndpointDiscovery();
       await using var restarted = new Sender().Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment(restartedDiscovery));
       await restarted.StartAsync();
-      await restartedDiscovery.DiscoverAsync(restarted, new ControlledEndpointDiscovery.Peer(redeployedReceiving, typeof(AddTuery), relay.Address));
+      await restartedDiscovery.DiscoverAsync(restarted, new ControlledEndpointDiscovery.Peer(redeployedReceiverEndpoint, typeof(AddTuery), relay.Address));
       await restarted.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(_tommand);
-      _handledAfterRedeployment.Add(await redeployed.NextCommitAsync());
+      _handledAfterRedeployment.Add(await redeployed.AwaitNextCommitAsync());
       await restarted.StopAsync();
       while(redeployed.Commits.TryRead(out var handled)) _handledAfterRedeployment.Add(handled);
       _deliveries = relay.ExactlyOnceDeliveries;

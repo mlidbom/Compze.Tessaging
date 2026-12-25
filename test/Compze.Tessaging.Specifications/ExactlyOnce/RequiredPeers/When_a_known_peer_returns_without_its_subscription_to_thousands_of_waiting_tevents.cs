@@ -16,18 +16,18 @@ public class When_a_known_peer_returns_without_its_subscription_to_thousands_of_
       await DiscoverAsync(Billing);
       await DiscoverAsync();
       await Billing.StopAsync();
-      await PublishInOneUnitOfWorkAsync([Number(1), ..Enumerable.Range(1, PublishedArrivals).Select(it => Arrival($"Guest {it}")), Number(2)]);
-      await AwaitNumberedAsync(Billing);
+      await PublishInUnitOfWorkAsync([Number(1), ..Enumerable.Range(1, PublishedArrivals).Select(it => Arrival($"Guest {it}")), Number(2)]);
+      await AwaitDeliveriesNumberedAsync(Billing);
       await Billing.StartAsync(Subscriptions.Numbers);
       await DiscoverAsync(Billing);
    }
 
    [PCT] public void every_tevent_that_it_no_longer_subscribes_to_is_stranded() =>
-      ShopsDatabase.ReadDeliveriesTo(Billing.Id).Count(it => it.EndsWith(" stranded", StringComparison.Ordinal)).Must().Be(PublishedArrivals);
+      ShopDatabase.ReadDeliveriesTo(Billing.Id).Count(it => it.EndsWith(" stranded", StringComparison.Ordinal)).Must().Be(PublishedArrivals);
 
    [PCT] public async Task it_receives_the_others_and_what_is_published_since_in_order_and_nothing_else()
    {
       await PublishAsync(Number(3));
-      (await Billing.NextHandledAsync(3)).Must().SequenceEqual(["number 1", "number 2", "number 3"]);
+      (await Billing.AwaitNextHandledAsync(3)).Must().SequenceEqual(["number 1", "number 2", "number 3"]);
    }
 }

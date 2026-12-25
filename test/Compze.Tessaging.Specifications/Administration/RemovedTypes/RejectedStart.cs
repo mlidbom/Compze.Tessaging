@@ -6,11 +6,11 @@ using Compze.Must;
 using Compze.Tests.Infrastructure.Matrix;
 using static Compze.Must.MustActions;
 
-namespace Compze.Tessaging.Specifications.Administration.GoneTypes;
+namespace Compze.Tessaging.Specifications.Administration.RemovedTypes;
 
 public sealed class RejectedStart
 {
-   internal static async Task<RejectedStart> CatchAsync(Func<Task> start)
+   internal static async Task<RejectedStart> CaptureAsync(Func<Task> start)
    {
       var failure = (await InvokingAsync(start).Must().ThrowAsync<Exception>()).Which;
       while(failure.InnerException is {} cause) failure = cause;

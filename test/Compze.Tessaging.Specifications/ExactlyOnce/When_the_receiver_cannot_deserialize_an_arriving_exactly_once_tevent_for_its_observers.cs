@@ -11,7 +11,7 @@ public class When_the_receiver_cannot_deserialize_an_arriving_exactly_once_teven
 {
    static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(30);
 
-   TaskStatus _receiversStoppedTaskStatus;
+   TaskStatus _receiverStoppedTaskStatus;
    IReadOnlyList<string> _receiverFailureMessages = [];
    IReadOnlyList<int> _teventsHandledBeforeRestart = [];
    NumberedExactlyOnceTevent _second = null!;
@@ -28,7 +28,7 @@ public class When_the_receiver_cannot_deserialize_an_arriving_exactly_once_teven
       await PublishInUnitOfWorkAsync(new NumberedExactlyOnceTevent(1), _second);
       await AwaitReceiverStopOrConditionAsync(() => HandledTeventNumbers.Contains(2), TestTimeout);
 
-      _receiversStoppedTaskStatus = Receiver.Stopped.Status;
+      _receiverStoppedTaskStatus = Receiver.Stopped.Status;
       _receiverFailureMessages = ReceiverFailureMessages;
       _teventsHandledBeforeRestart = HandledTeventNumbers;
 
@@ -39,7 +39,7 @@ public class When_the_receiver_cannot_deserialize_an_arriving_exactly_once_teven
       await DisposeHostAsync();
    }
 
-   [PCT] public void the_receivers_Stopped_task_faults() => _receiversStoppedTaskStatus.Must().Be(TaskStatus.Faulted);
+   [PCT] public void the_receivers_Stopped_task_faults() => _receiverStoppedTaskStatus.Must().Be(TaskStatus.Faulted);
 
    [PCT] public void the_fault_identifies_the_tevent_the_receiver_could_not_register() =>
       _receiverFailureMessages.Must().Satisfy(messages => messages.Any(it => it.ContainsOrdinal("could not register") && it.ContainsOrdinal(_second.Id.ToString())));

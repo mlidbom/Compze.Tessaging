@@ -41,7 +41,7 @@ public class When_a_baseline_read_overlaps_exactly_once_delivery
          var lostReply = relay.Interrupt(DeliveryRelay.Exchange.ExactlyOnceTessages, DeliveryRelay.At.Reply);
          await sending.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new NumberedExactlyOnceTommand(1));
          await lostReply.Arrived;
-         (await original.NextCommitAsync()).Must().Be(1);
+         (await original.AwaitNextCommitAsync()).Must().Be(1);
          await sending.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new NumberedExactlyOnceTevent(2));
          await sending.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new NumberedExactlyOnceTommand(3));
          await sending.StopAsync();
@@ -53,8 +53,8 @@ public class When_a_baseline_read_overlaps_exactly_once_delivery
       await restarted.StartAsync();
       await restartedDiscovery.DiscoverAsync(restarted, new ControlledEndpointDiscovery.Peer(competing, typeof(NumberTuery)));
       await restartedDiscovery.DiscoverAsync(restarted, new ControlledEndpointDiscovery.Peer(receiving, typeof(AddTuery), relay.Address));
-      (await original.NextCommitAsync()).Must().Be(2);
-      (await original.NextCommitAsync()).Must().Be(3);
+      (await original.AwaitNextCommitAsync()).Must().Be(2);
+      (await original.AwaitNextCommitAsync()).Must().Be(3);
       original.Commits.TryRead(out _).Must().BeFalse();
       replacement.Commits.TryRead(out _).Must().BeFalse();
    }
@@ -70,7 +70,7 @@ public class When_a_baseline_read_overlaps_exactly_once_delivery
    {
       readonly Channel<int> _commits = Channel.CreateUnbounded<int>();
       internal ChannelReader<int> Commits => _commits.Reader;
-      internal Task<int> NextCommitAsync() => Commits.ReadAsync().AsTask().WaitAsync(BaselineTopology.WaitTimeout);
+      internal Task<int> AwaitNextCommitAsync() => Commits.ReadAsync().AsTask().WaitAsync(BaselineTopology.WaitTimeout);
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) =>
          handle.ForTommand((NumberedExactlyOnceTommand it, IUnitOfWorkResolver _) => RecordOnCommit(it.Number));

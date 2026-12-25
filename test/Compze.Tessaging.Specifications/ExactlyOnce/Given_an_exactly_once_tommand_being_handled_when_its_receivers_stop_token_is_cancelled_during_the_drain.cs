@@ -11,7 +11,7 @@ namespace Compze.Tessaging.Specifications.ExactlyOnce;
 public class Given_an_exactly_once_tommand_being_handled_when_its_receivers_stop_token_is_cancelled_during_the_drain() : ExactlyOnceSenderAndReceiverSpecification(RetryPolicy.GiveUpAfter(TimeSpan.Zero))
 {
    static readonly WaitTimeout HandlingTimeout = WaitTimeout.Seconds(30);
-   bool _stopReturnedBeforeCancellation;
+   bool _stopCompletedBeforeCancellation;
    IReadOnlyList<int> _tommandsCancelledBeforeStopCancellation = [];
    TimeSpan _stopDurationAfterCancellation;
 
@@ -22,15 +22,15 @@ public class Given_an_exactly_once_tommand_being_handled_when_its_receivers_stop
       await SendAsync(1);
       await HandlingAttemptsGate.AwaitPassedThroughCountEqualToAsync(1, timeout: HandlingTimeout);
 
-      using var stopsToken = new CancellationTokenSource();
-      var stop = StopReceiverAsync(stopsToken.Token);
-      await AwaitReceiverStopStartedAsync(HandlingTimeout);
+      using var stopCancellation = new CancellationTokenSource();
+      var stop = StopReceiverAsync(stopCancellation.Token);
+      await AwaitReceiverStoppingAsync(HandlingTimeout);
       await Task.Delay(TimeSpan.FromMilliseconds(500));
-      _stopReturnedBeforeCancellation = stop.IsCompleted;
+      _stopCompletedBeforeCancellation = stop.IsCompleted;
       _tommandsCancelledBeforeStopCancellation = CancelledTommandNumbers;
 
       var cancelledAt = Stopwatch.GetTimestamp();
-      await stopsToken.CancelAsync();
+      await stopCancellation.CancelAsync();
       await stop;
       _stopDurationAfterCancellation = Stopwatch.GetElapsedTime(cancelledAt);
       await DisposeHostWithoutAwaitingTessagesInFlightAsync();
@@ -39,7 +39,7 @@ public class Given_an_exactly_once_tommand_being_handled_when_its_receivers_stop
       await HandledGate.AwaitPassedThroughCountEqualToAsync(1, timeout: HandlingTimeout);
    }
 
-   [PCT] public void the_stop_waits_for_the_running_handling_attempt_until_its_token_is_cancelled() => _stopReturnedBeforeCancellation.Must().BeFalse();
+   [PCT] public void the_stop_waits_for_the_running_handling_attempt_until_its_token_is_cancelled() => _stopCompletedBeforeCancellation.Must().BeFalse();
 
    [PCT] public void the_running_handling_attempt_is_not_cancelled_before_the_stops_token_is() => _tommandsCancelledBeforeStopCancellation.Must().BeEmpty();
 

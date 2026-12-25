@@ -13,7 +13,7 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
 {
    public void Map(IAssemblyTypeMappingRegistrar map)
    {
-      Administration.GoneTypes.MergedTeventMappings.Declare(map);
+      Administration.RemovedTypes.MergedTeventMappings.Declare(map);
       map.Map<GreetingTuery>("7e8158a9-4972-4bd3-a0a5-9b261e7e5e64")
          .Map<Lookup>("04c1d1a5-15e7-4905-8945-e9ad68e14690")
          .Map<Lookup.Found>("ded44080-68fe-4138-ac06-bfcc7c491fd1")
@@ -55,11 +55,11 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
          .Map<Typermedia.EndpointAddressed.ShowDocumentTommand>("eb54665b-7616-4655-a55c-fdf9aa379b07")
          .Map<Typermedia.EndpointAddressed.UnaddressedTuery>("4a333a1f-4581-44bd-a053-5ae0ca01704e")
          .Map<Administration.InvalidDeserializedIdentityTommand>("726d34a2-0115-4588-ba51-1ea080289435")
-         .MapOpenGeneric(typeof(Administration.GoneTypes.Library.ArchiveTommand<>), "0e7aabcf-b55b-4559-9077-5634a282fec6")
-         .MapOpenGeneric(typeof(Administration.GoneTypes.GuestArrivedWith<>), "8d3f0b62-c7e4-4951-a08f-2b9e6d174c35")
-         .Map<Administration.GoneTypes.Library.Book>("592be354-7846-46d1-8f48-79c055f14dcd")
-         .Map<Administration.GoneTypes.RegularArrived>("a03a8131-7631-4dc7-9b33-29ed0fafe136")
-         .Map<Administration.GoneTypes.RecordedVisit>("5e2d9c40-b718-4f6a-83e5-d9047c1a6fb2")
+         .MapOpenGeneric(typeof(Administration.RemovedTypes.Library.ArchiveTommand<>), "0e7aabcf-b55b-4559-9077-5634a282fec6")
+         .MapOpenGeneric(typeof(Administration.RemovedTypes.GuestArrivedWithLuggage<>), "8d3f0b62-c7e4-4951-a08f-2b9e6d174c35")
+         .Map<Administration.RemovedTypes.Library.Book>("592be354-7846-46d1-8f48-79c055f14dcd")
+         .Map<Administration.RemovedTypes.RegularArrived>("a03a8131-7631-4dc7-9b33-29ed0fafe136")
+         .Map<Administration.RemovedTypes.RecordedVisit>("5e2d9c40-b718-4f6a-83e5-d9047c1a6fb2")
          .Map<BestEffort.ICountTevent>("0aef23c6-552d-4ec9-8a44-39818ddab256")
          .Map<BestEffort.ICountTevent.Published>("6f666410-262b-40d2-8e55-24c1eed3e151")
          .Map<BestEffort.CountedPublication>("35aa1fb9-e982-48d0-a6dc-90838a38e9ee")

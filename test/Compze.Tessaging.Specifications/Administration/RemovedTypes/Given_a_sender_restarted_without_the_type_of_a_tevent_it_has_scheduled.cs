@@ -7,7 +7,7 @@ using Compze.TypeIdentifiers;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
-namespace Compze.Tessaging.Specifications.Administration.GoneTypes;
+namespace Compze.Tessaging.Specifications.Administration.RemovedTypes;
 
 public class Given_a_sender_restarted_without_the_type_of_a_tevent_it_has_scheduled : RestartedSenderSpecification
 {
@@ -18,11 +18,11 @@ public class Given_a_sender_restarted_without_the_type_of_a_tevent_it_has_schedu
       await StartAsync(AvailableTypes.All);
       await ScheduleAsync(Number(1), days: 1);
       await ScheduleAsync(Guest("Ada"), days: 2);
-      ActBeforeRejectedStart();
-      _rejectedStart = await StartRejectedAsync(AvailableTypes.Tapi);
+      OnBeforeRejectedStart();
+      _rejectedStart = await CaptureRejectedStartAsync(AvailableTypes.Tapi);
    }
 
-   protected virtual void ActBeforeRejectedStart() {}
+   protected virtual void OnBeforeRejectedStart() {}
 
    [PCT] public void the_failure_names_the_type_with_how_many_tevents_of_it_are_scheduled() =>
       _rejectedStart.Message.Must().Contain($"Scheduled tevents to publish:{Environment.NewLine}- {typeof(NumberedExactlyOnceTevent).FullName}: 1{Environment.NewLine}{Environment.NewLine}");
@@ -33,10 +33,10 @@ public class Given_a_sender_restarted_without_the_type_of_a_tevent_it_has_schedu
       {
          await base.InitializeAsyncInternal();
          await StartAsync(AvailableTypes.All);
-         AdvanceSendersClock(days: 1);
+         AdvanceSenderClock(days: 1);
       }
 
-      [PCT] public async Task it_publishes_the_tevent_once_it_is_due() => (await Receiver.NextHandledAsync(1)).Must().SequenceEqual(["tevent 1"]);
+      [PCT] public async Task it_publishes_the_tevent_once_it_is_due() => (await Receiver.AwaitNextHandledAsync(1)).Must().SequenceEqual(["tevent 1"]);
    }
 
    public class when_the_sql_of_the_failure_has_been_executed_and_the_sender_restarted : Given_a_sender_restarted_without_the_type_of_a_tevent_it_has_scheduled
@@ -48,18 +48,18 @@ public class Given_a_sender_restarted_without_the_type_of_a_tevent_it_has_schedu
          await base.InitializeAsyncInternal();
          _deletedRows = _rejectedStart.ExecuteDeletionSql(Database);
          await StartAsync(AvailableTypes.Tapi);
-         AdvanceSendersClock(days: 2);
+         AdvanceSenderClock(days: 2);
       }
 
       [PCT] public void the_sql_deleted_the_scheduled_tevent() => _deletedRows.Must().SequenceEqual([1]);
-      [PCT] public async Task the_sender_publishes_the_tevent_of_the_other_type_once_it_is_due() => (await Receiver.NextHandledAsync(1)).Must().SequenceEqual(["Ada"]);
+      [PCT] public async Task the_sender_publishes_the_tevent_of_the_other_type_once_it_is_due() => (await Receiver.AwaitNextHandledAsync(1)).Must().SequenceEqual(["Ada"]);
    }
 
    public class when_the_database_has_no_name_of_the_type : Given_a_sender_restarted_without_the_type_of_a_tevent_it_has_scheduled
    {
       string _typeId = null!;
 
-      protected override void ActBeforeRejectedStart()
+      protected override void OnBeforeRejectedStart()
       {
          _typeId = Sender.ServiceLocator.Resolve<ITypeMap>().GetId(typeof(NumberedExactlyOnceTevent)).CanonicalString;
          using var connection = Database.OpenConnection();

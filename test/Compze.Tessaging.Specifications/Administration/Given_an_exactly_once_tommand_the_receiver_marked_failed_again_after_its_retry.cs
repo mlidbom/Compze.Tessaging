@@ -14,7 +14,7 @@ public class Given_an_exactly_once_tommand_the_receiver_marked_failed_again_afte
 {
    static readonly WaitTimeout ObservationTimeout = WaitTimeout.Seconds(30);
 
-   FailedTessagesPage _receiversFailedTessages = null!;
+   FailedTessagesPage _receiverFailedTessages = null!;
    AggregateException? _hostDisposalException;
    IReadOnlyList<string> _receiverFailureMessages = null!;
 
@@ -26,10 +26,10 @@ public class Given_an_exactly_once_tommand_the_receiver_marked_failed_again_afte
       await SendAsync(1);
       //Its failed handling attempt and its mark.
       await AdministrationTeventsGate.AwaitPassedThroughCountEqualToAsync(2, timeout: ObservationTimeout);
-      await ReceiversAdministration.Navigator.PostAsync((await GetFailedTessagesAsync(ReceiversAdministration)).FailedTessages.Single().Retry._assert().NotNull());
+      await ReceiverAdministration.Navigator.PostAsync((await GetFailedTessagesAsync(ReceiverAdministration)).FailedTessages.Single().Retry._assert().NotNull());
       //The retry's failed handling attempt and its mark.
       await AdministrationTeventsGate.AwaitPassedThroughCountEqualToAsync(4, timeout: ObservationTimeout);
-      _receiversFailedTessages = await GetFailedTessagesAsync(ReceiversAdministration);
+      _receiverFailedTessages = await GetFailedTessagesAsync(ReceiverAdministration);
       _receiverFailureMessages = [await GetTommandFailureMessageAsync(),
                                                                      await GetTommandFailureMessageAsync()];
       _hostDisposalException = await DisposeHostAsync();
@@ -43,7 +43,7 @@ public class Given_an_exactly_once_tommand_the_receiver_marked_failed_again_afte
    [PCT] public void the_second_failed_handling_attempt_is_the_second_failed_handling_attempt_of_the_tommand() => SecondHandlingAttemptFailure.FailedHandlingAttempts.Must().Be(2);
    [PCT] public void the_second_mark_reports_two_failed_handling_attempts() => SecondMark.FailedHandlingAttempts.Must().Be(2);
    [PCT] public void the_second_mark_reports_the_failure_of_the_retry() => SecondMark.LastFailure.Message.Must().Be("Intentional failure of handling attempt 2 of tommand 1");
-   [PCT] public void the_receiver_lists_the_tommand_with_two_failed_handling_attempts() => _receiversFailedTessages.FailedTessages.Single().FailedHandlingAttempts.Must().Be(2);
+   [PCT] public void the_receiver_lists_the_tommand_with_two_failed_handling_attempts() => _receiverFailedTessages.FailedTessages.Single().FailedHandlingAttempts.Must().Be(2);
    [PCT] public void the_receiver_marks_the_tommand_failed_with_the_failure_of_each_handling_attempt() =>
       _receiverFailureMessages.Must().SequenceEqual(["Intentional failure of handling attempt 1 of tommand 1", "Intentional failure of handling attempt 2 of tommand 1"]);
    [PCT] public void disposing_the_host_reports_no_failure() => _hostDisposalException.Must().BeNull();

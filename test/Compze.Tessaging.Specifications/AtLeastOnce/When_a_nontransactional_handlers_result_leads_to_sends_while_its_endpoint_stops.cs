@@ -24,7 +24,7 @@ public abstract class When_a_nontransactional_handlers_result_leads_to_sends_whi
          await StopWorkerDuringCompletionAsync();
       }
 
-      [PCT] public void both_sends_succeed() => HandlersSendFailures.Must().BeEmpty();
+      [PCT] public void both_sends_succeed() => HandlerSendFailures.Must().BeEmpty();
 
       public class after_the_endpoint_has_started_again : to_a_connected_receiver
       {

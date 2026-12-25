@@ -36,7 +36,7 @@ public abstract class RedeployedReceiverSpecification : UniversalTestBase
    {
       readonly Channel<int> _commits = Channel.CreateUnbounded<int>();
       internal ChannelReader<int> Commits => _commits.Reader;
-      internal Task<int> NextCommitAsync() => Commits.ReadAsync().AsTask().WaitAsync(TestTimeout);
+      internal Task<int> AwaitNextCommitAsync() => Commits.ReadAsync().AsTask().WaitAsync(TestTimeout);
 
       internal TimeProvider? Clock { get; init; }
 

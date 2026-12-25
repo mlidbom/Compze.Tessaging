@@ -24,7 +24,7 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
 {
    static readonly WaitTimeout GateTimeout = WaitTimeout.Seconds(30);
 
-   readonly RetryPolicy? _receiversRetryPolicy;
+   readonly RetryPolicy? _receiverRetryPolicy;
    readonly RunningFakeTimeProvider? _endpointClock;
    readonly IDependencyInjectionContainer _rootContainer;
    readonly ConcurrentQueue<HandlingAttempt> _handlingAttempts = new();
@@ -52,9 +52,9 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
 
    protected bool WaitForFirstTommandAttemptCancellation { get; set; }
 
-   protected ExactlyOnceSenderAndReceiverSpecification(RetryPolicy? receiversRetryPolicy, RunningFakeTimeProvider? endpointClock = null)
+   protected ExactlyOnceSenderAndReceiverSpecification(RetryPolicy? receiverRetryPolicy, RunningFakeTimeProvider? endpointClock = null)
    {
-      _receiversRetryPolicy = receiversRetryPolicy;
+      _receiverRetryPolicy = receiverRetryPolicy;
       _endpointClock = endpointClock;
       _rootContainer = TestEnv.DIContainer.CreateTestingContainerBuilder()
                               ._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded())
@@ -65,7 +65,7 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
    protected IReadOnlyList<int> HandledTommandNumbers => [.. _handled.Select(it => it.Number)];
    protected IReadOnlyList<int> ObservedTeventNumbers => [.. _observedTeventNumbers];
    protected IReadOnlyList<int> HandledTeventNumbers => [.. _handledTeventNumbers];
-   protected HandledTommand GetHandling(int tommandNumber) => _handled.Single(it => it.Number == tommandNumber);
+   protected HandledTommand GetHandledTommand(int tommandNumber) => _handled.Single(it => it.Number == tommandNumber);
    protected IReadOnlyList<HandlingAttempt> GetTommandHandlingAttempts(int tommandNumber) => [.. _handlingAttempts.Where(it => it.TommandNumber == tommandNumber)];
 
    protected IReadOnlyList<IAdministrationTevent> ObservedAdministrationTevents => [.. _administrationTevents];
@@ -89,11 +89,11 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
    protected ExactlyOnceEndpoint Sender { get; private set; } = null!;
    protected ExactlyOnceEndpoint Receiver { get; set; } = null!;
 
-   protected static EndpointId SendersId => SenderDeclaration.Id;
-   protected static EndpointId ReceiversId => ReceiverDeclaration.Id;
+   protected static EndpointId SenderId => SenderDeclaration.Id;
+   protected static EndpointId ReceiverId => ReceiverDeclaration.Id;
 
-   protected ITessagingAdministration SendersAdministration => Sender.ServiceLocator.Resolve<ITessagingAdministration>();
-   protected ITessagingAdministration ReceiversAdministration => Receiver.ServiceLocator.Resolve<ITessagingAdministration>();
+   protected ITessagingAdministration SenderAdministration => Sender.ServiceLocator.Resolve<ITessagingAdministration>();
+   protected ITessagingAdministration ReceiverAdministration => Receiver.ServiceLocator.Resolve<ITessagingAdministration>();
 
    protected static async Task<FailedTessagesPage> GetFailedTessagesAsync(ITessagingAdministration administration) =>
       await administration.Navigator.GetAsync(EndpointAdministration.FailedTessages);
@@ -113,7 +113,7 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
       return _host;
    }
 
-   protected async Task AwaitReceiverStopStartedAsync(WaitTimeout timeout)
+   protected async Task AwaitReceiverStoppingAsync(WaitTimeout timeout)
    {
       var waitStartedAt = Stopwatch.GetTimestamp();
       while(Receiver.IsRunning)
@@ -123,10 +123,10 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
       }
    }
 
-   protected async Task AwaitReceiverStopOrConditionAsync(Func<bool> otherwise, TimeSpan timeout)
+   protected async Task AwaitReceiverStopOrConditionAsync(Func<bool> condition, TimeSpan timeout)
    {
       var deadline = DateTime.UtcNow + timeout;
-      while(!Receiver.Stopped.IsCompleted && !otherwise() && DateTime.UtcNow < deadline)
+      while(!Receiver.Stopped.IsCompleted && !condition() && DateTime.UtcNow < deadline)
          await Task.Delay(TimeSpan.FromMilliseconds(10));
    }
 
@@ -168,9 +168,9 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
 
    protected TessageId GetTommandId(int tommandNumber) => _sentTommandIds[tommandNumber];
 
-   protected DbPool.IReservedDatabase ReceiversDatabase => Receiver.ServiceLocator.Resolve<DbPool.IDbPool>().GetDatabase(ReceiversId.ToString());
+   protected DbPool.IReservedDatabase ReceiverDatabase => Receiver.ServiceLocator.Resolve<DbPool.IDbPool>().GetDatabase(ReceiverId.ToString());
 
-   protected DbPool.IReservedDatabase SendersDatabase => Sender.ServiceLocator.Resolve<DbPool.IDbPool>().GetDatabase(SendersId.ToString());
+   protected DbPool.IReservedDatabase SenderDatabase => Sender.ServiceLocator.Resolve<DbPool.IDbPool>().GetDatabase(SenderId.ToString());
 
    protected async Task<FailedTessageResource> FailFirstTommandAsync()
    {
@@ -178,7 +178,7 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
       await SendAsync(1);
       await SendAsync(2);
       await HandledGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
-      return (await GetFailedTessagesAsync(ReceiversAdministration)).FailedTessages.Single();
+      return (await GetFailedTessagesAsync(ReceiverAdministration)).FailedTessages.Single();
    }
 
    protected void PublishInUnitOfWork(params NumberedExactlyOnceTevent[] tevents) =>
@@ -318,7 +318,7 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
       readonly ExactlyOnceSenderAndReceiverSpecification _specification;
       internal ReceiverDeclaration(ExactlyOnceSenderAndReceiverSpecification specification) => _specification = specification;
 
-      protected override RetryPolicy? RetryPolicy => _specification._receiversRetryPolicy;
+      protected override RetryPolicy? RetryPolicy => _specification._receiverRetryPolicy;
 
       protected override void Declare(ExactlyOnceEndpointBuilder endpoint)
       {

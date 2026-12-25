@@ -10,7 +10,7 @@ sealed class ExactlyOnceTommandFrames(string tommandTypeId)
    readonly EndpointId _sender = new(Guid.NewGuid());
    readonly string _tommandTypeId = tommandTypeId;
 
-   internal byte[] Batch(ulong exchangeId, long first, long predecessor, params NumberedExactlyOnceTommand[] tommands) =>
+   internal byte[] EncodeBatch(ulong exchangeId, long first, long predecessor, params NumberedExactlyOnceTommand[] tommands) =>
       FramedConnectionWire.EncodeFrame(FramedConnectionWire.RequestFrame, ExactlyOnceTessages, exchangeId, writer =>
       {
          writer.Write((ushort)0);

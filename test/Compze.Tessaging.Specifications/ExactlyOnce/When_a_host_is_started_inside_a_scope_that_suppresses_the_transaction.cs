@@ -24,12 +24,12 @@ namespace Compze.Tessaging.Specifications.ExactlyOnce;
 public abstract class When_a_host_is_started_inside_a_scope_that_suppresses_the_transaction : UniversalTestBase
 {
    static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(30);
-   const string StartersAsyncLocalValue = "set by what starts the host";
-   static readonly AsyncLocal<string?> StartersAsyncLocal = new();
+   const string HostStartAsyncLocalValue = "set by what starts the host";
+   static readonly AsyncLocal<string?> HostStartAsyncLocal = new();
 
    readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
    readonly IThreadGate _stepGate = IThreadGate.NewOpen(new WaitTimeout(TestTimeout), "a step handled");
-   readonly TaskCompletionSource _innerScopeCanEnd = new(TaskCreationOptions.RunContinuationsAsynchronously);
+   readonly TaskCompletionSource _innerScopeRelease = new(TaskCreationOptions.RunContinuationsAsynchronously);
    ExactlyOnceEndpoint _worker = null!;
    BestEffortEndpoint _bystander = null!;
    string? _asyncLocalInHandler;
@@ -38,7 +38,7 @@ public abstract class When_a_host_is_started_inside_a_scope_that_suppresses_the_
 
    protected override async Task InitializeAsyncInternal()
    {
-      StartersAsyncLocal.Value = StartersAsyncLocalValue;
+      HostStartAsyncLocal.Value = HostStartAsyncLocalValue;
       await StartHostInsideScopeAsync();
    }
 
@@ -50,12 +50,12 @@ public abstract class When_a_host_is_started_inside_a_scope_that_suppresses_the_
       _bystander = _host.RegisterEndpoint(new BystanderDeclaration());
    }
 
-   static TransactionScope NewSuppressingScope() => new(TransactionScopeOption.Suppress, TransactionScopeAsyncFlowOption.Enabled);
+   static TransactionScope CreateSuppressingScope() => new(TransactionScopeOption.Suppress, TransactionScopeAsyncFlowOption.Enabled);
 
    async Task RunInnerScopeAsync()
    {
-      using var innerScope = NewSuppressingScope();
-      await _innerScopeCanEnd.Task;
+      using var innerScope = CreateSuppressingScope();
+      await _innerScopeRelease.Task;
       innerScope.Complete();
    }
 
@@ -69,7 +69,7 @@ public abstract class When_a_host_is_started_inside_a_scope_that_suppresses_the_
 
    void HandleStep()
    {
-      _asyncLocalInHandler = StartersAsyncLocal.Value;
+      _asyncLocalInHandler = HostStartAsyncLocal.Value;
       _stepGate.AwaitPassThrough();
    }
 
@@ -78,7 +78,7 @@ public abstract class When_a_host_is_started_inside_a_scope_that_suppresses_the_
       protected override async Task StartHostInsideScopeAsync()
       {
          Task innerScope;
-         using(var scope = NewSuppressingScope())
+         using(var scope = CreateSuppressingScope())
          {
             RegisterEndpoints();
             await _host.StartAsync();
@@ -86,7 +86,7 @@ public abstract class When_a_host_is_started_inside_a_scope_that_suppresses_the_
             scope.Complete();
          }
 
-         _innerScopeCanEnd.SetResult();
+         _innerScopeRelease.SetResult();
          await innerScope;
       }
 
@@ -95,7 +95,7 @@ public abstract class When_a_host_is_started_inside_a_scope_that_suppresses_the_
       [PCT] public async Task its_endpoints_handlers_see_the_async_local_values_of_what_started_it()
       {
          await AssertHandlesTwoTommandsAsync();
-         _asyncLocalInHandler.Must().Be(StartersAsyncLocalValue);
+         _asyncLocalInHandler.Must().Be(HostStartAsyncLocalValue);
       }
 
       [PCT] public async Task it_stops_its_other_endpoints_when_one_stops_on_a_fatal_failure()
@@ -110,15 +110,15 @@ public abstract class When_a_host_is_started_inside_a_scope_that_suppresses_the_
    {
       protected override async Task StartHostInsideScopeAsync()
       {
-         Task starting;
-         using(var scope = NewSuppressingScope())
+         Task startTask;
+         using(var scope = CreateSuppressingScope())
          {
             RegisterEndpoints();
-            starting = _host.StartAsync();
+            startTask = _host.StartAsync();
             scope.Complete();
          }
 
-         await starting;
+         await startTask;
       }
 
       [PCT] public async Task its_endpoints_handle_tessages() => await AssertHandlesTwoTommandsAsync();

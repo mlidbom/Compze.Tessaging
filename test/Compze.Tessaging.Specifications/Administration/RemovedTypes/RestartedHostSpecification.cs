@@ -6,7 +6,7 @@ using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Underscore;
 
-namespace Compze.Tessaging.Specifications.Administration.GoneTypes;
+namespace Compze.Tessaging.Specifications.Administration.RemovedTypes;
 
 public abstract class RestartedHostSpecification : UniversalTestBase
 {

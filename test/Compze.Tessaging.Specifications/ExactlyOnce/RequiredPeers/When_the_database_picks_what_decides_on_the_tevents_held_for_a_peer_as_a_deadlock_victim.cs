@@ -13,7 +13,7 @@ public class When_the_database_picks_what_decides_on_the_tevents_held_for_a_peer
       await StartShopAsync(Billing);
       await PublishAsync(Number(1), Arrival("Ada"), Number(2));
       await Billing.StartAsync(Subscriptions.Numbers);
-      using var deadlock = await InjectedDatabaseCommandFailure.InjectDeadlockOnNextCommandAsync(ShopsDatabase, sql => sql.Contains("DELETE", StringComparison.Ordinal) && sql.Contains("OutboxHeldTevents", StringComparison.Ordinal));
+      using var deadlock = await InjectedDatabaseCommandFailure.InjectDeadlockOnNextCommandAsync(ShopDatabase, sql => sql.Contains("DELETE", StringComparison.Ordinal) && sql.Contains("OutboxHeldTevents", StringComparison.Ordinal));
       await DiscoverAsync(Billing);
       deadlock.Retried.IsCompletedSuccessfully.Must().BeTrue();
    }
@@ -21,6 +21,6 @@ public class When_the_database_picks_what_decides_on_the_tevents_held_for_a_peer
    [PCT] public async Task the_transaction_is_retried_and_the_peer_receives_the_numbers_in_order_and_nothing_else()
    {
       await PublishAsync(Number(3));
-      (await Billing.NextHandledAsync(3)).Must().SequenceEqual(["number 1", "number 2", "number 3"]);
+      (await Billing.AwaitNextHandledAsync(3)).Must().SequenceEqual(["number 1", "number 2", "number 3"]);
    }
 }

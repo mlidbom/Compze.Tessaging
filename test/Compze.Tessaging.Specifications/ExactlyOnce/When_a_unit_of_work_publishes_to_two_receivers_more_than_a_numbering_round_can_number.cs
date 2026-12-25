@@ -1,7 +1,7 @@
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Must;
-using Compze.Tessaging.Specifications.Administration.GoneTypes;
+using Compze.Tessaging.Specifications.Administration.RemovedTypes;
 using Compze.Tessaging.TessageBus;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.UnitOfWork;
@@ -26,8 +26,8 @@ public class When_a_unit_of_work_publishes_to_two_receivers_more_than_a_numberin
    }
 
    [PCT] public async Task the_receiver_of_the_tommand_gets_it_and_then_every_tevent_in_order() =>
-      (await Receiver.NextHandledAsync(PublishedTevents + 1)).Must().SequenceEqual(["tommand 1", ..Tevents]);
+      (await Receiver.AwaitNextHandledAsync(PublishedTevents + 1)).Must().SequenceEqual(["tommand 1", ..Tevents]);
 
    [PCT] public async Task the_other_receiver_gets_every_tevent_in_order() =>
-      (await OtherReceiver.NextHandledAsync(PublishedTevents)).Must().SequenceEqual(Tevents);
+      (await OtherReceiver.AwaitNextHandledAsync(PublishedTevents)).Must().SequenceEqual(Tevents);
 }

@@ -22,25 +22,25 @@ public class When_a_receivers_answer_to_discovery_lacks_what_the_receiver_handle
       builder.Registrar.RegisterMatrixDbPoolIfNeeded();
       await using var root = builder.Build();
       using var discovery = new ControlledEndpointDiscovery(new FakeTimeProvider());
-      await using var sending = new Sender().Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment(discovery));
-      await sending.StartAsync();
+      await using var senderEndpoint = new Sender().Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment(discovery));
+      await senderEndpoint.StartAsync();
 
-      await using(var firstReceiving = await StartReceiverAsync(new SubscribedReceiver()))
+      await using(var firstReceiverEndpoint = await StartReceiverAsync(new SubscribedReceiver()))
       {
-         await discovery.ReconcileUntilCompletedAsync(discovery.DiscoverAsync(sending, new ControlledEndpointDiscovery.Peer(firstReceiving, typeof(AddTuery))));
-         await discovery.ReconcileUntilCompletedAsync(discovery.DiscoverAsync(sending)); //The Sender drops its connection to the receiver.
+         await discovery.ReconcileUntilCompletedAsync(discovery.DiscoverAsync(senderEndpoint, new ControlledEndpointDiscovery.Peer(firstReceiverEndpoint, typeof(AddTuery))));
+         await discovery.ReconcileUntilCompletedAsync(discovery.DiscoverAsync(senderEndpoint)); //The Sender drops its connection to the receiver.
       }
-      await sending.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new NumberedExactlyOnceTevent(TeventNumber));
+      await senderEndpoint.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new NumberedExactlyOnceTevent(TeventNumber));
 
       var returned = new SubscribedReceiver();
-      await using var receiving = await StartReceiverAsync(returned);
-      await using var relay = await DeliveryRelay.StartAsync(receiving.Address!);
+      await using var receiverEndpoint = await StartReceiverAsync(returned);
+      await using var relay = await DeliveryRelay.StartAsync(receiverEndpoint.Address!);
       relay.PartMissingFromAnswers = "HandledTessageTypes";
       discovery.Registry.AnnounceEndpointAddress(ReceiverId, relay.Address);
       await discovery.ReconcileUntilAsync(() => relay.DiscoveryQuestions >= 3); //So the Sender has used the first two answers.
 
       relay.PartMissingFromAnswers = null;
-      var handled = returned.NextCommitAsync();
+      var handled = returned.AwaitNextCommitAsync();
       await discovery.ReconcileUntilCompletedAsync(handled);
       _handled = await handled;
 

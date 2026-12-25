@@ -25,7 +25,7 @@ public abstract class When_a_transactional_handler_sends_tommands_while_its_endp
          await StopWorkerDuringStepAsync();
       }
 
-      [PCT] public void both_sends_succeed() => HandlersSendFailures.Must().BeEmpty();
+      [PCT] public void both_sends_succeed() => HandlerSendFailures.Must().BeEmpty();
 
       [PCT] public void the_receiver_has_not_been_sent_the_tommands_when_the_endpoint_has_stopped() => Receiver.HandledNumbers.Must().SequenceEqual([1]);
 
@@ -56,7 +56,7 @@ public abstract class When_a_transactional_handler_sends_tommands_while_its_endp
          await StopWorkerDuringStepAsync();
       }
 
-      [PCT] public void both_sends_succeed() => HandlersSendFailures.Must().BeEmpty();
+      [PCT] public void both_sends_succeed() => HandlerSendFailures.Must().BeEmpty();
 
       public class after_both_endpoints_have_started_and_the_sender_has_sent_tommand_4 : to_a_known_receiver_that_is_down_after_the_endpoint_sent_it_tommand_1
       {
@@ -80,7 +80,7 @@ public abstract class When_a_transactional_handler_sends_tommands_while_its_endp
          await RestartHostAsync(Receiver);
          await SendFromWorkerAsync(1);
          await SendStepToWorkerAsync();
-         await HandWorkerOverDuringHandlingAsync();
+         await HandOverWorkerDuringHandlingAsync();
          await SendFromWorkerAsync(4);
          await Receiver.AwaitHandledCountAsync(4);
          await Host.AwaitNoTessagesInFlightAsync();
@@ -100,7 +100,7 @@ public abstract class When_a_transactional_handler_sends_tommands_while_its_endp
          await StopWorkerDuringStepAsync();
       }
 
-      [PCT] public void both_sends_succeed() => HandlersSendFailures.Must().BeEmpty();
+      [PCT] public void both_sends_succeed() => HandlerSendFailures.Must().BeEmpty();
 
       public class after_the_endpoint_has_started_again : and_knows_two_receivers_one_of_them_connected
       {
@@ -128,8 +128,8 @@ public abstract class When_a_transactional_handler_sends_tommands_while_its_endp
 
       [PCT] public void both_sends_fail_saying_that_more_than_one_known_peer_handles_the_type_and_that_the_endpoint_was_stopping()
       {
-         HandlersSendFailures.Count.Must().Be(2);
-         foreach(var failure in HandlersSendFailures)
+         HandlerSendFailures.Count.Must().Be(2);
+         foreach(var failure in HandlerSendFailures)
             failure.Message.Must().Contain(nameof(NumberedExactlyOnceTommand)).Contain("More than one known peer").Contain("the endpoint was stopping");
       }
    }
@@ -146,14 +146,14 @@ public abstract class When_a_transactional_handler_sends_tommands_while_its_endp
       }
 
       [PCT] public void both_sends_fail_with_a_NoHandlerForTessageTypeException_saying_that_the_endpoint_was_stopping() =>
-         AssertAreNoHandlerFailuresOfStoppingEndpoint(HandlersSendFailures, nameof(NumberedExactlyOnceTommand));
+         AssertMissingHandlerFailuresDuringStop(HandlerSendFailures, nameof(NumberedExactlyOnceTommand));
 
       [PCT] public void an_asynchronous_and_a_synchronous_send_that_already_waited_for_a_receiver_fail_the_same_way_without_waiting_any_longer() =>
-         AssertAreNoHandlerFailuresOfStoppingEndpoint(WaitingSendFailures, nameof(UnhandledTommand));
+         AssertMissingHandlerFailuresDuringStop(WaitingSendFailures, nameof(UnhandledTommand));
 
-      [PCT] public void the_handling_attempt_fails_with_the_sends_exception_and_the_retry_policy_gives_up() => _handlingFailure.Must().Be(HandlersSendFailures[0]);
+      [PCT] public void the_handling_attempt_fails_with_the_sends_exception_and_the_retry_policy_gives_up() => _handlingFailure.Must().Be(HandlerSendFailures[0]);
 
-      static void AssertAreNoHandlerFailuresOfStoppingEndpoint(IReadOnlyList<Exception> failures, string tommandTypeName)
+      static void AssertMissingHandlerFailuresDuringStop(IReadOnlyList<Exception> failures, string tommandTypeName)
       {
          failures.Count.Must().Be(2);
          foreach(var failure in failures)

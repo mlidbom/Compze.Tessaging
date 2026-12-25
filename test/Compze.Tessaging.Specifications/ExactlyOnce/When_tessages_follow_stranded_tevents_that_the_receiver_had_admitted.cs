@@ -18,7 +18,7 @@ namespace Compze.Tessaging.Specifications.ExactlyOnce;
 
 public class When_tessages_follow_stranded_tevents_that_the_receiver_had_admitted : RedeployedReceiverSpecification
 {
-   readonly RunningFakeTimeProvider _sendersClock = new();
+   readonly RunningFakeTimeProvider _senderClock = new();
    readonly ControlledEndpointDiscovery _discovery = new();
    readonly UnsubscribedReceiver _redeployed = new();
    IDependencyInjectionContainer _root = null!;
@@ -33,41 +33,41 @@ public class When_tessages_follow_stranded_tevents_that_the_receiver_had_admitte
       builder.Registrar.RegisterMatrixDbPoolIfNeeded();
       _root = builder.Build();
 
-      await LoseTheReplyToTommand2AndTevents3And4Async();
+      await LoseReplyToTommand2AndTevents3And4Async();
 
       _redeployedReceiver = _redeployed.Build(_root.CreateCloneContainerBuilder(), new DiscoveryEnvironment());
       await _redeployedReceiver.StartAsync();
       _relay.Destination = _redeployedReceiver.Address!;
-      _sender = new Sender(_sendersClock).Build(_root.CreateCloneContainerBuilder(), new DiscoveryEnvironment(_discovery));
+      _sender = new Sender(_senderClock).Build(_root.CreateCloneContainerBuilder(), new DiscoveryEnvironment(_discovery));
       await _sender.StartAsync();
       await _discovery.DiscoverAsync(_sender, new ControlledEndpointDiscovery.Peer(_redeployedReceiver, typeof(AddTuery), _relay.Address));
    }
 
-   async Task LoseTheReplyToTommand2AndTevents3And4Async()
+   async Task LoseReplyToTommand2AndTevents3And4Async()
    {
       var originalReceiver = new SubscribedReceiver();
-      await using var receiving = originalReceiver.Build(_root.CreateCloneContainerBuilder(), new DiscoveryEnvironment());
-      await receiving.StartAsync();
-      _relay = await DeliveryRelay.StartAsync(receiving.Address!);
+      await using var receiverEndpoint = originalReceiver.Build(_root.CreateCloneContainerBuilder(), new DiscoveryEnvironment());
+      await receiverEndpoint.StartAsync();
+      _relay = await DeliveryRelay.StartAsync(receiverEndpoint.Address!);
 
       using var discovery = new ControlledEndpointDiscovery();
-      await using var sending = new Sender(_sendersClock).Build(_root.CreateCloneContainerBuilder(), new DiscoveryEnvironment(discovery));
-      await sending.StartAsync();
-      await discovery.DiscoverAsync(sending, new ControlledEndpointDiscovery.Peer(receiving, typeof(AddTuery), _relay.Address));
-      await SendAsync(sending, 1);
-      var first = await originalReceiver.NextCommitAsync();
-      await SendersDatabase.AwaitCleanupLeavingAsync(ReceiverId, _sendersClock, "1 received");
+      await using var senderEndpoint = new Sender(_senderClock).Build(_root.CreateCloneContainerBuilder(), new DiscoveryEnvironment(discovery));
+      await senderEndpoint.StartAsync();
+      await discovery.DiscoverAsync(senderEndpoint, new ControlledEndpointDiscovery.Peer(receiverEndpoint, typeof(AddTuery), _relay.Address));
+      await SendAsync(senderEndpoint, 1);
+      var first = await originalReceiver.AwaitNextCommitAsync();
+      await SenderDatabase.AwaitDeliveriesRemainingAfterCleanupAsync(ReceiverId, _senderClock, "1 received");
 
       var lostReply = _relay.Interrupt(DeliveryRelay.Exchange.ExactlyOnceTessages, DeliveryRelay.At.Reply);
-      await sending.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(async unitOfWork =>
+      await senderEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(async unitOfWork =>
       {
          await unitOfWork.Resolve<IUnitOfWorkTommandSender>().SendAsync(new NumberedExactlyOnceTommand(2));
          await unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(new NumberedExactlyOnceTevent(3));
          await unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(new NumberedExactlyOnceTevent(4));
       });
       await lostReply.Arrived;
-      _handledBeforeRedeployment = [first, await originalReceiver.NextCommitAsync(), await originalReceiver.NextCommitAsync(), await originalReceiver.NextCommitAsync()];
-      await sending.StopAsync();
+      _handledBeforeRedeployment = [first, await originalReceiver.AwaitNextCommitAsync(), await originalReceiver.AwaitNextCommitAsync(), await originalReceiver.AwaitNextCommitAsync()];
+      await senderEndpoint.StopAsync();
       lostReply.Drop();
    }
 
@@ -78,17 +78,17 @@ public class When_tessages_follow_stranded_tevents_that_the_receiver_had_admitte
       if(_relay != null!) await _relay.DisposeAsync();
       _discovery.Dispose();
       await _root.DisposeAsync();
-      _sendersClock.Dispose();
+      _senderClock.Dispose();
    }
 
-   IReservedDatabase SendersDatabase => _root.RootResolver.Resolve<IDbPool>().GetDatabase(Sender.Id.ToString());
+   IReservedDatabase SenderDatabase => _root.RootResolver.Resolve<IDbPool>().GetDatabase(Sender.Id.ToString());
 
    static Task SendAsync(ExactlyOnceEndpoint sender, int number) => sender.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new NumberedExactlyOnceTommand(number));
 
    [PCT] public async Task the_outbox_stores_the_last_tommand_received_and_the_two_tevents_none_recorded_as_received()
    {
       _handledBeforeRedeployment.Must().SequenceEqual([1, 2, 3, 4]);
-      await SendersDatabase.AwaitCleanupLeavingAsync(ReceiverId, _sendersClock, "2 received", "3 stranded", "4 stranded");
+      await SenderDatabase.AwaitDeliveriesRemainingAfterCleanupAsync(ReceiverId, _senderClock, "2 received", "3 stranded", "4 stranded");
    }
 
    public class and_the_sender_sends_a_tommand_once_the_outbox_is_cleaned_up : When_tessages_follow_stranded_tevents_that_the_receiver_had_admitted
@@ -96,9 +96,9 @@ public class When_tessages_follow_stranded_tevents_that_the_receiver_had_admitte
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         await SendersDatabase.AwaitCleanupLeavingAsync(ReceiverId, _sendersClock, "2 received", "3 stranded", "4 stranded");
+         await SenderDatabase.AwaitDeliveriesRemainingAfterCleanupAsync(ReceiverId, _senderClock, "2 received", "3 stranded", "4 stranded");
          await SendAsync(_sender, 5);
-         _handled.Add(await _redeployed.NextCommitAsync());
+         _handled.Add(await _redeployed.AwaitNextCommitAsync());
       }
 
       readonly List<int> _handled = [];
@@ -107,17 +107,17 @@ public class When_tessages_follow_stranded_tevents_that_the_receiver_had_admitte
          _relay.ExactlyOnceDeliveries.Where(it => it.SequenceNumber == 5).Select(it => it.DeclaredPredecessor).Must().SequenceEqual([2L, 4L]);
 
       [PCT] public async Task the_cleanup_then_deletes_all_but_the_two_tevents_and_that_tommand() =>
-         await SendersDatabase.AwaitCleanupLeavingAsync(ReceiverId, _sendersClock, "3 stranded", "4 stranded and received", "5 received");
+         await SenderDatabase.AwaitDeliveriesRemainingAfterCleanupAsync(ReceiverId, _senderClock, "3 stranded", "4 stranded and received", "5 received");
 
       public class and_two_more_once_the_outbox_is_cleaned_up_again : and_the_sender_sends_a_tommand_once_the_outbox_is_cleaned_up
       {
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            await SendersDatabase.AwaitCleanupLeavingAsync(ReceiverId, _sendersClock, "3 stranded", "4 stranded and received", "5 received");
+            await SenderDatabase.AwaitDeliveriesRemainingAfterCleanupAsync(ReceiverId, _senderClock, "3 stranded", "4 stranded and received", "5 received");
             await SendAsync(_sender, 6);
             await SendAsync(_sender, 7);
-            await SendersDatabase.AwaitCleanupLeavingAsync(ReceiverId, _sendersClock, "3 stranded", "4 stranded and received", "7 received");
+            await SenderDatabase.AwaitDeliveriesRemainingAfterCleanupAsync(ReceiverId, _senderClock, "3 stranded", "4 stranded and received", "7 received");
             await _sender.StopAsync();
             await _redeployedReceiver.StopAsync();
             while(_redeployed.Commits.TryRead(out var handled)) _handled.Add(handled);

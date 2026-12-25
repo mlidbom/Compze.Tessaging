@@ -4,7 +4,7 @@ using Compze.Tests.Infrastructure.XUnit;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
-namespace Compze.Tessaging.Specifications.Administration.GoneTypes;
+namespace Compze.Tessaging.Specifications.Administration.RemovedTypes;
 
 public class When_the_tevents_that_a_sender_has_delivered_are_deleted_from_its_outbox : RestartedSenderSpecification
 {
@@ -13,16 +13,16 @@ public class When_the_tevents_that_a_sender_has_delivered_are_deleted_from_its_o
       await StartAsync(AvailableTypes.All);
       await PublishAsync(Number(1), Number(2));
       await AwaitNoTessagesInFlightAsync();
-      (await Receiver.NextHandledAsync(2)).Must().SequenceEqual(["tevent 1", "tevent 2"]);
-      (await OtherReceiver.NextHandledAsync(2)).Must().SequenceEqual(["tevent 1", "tevent 2"]);
+      (await Receiver.AwaitNextHandledAsync(2)).Must().SequenceEqual(["tevent 1", "tevent 2"]);
+      (await OtherReceiver.AwaitNextHandledAsync(2)).Must().SequenceEqual(["tevent 1", "tevent 2"]);
       await StopHostAsync();
 
-      EmptyTheOutbox();
+      ClearOutbox();
       await StartAsync(AvailableTypes.Tapi);
       await PublishAsync(Guest("Ada"), Guest("Grace"));
    }
 
-   void EmptyTheOutbox()
+   void ClearOutbox()
    {
       using var connection = Database.OpenConnection();
       using var command = connection.CreateCommand();
@@ -31,8 +31,8 @@ public class When_the_tevents_that_a_sender_has_delivered_are_deleted_from_its_o
    }
 
    [PCT] public async Task the_receiver_receives_what_the_sender_publishes_afterwards_once_and_in_order() =>
-      (await Receiver.NextHandledAsync(2)).Must().SequenceEqual(["Ada", "Grace"]);
+      (await Receiver.AwaitNextHandledAsync(2)).Must().SequenceEqual(["Ada", "Grace"]);
 
    [PCT] public async Task the_other_receiver_receives_what_the_sender_publishes_afterwards_once_and_in_order() =>
-      (await OtherReceiver.NextHandledAsync(2)).Must().SequenceEqual(["Ada", "Grace"]);
+      (await OtherReceiver.AwaitNextHandledAsync(2)).Must().SequenceEqual(["Ada", "Grace"]);
 }

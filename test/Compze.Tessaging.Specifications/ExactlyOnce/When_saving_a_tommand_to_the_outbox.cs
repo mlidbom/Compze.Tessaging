@@ -47,14 +47,14 @@ public class When_saving_a_tommand_to_the_outbox() : ExactlyOnceSenderAndReceive
 
    [PCT] public async Task a_unit_of_work_whose_outbox_write_fails_fails_its_commit_and_delivers_none_of_its_tommands()
    {
-      var sentBefore = new NumberedExactlyOnceTommand(1);
-      await Sender.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(sentBefore);
+      var previouslySentTommand = new NumberedExactlyOnceTommand(1);
+      await Sender.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(previouslySentTommand);
 
       //The outbox has a row for this tommand already: writing another for it fails, as the unit of work prepares to commit.
       await InvokingAsync(() => Sender.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(async unitOfWork =>
       {
          await unitOfWork.Resolve<IUnitOfWorkTommandSender>().SendAsync(new NumberedExactlyOnceTommand(2));
-         await unitOfWork.Resolve<IUnitOfWorkTommandSender>().SendAsync(sentBefore);
+         await unitOfWork.Resolve<IUnitOfWorkTommandSender>().SendAsync(previouslySentTommand);
       })).Must().ThrowAsync<TransactionAbortedException>();
 
       await SendAsync(3);

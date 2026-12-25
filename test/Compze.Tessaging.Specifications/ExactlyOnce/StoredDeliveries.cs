@@ -27,7 +27,7 @@ static class StoredDeliveries
          bool IsSet(int column) => Convert.ToBoolean(reader.GetValue(column), CultureInfo.InvariantCulture);
       }
 
-      internal async Task AwaitCleanupLeavingAsync(EndpointId receiver, RunningFakeTimeProvider clock, params IReadOnlyList<string> expected)
+      internal async Task AwaitDeliveriesRemainingAfterCleanupAsync(EndpointId receiver, RunningFakeTimeProvider clock, params IReadOnlyList<string> expected)
       {
          try
          {

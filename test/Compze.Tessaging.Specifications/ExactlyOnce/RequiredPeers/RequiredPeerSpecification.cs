@@ -7,7 +7,7 @@ using Compze.Internals.Testing.Utilities.Awaiting;
 using Compze.Must;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
-using Compze.Tessaging.Specifications.Administration.GoneTypes;
+using Compze.Tessaging.Specifications.Administration.RemovedTypes;
 using Compze.Tessaging.Specifications.BestEffort;
 using Compze.Tessaging.Specifications.Typermedia;
 using Compze.Tessaging.TessageBus;
@@ -32,7 +32,7 @@ public abstract partial class RequiredPeerSpecification : UniversalTestBase
                                                                   ._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded())
                                                                   .Build();
 
-   readonly RunningFakeTimeProvider _shopsClock = new();
+   readonly RunningFakeTimeProvider _shopClock = new();
    ControlledEndpointDiscovery? _discovery;
    ExactlyOnceEndpoint? _shop;
 
@@ -48,7 +48,7 @@ public abstract partial class RequiredPeerSpecification : UniversalTestBase
    protected virtual void DeclareShop(ExactlyOnceEndpointBuilder shop) {}
 
    protected ExactlyOnceEndpoint Shop => _shop._assert().NotNull();
-   protected IReservedDatabase ShopsDatabase => _rootContainer.RootResolver.Resolve<IDbPool>().GetDatabase(ShopDeclaration.Id.ToString());
+   protected IReservedDatabase ShopDatabase => _rootContainer.RootResolver.Resolve<IDbPool>().GetDatabase(ShopDeclaration.Id.ToString());
 
    protected Task StartShopAsync(params IReadOnlyList<Peer> requiredPeers) => StartShopAsync(AvailableTypes.All, requiredPeers);
 
@@ -61,7 +61,7 @@ public abstract partial class RequiredPeerSpecification : UniversalTestBase
    {
       await StopShopAsync();
       _discovery = new ControlledEndpointDiscovery();
-      _shop = new ShopDeclaration(types, _shopsClock, [..requiredPeers.Select(it => it.Id)], DeclareShop).Build(containerBuilder, new DiscoveryEnvironment(_discovery));
+      _shop = new ShopDeclaration(types, _shopClock, [..requiredPeers.Select(it => it.Id)], DeclareShop).Build(containerBuilder, new DiscoveryEnvironment(_discovery));
       await _shop.StartAsync();
    }
 
@@ -73,17 +73,17 @@ public abstract partial class RequiredPeerSpecification : UniversalTestBase
       _discovery = null;
    }
 
-   protected Task DiscoverAsync(params Peer[] peers) => _discovery._assert().NotNull().DiscoverAsync(Shop, [..peers.Select(it => it.AsDiscovered())]);
+   protected Task DiscoverAsync(params Peer[] peers) => _discovery._assert().NotNull().DiscoverAsync(Shop, [..peers.Select(it => it.ToDiscoveryPeer())]);
 
    protected void Announce(Peer peer)
    {
-      var discovered = peer.AsDiscovered();
+      var discovered = peer.ToDiscoveryPeer();
       _discovery._assert().NotNull().Registry.AnnounceEndpointAddress(discovered.Id, discovered.Address);
    }
 
    protected async Task StopOnDatabaseFailureAsync(Func<string, bool> matches, Func<Task> act)
    {
-      using var failure = InjectedDatabaseCommandFailure.FailNextCommand(ShopsDatabase, matches);
+      using var failure = InjectedDatabaseCommandFailure.FailNextCommand(ShopDatabase, matches);
       await act();
       await failure.Injected.WaitAsync(Timeout);
       await Shop.Stopped.WaitAsync(Timeout).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
@@ -95,7 +95,7 @@ public abstract partial class RequiredPeerSpecification : UniversalTestBase
       foreach(var tevent in tevents) await Shop.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(tevent);
    }
 
-   protected async Task PublishInOneUnitOfWorkAsync(params IReadOnlyList<ITevent> tevents) =>
+   protected async Task PublishInUnitOfWorkAsync(params IReadOnlyList<ITevent> tevents) =>
       await Shop.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(async unitOfWork =>
       {
          foreach(var tevent in tevents) await unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(tevent);
@@ -103,9 +103,9 @@ public abstract partial class RequiredPeerSpecification : UniversalTestBase
 
    protected async Task SendAsync(IExactlyOnceTommand tommand) => await Shop.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(tommand);
 
-   protected Task AwaitNumberedAsync(Peer peer) => ShopsDatabase.PollAwaitAsync(it => it.ReadDeliveriesTo(peer.Id).All(delivery => char.IsAsciiDigit(delivery[0])));
+   protected Task AwaitDeliveriesNumberedAsync(Peer peer) => ShopDatabase.PollAwaitAsync(it => it.ReadDeliveriesTo(peer.Id).All(delivery => char.IsAsciiDigit(delivery[0])));
 
-   protected Task AwaitCleanupLeavingAsync(Peer peer, params IReadOnlyList<string> expected) => ShopsDatabase.AwaitCleanupLeavingAsync(peer.Id, _shopsClock, expected);
+   protected Task AwaitDeliveriesRemainingAfterCleanupAsync(Peer peer, params IReadOnlyList<string> expected) => ShopDatabase.AwaitDeliveriesRemainingAfterCleanupAsync(peer.Id, _shopClock, expected);
 
    protected static NumberedExactlyOnceTevent Number(int number) => new(number);
 
@@ -125,25 +125,25 @@ public abstract partial class RequiredPeerSpecification : UniversalTestBase
       finally
       {
          await _rootContainer.DisposeAsync();
-         _shopsClock.Dispose();
+         _shopClock.Dispose();
       }
    }
 
-   sealed class ShopDeclaration(AvailableTypes types, TimeProvider clock, IReadOnlyList<EndpointId> requiredPeers, Action<ExactlyOnceEndpointBuilder> declareTheRest) : ExactlyOnceEndpointDeclaration<ShopDeclaration>, IEndpointIdentity
+   sealed class ShopDeclaration(AvailableTypes types, TimeProvider clock, IReadOnlyList<EndpointId> requiredPeers, Action<ExactlyOnceEndpointBuilder> configureEndpoint) : ExactlyOnceEndpointDeclaration<ShopDeclaration>, IEndpointIdentity
    {
       public static string Name => "Shop";
       public static EndpointId Id { get; } = new(Guid.Parse("0f3b7a9d-5c42-4e1b-8d76-2a9c4f1e6b03"));
 
       readonly AvailableTypes _types = types;
       readonly TimeProvider _clock = clock;
-      readonly Action<ExactlyOnceEndpointBuilder> _declareTheRest = declareTheRest;
+      readonly Action<ExactlyOnceEndpointBuilder> _configureEndpoint = configureEndpoint;
 
       protected override IReadOnlyList<EndpointId> RequiredPeers { get; } = requiredPeers;
-      protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => _declareTheRest(endpoint);
+      protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => _configureEndpoint(endpoint);
 
       protected override void RegisterComponents(IComponentRegistrar registrar)
       {
-         registrar.RequireMappingsOf(_types);
+         registrar.RequireMappings(_types);
          registrar.Register(Singleton.For<TimeProvider>().Instance(_clock));
       }
    }

@@ -17,7 +17,7 @@ public class When_the_database_rolls_back_an_outbox_write_as_a_deadlock_victim()
    async Task VerifyRecoveryAsync(Func<string, bool> matches)
    {
       await StartHostAsync();
-      using(var failure = await InjectedDatabaseCommandFailure.InjectDeadlockOnNextCommandAsync(SendersDatabase, matches))
+      using(var failure = await InjectedDatabaseCommandFailure.InjectDeadlockOnNextCommandAsync(SenderDatabase, matches))
       {
          await SendInUnitOfWorkAsync(1, 2);
          await failure.Injected.WaitAsync(TimeSpan.FromSeconds(30));

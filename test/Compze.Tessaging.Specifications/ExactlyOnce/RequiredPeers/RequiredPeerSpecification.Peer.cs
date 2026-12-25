@@ -5,7 +5,7 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.TransactionsBX;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
-using Compze.Tessaging.Specifications.Administration.GoneTypes;
+using Compze.Tessaging.Specifications.Administration.RemovedTypes;
 using Compze.Tessaging.Specifications.BestEffort;
 using Compze.Tessaging.Specifications.Typermedia;
 using Compze.Tessaging.TessageBus;
@@ -33,18 +33,18 @@ public abstract partial class RequiredPeerSpecification
 
    protected sealed class Peer
    {
-      readonly Type _tueryOnlyItServes;
-      readonly Func<Peer, IExactlyOnceEndpointDeclaration> _declareBuild;
+      readonly Type _exclusiveTueryType;
+      readonly Func<Peer, IExactlyOnceEndpointDeclaration> _createDeclaration;
       readonly IDependencyInjectionContainer _rootContainer;
       readonly Channel<string> _handled = Channel.CreateUnbounded<string>();
       readonly Channel<string> _handledBestEffort = Channel.CreateUnbounded<string>();
       ExactlyOnceEndpoint? _endpoint;
 
-      internal Peer(EndpointId id, Type tueryOnlyItServes, Func<Peer, IExactlyOnceEndpointDeclaration> declareBuild, IDependencyInjectionContainer rootContainer)
+      internal Peer(EndpointId id, Type exclusiveTueryType, Func<Peer, IExactlyOnceEndpointDeclaration> createDeclaration, IDependencyInjectionContainer rootContainer)
       {
          Id = id;
-         _tueryOnlyItServes = tueryOnlyItServes;
-         _declareBuild = declareBuild;
+         _exclusiveTueryType = exclusiveTueryType;
+         _createDeclaration = createDeclaration;
          _rootContainer = rootContainer;
       }
 
@@ -55,7 +55,7 @@ public abstract partial class RequiredPeerSpecification
       {
          await StopAsync();
          Subscriptions = subscriptions;
-         _endpoint = _declareBuild(this).Build(_rootContainer.CreateCloneContainerBuilder(), new DiscoveryEnvironment());
+         _endpoint = _createDeclaration(this).Build(_rootContainer.CreateCloneContainerBuilder(), new DiscoveryEnvironment());
          await _endpoint.StartAsync();
       }
 
@@ -65,13 +65,13 @@ public abstract partial class RequiredPeerSpecification
          _endpoint = null;
       }
 
-      internal ControlledEndpointDiscovery.Peer AsDiscovered() => new(_endpoint._assert().NotNull(), _tueryOnlyItServes);
+      internal ControlledEndpointDiscovery.Peer ToDiscoveryPeer() => new(_endpoint._assert().NotNull(), _exclusiveTueryType);
 
-      internal Task<IReadOnlyList<string>> NextHandledAsync(int count) => NextAsync(_handled, count);
+      internal Task<IReadOnlyList<string>> AwaitNextHandledAsync(int count) => AwaitNextAsync(_handled, count);
 
-      internal Task<IReadOnlyList<string>> NextHandledBestEffortAsync(int count) => NextAsync(_handledBestEffort, count);
+      internal Task<IReadOnlyList<string>> AwaitNextHandledBestEffortTeventsAsync(int count) => AwaitNextAsync(_handledBestEffort, count);
 
-      static async Task<IReadOnlyList<string>> NextAsync(Channel<string> channel, int count)
+      static async Task<IReadOnlyList<string>> AwaitNextAsync(Channel<string> channel, int count)
       {
          using var timeout = new CancellationTokenSource(Timeout);
          var handled = new List<string>();
@@ -89,7 +89,7 @@ public abstract partial class RequiredPeerSpecification
    {
       readonly Peer _peer = peer;
 
-      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireMappingsOf(AvailableTypes.All);
+      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireMappings(AvailableTypes.All);
 
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle)
       {

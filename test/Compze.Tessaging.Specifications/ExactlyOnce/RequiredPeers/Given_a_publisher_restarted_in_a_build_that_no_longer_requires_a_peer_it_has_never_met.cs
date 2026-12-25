@@ -12,7 +12,7 @@ public class Given_a_publisher_restarted_in_a_build_that_no_longer_requires_a_pe
    {
       await StartShopAsync(Billing);
       await PublishAsync(Number(1), Arrival("Ada"), Number(2));
-      await AwaitNumberedAsync(Billing);
+      await AwaitDeliveriesNumberedAsync(Billing);
 
       await StartShopAsync();
       await PublishAsync(Number(3));
@@ -22,13 +22,13 @@ public class Given_a_publisher_restarted_in_a_build_that_no_longer_requires_a_pe
    }
 
    [PCT] public async Task the_peer_receives_what_the_first_build_stored_for_it_and_what_is_published_from_its_discovery_on() =>
-      (await Billing.NextHandledAsync(3)).Must().SequenceEqual(["number 1", "number 2", "number 4"]);
+      (await Billing.AwaitNextHandledAsync(3)).Must().SequenceEqual(["number 1", "number 2", "number 4"]);
 
    [PCT] public async Task the_outbox_stores_nothing_but_the_last_tevent_it_received()
    {
-      await Billing.NextHandledAsync(3);
-      await AwaitCleanupLeavingAsync(Billing, "4 received");
-      ShopsDatabase.CountRowsByTableSuffix("OutboxTessages").Must().Be(1L);
-      ShopsDatabase.CountRowsByTableSuffix("OutboxHeldTevents").Must().Be(0L);
+      await Billing.AwaitNextHandledAsync(3);
+      await AwaitDeliveriesRemainingAfterCleanupAsync(Billing, "4 received");
+      ShopDatabase.CountRowsByTableSuffix("OutboxTessages").Must().Be(1L);
+      ShopDatabase.CountRowsByTableSuffix("OutboxHeldTevents").Must().Be(0L);
    }
 }

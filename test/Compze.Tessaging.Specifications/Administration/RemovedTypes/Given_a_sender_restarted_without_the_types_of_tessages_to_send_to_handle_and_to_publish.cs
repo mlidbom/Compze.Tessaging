@@ -4,7 +4,7 @@ using Compze.Tests.Infrastructure.XUnit;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
-namespace Compze.Tessaging.Specifications.Administration.GoneTypes;
+namespace Compze.Tessaging.Specifications.Administration.RemovedTypes;
 
 public class Given_a_sender_restarted_without_the_types_of_tessages_to_send_to_handle_and_to_publish : RestartedSenderSpecification
 {
@@ -18,7 +18,7 @@ public class Given_a_sender_restarted_without_the_types_of_tessages_to_send_to_h
       await PublishAsync(Number(1));
       await ScheduleAsync(Number(2), days: 1);
       await SendUnhandleableTommandToSenderAsync();
-      _rejectedStart = await StartRejectedAsync(AvailableTypes.Tapi);
+      _rejectedStart = await CaptureRejectedStartAsync(AvailableTypes.Tapi);
    }
 
    [PCT] public void one_failure_names_them_all() =>
@@ -28,7 +28,7 @@ public class Given_a_sender_restarted_without_the_types_of_tessages_to_send_to_h
                                              - Compze.Tessaging.TessageBus.PublisherTevent<{typeof(NumberedExactlyOnceTevent).FullName}>: 1 to the endpoint {OtherReceiver.Id}
 
                                              Received tessages to handle:
-                                             - Compze.Tessaging.Specifications.Administration.GoneTypes.Library.ArchiveTommand<Compze.Tessaging.Specifications.Administration.GoneTypes.Library.Book>: 1
+                                             - Compze.Tessaging.Specifications.Administration.RemovedTypes.Library.ArchiveTommand<Compze.Tessaging.Specifications.Administration.RemovedTypes.Library.Book>: 1
 
                                              Scheduled tevents to publish:
                                              - {typeof(NumberedExactlyOnceTevent).FullName}: 1
@@ -48,6 +48,6 @@ public class Given_a_sender_restarted_without_the_types_of_tessages_to_send_to_h
       }
 
       [PCT] public void the_sql_deleted_the_two_deliveries_and_their_tessage_the_tommand_and_the_scheduled_tevent() => _deletedRows.Must().SequenceEqual([2, 1, 1, 1]);
-      [PCT] public async Task a_receiver_receives_what_the_sender_publishes_afterwards() => (await Receiver.NextHandledAsync(1)).Must().SequenceEqual(["Ada"]);
+      [PCT] public async Task a_receiver_receives_what_the_sender_publishes_afterwards() => (await Receiver.AwaitNextHandledAsync(1)).Must().SequenceEqual(["Ada"]);
    }
 }

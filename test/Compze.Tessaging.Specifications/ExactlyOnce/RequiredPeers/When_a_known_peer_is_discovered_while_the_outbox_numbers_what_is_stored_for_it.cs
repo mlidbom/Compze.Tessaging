@@ -22,13 +22,13 @@ public abstract class When_a_known_peer_is_discovered_while_the_outbox_numbers_w
       await DiscoverAsync();
       await Billing.StopAsync();
       await PublishAsync(Number(1));
-      await AwaitNumberedAsync(Billing);
+      await AwaitDeliveriesNumberedAsync(Billing);
       await StartShopAsync(RequiredPeers);
       await Billing.StartAsync(Subscriptions.Numbers | Subscriptions.Arrivals);
    }
 
    Task<ServerDatabaseCommandBlocker> HoldNextNumberingRoundAsync() =>
-      ServerDatabaseCommandBlocker.BlockNextCommandAsync(ShopsDatabase, sql => sql.Contains("SET LastAssignedSequenceNumber = @LastAssigned", StringComparison.Ordinal));
+      ServerDatabaseCommandBlocker.BlockNextCommandAsync(ShopDatabase, sql => sql.Contains("SET LastAssignedSequenceNumber = @LastAssigned", StringComparison.Ordinal));
 
    public class in_an_endpoint_that_requires_nobody : When_a_known_peer_is_discovered_while_the_outbox_numbers_what_is_stored_for_it
    {
@@ -41,13 +41,13 @@ public abstract class When_a_known_peer_is_discovered_while_the_outbox_numbers_w
          await PublishAsync(Number(2));
          await round.AwaitBlockedAsync(BlockedTimeout);
          await DiscoverAsync(Billing);
-         (await Billing.NextHandledAsync(1)).Must().SequenceEqual(["number 1"]); //So the stream has loaded what waits. Number 2 had no number then.
+         (await Billing.AwaitNextHandledAsync(1)).Must().SequenceEqual(["number 1"]); //So the stream has loaded what waits. Number 2 had no number then.
       }
 
       [PCT] public async Task the_peer_receives_what_the_round_numbered_and_what_is_published_since()
       {
          await PublishAsync(Number(3));
-         (await Billing.NextHandledAsync(2)).Must().SequenceEqual(["number 2", "number 3"]);
+         (await Billing.AwaitNextHandledAsync(2)).Must().SequenceEqual(["number 2", "number 3"]);
       }
    }
 
@@ -60,10 +60,10 @@ public abstract class When_a_known_peer_is_discovered_while_the_outbox_numbers_w
          await base.InitializeAsyncInternal();
          await using(var round = await HoldNextNumberingRoundAsync())
          {
-            await PublishInOneUnitOfWorkAsync(Number(2), Arrival("Ada"));
+            await PublishInUnitOfWorkAsync(Number(2), Arrival("Ada"));
             await round.AwaitBlockedAsync(BlockedTimeout);
             Announce(Billing);
-            await ShopsDatabase.AwaitLockWaitersAsync(TestEnv.SqlLayer == SqlLayer.MySql ? 1 : 2, BlockedTimeout); //MySQL doesn't list the round, which waits for a lock of another kind.
+            await ShopDatabase.AwaitLockWaitersAsync(TestEnv.SqlLayer == SqlLayer.MySql ? 1 : 2, BlockedTimeout); //MySQL doesn't list the round, which waits for a lock of another kind.
          }
          await DiscoverAsync(Billing);
       }
@@ -71,7 +71,7 @@ public abstract class When_a_known_peer_is_discovered_while_the_outbox_numbers_w
       [PCT] public async Task the_peer_receives_everything_in_order()
       {
          await PublishAsync(Number(3));
-         (await Billing.NextHandledAsync(4)).Must().SequenceEqual(["number 1", "number 2", "Ada arrived", "number 3"]);
+         (await Billing.AwaitNextHandledAsync(4)).Must().SequenceEqual(["number 1", "number 2", "Ada arrived", "number 3"]);
       }
    }
 }

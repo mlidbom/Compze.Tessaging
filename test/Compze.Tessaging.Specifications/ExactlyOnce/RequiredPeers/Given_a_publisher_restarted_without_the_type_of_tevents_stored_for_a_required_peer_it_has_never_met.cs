@@ -1,5 +1,5 @@
 using Compze.Must;
-using Compze.Tessaging.Specifications.Administration.GoneTypes;
+using Compze.Tessaging.Specifications.Administration.RemovedTypes;
 using Compze.Tests.Infrastructure.Sql;
 using Compze.Tests.Infrastructure.XUnit;
 
@@ -15,7 +15,7 @@ public class Given_a_publisher_restarted_without_the_type_of_tevents_stored_for_
    {
       await StartShopAsync(Billing);
       await PublishAsync(Number(1), Arrival("Ada"), Number(2));
-      _rejectedStart = await RejectedStart.CatchAsync(() => StartShopAsync(AvailableTypes.Tapi, Billing));
+      _rejectedStart = await RejectedStart.CaptureAsync(() => StartShopAsync(AvailableTypes.Tapi, Billing));
    }
 
    [PCT] public void the_publisher_does_not_start() => Shop.IsRunning.Must().BeFalse();
@@ -33,7 +33,7 @@ public class Given_a_publisher_restarted_without_the_type_of_tevents_stored_for_
          await DiscoverAsync(Billing);
       }
 
-      [PCT] public async Task the_peer_receives_everything_in_order_once_it_is_discovered() => (await Billing.NextHandledAsync(3)).Must().SequenceEqual(["number 1", "Ada arrived", "number 2"]);
+      [PCT] public async Task the_peer_receives_everything_in_order_once_it_is_discovered() => (await Billing.AwaitNextHandledAsync(3)).Must().SequenceEqual(["number 1", "Ada arrived", "number 2"]);
    }
 
    public class when_the_sql_of_the_failure_has_been_executed_and_the_publisher_restarted : Given_a_publisher_restarted_without_the_type_of_tevents_stored_for_a_required_peer_it_has_never_met
@@ -43,20 +43,20 @@ public class Given_a_publisher_restarted_without_the_type_of_tevents_stored_for_
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         _deletedRows = _rejectedStart.ExecuteDeletionSql(ShopsDatabase);
+         _deletedRows = _rejectedStart.ExecuteDeletionSql(ShopDatabase);
          await StartShopAsync(AvailableTypes.Tapi, Billing);
       }
 
       [PCT] public void the_sql_deleted_what_marked_the_two_tevents_as_held_their_deliveries_and_the_tevents() => _deletedRows.Must().SequenceEqual([2, 2, 2]);
 
-      [PCT] public void the_outbox_still_holds_the_arrival() => ShopsDatabase.CountRowsByTableSuffix("OutboxHeldTevents").Must().Be(1L);
+      [PCT] public void the_outbox_still_holds_the_arrival() => ShopDatabase.CountRowsByTableSuffix("OutboxHeldTevents").Must().Be(1L);
 
       [PCT] public async Task the_peer_receives_the_arrival_and_what_is_published_since_once_it_is_discovered()
       {
          await Billing.StartAsync(Subscriptions.Numbers | Subscriptions.Arrivals);
          await DiscoverAsync(Billing);
          await PublishAsync(Arrival("Grace"));
-         (await Billing.NextHandledAsync(2)).Must().SequenceEqual(["Ada arrived", "Grace arrived"]);
+         (await Billing.AwaitNextHandledAsync(2)).Must().SequenceEqual(["Ada arrived", "Grace arrived"]);
       }
    }
 }

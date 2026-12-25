@@ -23,17 +23,17 @@ public class When_a_restarted_endpoint_calls_a_peer_that_it_knows_only_from_befo
       await using var root = builder.Build();
       using var discovery = new ControlledEndpointDiscovery();
 
-      await using(var receiving = new SubscribedReceiver().Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment()))
+      await using(var receiverEndpoint = new SubscribedReceiver().Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment()))
       {
-         await receiving.StartAsync();
-         await using var firstSending = await StartSenderAsync(clock: null);
-         await discovery.DiscoverAsync(firstSending, new ControlledEndpointDiscovery.Peer(receiving, typeof(AddTuery)));
-         await discovery.DiscoverAsync(firstSending);
+         await receiverEndpoint.StartAsync();
+         await using var firstSenderEndpoint = await StartSenderAsync(clock: null);
+         await discovery.DiscoverAsync(firstSenderEndpoint, new ControlledEndpointDiscovery.Peer(receiverEndpoint, typeof(AddTuery)));
+         await discovery.DiscoverAsync(firstSenderEndpoint);
       }
 
       using var clock = new RunningFakeTimeProvider();
-      await using var sending = await StartSenderAsync(clock);
-      var call = sending.ServiceLocator.Resolve<IRemotableTypermediaNavigator>().GetAsync(new AddTuery());
+      await using var senderEndpoint = await StartSenderAsync(clock);
+      var call = senderEndpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>().GetAsync(new AddTuery());
       await clock.AdvanceUntilCompletedAsync(((Task)call).ContinueWith(_ => {}, TaskScheduler.Default), TimeSpan.FromSeconds(1));
       _failure = (await InvokingAsync(() => call).Must().ThrowAsync<HandlerUnavailableException>()).Which;
 

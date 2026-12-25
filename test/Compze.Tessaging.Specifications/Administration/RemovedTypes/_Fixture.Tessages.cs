@@ -1,7 +1,7 @@
 using Compze.Tessaging.TessageTypes;
 using Compze.Tests.AbstractionsOnlyTapi;
 
-namespace Compze.Tessaging.Specifications.Administration.GoneTypes;
+namespace Compze.Tessaging.Specifications.Administration.RemovedTypes;
 
 public static class Library
 {
@@ -37,7 +37,7 @@ public class RecordedVisit : IGuestTevent
    public string Name { get; set; } = "";
 }
 
-public class GuestArrivedWith<TLuggage> : IGuestTevent.Arrived
+public class GuestArrivedWithLuggage<TLuggage> : IGuestTevent.Arrived
 {
    public TessageId Id { get; set; } = TessageId.New();
    public string Name { get; set; } = "";

@@ -11,7 +11,7 @@ using Compze.Tessaging.TessageTypes;
 using Compze.TypeIdentifiers;
 using Compze.UnitOfWork;
 
-namespace Compze.Tessaging.Specifications.Administration.GoneTypes;
+namespace Compze.Tessaging.Specifications.Administration.RemovedTypes;
 
 using BookArchive = Library.ArchiveTommand<Dictionary<string, Dictionary<string, Dictionary<string, Dictionary<string, Dictionary<string, List<Library.Book>[]>>>>>>;
 
@@ -29,9 +29,9 @@ public abstract class RestartedReceiverSpecification : RestartedHostSpecificatio
    protected ExactlyOnceEndpoint Receiver => _receiver._assert().NotNull();
    protected IAdministrationNavigator Administration => Receiver.ServiceLocator.Resolve<ITessagingAdministration>().Navigator;
 
-   protected bool HandlingSucceeds { get; set; }
+   protected bool ShouldHandlingSucceed { get; set; }
 
-   protected virtual RetryPolicy ReceiversRetryPolicy => RetryPolicy.GiveUpAfter(TimeSpan.Zero);
+   protected virtual RetryPolicy ReceiverRetryPolicy => RetryPolicy.GiveUpAfter(TimeSpan.Zero);
 
    protected async Task StartWithSenderAsync()
    {
@@ -62,19 +62,19 @@ public abstract class RestartedReceiverSpecification : RestartedHostSpecificatio
    protected async Task SendAsync(IExactlyOnceTommand tommand) => await _sender!.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(tommand);
    protected async Task PublishAsync(ITevent tevent) => await _sender!.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(tevent);
 
-   protected async Task<ITessageMarkedFailed> NextNewMarkAsync()
+   protected async Task<ITessageMarkedFailed> AwaitNextNewFailureMarkAsync()
    {
       await Host.AwaitHandlingFailureAsync<ITessage>(Timeout);
-      return await NextMarkAsync();
+      return await AwaitNextFailureMarkAsync();
    }
 
-   protected Task<ITessageMarkedFailed> NextMarkAsync() => NextAsync(_marks);
+   protected Task<ITessageMarkedFailed> AwaitNextFailureMarkAsync() => AwaitNextAsync(_marks);
 
-   protected Task<TessageId> NextHandledAsync() => NextAsync(_handled);
+   protected Task<TessageId> AwaitNextHandledAsync() => AwaitNextAsync(_handled);
 
-   protected Task<TessageId> NextFailedHandlingAttemptAsync() => NextAsync(_failedHandlingAttempts);
+   protected Task<TessageId> AwaitNextFailedHandlingAttemptAsync() => AwaitNextAsync(_failedHandlingAttempts);
 
-   async Task<T> NextAsync<T>(Channel<T> channel)
+   async Task<T> AwaitNextAsync<T>(Channel<T> channel)
    {
       var next = channel.Reader.ReadAsync().AsTask();
       await await Task.WhenAny(next, Receiver.Stopped).WaitAsync(Timeout);
@@ -98,7 +98,7 @@ public abstract class RestartedReceiverSpecification : RestartedHostSpecificatio
 
    Task HandleAsync(TessageId tessageId)
    {
-      if(!HandlingSucceeds) throw new IntentionalHandlerFailureException(1, 1);
+      if(!ShouldHandlingSucceed) throw new IntentionalHandlerFailureException(1, 1);
       _handled.Writer.TryWrite(tessageId);
       return Task.CompletedTask;
    }
@@ -108,7 +108,7 @@ public abstract class RestartedReceiverSpecification : RestartedHostSpecificatio
       public static string Name => "Sender";
       public static EndpointId Id { get; } = new(Guid.Parse("a35b3c5e-9a05-4cc4-b2f5-2f1d9f0be2a7"));
 
-      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireMappingsOf(AvailableTypes.All);
+      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireMappings(AvailableTypes.All);
    }
 
    sealed class ReceiverDeclaration : ExactlyOnceEndpointDeclaration<ReceiverDeclaration>, IEndpointIdentity
@@ -125,9 +125,9 @@ public abstract class RestartedReceiverSpecification : RestartedHostSpecificatio
          _types = types;
       }
 
-      protected override RetryPolicy RetryPolicy => _specification.ReceiversRetryPolicy;
+      protected override RetryPolicy RetryPolicy => _specification.ReceiverRetryPolicy;
 
-      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireMappingsOf(_types);
+      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireMappings(_types);
 
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle)
       {

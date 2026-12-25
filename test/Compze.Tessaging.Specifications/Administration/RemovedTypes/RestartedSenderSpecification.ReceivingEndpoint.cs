@@ -8,7 +8,7 @@ using Compze.Tessaging.TessageBus;
 using Compze.Tests.AbstractionsOnlyTapi;
 using Compze.UnitOfWork;
 
-namespace Compze.Tessaging.Specifications.Administration.GoneTypes;
+namespace Compze.Tessaging.Specifications.Administration.RemovedTypes;
 
 partial class RestartedSenderSpecification
 {
@@ -31,7 +31,7 @@ partial class RestartedSenderSpecification
       internal void RegisterIn(TestingEndpointHost host) => _endpoint = _register(host, this);
       internal Task StopAsync() => _endpoint!.StopAsync();
 
-      internal async Task<IReadOnlyList<string>> NextHandledAsync(int count)
+      internal async Task<IReadOnlyList<string>> AwaitNextHandledAsync(int count)
       {
          using var timeout = new CancellationTokenSource(Timeout);
          var handled = new List<string>();
@@ -63,7 +63,7 @@ partial class RestartedSenderSpecification
       public static EndpointId Id { get; } = new(Guid.Parse("7be1d3f4-02c6-4e19-8f0a-5d9c3a7e6b21"));
 
       readonly ReceivingEndpoint _receiver = receiver;
-      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireMappingsOf(AvailableTypes.All);
+      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireMappings(AvailableTypes.All);
       protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) => _receiver.RegisterTeventHandlers(handle);
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) => _receiver.RegisterTommandHandlers(handle);
    }
@@ -74,7 +74,7 @@ partial class RestartedSenderSpecification
       public static EndpointId Id { get; } = new(Guid.Parse("e85c2b96-4a1d-4d73-b6c8-1f0e9d7a3c54"));
 
       readonly ReceivingEndpoint _receiver = receiver;
-      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireMappingsOf(AvailableTypes.All);
+      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireMappings(AvailableTypes.All);
       protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) => _receiver.RegisterTeventHandlers(handle);
    }
 }

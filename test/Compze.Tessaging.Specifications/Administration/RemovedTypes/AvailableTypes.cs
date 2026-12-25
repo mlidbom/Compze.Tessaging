@@ -2,7 +2,7 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Tests.AbstractionsOnlyTapi;
 using Compze.TypeIdentifiers.DependencyInjection;
 
-namespace Compze.Tessaging.Specifications.Administration.GoneTypes;
+namespace Compze.Tessaging.Specifications.Administration.RemovedTypes;
 
 [Flags]
 public enum AvailableTypes
@@ -15,7 +15,7 @@ public enum AvailableTypes
 
 static class AvailableTypesRegistrar
 {
-   internal static void RequireMappingsOf(this IComponentRegistrar registrar, AvailableTypes types)
+   internal static void RequireMappings(this IComponentRegistrar registrar, AvailableTypes types)
    {
       if(types.HasFlag(AvailableTypes.Specifications)) registrar.RequireTessagingSpecificationTypeMappings();
       if(types.HasFlag(AvailableTypes.Tapi)) registrar.RequireMappedTypesFromAssemblyContaining<GuestArrived>();

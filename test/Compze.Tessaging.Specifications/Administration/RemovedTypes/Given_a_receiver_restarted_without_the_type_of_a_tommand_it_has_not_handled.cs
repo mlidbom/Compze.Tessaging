@@ -6,25 +6,25 @@ using static Compze.Must.MustActions;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
-namespace Compze.Tessaging.Specifications.Administration.GoneTypes;
+namespace Compze.Tessaging.Specifications.Administration.RemovedTypes;
 
 public class Given_a_receiver_restarted_without_the_type_of_a_tommand_it_has_not_handled : RestartedReceiverSpecification
 {
    readonly NumberedExactlyOnceTommand _tommand = new(1);
    Exception _startFailure = null!;
 
-   protected override RetryPolicy ReceiversRetryPolicy => RetryPolicy.RetryForever;
+   protected override RetryPolicy ReceiverRetryPolicy => RetryPolicy.RetryForever;
 
    protected override async Task InitializeAsyncInternal()
    {
       await StartWithSenderAsync();
       await SendAsync(_tommand);
-      await NextFailedHandlingAttemptAsync();
+      await AwaitNextFailedHandlingAttemptAsync();
       _startFailure = (await InvokingAsync(() => RestartReceiverAsync(AvailableTypes.Tapi)).Must().ThrowAsync<Exception>()).Which;
-      await ActAfterFailedStartAsync();
+      await OnStartFailedAsync();
    }
 
-   protected virtual Task ActAfterFailedStartAsync() => Task.CompletedTask;
+   protected virtual Task OnStartFailedAsync() => Task.CompletedTask;
 
    [PCT] public void the_receiver_does_not_start() => Receiver.IsRunning.Must().BeFalse();
    [PCT] public void the_failure_names_the_tommands_type() => _startFailure.ToString().Must().Contain(typeof(NumberedExactlyOnceTommand).FullName!);
@@ -33,11 +33,11 @@ public class Given_a_receiver_restarted_without_the_type_of_a_tommand_it_has_not
    {
       TessageId _handled = null!;
 
-      protected override async Task ActAfterFailedStartAsync()
+      protected override async Task OnStartFailedAsync()
       {
-         HandlingSucceeds = true;
+         ShouldHandlingSucceed = true;
          await RestartReceiverAsync(AvailableTypes.All);
-         _handled = await NextHandledAsync();
+         _handled = await AwaitNextHandledAsync();
       }
 
       [PCT] public void the_receiver_handles_the_tommand() => _handled.Must().Be(_tommand.Id);

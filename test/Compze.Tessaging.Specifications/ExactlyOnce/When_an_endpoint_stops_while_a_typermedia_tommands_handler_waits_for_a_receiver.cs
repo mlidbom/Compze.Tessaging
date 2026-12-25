@@ -34,7 +34,7 @@ public class When_an_endpoint_stops_while_a_typermedia_tommands_handler_waits_fo
    protected override async Task InitializeAsyncInternal() => await _host.StartAsync();
    protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync();
 
-   async Task AssertSendFailsAtOnceAsync(IRemotableTypermediaTommand tommand)
+   async Task AssertSendFailsImmediatelyAsync(IRemotableTypermediaTommand tommand)
    {
       await using var post = ExternalCall.Start(_worker, navigator => navigator.PostAsync(tommand));
       await _workerDeclaration.SendStarted.Task.WaitAsync(WaitTimeout);
@@ -45,9 +45,9 @@ public class When_an_endpoint_stops_while_a_typermedia_tommands_handler_waits_fo
          .Contain("the endpoint was stopping");
    }
 
-   [PCT] public Task an_asynchronous_send_fails_at_once_saying_that_the_endpoint_was_stopping() => AssertSendFailsAtOnceAsync(RecordNumberVoidTommand.Create(1));
+   [PCT] public Task an_asynchronous_send_fails_at_once_saying_that_the_endpoint_was_stopping() => AssertSendFailsImmediatelyAsync(RecordNumberVoidTommand.Create(1));
 
-   [PCT] public Task a_synchronous_send_fails_at_once_saying_that_the_endpoint_was_stopping() => AssertSendFailsAtOnceAsync(new RecordCallDeadlineTommand());
+   [PCT] public Task a_synchronous_send_fails_at_once_saying_that_the_endpoint_was_stopping() => AssertSendFailsImmediatelyAsync(new RecordCallDeadlineTommand());
 
    sealed class WorkerDeclaration : ExactlyOnceEndpointDeclaration<WorkerDeclaration>, IEndpointIdentity
    {

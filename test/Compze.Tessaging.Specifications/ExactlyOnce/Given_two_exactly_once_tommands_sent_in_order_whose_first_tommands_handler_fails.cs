@@ -13,17 +13,17 @@ public abstract class Given_two_exactly_once_tommands_sent_in_order_whose_first_
    static readonly WaitTimeout HandlingTimeout = WaitTimeout.Seconds(30);
 
    readonly bool _isFirstTommandHandled;
-   readonly int _handledTommands;
+   readonly int _expectedHandledCount;
    AggregateException? _hostDisposalException;
    string? _firstTommandFailureMessage;
 
    long _firstTommandSentAt;
 
-   protected Given_two_exactly_once_tommands_sent_in_order_whose_first_tommands_handler_fails(RetryPolicy? receiversRetryPolicy, int failedHandlingAttemptCount, bool isFirstTommandHandled) : base(receiversRetryPolicy)
+   protected Given_two_exactly_once_tommands_sent_in_order_whose_first_tommands_handler_fails(RetryPolicy? receiverRetryPolicy, int failedHandlingAttemptCount, bool isFirstTommandHandled) : base(receiverRetryPolicy)
    {
       FirstTommandFailureCount = failedHandlingAttemptCount;
       _isFirstTommandHandled = isFirstTommandHandled;
-      _handledTommands = isFirstTommandHandled ? 2 : 1;
+      _expectedHandledCount = isFirstTommandHandled ? 2 : 1;
    }
 
    protected override async Task InitializeAsyncInternal()
@@ -32,7 +32,7 @@ public abstract class Given_two_exactly_once_tommands_sent_in_order_whose_first_
       _firstTommandSentAt = Stopwatch.GetTimestamp();
       await SendAsync(1);
       await SendAsync(2);
-      await HandledGate.AwaitPassedThroughCountEqualToAsync(_handledTommands, timeout: HandlingTimeout);
+      await HandledGate.AwaitPassedThroughCountEqualToAsync(_expectedHandledCount, timeout: HandlingTimeout);
       if(!_isFirstTommandHandled) _firstTommandFailureMessage = await GetTommandFailureMessageAsync();
       _hostDisposalException = await DisposeHostAsync();
    }
@@ -41,10 +41,10 @@ public abstract class Given_two_exactly_once_tommands_sent_in_order_whose_first_
 
    protected string? FirstTommandFailureMessage => _firstTommandFailureMessage;
 
-   protected TimeSpan FirstTommandSendToSecondHandlingDuration => Stopwatch.GetElapsedTime(_firstTommandSentAt, GetHandling(2).HandledAt);
+   protected TimeSpan TimeFromFirstSendToSecondHandling => Stopwatch.GetElapsedTime(_firstTommandSentAt, GetHandledTommand(2).HandledAt);
 
    public class that_fails_its_first_three_handling_attempts_with_the_default_retry_policy()
-      : Given_two_exactly_once_tommands_sent_in_order_whose_first_tommands_handler_fails(receiversRetryPolicy: null, failedHandlingAttemptCount: 3, isFirstTommandHandled: true)
+      : Given_two_exactly_once_tommands_sent_in_order_whose_first_tommands_handler_fails(receiverRetryPolicy: null, failedHandlingAttemptCount: 3, isFirstTommandHandled: true)
    {
       [PCT] public void the_first_tommand_is_handled_on_its_fourth_handling_attempt() => GetTommandHandlingAttempts(1).Count.Must().Be(4);
       [PCT] public void the_second_tommand_is_handled_after_the_first() => HandledTommandNumbers.Must().SequenceEqual([1, 2]);
@@ -67,7 +67,7 @@ public abstract class Given_two_exactly_once_tommands_sent_in_order_whose_first_
       //first handling attempt's own start comes later, after the handling attempt has claimed the tommand in the database, which took over 50 milliseconds
       //on MySql in CI. The margin is for the last handling attempt, which is decided, not measured, and may end a little early by the stopwatch.
       [PCT] public void the_second_tommand_waits_until_the_first_tommands_handling_has_failed_for_a_second() =>
-         FirstTommandSendToSecondHandlingDuration.Must().BeGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(950));
+         TimeFromFirstSendToSecondHandling.Must().BeGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(950));
 
       [PCT] public void the_first_tommand_has_three_immediate_handling_attempts_and_one_more_after_a_second_of_failure() =>
          GetTommandHandlingAttempts(1).Count.Must().Be(4);

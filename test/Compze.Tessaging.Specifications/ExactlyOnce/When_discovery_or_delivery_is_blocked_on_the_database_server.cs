@@ -25,7 +25,7 @@ public class When_discovery_or_delivery_is_blocked_on_the_database_server() : Ex
    {
       BuildHost();
       await Sender.StartAsync();
-      await using(var blocked = await ServerDatabaseCommandBlocker.BlockNextCommandAsync(SendersDatabase, sql => sql.ContainsOrdinal("DELETE FROM") && sql.ContainsOrdinal("PeerHandledTessageTypes"), blockAfterMatchedSql: true))
+      await using(var blocked = await ServerDatabaseCommandBlocker.BlockNextCommandAsync(SenderDatabase, sql => sql.ContainsOrdinal("DELETE FROM") && sql.ContainsOrdinal("PeerHandledTessageTypes"), blockAfterMatchedSql: true))
       {
          await Receiver.StartAsync();
          await blocked.AwaitBlockedAsync(TestTimeout);
@@ -45,7 +45,7 @@ public class When_discovery_or_delivery_is_blocked_on_the_database_server() : Ex
    [PCT] public async Task removing_the_peer_interrupts_the_head_predecessor_read_and_both_tommands_recover_in_order()
    {
       await StartHostAsync();
-      await using(var blocked = await ServerDatabaseCommandBlocker.BlockNextCommandAsync(SendersDatabase, sql => sql.ContainsOrdinal("SELECT COALESCE(MAX(DeliveryStreamSequenceNumber)")))
+      await using(var blocked = await ServerDatabaseCommandBlocker.BlockNextCommandAsync(SenderDatabase, sql => sql.ContainsOrdinal("SELECT COALESCE(MAX(DeliveryStreamSequenceNumber)")))
       {
          await SendAsync(1);
          await blocked.AwaitBlockedAsync(TestTimeout);
@@ -67,7 +67,7 @@ public class When_discovery_or_delivery_is_blocked_on_the_database_server() : Ex
       BuildHost();
       var backlogReads = 0;
       //The advertisement observer reads the bound rows first. Hold the delivery stream's subsequent backlog read.
-      await using(var blocked = await ServerDatabaseCommandBlocker.BlockNextCommandAsync(SendersDatabase, sql =>
+      await using(var blocked = await ServerDatabaseCommandBlocker.BlockNextCommandAsync(SenderDatabase, sql =>
                  sql.ContainsOrdinal("ORDER BY d.DeliveryStreamSequenceNumber") && Interlocked.Increment(ref backlogReads) == 2))
       {
          await Sender.StartAsync();
@@ -89,7 +89,7 @@ public class When_discovery_or_delivery_is_blocked_on_the_database_server() : Ex
       var restarted = BuildHost();
       var backlogReads = 0;
       Task<AggregateException?> disposal;
-      await using(var blocked = await ServerDatabaseCommandBlocker.BlockNextCommandAsync(SendersDatabase, sql =>
+      await using(var blocked = await ServerDatabaseCommandBlocker.BlockNextCommandAsync(SenderDatabase, sql =>
                  sql.ContainsOrdinal("ORDER BY d.DeliveryStreamSequenceNumber") && Interlocked.Increment(ref backlogReads) == 2))
       {
          await restarted.StartAsync();

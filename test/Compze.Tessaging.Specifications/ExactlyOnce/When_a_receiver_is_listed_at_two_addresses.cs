@@ -17,7 +17,7 @@ public class When_a_receiver_is_listed_at_two_addresses : RedeployedReceiverSpec
    readonly SubscribedReceiver _receiver = new();
    readonly List<IAsyncDisposable> _disposables = [];
    ControlledEndpointDiscovery _discovery = null!;
-   ExactlyOnceEndpoint _sending = null!;
+   ExactlyOnceEndpoint _senderEndpoint = null!;
    DeliveryRelay _first = null!;
    DeliveryRelay _second = null!;
    IReadOnlyList<DeliveryRelay> Relays => [_first, _second];
@@ -30,18 +30,18 @@ public class When_a_receiver_is_listed_at_two_addresses : RedeployedReceiverSpec
       _disposables.Insert(0, root);
       _discovery = new ControlledEndpointDiscovery(new FakeTimeProvider());
 
-      var receiving = _receiver.Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment());
-      _disposables.Insert(0, receiving);
-      await receiving.StartAsync();
-      _first = await DeliveryRelay.StartAsync(receiving.Address!);
-      _second = await DeliveryRelay.StartAsync(receiving.Address!);
+      var receiverEndpoint = _receiver.Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment());
+      _disposables.Insert(0, receiverEndpoint);
+      await receiverEndpoint.StartAsync();
+      _first = await DeliveryRelay.StartAsync(receiverEndpoint.Address!);
+      _second = await DeliveryRelay.StartAsync(receiverEndpoint.Address!);
 
-      _sending = new Sender().Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment(_discovery));
-      _disposables.Insert(0, _sending);
-      await _sending.StartAsync();
+      _senderEndpoint = new Sender().Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment(_discovery));
+      _disposables.Insert(0, _senderEndpoint);
+      await _senderEndpoint.StartAsync();
       //Announced under another id, since the registry lists only one address for each.
       _discovery.Registry.AnnounceEndpointAddress(EndpointId.New(), _second.Address);
-      await _discovery.ReconcileUntilCompletedAsync(_discovery.DiscoverAsync(_sending, new ControlledEndpointDiscovery.Peer(receiving, typeof(AddTuery), _first.Address)));
+      await _discovery.ReconcileUntilCompletedAsync(_discovery.DiscoverAsync(_senderEndpoint, new ControlledEndpointDiscovery.Peer(receiverEndpoint, typeof(AddTuery), _first.Address)));
    }
 
    protected override async Task DisposeAsyncInternal()
@@ -51,16 +51,16 @@ public class When_a_receiver_is_listed_at_two_addresses : RedeployedReceiverSpec
       _discovery.Dispose();
    }
 
-   Task PublishAsync(int number) => _sending.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new NumberedExactlyOnceTevent(number));
+   Task PublishAsync(int number) => _senderEndpoint.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new NumberedExactlyOnceTevent(number));
 
    [PCT] public async Task the_sender_stays_connected_at_one_of_them_so_every_tevent_goes_there()
    {
       for(var number = 1; number <= 5; number++)
       {
-         var questionsBefore = Relays.Sum(it => it.DiscoveryQuestions);
-         await _discovery.ReconcileUntilAsync(() => Relays.Sum(it => it.DiscoveryQuestions) > questionsBefore);
+         var previousQueryCount = Relays.Sum(it => it.DiscoveryQuestions);
+         await _discovery.ReconcileUntilAsync(() => Relays.Sum(it => it.DiscoveryQuestions) > previousQueryCount);
          await PublishAsync(number);
-         (await _receiver.NextCommitAsync()).Must().Be(number);
+         (await _receiver.AwaitNextCommitAsync()).Must().Be(number);
       }
 
       Relays.Count(it => it.ExactlyOnceDeliveries.Count > 0).Must().Be(1);
@@ -69,12 +69,12 @@ public class When_a_receiver_is_listed_at_two_addresses : RedeployedReceiverSpec
    [PCT] public async Task the_sender_delivers_at_the_other_once_the_process_cannot_be_reached_where_it_is_connected()
    {
       await PublishAsync(1);
-      (await _receiver.NextCommitAsync()).Must().Be(1);
+      (await _receiver.AwaitNextCommitAsync()).Must().Be(1);
       var connected = Relays.Single(it => it.ExactlyOnceDeliveries.Count > 0);
       await connected.DisposeAsync(); //Nothing listens there any more, though the registry still lists it.
 
       await PublishAsync(2);
-      var handled = _receiver.NextCommitAsync();
+      var handled = _receiver.AwaitNextCommitAsync();
       await _discovery.ReconcileUntilCompletedAsync(handled);
       (await handled).Must().Be(2);
       Relays.Single(it => it != connected).ExactlyOnceDeliveries.Count.Must().Be(1);

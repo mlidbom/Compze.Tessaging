@@ -34,13 +34,13 @@ public class When_a_unit_of_work_publishes_before_a_required_peer_is_discovered_
       await PublishAsync(Number(2));
    }
 
-   [PCT] public async Task the_peer_receives_the_numbers_in_order_and_nothing_else() => (await Billing.NextHandledAsync(2)).Must().SequenceEqual(["number 1", "number 2"]);
+   [PCT] public async Task the_peer_receives_the_numbers_in_order_and_nothing_else() => (await Billing.AwaitNextHandledAsync(2)).Must().SequenceEqual(["number 1", "number 2"]);
 
    [PCT] public async Task the_outbox_stores_nothing_but_the_last_tevent_it_received()
    {
-      await Billing.NextHandledAsync(2);
-      await AwaitCleanupLeavingAsync(Billing, "2 received");
-      ShopsDatabase.CountRowsByTableSuffix("OutboxTessages").Must().Be(1L);
-      ShopsDatabase.CountRowsByTableSuffix("OutboxHeldTevents").Must().Be(0L);
+      await Billing.AwaitNextHandledAsync(2);
+      await AwaitDeliveriesRemainingAfterCleanupAsync(Billing, "2 received");
+      ShopDatabase.CountRowsByTableSuffix("OutboxTessages").Must().Be(1L);
+      ShopDatabase.CountRowsByTableSuffix("OutboxHeldTevents").Must().Be(0L);
    }
 }

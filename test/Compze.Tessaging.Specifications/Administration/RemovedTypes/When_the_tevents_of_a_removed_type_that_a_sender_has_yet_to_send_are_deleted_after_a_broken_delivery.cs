@@ -19,24 +19,24 @@ using Compze.UnitOfWork;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
-namespace Compze.Tessaging.Specifications.Administration.GoneTypes;
+namespace Compze.Tessaging.Specifications.Administration.RemovedTypes;
 
-public abstract class When_the_tevents_of_a_gone_type_that_a_sender_has_yet_to_send_are_deleted_after_a_broken_delivery : UniversalTestBase
+public abstract class When_the_tevents_of_a_removed_type_that_a_sender_has_yet_to_send_are_deleted_after_a_broken_delivery : UniversalTestBase
 {
    static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(30);
 
    readonly DeliveryRelay.At _brokenAt;
-   readonly bool _receiverStillHandlesDepartures;
+   readonly bool _restartedReceiverHandlesDepartures;
    readonly Channel<string> _handled = Channel.CreateUnbounded<string>();
    IDependencyInjectionContainer _root = null!;
 
-   IReadOnlyList<string> _handledBeforeTheDeletion = [];
-   IReadOnlyList<string> _handledAfterTheDeletion = [];
+   IReadOnlyList<string> _handledBeforeDeletion = [];
+   IReadOnlyList<string> _handledAfterDeletion = [];
 
-   When_the_tevents_of_a_gone_type_that_a_sender_has_yet_to_send_are_deleted_after_a_broken_delivery(DeliveryRelay.At brokenAt, bool receiverStillHandlesDepartures)
+   When_the_tevents_of_a_removed_type_that_a_sender_has_yet_to_send_are_deleted_after_a_broken_delivery(DeliveryRelay.At brokenAt, bool restartedReceiverHandlesDepartures)
    {
       _brokenAt = brokenAt;
-      _receiverStillHandlesDepartures = receiverStillHandlesDepartures;
+      _restartedReceiverHandlesDepartures = restartedReceiverHandlesDepartures;
    }
 
    protected override async Task InitializeAsyncInternal()
@@ -49,9 +49,9 @@ public abstract class When_the_tevents_of_a_gone_type_that_a_sender_has_yet_to_s
 
       await BreakDeliveryOfThreeTeventsAsync(receiver, relay);
       await receiver.DisposeAsync(); //Handles what it has admitted before it stops.
-      _handledBeforeTheDeletion = DrainHandled();
+      _handledBeforeDeletion = DrainHandled();
 
-      await DeleteTeventsOfGoneTypeAsync();
+      await DeleteTeventsOfRemovedTypeAsync();
 
       await RestartBothAndPublishAsync(relay);
    }
@@ -62,7 +62,7 @@ public abstract class When_the_tevents_of_a_gone_type_that_a_sender_has_yet_to_s
       await using var sender = BuildSender(AvailableTypes.All, discovery);
       await StartAndDiscoverAsync(sender, discovery, receiver, relay);
       await DeliverAsync(sender, relay, new GuestArrived { Name = "Ada" });
-      (await NextHandledAsync()).Must().Be("Ada");
+      (await AwaitNextHandledAsync()).Must().Be("Ada");
 
       var broken = relay.Interrupt(DeliveryRelay.Exchange.ExactlyOnceTessages, _brokenAt);
       await PublishInUnitOfWorkAsync(sender, new NumberedExactlyOnceTevent(1), new GuestLeft { Name = "Ada left" }, new NumberedExactlyOnceTevent(2));
@@ -79,30 +79,30 @@ public abstract class When_the_tevents_of_a_gone_type_that_a_sender_has_yet_to_s
       admitted.Forward();
    }
 
-   async Task DeleteTeventsOfGoneTypeAsync()
+   async Task DeleteTeventsOfRemovedTypeAsync()
    {
       await using var sender = BuildSender(AvailableTypes.Tapi);
-      (await RejectedStart.CatchAsync(() => sender.StartAsync())).ExecuteDeletionSqlAsOneCommand(_root.RootResolver.Resolve<IDbPool>().GetDatabase(Sender.Id.ToString()));
+      (await RejectedStart.CaptureAsync(() => sender.StartAsync())).ExecuteDeletionSqlAsOneCommand(_root.RootResolver.Resolve<IDbPool>().GetDatabase(Sender.Id.ToString()));
    }
 
    async Task RestartBothAndPublishAsync(DeliveryRelay relay)
    {
-      await using var receiver = await StartReceiverAsync(_receiverStillHandlesDepartures);
+      await using var receiver = await StartReceiverAsync(_restartedReceiverHandlesDepartures);
       relay.Destination = receiver.Address!;
       using var discovery = new ControlledEndpointDiscovery();
       await using var sender = BuildSender(AvailableTypes.Tapi, discovery);
       await StartAndDiscoverAsync(sender, discovery, receiver, relay);
       await PublishInUnitOfWorkAsync(sender, new GuestArrived { Name = "Grace" });
       await PublishInUnitOfWorkAsync(sender, new GuestArrived { Name = "Hedy" });
-      _handledAfterTheDeletion = await HandledUntilAsync("Hedy", sender);
+      _handledAfterDeletion = await CollectHandledUntilAsync("Hedy", sender);
    }
 
-   async Task<IReadOnlyList<string>> HandledUntilAsync(string last, ExactlyOnceEndpoint sender)
+   async Task<IReadOnlyList<string>> CollectHandledUntilAsync(string last, ExactlyOnceEndpoint sender)
    {
       var handled = new List<string>();
       while(handled.LastOrDefault() != last)
       {
-         var next = NextHandledAsync();
+         var next = AwaitNextHandledAsync();
          await await Task.WhenAny(next, sender.Stopped);
          handled.Add(await next);
       }
@@ -110,7 +110,7 @@ public abstract class When_the_tevents_of_a_gone_type_that_a_sender_has_yet_to_s
       return handled;
    }
 
-   Task<string> NextHandledAsync() => _handled.Reader.ReadAsync().AsTask().WaitAsync(TestTimeout);
+   Task<string> AwaitNextHandledAsync() => _handled.Reader.ReadAsync().AsTask().WaitAsync(TestTimeout);
 
    IReadOnlyList<string> DrainHandled()
    {
@@ -142,24 +142,24 @@ public abstract class When_the_tevents_of_a_gone_type_that_a_sender_has_yet_to_s
       });
 
    public class and_the_receiver_had_admitted_them()
-      : When_the_tevents_of_a_gone_type_that_a_sender_has_yet_to_send_are_deleted_after_a_broken_delivery(DeliveryRelay.At.Reply, receiverStillHandlesDepartures: true)
+      : When_the_tevents_of_a_removed_type_that_a_sender_has_yet_to_send_are_deleted_after_a_broken_delivery(DeliveryRelay.At.Reply, restartedReceiverHandlesDepartures: true)
    {
-      [PCT] public void the_receiver_handled_them_before_the_deletion() => _handledBeforeTheDeletion.Must().SequenceEqual(["tevent 1", "Ada left", "tevent 2"]);
-      [PCT] public void the_receiver_handles_what_the_sender_publishes_afterwards_once_and_in_order_and_the_tevent_that_was_left_not_again() => _handledAfterTheDeletion.Must().SequenceEqual(["Grace", "Hedy"]);
+      [PCT] public void the_receiver_handled_them_before_the_deletion() => _handledBeforeDeletion.Must().SequenceEqual(["tevent 1", "Ada left", "tevent 2"]);
+      [PCT] public void the_receiver_handles_what_the_sender_publishes_afterwards_once_and_in_order_and_the_tevent_that_was_left_not_again() => _handledAfterDeletion.Must().SequenceEqual(["Grace", "Hedy"]);
    }
 
    public class and_the_receiver_had_not_received_them()
-      : When_the_tevents_of_a_gone_type_that_a_sender_has_yet_to_send_are_deleted_after_a_broken_delivery(DeliveryRelay.At.Request, receiverStillHandlesDepartures: true)
+      : When_the_tevents_of_a_removed_type_that_a_sender_has_yet_to_send_are_deleted_after_a_broken_delivery(DeliveryRelay.At.Request, restartedReceiverHandlesDepartures: true)
    {
-      [PCT] public void the_receiver_handled_none_of_them_before_the_deletion() => _handledBeforeTheDeletion.Must().BeEmpty();
-      [PCT] public void the_receiver_handles_the_tevent_that_was_left_and_what_the_sender_publishes_afterwards_once_and_in_order() => _handledAfterTheDeletion.Must().SequenceEqual(["Ada left", "Grace", "Hedy"]);
+      [PCT] public void the_receiver_handled_none_of_them_before_the_deletion() => _handledBeforeDeletion.Must().BeEmpty();
+      [PCT] public void the_receiver_handles_the_tevent_that_was_left_and_what_the_sender_publishes_afterwards_once_and_in_order() => _handledAfterDeletion.Must().SequenceEqual(["Ada left", "Grace", "Hedy"]);
    }
 
    public class and_the_receiver_had_admitted_them_and_the_sender_then_strands_the_tevent_between_them()
-      : When_the_tevents_of_a_gone_type_that_a_sender_has_yet_to_send_are_deleted_after_a_broken_delivery(DeliveryRelay.At.Reply, receiverStillHandlesDepartures: false)
+      : When_the_tevents_of_a_removed_type_that_a_sender_has_yet_to_send_are_deleted_after_a_broken_delivery(DeliveryRelay.At.Reply, restartedReceiverHandlesDepartures: false)
    {
-      [PCT] public void the_receiver_handled_them_before_the_deletion() => _handledBeforeTheDeletion.Must().SequenceEqual(["tevent 1", "Ada left", "tevent 2"]);
-      [PCT] public void the_receiver_handles_what_the_sender_publishes_afterwards_once_and_in_order() => _handledAfterTheDeletion.Must().SequenceEqual(["Grace", "Hedy"]);
+      [PCT] public void the_receiver_handled_them_before_the_deletion() => _handledBeforeDeletion.Must().SequenceEqual(["tevent 1", "Ada left", "tevent 2"]);
+      [PCT] public void the_receiver_handles_what_the_sender_publishes_afterwards_once_and_in_order() => _handledAfterDeletion.Must().SequenceEqual(["Grace", "Hedy"]);
    }
 
    sealed class Sender(AvailableTypes types) : ExactlyOnceEndpointDeclaration<Sender>, IEndpointIdentity
@@ -168,7 +168,7 @@ public abstract class When_the_tevents_of_a_gone_type_that_a_sender_has_yet_to_s
       public static EndpointId Id { get; } = new(Guid.Parse("2f6d8b1c-90e4-4a57-8c3b-d17e5a0f9264"));
 
       readonly AvailableTypes _types = types;
-      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireMappingsOf(_types);
+      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireMappings(_types);
    }
 
    sealed class Receiver(ChannelWriter<string> handled, bool handlesDepartures) : ExactlyOnceEndpointDeclaration<Receiver>, IEndpointIdentity
@@ -179,7 +179,7 @@ public abstract class When_the_tevents_of_a_gone_type_that_a_sender_has_yet_to_s
       readonly ChannelWriter<string> _handled = handled;
       readonly bool _handlesDepartures = handlesDepartures;
 
-      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireMappingsOf(AvailableTypes.All);
+      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireMappings(AvailableTypes.All);
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle.ForTuery((GreetingTuery it) => new Greeting { Text = it.Name });
 
       protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle)

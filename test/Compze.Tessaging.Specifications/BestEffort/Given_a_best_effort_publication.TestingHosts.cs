@@ -39,7 +39,7 @@ public partial class Given_a_best_effort_publication
       try { wait.IsCompleted.Must().BeFalse(); }
       finally { acknowledgement.Forward(); }
       await wait;
-      (await subscriber.NextAsync()).Must().Be(1);
+      (await subscriber.AwaitNextAsync()).Must().Be(1);
    }
 
    [PCT] public Task a_second_testing_host_counts_the_tevent_while_handling_it_and_both_hosts_finish_with_no_tessages_in_flight() =>

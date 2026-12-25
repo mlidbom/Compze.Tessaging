@@ -53,8 +53,8 @@ public abstract class When_a_tevent_observer_calls_another_endpoint_while_its_en
       Task[] waitingCalls = [CallersNavigator.GetAsync(new UnhandledTuery()), Task.Run(() => CallersNavigator.Get(new UnhandledTuery()))];
 
       var stopping = _caller.StopAsync();
-      WaitingCallFailures = [await StopEndedWait.GetFailureAsync(waitingCalls[0]), await StopEndedWait.GetFailureAsync(waitingCalls[1])];
-      await StopEndedWait.AwaitDiscoveryEndedAsync(_caller);
+      WaitingCallFailures = [await EndpointStop.GetInterruptedWaitFailureAsync(waitingCalls[0]), await EndpointStop.GetInterruptedWaitFailureAsync(waitingCalls[1])];
+      await EndpointStop.AwaitDiscoveryStoppedAsync(_caller);
       await OnCallersDiscoveryEndedAsync();
       var callsStartedAt = Stopwatch.GetTimestamp();
       _callingGate.Open();

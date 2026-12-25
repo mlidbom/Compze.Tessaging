@@ -13,14 +13,14 @@ public class When_the_receivers_database_fails_to_register_an_arriving_exactly_o
 {
    static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(30);
 
-   TaskStatus _receiversStoppedTaskStatus;
+   TaskStatus _receiverStoppedTaskStatus;
    IReadOnlyList<string> _receiverFailureMessages = [];
    IReadOnlyList<int> _tommandsHandledBeforeRestart = [];
 
    protected override async Task InitializeAsyncInternal()
    {
       await StartHostAsync();
-      using(InjectedDatabaseCommandFailure.FailNextCommand(ReceiversDatabase, sql => Regex.IsMatch(sql, @"INSERT INTO \w+_InboxTessages\b")))
+      using(InjectedDatabaseCommandFailure.FailNextCommand(ReceiverDatabase, sql => Regex.IsMatch(sql, @"INSERT INTO \w+_InboxTessages\b")))
       {
          //In one unit of work, so that the second is in the Sender's outbox before the first can stop the Receiver, and the
          //host with it.
@@ -28,7 +28,7 @@ public class When_the_receivers_database_fails_to_register_an_arriving_exactly_o
          await AwaitReceiverStopOrConditionAsync(() => HandledTommandNumbers.Count == 2, TestTimeout);
       }
 
-      _receiversStoppedTaskStatus = Receiver.Stopped.Status;
+      _receiverStoppedTaskStatus = Receiver.Stopped.Status;
       _receiverFailureMessages = ReceiverFailureMessages;
       _tommandsHandledBeforeRestart = HandledTommandNumbers;
 
@@ -39,7 +39,7 @@ public class When_the_receivers_database_fails_to_register_an_arriving_exactly_o
       await DisposeHostAsync();
    }
 
-   [PCT] public void the_receivers_Stopped_task_faults() => _receiversStoppedTaskStatus.Must().Be(TaskStatus.Faulted);
+   [PCT] public void the_receivers_Stopped_task_faults() => _receiverStoppedTaskStatus.Must().Be(TaskStatus.Faulted);
 
    [PCT] public void the_fault_says_the_receiver_could_not_register_the_first_tommand() =>
       _receiverFailureMessages.Must().Satisfy(messages => messages.Any(it => it.ContainsOrdinal("could not register") && it.ContainsOrdinal(GetTommandId(1).ToString())));

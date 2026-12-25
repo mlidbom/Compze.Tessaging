@@ -21,13 +21,13 @@ public abstract class When_a_receivers_old_process_answers_discovery_after_its_n
    readonly DeliveryRelay _nextRelay = DeliveryRelay.StartWithoutDestination();
    ControlledEndpointDiscovery _discovery = null!;
 
-   private protected virtual async Task<DeliveryRelay.Interruption> AskOldProcessAsync(DeliveryRelay oldRelay)
+   private protected virtual async Task<DeliveryRelay.Interruption> HoldOldProcessAdvertisementReplyAsync(DeliveryRelay oldRelay)
    {
-      var oldAnswer = oldRelay.Interrupt(DeliveryRelay.Exchange.Advertisement, DeliveryRelay.At.Reply);
+      var oldReply = oldRelay.Interrupt(DeliveryRelay.Exchange.Advertisement, DeliveryRelay.At.Reply);
       //Announced under another id, since the registry lists only one address for each. So it lists the old process and the next one at the same time.
       _discovery.Registry.AnnounceEndpointAddress(EndpointId.New(), oldRelay.Address);
-      await _discovery.ReconcileUntilCompletedAsync(oldAnswer.Arrived);
-      return oldAnswer;
+      await _discovery.ReconcileUntilCompletedAsync(oldReply.Arrived);
+      return oldReply;
    }
 
    protected override async Task InitializeAsyncInternal()
@@ -36,34 +36,34 @@ public abstract class When_a_receivers_old_process_answers_discovery_after_its_n
       builder.Registrar.RegisterMatrixDbPoolIfNeeded();
       await using var root = builder.Build();
       using var discovery = _discovery = new ControlledEndpointDiscovery(new FakeTimeProvider());
-      await using var sending = new Sender().Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment(discovery));
-      await sending.StartAsync();
+      await using var senderEndpoint = new Sender().Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment(discovery));
+      await senderEndpoint.StartAsync();
 
-      using var oldReceiversClock = new RunningFakeTimeProvider();
-      var oldReceiving = new UnsubscribedReceiver { Clock = oldReceiversClock }.Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment());
-      await oldReceiving.StartAsync();
-      await using var oldRelay = await DeliveryRelay.StartAsync(oldReceiving.Address!);
-      var oldAnswer = await AskOldProcessAsync(oldRelay);
-      await oldReceiversClock.AdvanceUntilCompletedAsync(oldReceiving.StopAsync(), step: TimeSpan.FromSeconds(5)); //It waits that long for the Sender to get its answer.
-      await oldReceiving.DisposeAsync();
+      using var oldReceiverClock = new RunningFakeTimeProvider();
+      var oldReceiverEndpoint = new UnsubscribedReceiver { Clock = oldReceiverClock }.Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment());
+      await oldReceiverEndpoint.StartAsync();
+      await using var oldRelay = await DeliveryRelay.StartAsync(oldReceiverEndpoint.Address!);
+      var oldReply = await HoldOldProcessAdvertisementReplyAsync(oldRelay);
+      await oldReceiverClock.AdvanceUntilCompletedAsync(oldReceiverEndpoint.StopAsync(), step: TimeSpan.FromSeconds(5)); //It waits that long for the Sender to get its answer.
+      await oldReceiverEndpoint.DisposeAsync();
 
       var redeployed = new SubscribedReceiver();
-      await using var receiving = redeployed.Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment());
-      await receiving.StartAsync();
-      _nextRelay.Destination = receiving.Address!;
-      await discovery.ReconcileUntilCompletedAsync(discovery.DiscoverAsync(sending, new ControlledEndpointDiscovery.Peer(receiving, typeof(AddTuery), _nextRelay.Address)));
+      await using var receiverEndpoint = redeployed.Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment());
+      await receiverEndpoint.StartAsync();
+      _nextRelay.Destination = receiverEndpoint.Address!;
+      await discovery.ReconcileUntilCompletedAsync(discovery.DiscoverAsync(senderEndpoint, new ControlledEndpointDiscovery.Peer(receiverEndpoint, typeof(AddTuery), _nextRelay.Address)));
 
       var delivery = _nextRelay.Interrupt(DeliveryRelay.Exchange.ExactlyOnceTessages, DeliveryRelay.At.Request);
-      await sending.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new NumberedExactlyOnceTevent(TeventNumber));
+      await senderEndpoint.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new NumberedExactlyOnceTevent(TeventNumber));
       await delivery.Arrived;
 
       //The Sender asks the old address again only once it has used its old answer, or rejected it. Something has to listen there for it to be asked, but the question is held.
-      oldRelay.Destination = receiving.Address!;
-      var askedAgain = oldRelay.Interrupt(DeliveryRelay.Exchange.Advertisement, DeliveryRelay.At.Request);
-      oldAnswer.Forward();
-      await discovery.ReconcileUntilCompletedAsync(askedAgain.Arrived);
+      oldRelay.Destination = receiverEndpoint.Address!;
+      var repeatedQuery = oldRelay.Interrupt(DeliveryRelay.Exchange.Advertisement, DeliveryRelay.At.Request);
+      oldReply.Forward();
+      await discovery.ReconcileUntilCompletedAsync(repeatedQuery.Arrived);
       delivery.Drop(); //The Sender delivers it again, unless it has stranded it.
-      _handled = await redeployed.NextCommitAsync();
+      _handled = await redeployed.AwaitNextCommitAsync();
    }
 
    protected override async Task DisposeAsyncInternal()
@@ -79,11 +79,11 @@ public abstract class When_a_receivers_old_process_answers_discovery_after_its_n
 
    public class and_the_next_process_was_asked_first : When_a_receivers_old_process_answers_discovery_after_its_next_process_has
    {
-      private protected override async Task<DeliveryRelay.Interruption> AskOldProcessAsync(DeliveryRelay oldRelay)
+      private protected override async Task<DeliveryRelay.Interruption> HoldOldProcessAdvertisementReplyAsync(DeliveryRelay oldRelay)
       {
          _discovery.Registry.AnnounceEndpointAddress(ReceiverId, _nextRelay.Address);
          await _discovery.ReconcileUntilCompletedAsync(_nextRelay.Connected);
-         return await base.AskOldProcessAsync(oldRelay);
+         return await base.HoldOldProcessAdvertisementReplyAsync(oldRelay);
       }
 
       [PCT] public void the_receivers_next_process_still_handles_a_tevent_that_only_it_subscribes_to() => _handled.Must().Be(TeventNumber);

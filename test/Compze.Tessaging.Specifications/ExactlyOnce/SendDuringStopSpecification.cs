@@ -23,7 +23,7 @@ public abstract class SendDuringStopSpecification : UniversalTestBase
    protected static readonly WaitTimeout TestTimeout = WaitTimeout.Seconds(30);
 
    readonly IDependencyInjectionContainer _rootContainer;
-   readonly ConcurrentQueue<Exception> _handlersSendFailures = new();
+   readonly ConcurrentQueue<Exception> _handlerSendFailures = new();
    int _stepHandlingAttemptCount;
    int _outsideStepHandlingAttemptCount;
    TestingEndpointHost? _host;
@@ -43,7 +43,7 @@ public abstract class SendDuringStopSpecification : UniversalTestBase
 
    protected IReadOnlyList<Exception> WaitingSendFailures { get; private set; } = [];
 
-   protected IReadOnlyList<Exception> HandlersSendFailures => [.._handlersSendFailures];
+   protected IReadOnlyList<Exception> HandlerSendFailures => [.._handlerSendFailures];
 
    protected int StepHandlingAttemptCount => _stepHandlingAttemptCount;
    protected int OutsideStepHandlingAttemptCount => _outsideStepHandlingAttemptCount;
@@ -58,17 +58,17 @@ public abstract class SendDuringStopSpecification : UniversalTestBase
       await _host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
    }
 
-   protected async Task SendFromWorkerAsync(int number) => await WorkersSender.SendAsync(new NumberedExactlyOnceTommand(number));
+   protected async Task SendFromWorkerAsync(int number) => await WorkerSender.SendAsync(new NumberedExactlyOnceTommand(number));
 
-   protected async Task SendStepToWorkerAsync() => await WorkersSender.SendAsync(new DeferredStep(1));
+   protected async Task SendStepToWorkerAsync() => await WorkerSender.SendAsync(new DeferredStep(1));
 
-   protected async Task SendOutsideStepToWorkerAsync() => await WorkersSender.SendAsync(new OutsideStep(1));
+   protected async Task SendOutsideStepToWorkerAsync() => await WorkerSender.SendAsync(new OutsideStep(1));
 
-   IIndependentTommandSender WorkersSender => Worker.ServiceLocator.Resolve<IIndependentTommandSender>();
+   IIndependentTommandSender WorkerSender => Worker.ServiceLocator.Resolve<IIndependentTommandSender>();
 
    protected async Task StopWorkerDuringHandlingAsync() => await EndWorkerDuringHandlingAsync(() => Worker.StopAsync());
 
-   protected async Task HandWorkerOverDuringHandlingAsync()
+   protected async Task HandOverWorkerDuringHandlingAsync()
    {
       var successor = Host.RegisterEndpoint(new WorkerDeclaration(this));
       await EndWorkerDuringHandlingAsync(() => successor.StartAsync());
@@ -79,14 +79,14 @@ public abstract class SendDuringStopSpecification : UniversalTestBase
    {
       await SendingGate.AwaitQueueLengthEqualToAsync(1);
       var stoppingWorker = Worker;
-      var sender = WorkersSender;
+      var sender = WorkerSender;
       Task[] waitingSends = [sender.SendAsync(new UnhandledTommand()), Task.Run(() => sender.Send(new UnhandledTommand()))];
 
-      var ending = endWorker();
-      WaitingSendFailures = [await StopEndedWait.GetFailureAsync(waitingSends[0]), await StopEndedWait.GetFailureAsync(waitingSends[1])];
-      await StopEndedWait.AwaitDiscoveryEndedAsync(stoppingWorker);
+      var endTask = endWorker();
+      WaitingSendFailures = [await EndpointStop.GetInterruptedWaitFailureAsync(waitingSends[0]), await EndpointStop.GetInterruptedWaitFailureAsync(waitingSends[1])];
+      await EndpointStop.AwaitDiscoveryStoppedAsync(stoppingWorker);
       SendingGate.Open();
-      await ending;
+      await endTask;
    }
 
    protected override async Task DisposeAsyncInternal()
@@ -118,7 +118,7 @@ public abstract class SendDuringStopSpecification : UniversalTestBase
       await synchronousSend.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
 
       foreach(var failure in new[] { asynchronousSend, synchronousSend }.Select(it => it.Exception?.InnerException).OfType<Exception>())
-         _handlersSendFailures.Enqueue(failure);
+         _handlerSendFailures.Enqueue(failure);
       await Task.WhenAll(asynchronousSend, synchronousSend);
    }
 

@@ -30,12 +30,12 @@ public abstract class Given_two_peers_that_the_publisher_has_never_met : Require
       protected override IReadOnlyList<Peer> RequiredPeers => [Billing, Shipping];
 
       [PCT] public async Task the_first_to_be_discovered_receives_what_it_subscribes_to_without_waiting_for_the_other() =>
-         (await Shipping.NextHandledAsync(4)).Must().SequenceEqual(["number 1", "Ada arrived", "number 2", "number 3"]);
+         (await Shipping.AwaitNextHandledAsync(4)).Must().SequenceEqual(["number 1", "Ada arrived", "number 2", "number 3"]);
 
       [PCT] public async Task the_other_receives_what_it_subscribes_to_once_it_is_discovered()
       {
          await DiscoverBillingAsync();
-         (await Billing.NextHandledAsync(4)).Must().SequenceEqual(["number 1", "number 2", "number 3", "number 4"]);
+         (await Billing.AwaitNextHandledAsync(4)).Must().SequenceEqual(["number 1", "number 2", "number 3", "number 4"]);
       }
    }
 
@@ -43,12 +43,12 @@ public abstract class Given_two_peers_that_the_publisher_has_never_met : Require
    {
       protected override IReadOnlyList<Peer> RequiredPeers => [Billing];
 
-      [PCT] public async Task the_first_receives_only_what_is_published_from_its_discovery_on() => (await Shipping.NextHandledAsync(1)).Must().SequenceEqual(["number 3"]);
+      [PCT] public async Task the_first_receives_only_what_is_published_from_its_discovery_on() => (await Shipping.AwaitNextHandledAsync(1)).Must().SequenceEqual(["number 3"]);
 
       [PCT] public async Task the_required_one_receives_what_it_subscribes_to_once_it_is_discovered()
       {
          await DiscoverBillingAsync();
-         (await Billing.NextHandledAsync(4)).Must().SequenceEqual(["number 1", "number 2", "number 3", "number 4"]);
+         (await Billing.AwaitNextHandledAsync(4)).Must().SequenceEqual(["number 1", "number 2", "number 3", "number 4"]);
       }
    }
 }
