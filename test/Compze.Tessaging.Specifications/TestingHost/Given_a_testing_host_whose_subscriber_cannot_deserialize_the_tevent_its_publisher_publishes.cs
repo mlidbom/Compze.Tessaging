@@ -22,7 +22,7 @@ public class Given_a_testing_host_whose_subscriber_cannot_deserialize_the_tevent
    readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
    readonly BestEffortEndpoint _publisher;
    readonly BestEffortEndpoint _subscriber;
-   bool _hostIsDisposed;
+   bool _isHostDisposed;
    string? _hostDisposalFailure;
 
    public Given_a_testing_host_whose_subscriber_cannot_deserialize_the_tevent_its_publisher_publishes()
@@ -39,7 +39,7 @@ public class Given_a_testing_host_whose_subscriber_cannot_deserialize_the_tevent
 
    protected override async Task DisposeAsyncInternal()
    {
-      if(!_hostIsDisposed) await _host.DisposeAsync();
+      if(!_isHostDisposed) await _host.DisposeAsync();
    }
 
    protected TestingEndpointHost Host => _host;
@@ -49,7 +49,7 @@ public class Given_a_testing_host_whose_subscriber_cannot_deserialize_the_tevent
 
    protected async Task DisposeHostAsync()
    {
-      _hostIsDisposed = true;
+      _isHostDisposed = true;
       try
       {
          await _host.DisposeAsync();

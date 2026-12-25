@@ -108,7 +108,7 @@ public class Given_an_endpoint_serving_non_transactional_typermedia_tommands : U
    public class when_the_calls_deadline_passes_while_its_handler_runs : Given_an_endpoint_serving_non_transactional_typermedia_tommands
    {
       TessageOutcomeUnknownException _callerFailure = null!;
-      bool _handlerReturnedBeforeTimeout;
+      bool _hasHandlerReturnedBeforeTimeout;
 
       protected override async Task InitializeAsyncInternal()
       {
@@ -116,7 +116,7 @@ public class Given_an_endpoint_serving_non_transactional_typermedia_tommands : U
          var call = RemoteCaller.Navigator.PostAsync(new CancellableExternalActionTommand(), deadline: RemoteCallDeadline.Seconds(2));
          await ExternalSystem.HandlerEntered.Task.WaitAsync(HandlerTimeout);
          _callerFailure = (await InvokingAsync(() => call.WaitAsync(HandlerTimeout)).Must().ThrowAsync<TessageOutcomeUnknownException>()).Which;
-         _handlerReturnedBeforeTimeout = ExternalSystem.HandlerReturned;
+         _hasHandlerReturnedBeforeTimeout = ExternalSystem.HasHandlerReturned;
          //The handler's deadline is a little later than its caller's, by the time the call took to arrive: it is held until then.
          await ExternalSystem.HandlerCancellationObserved.Task.WaitAsync(HandlerTimeout).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
          ExternalSystem.ReleaseHandler();
@@ -125,7 +125,7 @@ public class Given_an_endpoint_serving_non_transactional_typermedia_tommands : U
       [PCT] public void the_caller_gets_a_TessageOutcomeUnknownException_caused_by_a_TimeoutException() => _callerFailure.InnerException.Must().Satisfy(it => it is TimeoutException);
 
       [PCT] public void the_handlers_token_is_cancelled() => ExternalSystem.HandlerCancellationObserved.Task.Status.Must().Be(TaskStatus.RanToCompletion);
-      [PCT] public void the_handler_was_still_running_when_the_caller_got_it() => _handlerReturnedBeforeTimeout.Must().BeFalse();
+      [PCT] public void the_handler_was_still_running_when_the_caller_got_it() => _hasHandlerReturnedBeforeTimeout.Must().BeFalse();
    }
 
    public class when_its_handler_records_before_it_acts_through_the_independent_local_navigator : Given_an_endpoint_serving_non_transactional_typermedia_tommands
@@ -201,7 +201,7 @@ public class Given_an_endpoint_serving_non_transactional_typermedia_tommands : U
       internal IReadOnlyDictionary<string, bool> TransactionActiveByRecord => _transactionActiveByRecord;
       internal TaskCompletionSource HandlerEntered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
       internal TaskCompletionSource HandlerCancellationObserved { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-      internal bool HandlerReturned => Volatile.Read(ref _handlerReturned) == 1;
+      internal bool HasHandlerReturned => Volatile.Read(ref _handlerReturned) == 1;
       internal int Failures => Volatile.Read(ref _failures);
 
       internal ExternalActionResult PerformAction(string action)

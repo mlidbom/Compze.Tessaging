@@ -39,7 +39,7 @@ public class When_a_tommand_has_a_nontransactional_handler : UniversalTestBase
    readonly TaskCompletionSource _handlingAttemptFailed = NewSignal();
    readonly TaskCompletionSource _synchronousHandlerRan = NewSignal();
    readonly TaskCompletionSource _attemptCancelled = NewSignal();
-   bool _synchronousHandlerRanOnThreadPool;
+   bool _wasSynchronousHandlerRunOnThreadPool;
    bool _loseCompletionReply;
    bool _blockHandlerUntilReleased;
    bool _failFirstHandlingAttempt;
@@ -86,7 +86,7 @@ public class When_a_tommand_has_a_nontransactional_handler : UniversalTestBase
       await _synchronousHandlerRan.Task.WaitAsync(TestTimeout);
       _handlingAttempts.Select(it => it.Step).Order().ToArray().Must().SequenceEqual([1, 2]);
       _recordedStepStarts.Order().ToArray().Must().SequenceEqual([1, 2]);
-      _synchronousHandlerRanOnThreadPool.Must().BeFalse();
+      _wasSynchronousHandlerRunOnThreadPool.Must().BeFalse();
       _release.TrySetResult();
       await AwaitCommittedAsync(1);
       await AwaitCommittedAsync(2);
@@ -179,7 +179,7 @@ public class When_a_tommand_has_a_nontransactional_handler : UniversalTestBase
    internal TommandHandlerResult RunOnCallingThread(SynchronousOutsideStep step)
    {
       Transaction.Current.Must().BeNull();
-      _synchronousHandlerRanOnThreadPool = Thread.CurrentThread.IsThreadPoolThread;
+      _wasSynchronousHandlerRunOnThreadPool = Thread.CurrentThread.IsThreadPoolThread;
       _synchronousHandlerRan.TrySetResult();
       return new TommandHandlerResult();
    }

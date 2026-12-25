@@ -34,8 +34,8 @@ public abstract class Given_an_exactly_once_endpoint_whose_handlers_complete_the
 
    IThreadGate HandledGate { get; } = IThreadGate.NewOpen(HandlingTimeout, nameof(HandledGate));
 
-   protected bool? HandlingCommittedOnThreadPoolThread { get; private set; }
-   protected bool? SecondHandlerRanOnThreadPoolThread { get; private set; }
+   protected bool? WasHandlingCommittedOnThreadPoolThread { get; private set; }
+   protected bool? WasSecondHandlerRunOnThreadPoolThread { get; private set; }
 
    protected override async Task InitializeAsyncInternal()
    {
@@ -58,7 +58,7 @@ public abstract class Given_an_exactly_once_endpoint_whose_handlers_complete_the
    {
       unitOfWork.OnCommittedSuccessfully(() =>
       {
-         HandlingCommittedOnThreadPoolThread = Thread.CurrentThread.IsThreadPoolThread;
+         WasHandlingCommittedOnThreadPoolThread = Thread.CurrentThread.IsThreadPoolThread;
          HandledGate.AwaitPassThrough();
       });
       await Task.Factory.StartNew(() => Thread.Sleep(BlockingWorkDuration), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
@@ -66,7 +66,7 @@ public abstract class Given_an_exactly_once_endpoint_whose_handlers_complete_the
 
    Task RecordSecondHandlerThread()
    {
-      SecondHandlerRanOnThreadPoolThread = Thread.CurrentThread.IsThreadPoolThread;
+      WasSecondHandlerRunOnThreadPoolThread = Thread.CurrentThread.IsThreadPoolThread;
       return Task.CompletedTask;
    }
 
@@ -80,7 +80,7 @@ public abstract class Given_an_exactly_once_endpoint_whose_handlers_complete_the
          await AwaitHandledAsync();
       }
 
-      [PCT] public void the_handling_commits_on_a_thread_pool_thread() => HandlingCommittedOnThreadPoolThread.Must().Be(true);
+      [PCT] public void the_handling_commits_on_a_thread_pool_thread() => WasHandlingCommittedOnThreadPoolThread.Must().Be(true);
    }
 
    public class when_the_other_endpoint_publishes_a_tevent_whose_first_handler_completes_on_a_thread_of_its_own
@@ -93,8 +93,8 @@ public abstract class Given_an_exactly_once_endpoint_whose_handlers_complete_the
          await AwaitHandledAsync();
       }
 
-      [PCT] public void the_second_handler_runs_on_a_thread_pool_thread() => SecondHandlerRanOnThreadPoolThread.Must().Be(true);
-      [PCT] public void the_handling_commits_on_a_thread_pool_thread() => HandlingCommittedOnThreadPoolThread.Must().Be(true);
+      [PCT] public void the_second_handler_runs_on_a_thread_pool_thread() => WasSecondHandlerRunOnThreadPoolThread.Must().Be(true);
+      [PCT] public void the_handling_commits_on_a_thread_pool_thread() => WasHandlingCommittedOnThreadPoolThread.Must().Be(true);
    }
 
    class OtherEndpoint : ExactlyOnceEndpointDeclaration<OtherEndpoint>, IEndpointIdentity
