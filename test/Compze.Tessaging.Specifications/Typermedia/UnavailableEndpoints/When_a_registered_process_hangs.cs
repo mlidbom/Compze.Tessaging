@@ -12,7 +12,7 @@ namespace Compze.Tessaging.Specifications.Typermedia.UnavailableEndpoints;
 
 public abstract class When_a_registered_process_hangs : CallerSpecification
 {
-   static readonly TimeSpan ResponseTimeout = TimeSpan.FromSeconds(15);
+   static readonly TimeSpan QueryTimeout = TimeSpan.FromSeconds(15);
 
    readonly TestServerPeer _hangingProcess = TestServerPeer.CreateForCurrentTransport();
 
@@ -41,7 +41,7 @@ public abstract class When_a_registered_process_hangs : CallerSpecification
          await AwaitDiscoveryQueryAsync(_hangingProcess);
 
          //An endpoint calls nobody before it has started, which it has once the process has used up its time to answer.
-         if(Caller is CallingEndpoint) Clock.Advance(ResponseTimeout);
+         if(Caller is CallingEndpoint) Clock.Advance(QueryTimeout);
          await startTask.WaitAsync(WaitTimeout);
          var call = Navigator.GetAsync(new NumberTuery());
          await ReconcileUntilCompletedAsync(call); //The server's time to answer passed too, if it hadn't answered yet as the clock was advanced. It's then asked again.
@@ -54,7 +54,7 @@ public abstract class When_a_registered_process_hangs : CallerSpecification
          await AwaitDiscoveryQueryAsync(_hangingProcess);
          var passes = 0;
          await ReconcileUntilAsync(() => ++passes == 5); //The process fails to answer long after the endpoint last asked, so it's asked again at once.
-         Clock.Advance(ResponseTimeout - TimeSpan.FromSeconds(1));
+         Clock.Advance(QueryTimeout - TimeSpan.FromSeconds(1));
          startTask.IsCompleted.Must().BeFalse();
          Clock.Advance(TimeSpan.FromSeconds(1));
          await startTask.WaitAsync(WaitTimeout);
@@ -99,7 +99,7 @@ public abstract class When_a_registered_process_hangs : CallerSpecification
 
       [PCTForEachCaller] public async Task a_call_that_no_endpoint_handles_fails_when_the_timeout_ends_and_names_the_process_once_its_time_to_answer_is_up()
       {
-         Clock.Advance(ResponseTimeout);
+         Clock.Advance(QueryTimeout);
          await AwaitFailedConnectionAsync();
          var call = Navigator.GetAsync(new NumberTuery());
          await AdvanceToEndOfTimeoutAsync(call, remaining: HandlerTimeout);
