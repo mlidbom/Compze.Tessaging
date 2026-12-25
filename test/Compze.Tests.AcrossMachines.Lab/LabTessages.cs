@@ -1,4 +1,3 @@
-using System.Text.Json.Serialization;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.TessageTypes;
 using Compze.TypeIdentifiers;
@@ -27,9 +26,9 @@ public class RemoteLabTuery : Remotable.NonTransactional.Tueries.Tuery<LabRespon
       ResponseDelay = responseDelay;
    }
 
-   [JsonPropertyName("AnswerPayloadCharacters")] public int ResponsePayloadCharacters { get; private set; }
+   public int ResponsePayloadCharacters { get; private set; }
 
-   [JsonPropertyName("AnswerAfter")] public TimeSpan ResponseDelay { get; private set; }
+   public TimeSpan ResponseDelay { get; private set; }
 }
 
 public class LabResponse
@@ -40,7 +39,7 @@ public class LabResponse
       Payload = payload;
    }
 
-   [JsonPropertyName("AnsweredByMachine")] public string RespondingMachine { get; private set; }
+   public string RespondingMachine { get; private set; }
 
    public string Payload { get; private set; }
 }

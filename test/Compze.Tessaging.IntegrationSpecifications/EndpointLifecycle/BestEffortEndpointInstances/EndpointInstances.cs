@@ -1,4 +1,3 @@
-using System.Text.Json.Serialization;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.BestEffort;
@@ -52,6 +51,6 @@ public static class EndpointInstances
 
    public class InstanceResponse(string responderName)
    {
-      [JsonPropertyName("AnsweredBy")] public string ResponderName { get; private set; } = responderName;
+      public string ResponderName { get; private set; } = responderName;
    }
 }

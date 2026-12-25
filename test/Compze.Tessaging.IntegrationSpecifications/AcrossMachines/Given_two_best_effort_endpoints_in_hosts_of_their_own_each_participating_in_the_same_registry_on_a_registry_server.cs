@@ -1,4 +1,3 @@
-using System.Text.Json.Serialization;
 using System.Net;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -85,6 +84,6 @@ public class Given_two_best_effort_endpoints_in_hosts_of_their_own_each_particip
 
    protected internal class ResponderIdentity(string responderName)
    {
-      [JsonPropertyName("AnsweredBy")] public string ResponderName { get; private set; } = responderName;
+      public string ResponderName { get; private set; } = responderName;
    }
 }

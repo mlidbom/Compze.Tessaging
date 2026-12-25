@@ -1,4 +1,3 @@
-using System.Text.Json.Serialization;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.TessageTypes;
 using Compze.TypeIdentifiers;
@@ -48,7 +47,7 @@ public class HostEndpointIdentityTuery : Remotable.NonTransactional.Tueries.Tuer
 
 public class ResponderIdentity(string responderName)
 {
-   [JsonPropertyName("AnsweredBy")] public string ResponderName { get; private set; } = responderName;
+   public string ResponderName { get; private set; } = responderName;
 }
 
 public class HostProcessResultTommand : Remotable.AtMostOnce.AtMostOnceTypermediaTommand<HostProcessTommandResult>;
