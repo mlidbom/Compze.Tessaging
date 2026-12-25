@@ -22,6 +22,10 @@ sealed class NamedPipeConnectionOpener : IConnectionOpener
          while(true)
          {
             if(!NamedPipeAddress.Exists(pipeName)) throw new NoServerAtAddressException($"No version {ExchangeFraming.Version} pipe at {address}.");
+            //review: On Linux, NamedPipeClientStream.Connect throws a SocketException for every error but those that mean that nothing listens, such as
+            //   SocketError.AccessDenied for the pipe of another user's process, where Windows throws an UnauthorizedAccessException. It reaches the caller as it
+            //   is, although HandlerUnavailableException promises an IOException when no process could be reached, and ClientConnection.CanReconnect allows
+            //   one more connection after it, which it doesn't after an UnauthorizedAccessException. From .NET's source, not seen.
             try
             {
                pipe.Connect(ConnectionAttemptTimeoutMilliseconds);
