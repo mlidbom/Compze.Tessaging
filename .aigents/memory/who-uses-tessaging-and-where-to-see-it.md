@@ -6,8 +6,8 @@ metadata:
   originSessionId: 40183951-11b6-4990-8419-712d0266ae28
 ---
 
-- **The published documentation** is in this repository since 2026-12-25, `src/Compze.Tessaging/_docs` and `src/Compze.Tessaging/Typermedia/_docs`, with
-  its example code. Each release publishes it on compze.net. `README.md` says how to check the pages, and how to publish a correction. A term in
+- **The published documentation** is in this repository since 2026-12-25, in the project `website/Compze.Tessaging.Website`, each page with its compiled
+  sample beside it. Each release publishes it on compze.net. `README.md` says how to check the pages, and how to publish a correction. A term in
   Concepts is changed in the repository mlidbom/Compze.Website.
 - **Cloyt** (`C:/Dev/Cloyt`) uses nearly everything, on SQL Server and PostgreSQL, with real stored data.
 - **Deskmancer** (`C:/Dev/Deskmancer`): best-effort endpoints and typermedia between processes on one machine, no database. See
