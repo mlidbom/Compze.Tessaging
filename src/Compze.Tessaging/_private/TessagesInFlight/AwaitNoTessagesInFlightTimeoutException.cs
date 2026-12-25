@@ -6,17 +6,17 @@ using Compze.Tessaging._internal.TessagesInFlight;
 
 namespace Compze.Tessaging._private.TessagesInFlight;
 
-class AwaitNoTessagesInFlightTimeoutException(ConditionWaitTimeoutException innerException, IReadOnlyList<TessagesInFlightTracker.InFlightTessage> tessagesInFlight, IReadOnlyDictionary<string, int> pendingObservations, int backlogsBeingLoaded, int outboxNumberingsDue,
+class AwaitNoTessagesInFlightTimeoutException(ConditionWaitTimeoutException innerException, IReadOnlyList<TessagesInFlightTracker.InFlightTessage> tessagesInFlight, IReadOnlyDictionary<string, int> pendingObservations, int pendingBacklogLoads, int pendingOutboxNumberingRounds,
                                                IReadOnlyList<EndpointId> pendingConnectionPeerIds)
-   : Exception(FormatMessage(tessagesInFlight, pendingObservations, backlogsBeingLoaded, outboxNumberingsDue, pendingConnectionPeerIds), innerException)
+   : Exception(FormatMessage(tessagesInFlight, pendingObservations, pendingBacklogLoads, pendingOutboxNumberingRounds, pendingConnectionPeerIds), innerException)
 {
-   static string FormatMessage(IReadOnlyList<TessagesInFlightTracker.InFlightTessage> tessagesInFlight, IReadOnlyDictionary<string, int> pendingObservations, int backlogsBeingLoaded, int outboxNumberingsDue,
+   static string FormatMessage(IReadOnlyList<TessagesInFlightTracker.InFlightTessage> tessagesInFlight, IReadOnlyDictionary<string, int> pendingObservations, int pendingBacklogLoads, int pendingOutboxNumberingRounds,
                                IReadOnlyList<EndpointId> pendingConnectionPeerIds)
    {
       var sb = new StringBuilder();
       sb.AppendLine("AwaitNoTessagesInFlightAsync timed out.");
-      if(backlogsBeingLoaded != 0) sb.AppendLine(CultureInfo.InvariantCulture, $"Exactly-once backlogs still being loaded: {backlogsBeingLoaded}");
-      if(outboxNumberingsDue != 0) sb.AppendLine(CultureInfo.InvariantCulture, $"Rounds of an outbox's numbering still due: {outboxNumberingsDue}");
+      if(pendingBacklogLoads != 0) sb.AppendLine(CultureInfo.InvariantCulture, $"Exactly-once backlogs still being loaded: {pendingBacklogLoads}");
+      if(pendingOutboxNumberingRounds != 0) sb.AppendLine(CultureInfo.InvariantCulture, $"Rounds of an outbox's numbering still due: {pendingOutboxNumberingRounds}");
       if(pendingConnectionPeerIds.Count != 0) sb.AppendLine(CultureInfo.InvariantCulture, $"Connections still being installed, to the peers: {string.Join(", ", pendingConnectionPeerIds)}");
 
       sb.Append(CultureInfo.InvariantCulture,
@@ -34,10 +34,10 @@ class AwaitNoTessagesInFlightTimeoutException(ConditionWaitTimeoutException inne
                         Type: {tessage.TypeName}
                         """);
          var tier = tessage.IsBestEffort ? "best-effort" : "exactly-once";
-         foreach(var (receiverId, holding) in tessage.PendingDeliveries)
-            sb.AppendLine(CultureInfo.InvariantCulture, $"Held by its sender's {tier} delivery stream to {receiverId}, {holding.Describe(tessage.TessageId)}");
-         foreach(var (endpointId, holding) in tessage.PendingHandlers)
-            sb.AppendLine(CultureInfo.InvariantCulture, $"To be handled by {endpointId}, {holding.Describe(tessage.TessageId)}");
+         foreach(var (receiverId, pendingDelivery) in tessage.PendingDeliveries)
+            sb.AppendLine(CultureInfo.InvariantCulture, $"Held by its sender's {tier} delivery stream to {receiverId}, {pendingDelivery.Describe(tessage.TessageId)}");
+         foreach(var (endpointId, pendingHandler) in tessage.PendingHandlers)
+            sb.AppendLine(CultureInfo.InvariantCulture, $"To be handled by {endpointId}, {pendingHandler.Describe(tessage.TessageId)}");
          sb.AppendLine(CultureInfo.InvariantCulture,
                        $"""
                         Body:

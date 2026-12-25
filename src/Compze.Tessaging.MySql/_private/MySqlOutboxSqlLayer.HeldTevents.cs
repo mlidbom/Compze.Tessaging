@@ -15,10 +15,10 @@ namespace Compze.Tessaging.MySql._private;
 
 partial class MySqlOutboxSqlLayer
 {
-   void AppendHeldTeventInserts(MySqlCommand command, ITessagingSqlLayer.HeldDeliveries heldFor)
+   void AppendHeldTeventInserts(MySqlCommand command, ITessagingSqlLayer.HeldDeliveries heldDeliveries)
    {
-      command.AddParameter(HeldTable.TypeClosureId, heldFor.TypeClosure.Id);
-      heldFor.PeerIds.ForEach(
+      command.AddParameter(HeldTable.TypeClosureId, heldDeliveries.TypeClosure.Id);
+      heldDeliveries.PeerIds.ForEach(
          (peerId, index) => command.AppendCommandText($"""
 
                                                        INSERT {_tables.OutboxHeldTevents}
@@ -63,7 +63,7 @@ partial class MySqlOutboxSqlLayer
                                              .AddParameter("Most", maxCount),
                            cancellationToken);
 
-   public Task<IReadOnlyList<ITessagingSqlLayer.HeldTevent>> GetHeldTeventsAmongAsync(EndpointId peerId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken) =>
+   public Task<IReadOnlyList<ITessagingSqlLayer.HeldTevent>> FindHeldTeventsByIdsAsync(EndpointId peerId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken) =>
       ReadHeldTeventsAsync(command => AddHeldTeventParameters(command.SetCommandText(SelectHeldTeventsFrom(JoinHeldTevents(tessageIds.Count))), peerId, tessageIds), cancellationToken);
 
    string SelectHeldTeventsFrom(string heldTevents) =>

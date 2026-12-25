@@ -24,7 +24,7 @@ partial class MySqlOutboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlS
    readonly ITypeIdInterner _typeIdInterner = typeIdInterner;
    readonly StoredTypes _storedTypes = storedTypes;
    readonly EndpointTableSet _tables = tables;
-   readonly UndeliveredTessagesOfGoneTypesSql _goneTypesSql = new(tables, dialect);
+   readonly UndeliveredTessagesOfRemovedTypesSql _undeliveredTessagesOfRemovedTypesSql = new(tables, dialect);
 
    public void SaveTessage(ITessagingSqlLayer.OutboxTessageWithReceivers tessageWithReceivers)
    {
@@ -69,7 +69,7 @@ partial class MySqlOutboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlS
 
                                           """)
                       .AddParameter($"{DispatchingTable.EndpointId}_{index}", endpointId.Value));
-      if(tessageWithReceivers.HeldFor is {} heldFor) AppendHeldTeventInserts(command, heldFor);
+      if(tessageWithReceivers.HeldDeliveries is {} heldDeliveries) AppendHeldTeventInserts(command, heldDeliveries);
       return command;
    }
 
@@ -163,7 +163,7 @@ partial class MySqlOutboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlS
       if(tessageIds.Count == 0) return;
       var ordered = tessageIds.OrderBy(it => it.Value).ToList();
       var batch = $"({string.Join(" UNION ALL ", Enumerable.Range(0, ordered.Count).Select(index => $"SELECT @{DispatchingTable.TessageId}_{index} AS TessageId"))}) AS batch";
-      var byTessageId = $"IX_{_tables.OutboxTessages}_Unique_{TessageTable.TessageId}";
+      var tessageIdIndex = $"IX_{_tables.OutboxTessages}_Unique_{TessageTable.TessageId}";
       await _connectionFactory.UseCommandAsync(
          async command =>
          {
@@ -172,7 +172,7 @@ partial class MySqlOutboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlS
 
                         SELECT m.{TessageTable.TessageId}
                         FROM {batch}
-                        STRAIGHT_JOIN {_tables.OutboxTessages} AS m FORCE INDEX ({byTessageId}) ON m.{TessageTable.TessageId} = batch.TessageId
+                        STRAIGHT_JOIN {_tables.OutboxTessages} AS m FORCE INDEX ({tessageIdIndex}) ON m.{TessageTable.TessageId} = batch.TessageId
                         FOR UPDATE OF m;
 
                         DELETE d
@@ -184,7 +184,7 @@ partial class MySqlOutboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlS
 
                         DELETE m
                         FROM {batch}
-                        STRAIGHT_JOIN {_tables.OutboxTessages} AS m FORCE INDEX ({byTessageId}) ON m.{TessageTable.TessageId} = batch.TessageId
+                        STRAIGHT_JOIN {_tables.OutboxTessages} AS m FORCE INDEX ({tessageIdIndex}) ON m.{TessageTable.TessageId} = batch.TessageId
                         WHERE NOT EXISTS (SELECT 1 FROM {_tables.OutboxTessageDispatching} AS d WHERE d.{DispatchingTable.TessageId} = m.{TessageTable.TessageId});
 
                         """)
@@ -295,18 +295,18 @@ partial class MySqlOutboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlS
                               serializedTessage: row.Body))];
    }
 
-   public async Task<UndeliveredTessagesOfGoneTypes> GetUndeliveredTessagesOfGoneTypesAsync(CancellationToken cancellationToken)
+   public async Task<UndeliveredTessagesOfRemovedTypes> GetUndeliveredTessagesOfRemovedTypesAsync(CancellationToken cancellationToken)
    {
       //The types are resolved once the reader has closed: resolving could open a second connection.
-      var internedTypeIds = await _connectionFactory.ReadRowsAsync(command => command.SetCommandText(_goneTypesSql.InternedTypeIdsQuery), reader => reader.GetInt32(0), cancellationToken).caf();
-      var goneTypes = _storedTypes.FindGoneTypes(internedTypeIds);
-      if(goneTypes.Count == 0) return UndeliveredTessagesOfGoneTypes.None;
+      var internedTypeIds = await _connectionFactory.ReadRowsAsync(command => command.SetCommandText(_undeliveredTessagesOfRemovedTypesSql.InternedTypeIdsQuery), reader => reader.GetInt32(0), cancellationToken).caf();
+      var removedTypes = _storedTypes.FindRemovedTypes(internedTypeIds);
+      if(removedTypes.Count == 0) return UndeliveredTessagesOfRemovedTypes.None;
 
-      var counts = await _connectionFactory.ReadRowsAsync(command => command.SetCommandText(_goneTypesSql.UndeliveredTessageCountsQuery(goneTypes)), UndeliveredTessagesOfGoneTypesSql.ReadUndeliveredTessageCount, cancellationToken).caf();
-      return UndeliveredTessagesOfGoneTypes.Create(goneTypes, counts, _goneTypesSql);
+      var counts = await _connectionFactory.ReadRowsAsync(command => command.SetCommandText(_undeliveredTessagesOfRemovedTypesSql.GetUndeliveredTessageCountsQuery(removedTypes)), UndeliveredTessagesOfRemovedTypesSql.ReadUndeliveredTessageCount, cancellationToken).caf();
+      return UndeliveredTessagesOfRemovedTypes.Create(removedTypes, counts, _undeliveredTessagesOfRemovedTypesSql);
    }
 
-   public async Task StrandUndeliveredTessagesAsync(EndpointId endpointId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken)
+   public async Task MarkUndeliveredTessagesAsStrandedAsync(EndpointId endpointId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken)
    {
       if(tessageIds.Count == 0) return;
       await _connectionFactory.UseCommandAsync(

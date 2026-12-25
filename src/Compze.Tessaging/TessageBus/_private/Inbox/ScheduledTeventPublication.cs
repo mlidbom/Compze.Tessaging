@@ -21,7 +21,7 @@ sealed class ScheduledTeventPublication(string teventTypeId, string serializedTe
 
    internal void SetSerializedTevent(string serializedTevent) => SerializedTevent = serializedTevent;
 
-   internal bool IsTeventTypeGone(ITypeMap typeMap) => !typeMap.TryGetId(TeventTypeId, out _);
+   internal bool IsTeventTypeRemoved(ITypeMap typeMap) => !typeMap.TryGetId(TeventTypeId, out _);
 
    internal Task PublishAsync(IUnitOfWorkResolver scope, CancellationToken cancellationToken)
    {

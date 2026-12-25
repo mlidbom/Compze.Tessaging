@@ -41,7 +41,7 @@ public class The_type_closure_stored_with_a_held_tevent : UniversalTestBase
 
    string GetSubscriptionTypeId(string teventTypeId) => GetTypeId<IPublisherTevent<OrderedTevent>>().Replace(GetTypeId<OrderedTevent>(), teventTypeId, StringComparison.Ordinal);
 
-   bool CouldBeMatchedBy(params IReadOnlyList<string> advertisedTypeIds) => _closure.CouldBeMatchedByAnyOf(advertisedTypeIds, _typeMap);
+   bool CouldBeMatchedBy(params IReadOnlyList<string> advertisedTypeIds) => _closure.CanBeMatchedByAny(advertisedTypeIds, _typeMap);
 
    [PCT] public void could_be_matched_by_a_subscription_to_the_tevents_class() => CouldBeMatchedBy(GetTypeId<IPublisherTevent<OrderedTevent>>()).Must().BeTrue();
    [PCT] public void could_be_matched_by_a_subscription_to_an_interface_of_the_tevent() => CouldBeMatchedBy(GetTypeId<IPublisherTevent<IOrderedTevent>>()).Must().BeTrue();
@@ -59,7 +59,7 @@ public class The_type_closure_stored_with_a_held_tevent : UniversalTestBase
       readonly TeventTypeClosure _earlierClosure;
       public by_a_build_that_mapped_one_more_interface_of_the_tevent() => _earlierClosure = new TeventTypeClosure([.._closure.TypeIds, RemovedTypeId]);
 
-      [PCT] public void could_be_matched_by_a_subscription_to_that_interface() => _earlierClosure.CouldBeMatchedByAnyOf([GetSubscriptionTypeId(RemovedTypeId)], _typeMap).Must().BeTrue();
+      [PCT] public void could_be_matched_by_a_subscription_to_that_interface() => _earlierClosure.CanBeMatchedByAny([GetSubscriptionTypeId(RemovedTypeId)], _typeMap).Must().BeTrue();
       [PCT] public void has_another_id_than_the_closure_that_this_build_stores() => _earlierClosure.Id.Must().NotBe(_closure.Id);
    }
 
@@ -69,6 +69,6 @@ public class The_type_closure_stored_with_a_held_tevent : UniversalTestBase
       public by_a_build_from_before_the_tevents_class_was_merged_into_another() =>
          _earlierClosure = new TeventTypeClosure(_closure.TypeIds.Select(it => it == GetTypeId<OrderedTevent>() ? $"{AssemblyTypeMapper.RetiredOrderedTeventId}, 0" : it));
 
-      [PCT] public void could_be_matched_by_a_subscription_to_the_class_it_was_merged_into() => _earlierClosure.CouldBeMatchedByAnyOf([GetTypeId<IPublisherTevent<OrderedTevent>>()], _typeMap).Must().BeTrue();
+      [PCT] public void could_be_matched_by_a_subscription_to_the_class_it_was_merged_into() => _earlierClosure.CanBeMatchedByAny([GetTypeId<IPublisherTevent<OrderedTevent>>()], _typeMap).Must().BeTrue();
    }
 }

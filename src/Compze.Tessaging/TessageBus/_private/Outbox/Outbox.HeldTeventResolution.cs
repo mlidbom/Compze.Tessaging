@@ -21,9 +21,9 @@ partial class Outbox
       }
 
       internal static Outcome Decide(KnownPeer peer, Type publishedWrapperType, TeventTypeClosure typeClosureAtPublication, ITypeMap typeMap) =>
-         peer.SubscribesToTeventsOf(publishedWrapperType)
+         peer.IsSubscribedToWrapperType(publishedWrapperType)
             ? Outcome.Bound
-            : typeClosureAtPublication.CouldBeMatchedByAnyOf(peer.HandledTessageTypes, typeMap)
+            : typeClosureAtPublication.CanBeMatchedByAny(peer.HandledTessageTypes, typeMap)
                ? Outcome.Stranded
                : Outcome.Deleted;
 
@@ -48,16 +48,16 @@ partial class Outbox
 
       internal static void Log(IReadOnlyCollection<HeldTeventResolution> resolutions)
       {
-         foreach(var ofPeer in resolutions.GroupBy(it => it._peer.Id, it => it._tevents))
+         foreach(var peerTevents in resolutions.GroupBy(it => it._peer.Id, it => it._tevents))
          {
-            var tevents = ofPeer.SelectMany(it => it).ToList();
+            var tevents = peerTevents.SelectMany(it => it).ToList();
             if(tevents.Count == 0) continue;
             var stranded = tevents.Where(it => it.Outcome == Outcome.Stranded).ToList();
-            typeof(HeldTeventResolution).Log().Info($"Of {tevents.Count} tevent(s) held for the required peer {ofPeer.Key} until it advertised its subscriptions, {CountOf(Outcome.Bound)} match them and are delivered in order, and {CountOf(Outcome.Deleted)} that it doesn't subscribe to are deleted.");
+            typeof(HeldTeventResolution).Log().Info($"Of {tevents.Count} tevent(s) held for the required peer {peerTevents.Key} until it advertised its subscriptions, {GetCount(Outcome.Bound)} match them and are delivered in order, and {GetCount(Outcome.Deleted)} that it doesn't subscribe to are deleted.");
             if(stranded.Count > 0)
-               typeof(HeldTeventResolution).Log().Warning($"The peer {ofPeer.Key} subscribes to {stranded.Count} tevent(s) that were held for it by what their types were when they were published, but no longer by what they are in this build. They are stranded: stored, visible, and not delivered, awaiting explicit resolution. Types: {string.Join(", ", stranded.Select(it => it.Tevent.TypeId.Type.FullName).Distinct())}.");
+               typeof(HeldTeventResolution).Log().Warning($"The peer {peerTevents.Key} subscribes to {stranded.Count} tevent(s) that were held for it by what their types were when they were published, but no longer by what they are in this build. They are stranded: stored, visible, and not delivered, awaiting explicit resolution. Types: {string.Join(", ", stranded.Select(it => it.Tevent.TypeId.Type.FullName).Distinct())}.");
 
-            int CountOf(Outcome outcome) => tevents.Count(it => it.Outcome == outcome);
+            int GetCount(Outcome outcome) => tevents.Count(it => it.Outcome == outcome);
          }
       }
    }

@@ -39,7 +39,7 @@ interface ITessagingSqlLayer
 
       Task<IReadOnlyList<UndeliveredTessage>> GetUndeliveredTessagesForEndpointAsync(EndpointId endpointId, CancellationToken cancellationToken);
 
-      Task<UndeliveredTessagesOfGoneTypes> GetUndeliveredTessagesOfGoneTypesAsync(CancellationToken cancellationToken);
+      Task<UndeliveredTessagesOfRemovedTypes> GetUndeliveredTessagesOfRemovedTypesAsync(CancellationToken cancellationToken);
 
       void StoreTypeClosure(TeventTypeClosure typeClosure);
 
@@ -49,13 +49,13 @@ interface ITessagingSqlLayer
 
       Task<IReadOnlyList<HeldTevent>> GetHeldTeventsAsync(EndpointId peerId, int maxCount, CancellationToken cancellationToken);
 
-      Task<IReadOnlyList<HeldTevent>> GetHeldTeventsAmongAsync(EndpointId peerId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken);
+      Task<IReadOnlyList<HeldTevent>> FindHeldTeventsByIdsAsync(EndpointId peerId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken);
 
       Task DeleteHeldTeventMarksAsync(EndpointId peerId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken);
 
       Task DeleteUndeliveredTessagesAsync(EndpointId receiverId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken);
 
-      Task StrandUndeliveredTessagesAsync(EndpointId endpointId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken);
+      Task MarkUndeliveredTessagesAsStrandedAsync(EndpointId endpointId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken);
 
       Task<long> LockDeliveryStreamCounterAsync(EndpointId receiverId, CancellationToken cancellationToken);
 
@@ -112,15 +112,15 @@ interface ITessagingSqlLayer
       public IReadOnlySet<string> HandledTessageTypes { get; } = handledTessageTypes;
    }
 
-   public class OutboxTessageWithReceivers(string serializedTessage, TypeId typeId, TessageId tessageId, IEnumerable<EndpointId> receiverEndpointIds, HeldDeliveries? heldFor = null)
+   public class OutboxTessageWithReceivers(string serializedTessage, TypeId typeId, TessageId tessageId, IEnumerable<EndpointId> receiverEndpointIds, HeldDeliveries? heldDeliveries = null)
    {
       internal string SerializedTessage { get; } = serializedTessage;
       internal TypeId TypeId { get; } = typeId;
       internal TessageId TessageId { get; } = tessageId;
 
-      internal IReadOnlyList<EndpointId> ReceiverEndpointIds { get; } = [.. receiverEndpointIds, ..heldFor?.PeerIds ?? []];
+      internal IReadOnlyList<EndpointId> ReceiverEndpointIds { get; } = [.. receiverEndpointIds, ..heldDeliveries?.PeerIds ?? []];
 
-      internal HeldDeliveries? HeldFor { get; } = heldFor;
+      internal HeldDeliveries? HeldDeliveries { get; } = heldDeliveries;
    }
 
    public class HeldDeliveries
@@ -188,7 +188,7 @@ interface ITessagingSqlLayer
 
       internal InboxTessageTypes.TessageType Type => _types.GetTessageType(_storedTypeId, _wrappedTypeId);
 
-      internal bool CanBeRetried => !Type.IsGone && !Type.IsNonTransactionalTommand;
+      internal bool CanBeRetried => !Type.IsRemoved && !Type.IsNonTransactionalTommand;
 
       internal ITessage DeserializeApplicationTessage(ITypeMap typeMap, TessagingSerializer serializer)
       {

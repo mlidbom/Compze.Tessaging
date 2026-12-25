@@ -25,7 +25,7 @@ namespace Compze.Tessaging.Abstractions.Analyzers;
 public sealed class TeventWarningSuppressor : DiagnosticSuppressor
 {
    const string EmptyInterface = "CA1040";
-   const string InterfaceNameWithoutI = "CA1715";
+   const string MissingInterfacePrefix = "CA1715";
    const string VisibleNestedType = "CA1034";
 
    //review-naming: CompzeTeventive1001, 1002 and 1004, the ids of the suppressions, which a consumer sees beside each warning they
@@ -33,7 +33,7 @@ public sealed class TeventWarningSuppressor : DiagnosticSuppressor
    //   CompzeTeventive1006 is the next free one: Compze.Teventive's package has 1003 and 1005.
    static readonly SuppressionDescriptor OptionalInterfacePrefix = new(
       "CompzeTeventive1001",
-      InterfaceNameWithoutI,
+      MissingInterfacePrefix,
       "A level of a tevent hierarchy may drop the I from its name: read from the root down, IUserTevent.Profile.Renamed says what it is.");
 
    static readonly SuppressionDescriptor NestedTeventInterface = new(
@@ -71,7 +71,7 @@ public sealed class TeventWarningSuppressor : DiagnosticSuppressor
    static SuppressionDescriptor? FindSuppression(Diagnostic warning, INamedTypeSymbol type, TeventHierarchies hierarchies) => warning.Id switch
    {
       EmptyInterface when hierarchies.IsTeventInterface(type) => TeventInterfaceWithoutMembers,
-      InterfaceNameWithoutI when hierarchies.IsHierarchyLevel(type) => OptionalInterfacePrefix,
+      MissingInterfacePrefix when hierarchies.IsHierarchyLevel(type) => OptionalInterfacePrefix,
       VisibleNestedType when hierarchies.IsHierarchyLevel(type) => NestedTeventInterface,
       VisibleNestedType when IsNestedInBaseTeventClass(type, hierarchies) => NestedTeventClass,
       _ => null

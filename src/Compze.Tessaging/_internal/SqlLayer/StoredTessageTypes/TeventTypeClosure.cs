@@ -17,12 +17,12 @@ class TeventTypeClosure
       Id = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', TypeIds.Order(StringComparer.Ordinal)))).AsSpan(0, 16));
    }
 
-   internal bool CouldBeMatchedByAnyOf(IEnumerable<string> advertisedTypeIds, ITypeMap typeMap)
+   internal bool CanBeMatchedByAny(IEnumerable<string> advertisedTypeIds, ITypeMap typeMap)
    {
-      var closure = TypeIds.Select(ReadAsCurrentId).ToHashSet(StringComparer.Ordinal);
-      return advertisedTypeIds.Any(advertised => GetParts(ReadAsCurrentId(advertised)).Select(ReadAsCurrentId).All(closure.Contains));
+      var closure = TypeIds.Select(ToCurrentId).ToHashSet(StringComparer.Ordinal);
+      return advertisedTypeIds.Any(advertised => GetParts(ToCurrentId(advertised)).Select(ToCurrentId).All(closure.Contains));
 
-      string ReadAsCurrentId(string typeId) => typeMap.TryGetId(typeId, out var current) ? current.CanonicalString : typeId;
+      string ToCurrentId(string typeId) => typeMap.TryGetId(typeId, out var current) ? current.CanonicalString : typeId;
    }
 
    static readonly TypeNameParseOptions NoLimit = new() { MaxNodes = int.MaxValue };

@@ -233,7 +233,7 @@ partial class PgSqlInboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSq
 
    public async Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(FailedTessagesQuery query, CancellationToken cancellationToken)
    {
-      var typeCondition = _tessageTypes.SqlCondition(query.TessageType);
+      var typeCondition = _tessageTypes.GetSqlCondition(query.TessageType);
       return await _connectionFactory.ReadRowsAsync(
          command =>
          {

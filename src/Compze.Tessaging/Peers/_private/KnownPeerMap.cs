@@ -26,7 +26,7 @@ class KnownPeerMap
    internal IReadOnlyList<KnownPeer> Peers => _monitor.Locked(() => (IReadOnlyList<KnownPeer>)[.._peers.Values]);
 
    internal IReadOnlyList<EndpointId> GetSubscriberIds(IPublisherTevent<IRemotableTevent> wrappedTevent) =>
-      _monitor.Locked(() => (IReadOnlyList<EndpointId>)[.._peers.Values.Where(peer => peer.SubscribesTo(wrappedTevent)).Select(peer => peer.Id)]);
+      _monitor.Locked(() => (IReadOnlyList<EndpointId>)[.._peers.Values.Where(peer => peer.IsSubscribedTo(wrappedTevent)).Select(peer => peer.Id)]);
 
    internal TeventReceivers GetTeventReceivers(IPublisherTevent<IRemotableTevent> wrappedTevent, IReadOnlySet<EndpointId> requiredPeerIds) =>
       _monitor.Locked(() =>
@@ -36,5 +36,5 @@ class KnownPeerMap
       });
 
    internal IReadOnlyList<EndpointId> GetHandlerIds(Type tessageType) =>
-      _monitor.Locked(() => (IReadOnlyList<EndpointId>)[.._peers.Values.Where(peer => peer.Handles(tessageType)).Select(peer => peer.Id)]);
+      _monitor.Locked(() => (IReadOnlyList<EndpointId>)[.._peers.Values.Where(peer => peer.CanHandle(tessageType)).Select(peer => peer.Id)]);
 }

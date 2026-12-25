@@ -52,11 +52,11 @@ sealed class RegistryConnection : IAsyncDisposable, IDisposable
       var receiveTask = receiving(duplexCancellation.Token);
       await Task.WhenAny(sendTask, receiveTask).caf();
       await duplexCancellation.CancelAsync().caf();
-      var bothDirections = Task.WhenAll(sendTask, receiveTask);
-      await bothDirections.caf(ConfigureAwaitOptions.SuppressThrowing);
+      var duplexTask = Task.WhenAll(sendTask, receiveTask);
+      await duplexTask.caf(ConfigureAwaitOptions.SuppressThrowing);
       //Both may have failed, and awaiting them throws only one of their failures: the end of the connection must not hide another.
-      if(bothDirections.Exception?.InnerExceptions.FirstOrDefault(it => it is not IOException) is {} failure) ExceptionDispatchInfo.Throw(failure);
-      await bothDirections.caf(); //Throws what a direction failed with rather than the cancellation that then ended the other one.
+      if(duplexTask.Exception?.InnerExceptions.FirstOrDefault(it => it is not IOException) is {} failure) ExceptionDispatchInfo.Throw(failure);
+      await duplexTask.caf(); //Throws what a direction failed with rather than the cancellation that then ended the other one.
    }
 
    internal void RunDuplex(Action<CancellationToken> sending, Action<CancellationToken> receiving, CancellationToken cancellationToken)
@@ -76,7 +76,7 @@ sealed class RegistryConnection : IAsyncDisposable, IDisposable
       void RunDirection(Action<CancellationToken> direction)
       {
          try { direction(duplexCancellation.Token); }
-         catch(Exception ended) { Interlocked.CompareExchange(ref firstFailure, ExceptionDispatchInfo.Capture(ended), null); }
+         catch(Exception exception) { Interlocked.CompareExchange(ref firstFailure, ExceptionDispatchInfo.Capture(exception), null); }
          finally { duplexCancellation.Cancel(); }
       }
 #pragma warning restore CA1031

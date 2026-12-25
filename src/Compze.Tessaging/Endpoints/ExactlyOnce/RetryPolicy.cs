@@ -40,7 +40,7 @@ public sealed class RetryPolicy : IRetryPolicy<IAtLeastOnceTommand>
 
    internal static RetryPolicy Default { get; } = GiveUpAfter(TimeSpan.FromMinutes(5));
 
-   internal bool HasReachedRetryLimit(TimeSpan failingDuration) => _maxRetryDuration is {} allowed && failingDuration >= allowed;
+   internal bool HasReachedRetryLimit(TimeSpan failingDuration) => _maxRetryDuration is {} maxRetryDuration && failingDuration >= maxRetryDuration;
 
    internal bool GivesUpOnPermanentFailure => _maxRetryDuration != null;
 
@@ -50,8 +50,8 @@ public sealed class RetryPolicy : IRetryPolicy<IAtLeastOnceTommand>
    {
       if(HasReachedRetryLimit(failedAttempt.FailingDuration)) return ITommandRetryDecision.GiveUp;
       var delay = HandlingRetrySchedule.GetRetryDelay(failedAttempt.FailedHandlingAttempts);
-      return ITommandRetryDecision.RetryAfter(GetRemainingRetryDuration(failedAttempt.FailingDuration) is {} left && left < delay ? left : delay);
+      return ITommandRetryDecision.RetryAfter(GetRemainingRetryDuration(failedAttempt.FailingDuration) is {} remainingDuration && remainingDuration < delay ? remainingDuration : delay);
    }
 
-   public override string ToString() => _maxRetryDuration is {} allowed ? $"giving up after {allowed} of retrying" : "retrying forever";
+   public override string ToString() => _maxRetryDuration is {} maxRetryDuration ? $"giving up after {maxRetryDuration} of retrying" : "retrying forever";
 }

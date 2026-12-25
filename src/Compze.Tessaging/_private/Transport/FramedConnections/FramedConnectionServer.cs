@@ -17,7 +17,7 @@ sealed class FramedConnectionServer : IAsyncDisposable
    readonly ITaskRunner _taskRunner;
    readonly Dictionary<Guid, ServerPeer> _peers = new();
    readonly CancellationTokenSource _stopAccepting = new();
-   readonly CancellationTokenSource _stopWaitingForClients = new();
+   readonly CancellationTokenSource _clientCloseWaitCancellation = new();
    readonly IMonitor _monitor = IMonitor.New();
    readonly HashSet<Task> _connections = [];
    bool _listening;
@@ -65,7 +65,7 @@ sealed class FramedConnectionServer : IAsyncDisposable
       if(connections.Count(it => !it.IsCompleted) is var open and not 0)
          this.Log().Warning($"The transport server at {Address.Uri} closes {open} connection(s) that the client had not closed {ClientCloseTimeout.TotalSeconds:0} seconds after the server had finished all it executed. Such a client does not know the outcome of a call whose reply it has not read.");
 
-      await _stopWaitingForClients.CancelAsync().caf();
+      await _clientCloseWaitCancellation.CancelAsync().caf();
       await allEnded.caf();
    }
 
@@ -74,20 +74,20 @@ sealed class FramedConnectionServer : IAsyncDisposable
       await StopAsync().caf();
       await _listener.DisposeAsync().caf();
       _stopAccepting.Dispose();
-      _stopWaitingForClients.Dispose();
+      _clientCloseWaitCancellation.Dispose();
    }
 
    void StartConnectionHandler(Stream accepted)
    {
-      var serving = _taskRunner.RunAsync($"Serving a connection at {Address.Uri}", () => ServeAndDisposeConnectionAsync(accepted));
-      _monitor.Locked(() => _connections.Add(serving));
-      _ = RemoveOnceEndedAsync(serving);
+      var servingTask = _taskRunner.RunAsync($"Serving a connection at {Address.Uri}", () => ServeAndDisposeConnectionAsync(accepted));
+      _monitor.Locked(() => _connections.Add(servingTask));
+      _ = RemoveAfterCompletionAsync(servingTask);
    }
 
-   async Task RemoveOnceEndedAsync(Task serving)
+   async Task RemoveAfterCompletionAsync(Task servingTask)
    {
-      await serving.caf();
-      _monitor.Locked(() => _connections.Remove(serving));
+      await servingTask.caf();
+      _monitor.Locked(() => _connections.Remove(servingTask));
    }
 
    async Task ServeAndDisposeConnectionAsync(Stream accepted)
@@ -112,13 +112,13 @@ sealed class FramedConnectionServer : IAsyncDisposable
          var introduction = await ExchangeFraming.ReadClientIntroductionAsync(connection, token).caf();
          var peer = _monitor.Locked(() =>
          {
-            if(!_peers.TryGetValue(introduction.ClientInstanceId, out var known)) _peers.Add(introduction.ClientInstanceId, known = new ServerPeer());
-            known.Connections++;
-            return known;
+            if(!_peers.TryGetValue(introduction.ClientInstanceId, out var serverPeer)) _peers.Add(introduction.ClientInstanceId, serverPeer = new ServerPeer());
+            serverPeer.Connections++;
+            return serverPeer;
          });
          try
          {
-            await ServerConnection.ServeAsync(connection, peer, introduction.ConnectionNumber, _handlers, stopAccepting: token, _stopWaitingForClients.Token).caf();
+            await ServerConnection.ServeAsync(connection, peer, introduction.ConnectionNumber, _handlers, stopAccepting: token, _clientCloseWaitCancellation.Token).caf();
          }
          finally
          {
@@ -130,12 +130,12 @@ sealed class FramedConnectionServer : IAsyncDisposable
             });
          }
       }
-      catch(Exception malformed) when(malformed is InvalidDataException or FormatException or ArgumentOutOfRangeException or System.Text.DecoderFallbackException)
+      catch(Exception exception) when(exception is InvalidDataException or FormatException or ArgumentOutOfRangeException or System.Text.DecoderFallbackException)
       {
-         this.Log().Warning(malformed, "Closed a connection with an invalid protocol frame.");
+         this.Log().Warning(exception, "Closed a connection with an invalid protocol frame.");
       }
       catch(OperationCanceledException) when(_stopAccepting.IsCancellationRequested) {} //The stop ended the negotiation, or no longer waits for the client to close the connection.
-      catch(IOException ended) when(ConnectionErrors.IsDisconnect(ended)) {} //The server closed the connection, or the client closed its end or vanished mid-conversation. The client side is the one that observes and handles the failure.
+      catch(IOException exception) when(ConnectionErrors.IsDisconnect(exception)) {} //The server closed the connection, or the client closed its end or vanished mid-conversation. The client side is the one that observes and handles the failure.
    }
 
    async Task RejectIncompatibleClientAsync(byte clientProtocolVersion, Stream connection, CancellationToken token)

@@ -28,7 +28,7 @@ partial class HandlerAvailability : IHandlerAvailability
    readonly IPeerRegistry _peerRegistry;
    readonly TessageHandlerMap _handlerMap;
    readonly HandlerAvailabilityTimeout _timeout;
-   readonly TypermediaRouteWaits _typermediaRouteWaits;
+   readonly TypermediaRouteWaitFactory _typermediaRouteWaitFactory;
 
    internal HandlerAvailability(ITessagingRouter router, IPeerRegistry peerRegistry, TessageHandlerMap handlerMap, HandlerAvailabilityTimeout timeout, TimeProvider clock)
    {
@@ -36,10 +36,10 @@ partial class HandlerAvailability : IHandlerAvailability
       _peerRegistry = peerRegistry;
       _handlerMap = handlerMap;
       _timeout = timeout;
-      _typermediaRouteWaits = new TypermediaRouteWaits(router, timeout, clock, HandlerWaitEndReason.EndpointStop);
+      _typermediaRouteWaitFactory = new TypermediaRouteWaitFactory(router, timeout, clock, HandlerWaitEndReason.EndpointStop);
    }
 
-   public ITypermediaRouteWait CreateTypermediaRouteWait(ITypermediaTessage tessage) => _typermediaRouteWaits.Create(tessage);
+   public ITypermediaRouteWait CreateTypermediaRouteWait(ITypermediaTessage tessage) => _typermediaRouteWaitFactory.Create(tessage);
 
    public EndpointId AwaitBindableReceiver(Type tommandType, CancellationToken cancellationToken)
    {
@@ -60,16 +60,16 @@ partial class HandlerAvailability : IHandlerAvailability
    public async Task AwaitHandlersAsync(ReadinessTypes readinessTypes, TimeSpan? timeout, CancellationToken cancellationToken)
    {
       var effectiveTimeout = timeout ?? _timeout.Duration;
-      List<Type> stillUnavailable = [];
+      List<Type> unavailableTypes = [];
       if(await _router.TryAwaitRoutingConditionAsync(
-            () => (stillUnavailable = [..readinessTypes.Types.Where(tessageType => !IsHandlerAvailable(tessageType))]).Count == 0,
+            () => (unavailableTypes = [..readinessTypes.Types.Where(tessageType => !IsHandlerAvailable(tessageType))]).Count == 0,
             new WaitTimeout(effectiveTimeout),
             cancellationToken).caf())
          return;
 
       throw new EndpointNotReadyException(
          $"The endpoint could still not reach a handler for every awaited type when its handler-availability timeout expired (waited {effectiveTimeout.TotalSeconds:0.###}s). Still unavailable: "
-         + string.Join("; ", stillUnavailable.Select(DescribeHandlerUnavailability)));
+         + string.Join("; ", unavailableTypes.Select(DescribeHandlerUnavailability)));
    }
 
    bool IsHandlerAvailable(Type tessageType) =>

@@ -72,7 +72,7 @@ partial class Outbox
       {
          if(rounds.IsRoundPending) return;
          rounds.IsRoundPending = true;
-         _tessagesInFlightTracker.OutboxNumberingDue();
+         _tessagesInFlightTracker.OutboxNumberingRoundRequested();
       }
 
       void Loop()
@@ -94,9 +94,9 @@ partial class Outbox
          //A second wake signal can arrive before the first round clears the pending flag.
          var wasRoundPending = _rounds.Locked(it =>
          {
-            var wasDue = it.IsRoundPending;
+            var wasPending = it.IsRoundPending;
             it.IsRoundPending = false;
-            return wasDue;
+            return wasPending;
          });
          try
          {
@@ -119,7 +119,7 @@ partial class Outbox
          }
          finally
          {
-            if(wasRoundPending) _tessagesInFlightTracker.OutboxNumberingRan();
+            if(wasRoundPending) _tessagesInFlightTracker.OutboxNumberingRoundEnded();
          }
       }
 
@@ -130,10 +130,10 @@ partial class Outbox
          if(_rounds.Locked(it =>
          {
             it.IsStopped = true;
-            var wasDue = it.IsRoundPending;
+            var wasPending = it.IsRoundPending;
             it.IsRoundPending = false;
-            return wasDue;
-         })) _tessagesInFlightTracker.OutboxNumberingRan();
+            return wasPending;
+         })) _tessagesInFlightTracker.OutboxNumberingRoundEnded();
       }
 
       public void Dispose()

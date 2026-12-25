@@ -5,9 +5,9 @@ namespace Compze.Tessaging._private.Transport;
 
 abstract class ConnectionLog
 {
-   internal static readonly ConnectionLog OfEndpoint = new EndpointLog();
+   internal static readonly ConnectionLog ForEndpoint = new EndpointLog();
 
-   internal static readonly ConnectionLog OfClient = new ClientLog();
+   internal static readonly ConnectionLog ForClient = new ClientLog();
 
    internal abstract void Report(ILogger logger, string change, [CallerMemberName] string caller = "");
 

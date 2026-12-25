@@ -140,7 +140,7 @@ public partial class When_delivery_is_interrupted
          var outgoing = TransportTessage.Outgoing.Create(tevent, TessageId.New(), map, serializer);
          numbers[outgoing.TessageId] = number;
          queue.TryReserveSlot().Must().BeTrue();
-         tracker.QueuedForBestEffortDelivery(outgoing, Receiver.Id);
+         tracker.BestEffortDeliveryQueued(outgoing, Receiver.Id);
          var position = queue.EnqueueReservedTevent(outgoing);
          position.Must().NotBeNull();
          queue.Commit(position!).Must().BeTrue();

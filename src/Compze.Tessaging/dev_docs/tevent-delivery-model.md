@@ -325,7 +325,7 @@ On the exactly-once rung the order is enforced by construction, at both ends of 
   the pair's previous still-deliverable-or-received stream member, freshly computed from the sender's durable
   dispatching rows, so a hole punched by sender-side stranding (an undelivered tessage whose type the
   receiver's updated advertisement no longer includes), or by someone deleting undelivered rows (with the SQL that a
-  `PendingTessageTypesGoneException` gives for tessages whose type is gone), is
+  `PendingTessageTypesRemovedException` gives for tessages whose type is gone), is
   crossed exactly when the rows say it is real. The inbox admits a tessage iff the pair's admission high-water
   mark equals that declared predecessor; a tessage at or below the mark is acknowledged as a redelivered
   duplicate, and the inbox rejects anything else. The sender retries, restoring the stream by leading

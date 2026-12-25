@@ -19,10 +19,10 @@ static class TcpConnection
          if(serverAddress is DnsEndPoint host) return TcpHostConnector.Connect(host, timeoutOrCancellation.Token);
          return ConnectToAddress(serverAddress, timeoutOrCancellation.Token);
       }
-      catch(Exception endedEarly) when(endedEarly is SocketException or ObjectDisposedException or OperationCanceledException && timeoutOrCancellation.IsCancellationRequested)
+      catch(Exception exception) when(exception is SocketException or ObjectDisposedException or OperationCanceledException && timeoutOrCancellation.IsCancellationRequested)
       {
          cancellationToken.ThrowIfCancellationRequested();
-         throw new TimeoutException($"Nothing responded to a connect to {serverAddress} within {timeout.TotalSeconds:0.#} seconds.", endedEarly);
+         throw new TimeoutException($"Nothing responded to a connect to {serverAddress} within {timeout.TotalSeconds:0.#} seconds.", exception);
       }
    }
 
@@ -50,9 +50,9 @@ static class TcpConnection
          {
             return await listeningSocket.AcceptAsync(cancellationToken).caf();
          }
-         catch(SocketException reset) when(reset.SocketErrorCode == SocketError.ConnectionReset)
+         catch(SocketException exception) when(exception.SocketErrorCode == SocketError.ConnectionReset)
          {
-            CompzeLogger.For(typeof(TcpConnection)).Warning(reset, $"A client reset its connection to {listeningSocket.LocalEndPoint} before the connection was accepted. Accepting the next one.");
+            CompzeLogger.For(typeof(TcpConnection)).Warning(exception, $"A client reset its connection to {listeningSocket.LocalEndPoint} before the connection was accepted. Accepting the next one.");
          }
       }
    }

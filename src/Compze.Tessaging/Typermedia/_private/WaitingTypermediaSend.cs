@@ -22,37 +22,37 @@ sealed class WaitingTypermediaSend
       _log = log;
    }
 
-   internal Task<TResult> SendTommandAsync<TResult>(Func<EndpointAddress, Task<TResult>> send) => SendUntilTakenAsync(send);
+   internal Task<TResult> SendTommandAsync<TResult>(Func<EndpointAddress, Task<TResult>> send) => SendUntilAcceptedAsync(send);
 
-   internal TResult SendTommand<TResult>(Func<EndpointAddress, TResult> send) => SendUntilTaken(send);
+   internal TResult SendTommand<TResult>(Func<EndpointAddress, TResult> send) => SendUntilAccepted(send);
 
    internal async Task<TResult> SendTueryAsync<TResult>(Func<EndpointAddress, Task<TResult>> send)
    {
-      try { return await SendUntilTakenAsync(send).caf(); }
-      catch(PeerExchangeFailedException failure) when(failure.IsConnectionLost) { return await AskAgainAsync(send, lostConnection: failure).caf(); }
+      try { return await SendUntilAcceptedAsync(send).caf(); }
+      catch(PeerExchangeFailedException failure) when(failure.IsConnectionLost) { return await RetryAfterLostConnectionAsync(send, connectionLoss: failure).caf(); }
    }
 
    internal TResult SendTuery<TResult>(Func<EndpointAddress, TResult> send)
    {
-      try { return SendUntilTaken(send); }
-      catch(PeerExchangeFailedException failure) when(failure.IsConnectionLost) { return AskAgain(send, lostConnection: failure); }
+      try { return SendUntilAccepted(send); }
+      catch(PeerExchangeFailedException failure) when(failure.IsConnectionLost) { return RetryAfterLostConnection(send, connectionLoss: failure); }
    }
 
-   async Task<TResult> AskAgainAsync<TResult>(Func<EndpointAddress, Task<TResult>> send, PeerExchangeFailedException lostConnection)
+   async Task<TResult> RetryAfterLostConnectionAsync<TResult>(Func<EndpointAddress, Task<TResult>> send, PeerExchangeFailedException connectionLoss)
    {
-      PrepareToAskAgain(lostConnection);
-      try { return await SendUntilTakenAsync(send).caf(); }
-      catch(Exception failure) when(FindUnknownOutcome(lostConnection, failure) is {} unknownOutcome) { throw unknownOutcome; }
+      PrepareRetry(connectionLoss);
+      try { return await SendUntilAcceptedAsync(send).caf(); }
+      catch(Exception failure) when(FindUnknownOutcomeException(connectionLoss, failure) is {} unknownOutcome) { throw unknownOutcome; }
    }
 
-   TResult AskAgain<TResult>(Func<EndpointAddress, TResult> send, PeerExchangeFailedException lostConnection)
+   TResult RetryAfterLostConnection<TResult>(Func<EndpointAddress, TResult> send, PeerExchangeFailedException connectionLoss)
    {
-      PrepareToAskAgain(lostConnection);
-      try { return SendUntilTaken(send); }
-      catch(Exception failure) when(FindUnknownOutcome(lostConnection, failure) is {} unknownOutcome) { throw unknownOutcome; }
+      PrepareRetry(connectionLoss);
+      try { return SendUntilAccepted(send); }
+      catch(Exception failure) when(FindUnknownOutcomeException(connectionLoss, failure) is {} unknownOutcome) { throw unknownOutcome; }
    }
 
-   async Task<TResult> SendUntilTakenAsync<TResult>(Func<EndpointAddress, Task<TResult>> send)
+   async Task<TResult> SendUntilAcceptedAsync<TResult>(Func<EndpointAddress, Task<TResult>> send)
    {
       while(true)
       {
@@ -63,7 +63,7 @@ sealed class WaitingTypermediaSend
       }
    }
 
-   TResult SendUntilTaken<TResult>(Func<EndpointAddress, TResult> send)
+   TResult SendUntilAccepted<TResult>(Func<EndpointAddress, TResult> send)
    {
       while(true)
       {
@@ -74,20 +74,20 @@ sealed class WaitingTypermediaSend
       }
    }
 
-   void PrepareToAskAgain(PeerExchangeFailedException lostConnection)
+   void PrepareRetry(PeerExchangeFailedException connectionLoss)
    {
-      _log.Report(this.Log(), $"{lostConnection.Message} A tuery only reads, so {_tessageType.FullName} is to be asked once more.");
-      _routeWait.ResumeAfterLostConnection(lostConnection);
+      _log.Report(this.Log(), $"{connectionLoss.Message} A tuery only reads, so {_tessageType.FullName} is to be asked once more.");
+      _routeWait.ResumeAfterLostConnection(connectionLoss);
    }
 
-   Exception? FindUnknownOutcome(PeerExchangeFailedException lostConnection, Exception failure) => failure switch
+   Exception? FindUnknownOutcomeException(PeerExchangeFailedException connectionLoss, Exception failure) => failure switch
    {
-      OperationCanceledException cancellation when _call.IsCallCancellation(cancellation)      => new RemoteCallCanceledException(mayHaveExecuted: true, _call.Token),
-      PeerExchangeFailedException { CallerException: TessageNotExecutedException notExecuted } => CreateUnknownOutcomeException(lostConnection, notExecuted),
-      TessageNotExecutedException notExecuted                                                  => CreateUnknownOutcomeException(lostConnection, notExecuted),
-      _                                                                                        => null
+      OperationCanceledException cancellation when _call.IsCallCancellation(cancellation)               => new RemoteCallCanceledException(mayHaveExecuted: true, _call.Token),
+      PeerExchangeFailedException { CallerException: TessageNotExecutedException notExecutedException } => CreateUnknownOutcomeException(connectionLoss, notExecutedException),
+      TessageNotExecutedException notExecutedException                                                  => CreateUnknownOutcomeException(connectionLoss, notExecutedException),
+      _                                                                                                 => null
    };
 
-   static TessageOutcomeUnknownException CreateUnknownOutcomeException(PeerExchangeFailedException lostConnection, TessageNotExecutedException notExecuted) =>
-      new($"{lostConnection.Message} The tuery was then to be asked again, which failed: {notExecuted.Message}", notExecuted);
+   static TessageOutcomeUnknownException CreateUnknownOutcomeException(PeerExchangeFailedException connectionLoss, TessageNotExecutedException notExecutedException) =>
+      new($"{connectionLoss.Message} The tuery was then to be asked again, which failed: {notExecutedException.Message}", notExecutedException);
 }

@@ -78,8 +78,8 @@ sealed partial class LocalTessagingEngine
          var finalJoinTimeout = AwaitFinalJoinTimeoutAsync();
          _ = ForceOnFirstFatalFailureAsync();
          var work = Task.Run(() => TransactionScopeBX.SuppressAmbientAsync(RunPhasesAsync));
-         var grace = Task.WhenAny(work, _forced.Task).WaitAsync(GracePeriod, _engine._clock);
-         await grace.caf(ConfigureAwaitOptions.SuppressThrowing);
+         var graceWait = Task.WhenAny(work, _forced.Task).WaitAsync(GracePeriod, _engine._clock);
+         await graceWait.caf(ConfigureAwaitOptions.SuppressThrowing);
 
          TimeoutException? timeout = null;
          if(!work.IsCompleted)

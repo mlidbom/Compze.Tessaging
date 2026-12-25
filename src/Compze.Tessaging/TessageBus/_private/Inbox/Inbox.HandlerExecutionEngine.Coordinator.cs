@@ -26,7 +26,7 @@ partial class Inbox
    {
       //refactor: Consider moving all tessage type specific responsibilities into the tessage class or other class. Probably create more subtypes so that no type checking is required. See also inbox.
       // ReSharper disable once ArrangeTypeMemberModifiers The engine exposes Coordinator.SelfSendAdmission, so the nested coordinator must be internal.
-      internal partial class Coordinator(ITessagesInFlightTracker globalStateTracker, ITaskRunner taskRunner, ITessageStorage tessageStorage, IScopeFactory scopeFactory, TessageHandlerExecutor executor, TessageHandlerMap handlerMap, OrderingPartitioner orderingPartitioner, RetryPolicy retryPolicy, AdministrationTeventDispatcher administrationTevents, EndpointId endpointId, InboxClock clock) : IDisposable
+      internal partial class Coordinator(ITessagesInFlightTracker tessagesInFlightTracker, ITaskRunner taskRunner, ITessageStorage tessageStorage, IScopeFactory scopeFactory, TessageHandlerExecutor executor, TessageHandlerMap handlerMap, OrderingPartitioner orderingPartitioner, RetryPolicy retryPolicy, AdministrationTeventDispatcher administrationTevents, EndpointId endpointId, InboxClock clock) : IDisposable
       {
          readonly ITaskRunner _taskRunner = taskRunner;
          readonly TessageHandlerMap _handlerMap = handlerMap;
@@ -37,7 +37,7 @@ partial class Inbox
          readonly RetryPolicy _retryPolicy = retryPolicy;
          readonly AdministrationTeventDispatcher _administrationTevents = administrationTevents;
          readonly EndpointId _endpointId = endpointId;
-         readonly IAwaitableThreadShared<CoordinatorState> _implementation = IAwaitableThreadShared.New(new CoordinatorState(globalStateTracker, endpointId, clock, handlerMap.NonTransactionalRegistrations));
+         readonly IAwaitableThreadShared<CoordinatorState> _implementation = IAwaitableThreadShared.New(new CoordinatorState(tessagesInFlightTracker, endpointId, clock, handlerMap.NonTransactionalRegistrations));
 
          readonly CancellationTokenSource _stopping = new();
 
@@ -57,7 +57,7 @@ partial class Inbox
             await _tommandRunner.OpenAsync(stopping).caf();
          }
 
-         internal Task CloseTommandRunnerAfterJoiningAsync() => _tommandRunner?.CloseAfterJoiningAsync() ?? Task.CompletedTask;
+         internal Task CloseTommandRunnerAfterWorkEndedAsync() => _tommandRunner?.CloseAfterWorkEndedAsync() ?? Task.CompletedTask;
 
          internal bool IsStopping => _stopping.IsCancellationRequested;
 
@@ -107,7 +107,7 @@ partial class Inbox
             finally { await _implementation.AwaitAsync(implementation => implementation.ExecutingCount == 0 && !implementation.IsFailureStatusChanging).caf(); }
          }
 
-         internal CancellationTokenRegistration StopHandlingWhenCancelled(CancellationToken token)
+         internal CancellationTokenRegistration RegisterHandlingStopOnCancellation(CancellationToken token)
          {
             _implementation.Update(it =>
             {
@@ -217,11 +217,11 @@ partial class Inbox
                _                                     => throw new ArgumentOutOfRangeException(nameof(tessage))
             };
 
-         void Succeeded(HandlerExecutionTask queuedTessageInformation) => _implementation.Update(implementation => implementation.Succeeded(queuedTessageInformation));
+         void OnSucceeded(HandlerExecutionTask queuedTessageInformation) => _implementation.Update(implementation => implementation.OnSucceeded(queuedTessageInformation));
 
-         void Failed(HandlerExecutionTask queuedTessageInformation, Exception exception) => _implementation.Update(implementation => implementation.Failed(queuedTessageInformation, exception));
+         void OnFailed(HandlerExecutionTask queuedTessageInformation, Exception exception) => _implementation.Update(implementation => implementation.OnFailed(queuedTessageInformation, exception));
 
-         void LeftUnhandledAtStop(HandlerExecutionTask queuedTessageInformation) => _implementation.Update(implementation => implementation.LeftUnhandledAtStop(queuedTessageInformation));
+         void OnLeftUnhandledAtStop(HandlerExecutionTask queuedTessageInformation) => _implementation.Update(implementation => implementation.OnLeftUnhandledAtStop(queuedTessageInformation));
 
          void OnHandlingAttemptFailed(HandlerExecutionTask queuedTessageInformation, Exception exception) => _implementation.Update(implementation => implementation.OnHandlingAttemptFailed(queuedTessageInformation, exception));
 
@@ -256,7 +256,7 @@ partial class Inbox
          public class CoordinatorState : IDisposable
          {
             const int MaxConcurrentTransactionalHandlingAttempts = 20;
-            readonly ITessagesInFlightTracker _globalStateTracker;
+            readonly ITessagesInFlightTracker _tessagesInFlightTracker;
             readonly EndpointId _endpointId;
             readonly DelayedWorkQueue _delayedWorkQueue;
 
@@ -270,16 +270,16 @@ partial class Inbox
 
             readonly Func<HandlerExecutionTask, bool> _canStartHandling;
 
-            internal CoordinatorState(ITessagesInFlightTracker globalStateTracker, EndpointId endpointId, InboxClock clock, IReadOnlyCollection<NonTransactionalTommandRegistration> nonTransactionalRegistrations)
+            internal CoordinatorState(ITessagesInFlightTracker tessagesInFlightTracker, EndpointId endpointId, InboxClock clock, IReadOnlyCollection<NonTransactionalTommandRegistration> nonTransactionalRegistrations)
             {
-               _globalStateTracker = globalStateTracker;
+               _tessagesInFlightTracker = tessagesInFlightTracker;
                _endpointId = endpointId;
                _delayedWorkQueue = new DelayedWorkQueue(clock);
-               _readyQueue = new ReadyQueue(onHeldOffline: it => _globalStateTracker.HandlingEnded(it.TransportTessage, _endpointId, exception: null),
+               _readyQueue = new ReadyQueue(onHeldOffline: it => _tessagesInFlightTracker.HandlingEnded(it.TransportTessage, _endpointId, exception: null),
                                 onRequeued: it =>
                                 {
                                    it.Step.StartStep("waiting in the inbox ready queue after its ordering partition came online");
-                                   _globalStateTracker.EnqueuedForHandling(it.TransportTessage, _endpointId, it.Step);
+                                   _tessagesInFlightTracker.EnqueuedForHandling(it.TransportTessage, _endpointId, it.Step);
                                 });
                _capacityByRegistration = nonTransactionalRegistrations.ToDictionary(it => it, it => new HandlingAttemptCapacity(it.MaximumConcurrentHandlingAttempts));
                _canStartHandling = CanStartHandling;
@@ -321,18 +321,18 @@ partial class Inbox
             bool IsHandlingIdle => _transactionalCapacity.IsIdle && _capacityByRegistration.Values.All(it => it.IsIdle);
 
             SelfSendAdmissionState _selfSendAdmissionState = SelfSendAdmissionState.NotYetOpen;
-            bool _queueSelfSends = true;
+            bool _isSelfSendEnqueuingEnabled = true;
 
             readonly HashSet<SelfSendAdmission> _pendingSelfSendAdmissions = [];
 
             internal int PendingSelfSendAdmissionCount => _pendingSelfSendAdmissions.Count;
 
-            internal bool CanEnqueueSelfSends => _queueSelfSends && !_dispatchingStopped;
+            internal bool CanEnqueueSelfSends => _isSelfSendEnqueuingEnabled && !_dispatchingStopped;
 
-            internal bool IsDrained => !_handlingHasStarted
+            internal bool IsDrained => !_hasHandlingStarted
                                     || IsHandlingIdle && _readyQueue.IsDispatchBlockedUntilExecutionEnds(HasCapacityFor);
 
-            bool _handlingHasStarted;
+            bool _hasHandlingStarted;
             internal int WaitingCount => _readyQueue.Count;
             internal int ExecutingCount => _executing.Count;
 
@@ -342,16 +342,16 @@ partial class Inbox
                if(_delayedWorkQueue.TryPostpone(ready))
                {
                   _readyQueue.Withdraw(ready);
-                  _globalStateTracker.HandlingEnded(ready.TransportTessage, _endpointId, exception: null);
+                  _tessagesInFlightTracker.HandlingEnded(ready.TransportTessage, _endpointId, exception: null);
                   return false;
                }
 
-               Dispatching(ready);
+               OnDispatching(ready);
                return true;
             }
 
             internal HandlerExecutionTask? FindFirstDispatchableTessage() =>
-               !_handlingHasStarted || _dispatchingStopped ? null : _readyQueue.FindFirstDispatchable(_canStartHandling);
+               !_hasHandlingStarted || _dispatchingStopped ? null : _readyQueue.FindFirstDispatchable(_canStartHandling);
 
             internal void EnqueueForHandling(HandlerExecutionTask tessage)
             {
@@ -360,7 +360,7 @@ partial class Inbox
 
             void EnqueueReady(HandlerExecutionTask execution)
             {
-               _globalStateTracker.EnqueuedForHandling(execution.TransportTessage, _endpointId, execution.Step);
+               _tessagesInFlightTracker.EnqueuedForHandling(execution.TransportTessage, _endpointId, execution.Step);
                _readyQueue.Enqueue(execution);
             }
 
@@ -381,7 +381,7 @@ partial class Inbox
             {
                StopExecuting(execution);
                if(_delayedWorkQueue.TryPostpone(execution))
-                  _globalStateTracker.HandlingEnded(execution.TransportTessage, _endpointId, exception: null);
+                  _tessagesInFlightTracker.HandlingEnded(execution.TransportTessage, _endpointId, exception: null);
                else
                   _readyQueue.Enqueue(execution); //An immediate retry stays in flight.
             }
@@ -390,7 +390,7 @@ partial class Inbox
 
             internal void StopDispatching() => _dispatchingStopped = true;
 
-            internal void StopEnqueuingSelfSends() => _queueSelfSends = false;
+            internal void StopEnqueuingSelfSends() => _isSelfSendEnqueuingEnabled = false;
 
             internal void OpenSelfSendAdmission()
             {
@@ -402,7 +402,7 @@ partial class Inbox
             {
                State.Assert(_selfSendAdmissionState == SelfSendAdmissionState.Open,
                             $"Handling requires open admission for self-sent tessages after recovery and before shutdown. The current state is {_selfSendAdmissionState}.");
-               _handlingHasStarted = true;
+               _hasHandlingStarted = true;
             }
 
             internal void StartSelfSendAdmission(SelfSendAdmission admission)
@@ -454,7 +454,7 @@ partial class Inbox
                   _readyQueue.Withdraw(execution);
                else
                {
-                  _globalStateTracker.EnqueuedForHandling(execution.TransportTessage, _endpointId, execution.Step);
+                  _tessagesInFlightTracker.EnqueuedForHandling(execution.TransportTessage, _endpointId, execution.Step);
                   _readyQueue.OnSenderCommitted(execution);
                }
             }
@@ -472,7 +472,7 @@ partial class Inbox
                Closed
             }
 
-            internal void OnHandlingAttemptFailed(HandlerExecutionTask executing, Exception exception) => _globalStateTracker.HandlingAttemptFailed(executing.TransportTessage, _endpointId, exception);
+            internal void OnHandlingAttemptFailed(HandlerExecutionTask executing, Exception exception) => _tessagesInFlightTracker.HandlingAttemptFailed(executing.TransportTessage, _endpointId, exception);
 
             internal bool TryStartRetryDelay(HandlerExecutionTask executing)
             {
@@ -507,11 +507,11 @@ partial class Inbox
                _executing[executing] = to;
             }
 
-            internal void Succeeded(HandlerExecutionTask queuedTessageInformation) => CompleteExecution(queuedTessageInformation, exception: null);
+            internal void OnSucceeded(HandlerExecutionTask queuedTessageInformation) => CompleteExecution(queuedTessageInformation, exception: null);
 
-            internal void Failed(HandlerExecutionTask queuedTessageInformation, Exception exception) => CompleteExecution(queuedTessageInformation, exception);
+            internal void OnFailed(HandlerExecutionTask queuedTessageInformation, Exception exception) => CompleteExecution(queuedTessageInformation, exception);
 
-            internal void LeftUnhandledAtStop(HandlerExecutionTask executing)
+            internal void OnLeftUnhandledAtStop(HandlerExecutionTask executing)
             {
                EndExecution(executing);
                _readyQueue.AssertBlockedOnStop(executing);
@@ -523,7 +523,7 @@ partial class Inbox
                if(_executing.ContainsKey(execution)) StopExecuting(execution);
             }
 
-            void Dispatching(HandlerExecutionTask dispatchable)
+            void OnDispatching(HandlerExecutionTask dispatchable)
             {
                this.Log().Debug($"Dispatching {dispatchable.TransportTessage.TessageTypeEnum} tessage {dispatchable.TessageId} (executing: {ExecutingCount + 1}, waiting: {_readyQueue.Count})");
                _executing.Add(dispatchable, ExecutionState.Handling);
@@ -531,11 +531,11 @@ partial class Inbox
                _readyQueue.StartExecution(dispatchable);
             }
 
-            void CompleteExecution(HandlerExecutionTask doneExecuting, Exception? exception)
+            void CompleteExecution(HandlerExecutionTask execution, Exception? exception)
             {
-               this.Log().Debug($"Done with {doneExecuting.TransportTessage.TessageTypeEnum} tessage {doneExecuting.TessageId}{(exception != null ? " (FAILED)" : "")} (executing: {ExecutingCount - 1}, waiting: {_readyQueue.Count})");
-               StopExecuting(doneExecuting);
-               _globalStateTracker.HandlingEnded(doneExecuting.TransportTessage, _endpointId, exception);
+               this.Log().Debug($"Done with {execution.TransportTessage.TessageTypeEnum} tessage {execution.TessageId}{(exception != null ? " (FAILED)" : "")} (executing: {ExecutingCount - 1}, waiting: {_readyQueue.Count})");
+               StopExecuting(execution);
+               _tessagesInFlightTracker.HandlingEnded(execution.TransportTessage, _endpointId, exception);
             }
 
             void StopExecuting(HandlerExecutionTask executing)

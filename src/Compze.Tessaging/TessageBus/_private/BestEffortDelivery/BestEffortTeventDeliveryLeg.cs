@@ -69,10 +69,10 @@ partial class BestEffortTeventDeliveryLeg : IBestEffortTeventDeliveryLeg
       //Reading in reverse order could miss a peer in both collections during that transition.
       var attachmentNumber = _attachments.Number;
       var wrapperType = wrappedTevent.GetType();
-      var peersAwaitingFirstContact = _queues.PeersAwaitingFirstContact;
-      var subscriberIds = peersAwaitingFirstContact.Count == 0
+      var peersAwaitingDiscovery = _queues.PeersAwaitingDiscovery;
+      var subscriberIds = peersAwaitingDiscovery.Count == 0
                              ? _peerRegistry.GetSubscriberIds(wrappedTevent)
-                             : [..peersAwaitingFirstContact.Union(_peerRegistry.GetSubscriberIds(wrappedTevent))];
+                             : [..peersAwaitingDiscovery.Union(_peerRegistry.GetSubscriberIds(wrappedTevent))];
       var transaction = Transaction.Current._assert().NotNull();
       var reservations = new List<BestEffortTeventQueues.PeerQueue>(subscriberIds.Count);
       try

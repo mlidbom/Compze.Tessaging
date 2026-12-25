@@ -85,11 +85,11 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    bool _handlerAvailabilityTimeoutDeclared;
    Action<IComponentRegistrar>? _registerTransportProtocol;
    ITessagesInFlightTracker? _tessagesInFlightTracker;
-   bool _composed;
+   bool _isComposed;
 
    private protected EndpointBuilder(IContainerBuilder containerBuilder, EndpointConfiguration configuration)
    {
-      _subscriptionDeclarations = new(AssertStillComposing);
+      _subscriptionDeclarations = new(AssertCompositionOpen);
       _containerBuilder = containerBuilder;
       Configuration = configuration;
    }
@@ -103,7 +103,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    /// <c>RegisterComponents(registrar =&gt; registrar.RequireMappedTypesFromAssemblyContaining&lt;T&gt;())</c>.</summary>
    public EndpointBuilder RegisterComponents(Action<IComponentRegistrar> register)
    {
-      AssertStillComposing();
+      AssertCompositionOpen();
       register(Registrar);
       return this;
    }
@@ -116,7 +116,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    /// declaration idiom this is.</summary>
    public EndpointBuilder RegisterTessageBusHandlers(Action<ITessageBusHandlerRegistrar> register)
    {
-      AssertStillComposing();
+      AssertCompositionOpen();
       _engine.RegisterTessageBusHandlers(register);
       return this;
    }
@@ -126,7 +126,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    /// declaration idiom this is.</summary>
    public EndpointBuilder RegisterTypermediaHandlers(Action<ITypermediaHandlerRegistrar> register)
    {
-      AssertStillComposing();
+      AssertCompositionOpen();
       _engine.RegisterTypermediaHandlers(register);
       return this;
    }
@@ -135,7 +135,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    /// so the distinct semantics are visible at the declaration site — see <see cref="ILocalTessagingEngineBuilder.ObserveTevents"/>.</summary>
    public EndpointBuilder ObserveTevents(Action<ITeventObservationRegistrar> registerObservations)
    {
-      AssertStillComposing();
+      AssertCompositionOpen();
       _engine.ObserveTevents(registerObservations);
       return this;
    }
@@ -150,10 +150,10 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    public EndpointBuilder ObserveAdministrationTevents(Action<IAdministrationTeventObservationRegistrar> observe)
    {
       //review-naming:administration: ObserveAdministrationTevents, as src/Compze.Tessaging/dev_docs/TODO/tessaging-administration-bus.md names it.
-      AssertStillComposing();
+      AssertCompositionOpen();
       observe(new AdministrationTeventObservationRegistrar(observer =>
       {
-         AssertStillComposing();
+         AssertCompositionOpen();
          _administrationTeventObservers.Add(observer);
       }));
       return this;
@@ -175,7 +175,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    /// its tier's <c>Declare</c> override.</remarks>
    public EndpointBuilder SubscribeForDynamicObservers<TTevent>() where TTevent : ITevent
    {
-      AssertStillComposing();
+      AssertCompositionOpen();
       TessageInspector.AssertValidForSubscription<TTevent>();
       _engine.HandlerRegistrations.SubscribeForDynamicObservers(typeof(TTevent));
       return this;
@@ -187,7 +187,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    /// (<c>NamedPipeEndpointTransport()</c> or <c>TcpEndpointTransport(listenAddress)</c>).</summary>
    public EndpointBuilder ConfigureTransport(Action<IComponentRegistrar> registerTransport)
    {
-      AssertStillComposing();
+      AssertCompositionOpen();
       State.Assert(_registerTransportProtocol is null, () => "The endpoint already declared its transport protocol — an endpoint speaks exactly one.");
       _registerTransportProtocol = registerTransport;
       return this;
@@ -200,7 +200,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    /// discovery and no wire) — but it connects to no other endpoint.</summary>
    public EndpointBuilder DiscoverEndpointsThrough(IEndpointRegistry registry)
    {
-      AssertStillComposing();
+      AssertCompositionOpen();
       if(ReferenceEquals(EndpointRegistry, registry)) return this; //Idempotent: ParticipateIn and a direct declaration may both name the endpoint's one registry.
       State.Assert(EndpointRegistry is null, () => $"The endpoint already declared the registry it discovers endpoints through — an endpoint discovers through exactly one {nameof(IEndpointRegistry)}.");
       EndpointRegistry = registry;
@@ -215,7 +215,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    /// list) or only serves.</summary>
    public EndpointBuilder AnnounceAddressTo(IEndpointAddressAnnouncer announcer)
    {
-      AssertStillComposing();
+      AssertCompositionOpen();
       if(!_addressAnnouncers.Contains(announcer)) _addressAnnouncers.Add(announcer); //Idempotent for the same announcer: ParticipateIn and a direct declaration may both name it.
       return this;
    }
@@ -245,7 +245,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    /// both: it publishes no exactly-once tevents, so nothing would be held for the peer.</remarks>
    public EndpointBuilder RequirePeers(params EndpointId[] requiredPeers)
    {
-      AssertStillComposing();
+      AssertCompositionOpen();
       State.Assert(!requiredPeers.Contains(Configuration.Id), () => "An endpoint cannot require itself: a peer is another endpoint, and the endpoint's own handler map serves its tessages in-boundary.");
       _requiredPeers.AddRange(requiredPeers);
       return this;
@@ -262,7 +262,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    /// current state of the rest as it returns. A best-effort endpoint can't: there the two contradict each other.</remarks>
    public EndpointBuilder DoNotQueueTeventsFor(params EndpointId[] peers)
    {
-      AssertStillComposing();
+      AssertCompositionOpen();
       State.Assert(!peers.Contains(Configuration.Id), () => "An endpoint cannot decline queueing for itself: a peer is another endpoint, and the endpoint's own handler map serves its tessages in-boundary.");
       _unqueuedPeers.AddRange(peers);
       return this;
@@ -274,7 +274,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    /// (see <c>src/Compze.Tessaging/dev_docs/peers.md</c>).</summary>
    public EndpointBuilder SetHandlerAvailabilityTimeout(TimeSpan timeout)
    {
-      AssertStillComposing();
+      AssertCompositionOpen();
       State.Assert(!_handlerAvailabilityTimeoutDeclared, () => "The endpoint already declared its handler-availability timeout — an endpoint has exactly one.");
       _handlerAvailabilityTimeoutDeclared = true;
       _handlerAvailabilityTimeout = new HandlerAvailabilityTimeout(timeout);
@@ -283,20 +283,20 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
 
    internal void SetAdministrationTeventQueueCapacity(int capacity)
    {
-      AssertStillComposing();
+      AssertCompositionOpen();
       Argument.Assert(capacity > 0);
       _administration.TeventQueueCapacity = capacity;
    }
 
    internal EndpointBuilder UseTessagesInFlightTracker(ITessagesInFlightTracker tracker)
    {
-      AssertStillComposing();
+      AssertCompositionOpen();
       _tessagesInFlightTracker = tracker;
       return this;
    }
 
-   private protected void AssertStillComposing() =>
-      State.Assert(!_composed, () => "The endpoint is already built — its EndpointBuilder exists only inside the declaration's build, and the build closes the handler map.");
+   private protected void AssertCompositionOpen() =>
+      State.Assert(!_isComposed, () => "The endpoint is already built — its EndpointBuilder exists only inside the declaration's build, and the build closes the handler map.");
 
    private protected virtual void AssertConfigurationComplete()
    {
@@ -312,7 +312,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
                          Singleton.For<AdministrationSettings>().Instance(_administration),
                          Singleton.For<InboxClock>().CreatedBy((TimeProvider clock) => new InboxClock(clock)),
                          Singleton.For<HandlerAvailabilityTimeout>().Instance(_handlerAvailabilityTimeout),
-                         Singleton.For<ConnectionLog>().Instance(ConnectionLog.OfEndpoint));
+                         Singleton.For<ConnectionLog>().Instance(ConnectionLog.ForEndpoint));
 
       EndpointInformationQueryExecutor.RegisterWith(Registrar);
 
@@ -358,7 +358,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
       //follows the tier's declared persistence, so the sql layers must already be registered when it registers.
       RegisterTierComponents();
       RegisterSharedEndpointCore();
-      _composed = true;
+      _isComposed = true;
 
       var container = _containerBuilder.Build();
       try

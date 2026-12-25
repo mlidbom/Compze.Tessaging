@@ -25,7 +25,7 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
    readonly ITypeIdInterner _typeIdInterner = typeIdInterner;
    readonly StoredTypes _storedTypes = storedTypes;
    readonly EndpointTableSet _tables = tables;
-   readonly UndeliveredTessagesOfGoneTypesSql _goneTypesSql = new(tables, dialect);
+   readonly UndeliveredTessagesOfRemovedTypesSql _undeliveredTessagesOfRemovedTypesSql = new(tables, dialect);
 
    //Each statement is a command of its own, on both paths: Npgsql sends a command's statements after the first from the thread pool,
    //so a synchronous command of several statements would wait for a free pool thread. The rows are the same, written in the same
@@ -38,8 +38,8 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
       _connectionFactory.UseCommand(command => ConfigureTessageInsertCommand(command, tessageWithReceivers, internedTypeId).PrepareStatement().ExecuteNonQuery());
       if(tessageWithReceivers.ReceiverEndpointIds.Count > 0)
          _connectionFactory.UseCommand(command => ConfigureDispatchInsertCommand(command, tessageWithReceivers).PrepareStatement().ExecuteNonQuery());
-      if(tessageWithReceivers.HeldFor is {} heldFor)
-         _connectionFactory.UseCommand(command => ConfigureHeldTeventInsertCommand(command, tessageWithReceivers.TessageId, heldFor).PrepareStatement().ExecuteNonQuery());
+      if(tessageWithReceivers.HeldDeliveries is {} heldDeliveries)
+         _connectionFactory.UseCommand(command => ConfigureHeldTeventInsertCommand(command, tessageWithReceivers.TessageId, heldDeliveries).PrepareStatement().ExecuteNonQuery());
    }
 
    public async Task SaveTessageAsync(ITessagingSqlLayer.OutboxTessageWithReceivers tessageWithReceivers, CancellationToken cancellationToken)
@@ -51,8 +51,8 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
       await _connectionFactory.UseCommandAsync(async command => await ConfigureTessageInsertCommand(command, tessageWithReceivers, internedTypeId).ExecutePreparedNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
       if(tessageWithReceivers.ReceiverEndpointIds.Count > 0)
          await _connectionFactory.UseCommandAsync(async command => await ConfigureDispatchInsertCommand(command, tessageWithReceivers).ExecutePreparedNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
-      if(tessageWithReceivers.HeldFor is {} heldFor)
-         await _connectionFactory.UseCommandAsync(async command => await ConfigureHeldTeventInsertCommand(command, tessageWithReceivers.TessageId, heldFor).ExecutePreparedNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
+      if(tessageWithReceivers.HeldDeliveries is {} heldDeliveries)
+         await _connectionFactory.UseCommandAsync(async command => await ConfigureHeldTeventInsertCommand(command, tessageWithReceivers.TessageId, heldDeliveries).ExecutePreparedNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
    }
 
    NpgsqlCommand ConfigureTessageInsertCommand(NpgsqlCommand command, ITessagingSqlLayer.OutboxTessageWithReceivers tessageWithReceivers, int internedTypeId) =>
@@ -296,18 +296,18 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
                               serializedTessage: row.Body))];
    }
 
-   public async Task<UndeliveredTessagesOfGoneTypes> GetUndeliveredTessagesOfGoneTypesAsync(CancellationToken cancellationToken)
+   public async Task<UndeliveredTessagesOfRemovedTypes> GetUndeliveredTessagesOfRemovedTypesAsync(CancellationToken cancellationToken)
    {
       //The types are resolved once the reader has closed: resolving could open a second connection.
-      var internedTypeIds = await _connectionFactory.ReadRowsAsync(command => command.SetCommandText(_goneTypesSql.InternedTypeIdsQuery), reader => reader.GetInt32(0), cancellationToken).caf();
-      var goneTypes = _storedTypes.FindGoneTypes(internedTypeIds);
-      if(goneTypes.Count == 0) return UndeliveredTessagesOfGoneTypes.None;
+      var internedTypeIds = await _connectionFactory.ReadRowsAsync(command => command.SetCommandText(_undeliveredTessagesOfRemovedTypesSql.InternedTypeIdsQuery), reader => reader.GetInt32(0), cancellationToken).caf();
+      var removedTypes = _storedTypes.FindRemovedTypes(internedTypeIds);
+      if(removedTypes.Count == 0) return UndeliveredTessagesOfRemovedTypes.None;
 
-      var counts = await _connectionFactory.ReadRowsAsync(command => command.SetCommandText(_goneTypesSql.UndeliveredTessageCountsQuery(goneTypes)), UndeliveredTessagesOfGoneTypesSql.ReadUndeliveredTessageCount, cancellationToken).caf();
-      return UndeliveredTessagesOfGoneTypes.Create(goneTypes, counts, _goneTypesSql);
+      var counts = await _connectionFactory.ReadRowsAsync(command => command.SetCommandText(_undeliveredTessagesOfRemovedTypesSql.GetUndeliveredTessageCountsQuery(removedTypes)), UndeliveredTessagesOfRemovedTypesSql.ReadUndeliveredTessageCount, cancellationToken).caf();
+      return UndeliveredTessagesOfRemovedTypes.Create(removedTypes, counts, _undeliveredTessagesOfRemovedTypesSql);
    }
 
-   public async Task StrandUndeliveredTessagesAsync(EndpointId endpointId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken)
+   public async Task MarkUndeliveredTessagesAsStrandedAsync(EndpointId endpointId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken)
    {
       if(tessageIds.Count == 0) return;
       await _connectionFactory.UseCommandAsync(

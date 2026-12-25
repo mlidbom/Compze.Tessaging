@@ -21,7 +21,7 @@ public class NoHandlerForTypermediaTypeException : TessageNotExecutedException
    NoHandlerForTypermediaTypeException(string message) : base(message) {}
 
    NoHandlerForTypermediaTypeException(string message, IReadOnlyDictionary<EndpointAddress, Exception> failedConnections, Exception? registryFailure)
-      : base(message + ConnectionFailures.Describe(failedConnections, registryFailure, whatMayBeThere: "the handler"), registryFailure) =>
+      : base(message + ConnectionFailures.Describe(failedConnections, registryFailure, possibleTargetDescription: "the handler"), registryFailure) =>
       FailedConnections = failedConnections;
 
    ///<summary>The addresses that the sender's registry lists, and where it could reach no process when it last tried, each with the reason: connecting to it failed, the process<br/>

@@ -72,12 +72,12 @@ partial class AlarmClock
             StartTimer(interval);
             timeLeft = getTimeLeft();
             if(timeLeft >= interval) return true;
-            interval = HalfRoundedUp(timeLeft);
+            interval = HalveAndRoundUp(timeLeft);
          }
          return false;
 
          //To the tick, and never zero, which would have the timer elapse at once.
-         static TimeSpan HalfRoundedUp(TimeSpan time) => TimeSpan.FromTicks((time.Ticks + 1) / 2);
+         static TimeSpan HalveAndRoundUp(TimeSpan time) => TimeSpan.FromTicks((time.Ticks + 1) / 2);
       }
 
       void StartTimer(TimeSpan interval) => _timer.Change(interval, Timeout.InfiniteTimeSpan);
@@ -100,9 +100,9 @@ partial class AlarmClock
 
       void RingIfDue()
       {
-         if(_monitor.Locked(TryTakeRing)) _onRing();
+         if(_monitor.Locked(TryStartRing)) _onRing();
 
-         bool TryTakeRing()
+         bool TryStartRing()
          {
             if(_getTimeLeft is not {} getTimeLeft) return false;
             if(_clock.Call(_ => getTimeLeft()) > TimeSpan.Zero)

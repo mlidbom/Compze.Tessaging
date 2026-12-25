@@ -18,14 +18,14 @@ partial class BestEffortTeventQueues
       readonly IMonitor _monitor = IMonitor.New();
       readonly CommitOrderedQueue<TransportTessage.Outgoing> _queue = new();
       int _reservedSlots;
-      bool _awaitingFirstContact;
+      bool _isAwaitingDiscovery;
       bool _drainingStreamAttached;
       readonly AutoResetEvent _readyToDequeue = new(false);
 
-      internal PeerQueue(EndpointId peerId, bool awaitingFirstContact, bool disableOfflineQueueing = false)
+      internal PeerQueue(EndpointId peerId, bool isAwaitingDiscovery, bool disableOfflineQueueing = false)
       {
          PeerId = peerId;
-         _awaitingFirstContact = awaitingFirstContact;
+         _isAwaitingDiscovery = isAwaitingDiscovery;
          IsOfflineQueueingDisabled = disableOfflineQueueing;
       }
 
@@ -46,7 +46,7 @@ partial class BestEffortTeventQueues
          _drainingStreamAttached = false;
       });
 
-      internal bool IsAwaitingFirstContact => _monitor.Locked(() => _awaitingFirstContact);
+      internal bool IsAwaitingDiscovery => _monitor.Locked(() => _isAwaitingDiscovery);
 
       internal WaitHandle ReadyToDequeueSignal => _readyToDequeue;
 
@@ -56,11 +56,11 @@ partial class BestEffortTeventQueues
          var matchingCount = 0;
          _monitor.Locked(() =>
          {
-            if(!_awaitingFirstContact) return;
-            _awaitingFirstContact = false;
-            discarded = _queue.RemoveCommittedItems(held =>
+            if(!_isAwaitingDiscovery) return;
+            _isAwaitingDiscovery = false;
+            discarded = _queue.RemoveCommittedItems(tevent =>
             {
-               if(!peer.SubscribesToTeventsOf(held.Type.Type)) return true;
+               if(!peer.IsSubscribedToWrapperType(tevent.Type.Type)) return true;
                matchingCount++;
                return false;
             });

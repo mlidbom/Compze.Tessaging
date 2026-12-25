@@ -61,10 +61,10 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
    /// end of another process among them, so a waiting router reconciles at network latency.</summary>
    public void AwaitPossibleMembershipChange(TimeSpan timeout, CancellationToken cancellationToken)
    {
-      var membershipAtStart = _participation.Read(it => it.Membership.ToHashSet());
+      var initialMembership = _participation.Read(it => it.Membership.ToHashSet());
       try
       {
-         _participation.TryAwait(it => !it.Membership.SetEquals(membershipAtStart), cancellationToken, new WaitTimeout(timeout));
+         _participation.TryAwait(it => !it.Membership.SetEquals(initialMembership), cancellationToken, new WaitTimeout(timeout));
       }
       catch(OperationCanceledException) //Cancellation is the caller stopping its reconciliation — one of this method's three return conditions, not a failure.
       {
@@ -105,17 +105,17 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
          {
             return;
          }
-         catch(SocketException noConnection) //Nothing listens at the address, or the network has no way to it.
+         catch(SocketException exception) //Nothing listens at the address, or the network has no way to it.
          {
-            ReportConnectionFailure(noConnection);
+            ReportConnectionFailure(exception);
          }
-         catch(IOException connectionEnded) //The server stopped or its process ended, or its machine vanished and the operating system gave the connection up.
+         catch(IOException exception) //The server stopped or its process ended, or its machine vanished and the operating system gave the connection up.
          {
-            ReportConnectionFailure(connectionEnded);
+            ReportConnectionFailure(exception);
          }
-         catch(TimeoutException connectionTimeout) //The server did not respond before the connection timeout.
+         catch(TimeoutException exception) //The server did not respond before the connection timeout.
          {
-            ReportConnectionFailure(connectionTimeout);
+            ReportConnectionFailure(exception);
          }
 
          _disposing.Token.WaitHandle.WaitOne(ReconnectInterval);
@@ -130,8 +130,8 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
       {
          connection.SendRegistryName(_registryName);
          ReportConnectionEstablished();
-         connection.RunDuplex(sending: connectionEnds => SendAnnouncementUpdates(connection, connectionEnds),
-                                                     receiving: connectionEnds => ReceiveMembership(connection, connectionEnds),
+         connection.RunDuplex(sending: cancellationToken => SendAnnouncementUpdates(connection, cancellationToken),
+                                                     receiving: cancellationToken => ReceiveMembership(connection, cancellationToken),
                                                      _disposing.Token);
       }
       finally
@@ -143,25 +143,25 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
    Stream ConnectToServer() =>
       TcpConnection.CreateNetworkStream(TcpConnection.Connect(_serverAddress, VanishedMachineDetection.ConnectionTimeout, _disposing.Token));
 
-   void SendAnnouncementUpdates(RegistryConnection connection, CancellationToken connectionEnds)
+   void SendAnnouncementUpdates(RegistryConnection connection, CancellationToken cancellationToken)
    {
-      long? versionSent = null;
-      while(!connectionEnds.IsCancellationRequested)
-         versionSent = SendNextAnnouncementVersion(versionSent, connection, connectionEnds);
+      long? lastSentVersion = null;
+      while(!cancellationToken.IsCancellationRequested)
+         lastSentVersion = SendNextAnnouncementVersion(lastSentVersion, connection, cancellationToken);
    }
 
-   long SendNextAnnouncementVersion(long? versionSent, RegistryConnection connection, CancellationToken connectionEnds)
+   long SendNextAnnouncementVersion(long? lastSentVersion, RegistryConnection connection, CancellationToken cancellationToken)
    {
-      var (announcements, version) = _participation.ReadWhen(it => it.AnnouncementsVersion != versionSent,
+      var (announcements, version) = _participation.ReadWhen(it => it.AnnouncementsVersion != lastSentVersion,
                                                              it => (it.Announcements, it.AnnouncementsVersion),
-                                                             connectionEnds);
+                                                             cancellationToken);
       connection.SendAnnouncements(announcements);
       return version;
    }
 
-   void ReceiveMembership(RegistryConnection connection, CancellationToken connectionEnds)
+   void ReceiveMembership(RegistryConnection connection, CancellationToken cancellationToken)
    {
-      while(!connectionEnds.IsCancellationRequested)
+      while(!cancellationToken.IsCancellationRequested)
       {
          var membership = connection.ReceiveAnnouncements();
          _participation.Update(it => it.UpdateMembership(membership));

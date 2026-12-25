@@ -44,8 +44,8 @@ partial class TessagingConnection
       Task? _sendLoop;
       int _consecutiveFailures;
 
-      internal bool CouldNotReachPeer => _couldNotReachPeer;
-      volatile bool _couldNotReachPeer;
+      internal bool HasFailedToReachPeer => _hasFailedToReachPeer;
+      volatile bool _hasFailedToReachPeer;
 
       UnrecordedAdmission? _unrecordedAdmission;
 
@@ -83,7 +83,7 @@ partial class TessagingConnection
             return;
          }
          queue.Add(sequenceNumber, transportTessage);
-         _connection._tessagesInFlightTracker.QueuedForExactlyOnceDelivery(transportTessage, _connection.EndpointInformation.Id, _step);
+         _connection._tessagesInFlightTracker.ExactlyOnceDeliveryQueued(transportTessage, _connection.EndpointInformation.Id, _step);
       }
 
       internal void Start()
@@ -224,11 +224,11 @@ partial class TessagingConnection
             //The stop broke the in-flight send: not a delivery failure. The tessage stays undelivered in the outbox and is
             //delivered at the next start.
             _connection._cancellationSource.Token.ThrowIfCancellationRequested();
-            _couldNotReachPeer = exception.IsPeerUnreachable;
+            _hasFailedToReachPeer = exception.IsPeerUnreachable;
             _deliveryFailures.Report(pending.TessageId, exception);
             _step.StartStep("recording that its delivery failed", pending.TessageId);
             _tessageStorage.RecordDeliveryFailureAsync(pending.TessageId, _connection.EndpointInformation.Id, exception, _connection._cancellationSource.Token).GetAwaiter().GetResult();
-            if(!HasReceiverAdmittedMoreThanDeclared(exception, predecessorSequenceNumber, out var lastAdmitted)) return DeliveryAttemptResult.RetryWithBackoff;
+            if(!HasReceiverAdmittedBeyondPredecessor(exception, predecessorSequenceNumber, out var lastAdmitted)) return DeliveryAttemptResult.RetryWithBackoff;
 
             State.Assert(lastAdmitted < sequenceNumber, $"Endpoint {_connection.EndpointInformation.Id} rejected the tessage at sequence number {sequenceNumber} of the delivery stream to it, and said that the last it admitted is at {lastAdmitted}: it then has this tessage already, and never rejects one that it has.");
             _step.StartStep("recording as received the last tessage that its receiver said it admitted", pending.TessageId);
@@ -238,7 +238,7 @@ partial class TessagingConnection
          }
 
          this.Log().Debug($"Delivered {batch.Count} tessage(s), the first {pending.TessageId}, to endpoint {_connection.EndpointInformation.Id}");
-         _couldNotReachPeer = false;
+         _hasFailedToReachPeer = false;
          _deliveryFailures.ReportSuccess(pending.TessageId);
          _unrecordedAdmission = null;
          //The peer confirmed durable admission. Settle these exact receiver rows before retiring the stream.
@@ -249,14 +249,14 @@ partial class TessagingConnection
          return DeliveryAttemptResult.Delivered;
       }
 
-      static bool HasReceiverAdmittedMoreThanDeclared(PeerExchangeFailedException failure, long declaredPredecessor, out long lastAdmitted)
+      static bool HasReceiverAdmittedBeyondPredecessor(PeerExchangeFailedException failure, long declaredPredecessorSequenceNumber, out long lastAdmitted)
       {
          //bug: of a batch the receiver admitted, whose acknowledgement was lost, and whose rows were then stranded, only the last is recorded as
          //   received: the others stay recorded as stranded and never delivered, though the receiver has them. The guarantee holds, since
          //   stranded rows are never delivered again, but this endpoint's record of them is wrong. Only the receiver knows which it
          //   admitted, so a fix needs it to say which of this endpoint's stranded sequence numbers it holds.
          lastAdmitted = failure.CallerException is DeliveryRejectedAwaitingPredecessorException rejection ? rejection.LastAdmittedSequenceNumber : 0;
-         return lastAdmitted > declaredPredecessor;
+         return lastAdmitted > declaredPredecessorSequenceNumber;
       }
 
       sealed class UnrecordedAdmission(long lastAdmitted, long rejected)

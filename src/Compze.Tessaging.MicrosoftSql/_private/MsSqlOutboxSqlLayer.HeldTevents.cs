@@ -19,10 +19,10 @@ partial class MsSqlOutboxSqlLayer
 
    static string SerializeTessageIds(IReadOnlyList<TessageId> tessageIds) => JsonSerializer.Serialize(tessageIds.Select(it => it.Value));
 
-   void AppendHeldTeventInserts(SqlCommand command, ITessagingSqlLayer.HeldDeliveries heldFor)
+   void AppendHeldTeventInserts(SqlCommand command, ITessagingSqlLayer.HeldDeliveries heldDeliveries)
    {
-      command.AddParameter(HeldTable.TypeClosureId, heldFor.TypeClosure.Id);
-      heldFor.PeerIds.ForEach(
+      command.AddParameter(HeldTable.TypeClosureId, heldDeliveries.TypeClosure.Id);
+      heldDeliveries.PeerIds.ForEach(
          (peerId, index) => command.AppendCommandText($"""
 
                                                        INSERT {_tables.OutboxHeldTevents}
@@ -73,7 +73,7 @@ partial class MsSqlOutboxSqlLayer
                                              .AddParameter("Most", maxCount),
                            cancellationToken);
 
-   public Task<IReadOnlyList<ITessagingSqlLayer.HeldTevent>> GetHeldTeventsAmongAsync(EndpointId peerId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken) =>
+   public Task<IReadOnlyList<ITessagingSqlLayer.HeldTevent>> FindHeldTeventsByIdsAsync(EndpointId peerId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken) =>
       ReadHeldTeventsAsync(command => command.SetCommandText(
                                                  $"""
                                                   SELECT {HeldTeventColumns}

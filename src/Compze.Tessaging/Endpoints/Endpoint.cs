@@ -60,7 +60,7 @@ public abstract partial class Endpoint : IEndpoint
 
    //Only one startup mutates the endpoint at once. Stop is requested independently, and joins a startup
    //that already passed its stop check before it runs teardown or releases the process lock.
-   readonly CancellationTokenSource _stopStarting = new();
+   readonly CancellationTokenSource _startupCancellation = new();
 #pragma warning disable CA2213 // The endpoint never requests AvailableWaitHandle, so the semaphore owns no OS handle. Disposing it would break concurrent and later starts and stops.
    readonly SemaphoreSlim _lifecycleGate = new(1, 1);
 #pragma warning restore CA2213
@@ -186,7 +186,7 @@ public abstract partial class Endpoint : IEndpoint
          ThrowIfDisposed();
          if(_engine.CurrentStopAttempt is {} stopping) return stopping;
 
-         using var startupCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _stopStarting.Token);
+         using var startupCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _startupCancellation.Token);
          await StartListeningAsync(startupCancellation.Token).caf();
          await AnnounceAddressAsync(startupCancellation.Token).caf();
          await StartSendingAsync(startupCancellation.Token).caf();
@@ -299,7 +299,7 @@ public abstract partial class Endpoint : IEndpoint
 
    private protected virtual Task StopHandoverMonitoringAsync(LocalTessagingEngine.StopOperation stop) => Task.CompletedTask;
 
-   private protected virtual Task FinishProcessOwnershipAsync(bool writersJoined, Action<string> reportStopPhase) => Task.CompletedTask;
+   private protected virtual Task FinishProcessOwnershipAsync(bool areWritersStopped, Action<string> reportStopPhase) => Task.CompletedTask;
 
    private protected virtual Task HandOverAsync(Action<string> reportStopPhase) => Task.CompletedTask;
 
@@ -356,9 +356,9 @@ public abstract partial class Endpoint : IEndpoint
       if(!StoppingFinished.IsCompleted)
          _engine.AssertStopAllowed(UnitOfWorkId.Current, nameof(IAsyncDisposable.DisposeAsync), $"endpoint '{_configuration.Name}' ({Id})");
 
-      if(Disposal is {} requested && (onTimeout == null || StoppingFinished.IsCompleted))
+      if(Disposal is {} startedDisposal && (onTimeout == null || StoppingFinished.IsCompleted))
       {
-         await requested.caf();
+         await startedDisposal.caf();
          return;
       }
 
@@ -402,10 +402,10 @@ public abstract partial class Endpoint : IEndpoint
 
    async Task ReleaseResourcesAsync(Task? timedOutAttempt = null)
    {
-      var releasing = DisposeContainerOnceAsync(reportStep: static _ => {});
-      await releasing.caf(ConfigureAwaitOptions.SuppressThrowing);
+      var containerDisposal = DisposeContainerOnceAsync(reportStep: static _ => {});
+      await containerDisposal.caf(ConfigureAwaitOptions.SuppressThrowing);
       await _engine.StopOnFatalFailureTask.caf();
-      ThrowDisposalFailures(releasing, timedOutAttempt);
+      ThrowDisposalFailures(containerDisposal, timedOutAttempt);
    }
 
    private protected async Task DisposeContainerOnceAsync(Action<string> reportStep)
@@ -426,7 +426,7 @@ public abstract partial class Endpoint : IEndpoint
       }
       finally
       {
-         _stopStarting.Dispose();
+         _startupCancellation.Dispose();
          _containerDisposed.TrySetResult();
       }
    }
@@ -439,11 +439,11 @@ public abstract partial class Endpoint : IEndpoint
          throw new ObjectDisposedException(_configuration.Name, $"Endpoint '{_configuration.Name}' ({Id}) has been disposed.");
    }
 
-   void ThrowDisposalFailures(Task releasing, Task? timedOutAttempt)
+   void ThrowDisposalFailures(Task containerDisposal, Task? timedOutAttempt)
    {
       var failures = new FailureGatherer();
       failures.Add(_engine.GetUnreportedStopFailures(timedOutAttempt));
-      failures.Add(GetFailures(releasing));
+      failures.Add(GetFailures(containerDisposal));
       if(FindUnreportedFailures() is {} unreportedFailures) failures.Add(unreportedFailures);
       failures.ThrowIfAny($"Endpoint '{_configuration.Name}' ({Id}) was disposed with several failures. Of what its stop failed on that no other call reported, the failure releasing its resources and the failures on background threads, these are the ones that occurred, in that order.");
 

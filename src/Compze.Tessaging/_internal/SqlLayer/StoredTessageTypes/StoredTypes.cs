@@ -12,23 +12,23 @@ sealed class StoredTypes(StoredTypes.TryGetTypeId tryGetTypeId, Func<int, string
    readonly Func<TypeId, int> _getOrInternId = getOrInternId;
    readonly Func<string, int?> _findInternedId = findInternedId;
 
-   internal bool TryResolve(int internedId, [NotNullWhen(true)] out TypeId? type, [NotNullWhen(false)] out GoneType? gone)
+   internal bool TryResolve(int internedId, [NotNullWhen(true)] out TypeId? type, [NotNullWhen(false)] out RemovedType? removedType)
    {
       var isFound = _tryGetTypeId(internedId, out type);
-      gone = isFound ? null : new GoneType(internedId, _findLastKnownName(internedId) ?? throw new InvalidOperationException($"The domain database stores a tessage of the type interned as {internedId}, and has no record of that type."));
+      removedType = isFound ? null : new RemovedType(internedId, _findLastKnownName(internedId) ?? throw new InvalidOperationException($"The domain database stores a tessage of the type interned as {internedId}, and has no record of that type."));
       return isFound;
    }
 
-   internal IReadOnlyList<GoneType> FindGoneTypes(IEnumerable<int> internedIds)
+   internal IReadOnlyList<RemovedType> FindRemovedTypes(IEnumerable<int> internedIds)
    {
-      var goneTypes = new List<GoneType>();
+      var removedTypes = new List<RemovedType>();
       foreach(var internedId in internedIds)
-         if(!TryResolve(internedId, out _, out var gone)) goneTypes.Add(gone);
-      return goneTypes;
+         if(!TryResolve(internedId, out _, out var removedType)) removedTypes.Add(removedType);
+      return removedTypes;
    }
 
    internal void StoreName(TypeId type) => _getOrInternId(type);
 
-   internal GoneType? FindGoneType(string canonicalTypeId) =>
-      _findInternedId(canonicalTypeId) is {} internedId && _findLastKnownName(internedId) is {} name ? new GoneType(internedId, name) : null;
+   internal RemovedType? FindRemovedType(string canonicalTypeId) =>
+      _findInternedId(canonicalTypeId) is {} internedId && _findLastKnownName(internedId) is {} name ? new RemovedType(internedId, name) : null;
 }

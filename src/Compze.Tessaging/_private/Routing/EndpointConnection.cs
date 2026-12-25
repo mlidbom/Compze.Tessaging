@@ -16,9 +16,9 @@ class EndpointConnection
       EndpointInformation = endpointInformation;
    }
 
-   internal bool IsOpenForCalls => !_isClosedForCalls && _suspendedAfterQuestion == null;
+   internal bool IsOpenForCalls => !_isClosedForCalls && _suspendedAfterQueryNumber == null;
    bool _isClosedForCalls;
-   long? _suspendedAfterQuestion;
+   long? _suspendedAfterQueryNumber;
 
    internal void CloseForCalls(PeerExchangeFailedException rejection)
    {
@@ -27,24 +27,24 @@ class EndpointConnection
    }
    Exception? _rejection;
 
-   internal Exception? ReasonForNoCalls => _rejection ?? CallFailure;
+   internal Exception? CallBlockingFailure => _rejection ?? CallFailure;
 
-   internal void SuspendCalls(long lastQuestion, PeerExchangeFailedException failure)
+   internal void SuspendCalls(long lastQueryNumber, PeerExchangeFailedException failure)
    {
-      _suspendedAfterQuestion = lastQuestion;
+      _suspendedAfterQueryNumber = lastQueryNumber;
       CallFailure = failure.Cause;
    }
 
    internal Exception? CallFailure { get; private set; }
 
-   internal void ResumeCalls(long answeredQuestion)
+   internal void ResumeCalls(long answeredQueryNumber)
    {
-      if(!(answeredQuestion > _suspendedAfterQuestion)) return;
-      _suspendedAfterQuestion = null;
+      if(!(answeredQueryNumber > _suspendedAfterQueryNumber)) return;
+      _suspendedAfterQueryNumber = null;
       CallFailure = null;
    }
 
-   internal virtual bool CouldNotReachProcess => _suspendedAfterQuestion != null;
+   internal virtual bool HasFailedToReachProcess => _suspendedAfterQueryNumber != null;
 
    internal virtual bool RequiresRediscovery() => !IsOpenForCalls;
 }

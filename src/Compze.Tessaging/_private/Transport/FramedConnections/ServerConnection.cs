@@ -28,19 +28,19 @@ sealed class ServerConnection
       _writer = writer;
    }
 
-   internal static async Task ServeAsync(ServerConnectionStream stream, ServerPeer peer, ulong connectionNumber, TransportRequestHandlerMap handlers, CancellationToken stopAccepting, CancellationToken stopWaitingForClient)
+   internal static async Task ServeAsync(ServerConnectionStream stream, ServerPeer peer, ulong connectionNumber, TransportRequestHandlerMap handlers, CancellationToken stopAccepting, CancellationToken clientCloseWaitCancellation)
    {
       using var writer = new SemaphoreSlim(1, 1);
       var connection = new ServerConnection(stream, peer, handlers, writer);
       if(peer.TrySupersedeWith(connection, connectionNumber))
-         await connection.ReadRequestsAsync(stopAccepting, stopWaitingForClient).caf();
+         await connection.ReadRequestsAsync(stopAccepting, clientCloseWaitCancellation).caf();
       else
          connection.Log().Info($"Did not serve connection {connectionNumber} of a client instance: the instance has opened a newer one.");
    }
 
    internal void Close() => _stream.Dispose();
 
-   async Task ReadRequestsAsync(CancellationToken stopAccepting, CancellationToken stopWaitingForClient)
+   async Task ReadRequestsAsync(CancellationToken stopAccepting, CancellationToken clientCloseWaitCancellation)
    {
       using var disconnected = CancellationTokenSource.CreateLinkedTokenSource(_forcedStop);
       await _peer.Reader.WaitAsync(stopAccepting).caf();
@@ -48,11 +48,11 @@ sealed class ServerConnection
       {
          stopAccepting.ThrowIfCancellationRequested();
          //Only the connection's end cancels the acceptance. The client sends requests as soon as it has it, so it must then get the stop notice too.
-         await ExchangeFraming.AcceptAsync(_stream, stopWaitingForClient).caf();
+         await ExchangeFraming.AcceptAsync(_stream, clientCloseWaitCancellation).caf();
          await using var stopNotice = _remoteAdmissionClosed.Register(() => StartWritingStopNotice(disconnected.Token)).caf();
          while(true)
          {
-            var (id, request) = await ExchangeFraming.ReadRequestOrCancellationAsync(_stream, _peer, _handlers.Clock, stopWaitingForClient).caf();
+            var (id, request) = await ExchangeFraming.ReadRequestOrCancellationAsync(_stream, _peer, _handlers.Clock, clientCloseWaitCancellation).caf();
             if(request == null) Cancel(id);
             else Start(id, request, disconnected.Token);
          }
@@ -61,9 +61,9 @@ sealed class ServerConnection
       {
          //Another connection may begin reading as soon as this reader ends. The retiring connection's admitted
          //work still owns its slots on the same peer until it finishes.
-         var cancelling = disconnected.CancelAsync();
+         var cancellation = disconnected.CancelAsync();
          _peer.Reader.Release();
-         await cancelling.caf();
+         await cancellation.caf();
          await _state.TryAwaitAsync(() => _executing == 0).caf();
       }
    }
@@ -165,13 +165,13 @@ sealed class ServerConnection
    sealed class Request(TransportRequest request, CancellationToken disconnected) : IAsyncDisposable
    {
       readonly CancellationTokenSource _source = CancellationTokenSource.CreateLinkedTokenSource(disconnected);
-      Task? _cancelling;
+      Task? _cancellation;
       internal bool IsTypermedia { get; } = TransportRequest.IsTypermedia(request.Kind);
       internal CancellationToken Token => _source.Token;
-      internal void Cancel() => _cancelling ??= _source.CancelAsync();
+      internal void Cancel() => _cancellation ??= _source.CancelAsync();
       public async ValueTask DisposeAsync()
       {
-         try { if(_cancelling != null) await _cancelling.caf(); }
+         try { if(_cancellation != null) await _cancellation.caf(); }
          finally { _source.Dispose(); }
       }
    }
