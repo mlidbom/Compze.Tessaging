@@ -4,8 +4,6 @@ using Compze.Tessaging._private.Transport.Tcp;
 
 namespace Compze.Tessaging.InternalSpecifications.FramedConnections;
 
-///<summary>Listens as <see cref="TcpConnectionListener"/> does, and passes to the server, for each connection it accepts, what a<br/>
-/// specification replaces that connection with.</summary>
 sealed class ConnectionReplacingListener : IConnectionListener
 {
    readonly TcpConnectionListener _tcpListener;

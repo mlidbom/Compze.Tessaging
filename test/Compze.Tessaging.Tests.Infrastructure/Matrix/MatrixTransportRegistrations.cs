@@ -8,17 +8,14 @@ using System.Diagnostics;
 
 namespace Compze.Tessaging.Tests.Infrastructure.Matrix;
 
-///<summary>Selects the server or client registration of the matrix row's transport.</summary>
 public static class MatrixTransportRegistrations
 {
    //review-naming: MatrixTransportRegistrations in the suite's matrix composition.
    extension(IComponentRegistrar @this)
    {
-      ///<summary>Composes the active row's endpoint client and server.</summary>
       public IComponentRegistrar RegisterMatrixEndpointTransport() =>
          TestEnv.Transport.RegisterEndpointTransport(@this);
 
-      ///<summary>Composes only the active row's client transport.</summary>
       public IComponentRegistrar RegisterMatrixClientTransport() =>
          TestEnv.Transport.RegisterClientTransport(@this);
    }

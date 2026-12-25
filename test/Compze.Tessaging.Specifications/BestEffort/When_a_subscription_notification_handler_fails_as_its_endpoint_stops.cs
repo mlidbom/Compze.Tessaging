@@ -12,8 +12,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.Specifications.BestEffort;
 
-///<summary>The Subscriber's handler for delivery starting from the Publisher runs until the Subscriber's stop cancels its token, and then fails with<br/>
-/// an exception of its own rather than the cancellation, as a handler does whose call to another endpoint ends because of the stop.</summary>
 public class When_a_subscription_notification_handler_fails_as_its_endpoint_stops : UniversalTestBase
 {
    static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(30);

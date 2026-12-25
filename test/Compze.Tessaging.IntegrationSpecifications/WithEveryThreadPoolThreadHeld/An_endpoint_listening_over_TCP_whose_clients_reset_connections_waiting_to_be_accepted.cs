@@ -18,10 +18,6 @@ using static Compze.Tessaging.IntegrationSpecifications.Hosting.Given_two_best_e
 
 namespace Compze.Tessaging.IntegrationSpecifications.WithEveryThreadPoolThreadHeld;
 
-///<summary>An endpoint that this process hosts over TCP, whose clients reset connections to it while the connections wait to be<br/>
-/// accepted (<see cref="TcpConnectionResetsBeforeAccept"/>): every thread-pool thread of this process is held meanwhile<br/>
-/// (<see cref="ExhaustedThreadPool"/>), so the endpoint accepts none of them, like an endpoint too busy to accept. On<br/>
-/// Windows, accepting such a connection fails, for that connection alone: the endpoint goes on accepting the connections after it.</summary>
 [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
 public class An_endpoint_listening_over_TCP_whose_clients_reset_connections_waiting_to_be_accepted : UniversalTestBase
 {

@@ -10,9 +10,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.Specifications.Validation;
 
-///<summary>The public face of the framework's tessage-type design rules: <see cref="TessageTypeDesignRules"/> asserts, up front,
-/// what the framework itself would otherwise only assert the first time a type is sent or subscribed to — including the
-/// assembly-wide sweep a consumer points at the assemblies declaring their tessage vocabulary.</summary>
 public class When_asserting_the_tessage_type_design_rules
 {
    [XF] public void the_result_bearing_strictly_local_tommand_kind_itself_fulfills_the_rules() =>
@@ -93,25 +90,16 @@ public class When_asserting_the_tessage_type_design_rules
    }
 }
 
-///<summary>A concrete tommand of the result-bearing strictly local kind — the kind the rules once rejected wholesale, now the
-/// exemption's pin: strictly local, so requiring a transactional sender contradicts nothing.</summary>
 class ResultBearingStrictlyLocalTommand : StrictlyLocal.Tommands.StrictlyLocalTommand<string>;
 
-///<summary>A tevent type that fulfills every rule, as an interface, which can be subscribed to.</summary>
 interface IWellDesignedTevent : ITevent;
 
-///<summary>A class of that tevent type, which can't be subscribed to.</summary>
 class WellDesignedTevent : IWellDesignedTevent;
 
-///<summary>Deliberately ill-designed: a tessage cannot be both an instruction to act and a statement that something happened.</summary>
 interface ITommandTevent : ITommand, ITevent;
 
-///<summary>Deliberately ill-designed: a typermedia tessage may never be sent remotely from within a transaction, so requiring a
-/// transactional sender without declaring the tessage strictly local is a contradiction.</summary>
 class TransactionRequiredTypermediaTessage : ITypermediaTessage, IMustBeSentTransactionally;
 
-///<summary>Deliberately ill-designed: a strictly local tessage never leaves its process, so it can't be addressed to an endpoint.</summary>
 interface IStrictlyLocalEndpointAddressedTuery : IEndpointAddressedTuery<string>, IStrictlyLocalTessage;
 
-///<summary>Deliberately ill-designed: an exactly-once tommand is sent on the bus, within a transaction, and never navigated.</summary>
 interface IExactlyOnceEndpointAddressedTommand : IEndpointAddressedTypermediaTommand, IExactlyOnceTommand;

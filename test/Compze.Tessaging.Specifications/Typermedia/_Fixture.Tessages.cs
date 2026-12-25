@@ -60,10 +60,8 @@ public class RecordCallDeadlineTommand : Remotable.AtMostOnce.AtMostOnceTypermed
 
 public class ThrowingLoopbackTommand : Remotable.AtMostOnce.AtMostOnceTypermediaTommand;
 
-///<summary>A tuery whose handler, or the serialization of whose result, fails as a specification chooses.</summary>
 public class UnreliableTuery : Remotable.NonTransactional.Tueries.Tuery<UnreliableResult>;
 
-///<summary>A result whose serialization fails with <see cref="SerializationFailure"/>, when it has one.</summary>
 public class UnreliableResult
 {
    internal InvalidOperationException? SerializationFailure { get; init; }
@@ -75,7 +73,6 @@ public class UnreliableResult
    } = "";
 }
 
-///<summary>A number carried back from a navigation step, so that a chain composing steps has something to pass along.</summary>
 public class NumberResource
 {
    public int Value { get; set; }
@@ -142,7 +139,6 @@ public class CarResource(string registrationNumber, int doors) : VehicleResource
    public int Doors { get; } = doors;
 }
 
-///<summary>A result with every kind of base type: an interface, an abstract class and a class with instances of its own.</summary>
 public class TaxiResource(string registrationNumber, int doors, string driver) : CarResource(registrationNumber, doors)
 {
    public string Driver { get; } = driver;
@@ -159,42 +155,33 @@ public class OptionalGreetingTuery : Remotable.NonTransactional.Tueries.Tuery<Op
    public bool Exists { get; init; }
 }
 
-///<summary>What a non-transactional tommand's handler returns: the action it took outside the database.</summary>
 public class ExternalActionResult
 {
    public string Action { get; set; } = "";
 }
 
-///<summary>A non-transactional tommand whose handler takes <see cref="Action"/> outside the database, and returns the action.</summary>
 public class ExternalActionTommand : Remotable.NonTransactional.Tommands.TypermediaTommand<ExternalActionResult>
 {
    public string Action { get; set; } = "";
 }
 
-///<summary>A non-transactional tommand whose handler takes <see cref="Action"/> outside the database, and returns no result.</summary>
 public class ExternalActionVoidTommand : Remotable.NonTransactional.Tommands.TypermediaTommand
 {
    public string Action { get; set; } = "";
 }
 
-///<summary>A non-transactional tommand whose handler fails outside the database.</summary>
 public class FailingExternalActionTommand : Remotable.NonTransactional.Tommands.TypermediaTommand;
 
-///<summary>A non-transactional tommand whose handler acts outside the database until the call's token is cancelled.</summary>
 public class CancellableExternalActionTommand : Remotable.NonTransactional.Tommands.TypermediaTommand<ExternalActionResult>;
 
-///<summary>A non-transactional tommand whose handler records, in a unit of work of its own, that <see cref="Action"/> begins, and then<br/>
-/// takes it outside the database.</summary>
 public class RecordedExternalActionTommand : Remotable.NonTransactional.Tommands.TypermediaTommand
 {
    public string Action { get; set; } = "";
 }
 
-///<summary>The record, committed in a unit of work, that an action outside the database begins.</summary>
 public class RecordExternalActionStartTommand : StrictlyLocal.Tommands.StrictlyLocalTommand
 {
    public string Action { get; set; } = "";
 }
 
-///<summary>A tommand that declares both kinds of typermedia tommand, which no handler kind can serve.</summary>
 public class DualKindTypermediaTommand : Remotable.AtMostOnce.AtMostOnceTypermediaTommand, INonTransactionalTypermediaTommand;

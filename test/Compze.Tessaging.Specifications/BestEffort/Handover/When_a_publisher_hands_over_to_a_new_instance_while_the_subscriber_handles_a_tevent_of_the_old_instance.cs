@@ -6,9 +6,6 @@ using static Compze.Tessaging.Specifications.BestEffort.Handover.HandoverTopolog
 
 namespace Compze.Tessaging.Specifications.BestEffort.Handover;
 
-///<summary>The old instance's tevent 1 is in the subscriber's handler, held there, when the new instance discovers the subscriber<br/>
-/// and publishes tevent 2. Then the handler of 1 is let finish, and once the subscriber has handled 2, the old instance<br/>
-/// publishes 3 and the new instance 4.</summary>
 public class When_a_publisher_hands_over_to_a_new_instance_while_the_subscriber_handles_a_tevent_of_the_old_instance : UniversalTestBase
 {
    static readonly TimeSpan NewInstanceOvertakingTimeout = TimeSpan.FromSeconds(1);

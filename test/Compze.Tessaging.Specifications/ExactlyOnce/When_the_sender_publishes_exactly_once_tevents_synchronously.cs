@@ -6,9 +6,6 @@ using Compze.Threading;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce;
 
-///<summary>The Sender publishes five exactly-once tevents with the synchronous <c>Publish</c>, three in one unit of work and one in each of<br/>
-/// two more: their outbox rows are written by synchronous commands in each unit of work's transaction, and delivered as those of<br/>
-/// <c>PublishAsync</c> are.</summary>
 public class When_the_sender_publishes_exactly_once_tevents_synchronously() : ExactlyOnceSenderAndReceiverSpecification(null)
 {
    protected override async Task InitializeAsyncInternal()

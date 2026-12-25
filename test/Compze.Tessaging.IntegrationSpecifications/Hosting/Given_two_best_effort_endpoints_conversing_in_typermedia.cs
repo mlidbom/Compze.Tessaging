@@ -21,17 +21,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Hosting;
 
-///<summary>
-/// Two best-effort endpoints (<see cref="BestEffortEndpointDeclaration{TIdentity}"/>) converse in typermedia —
-/// request/response neither queues nor persists, so the tier serves it identically to the exactly-once tier. The requesting
-/// endpoint navigates the responding endpoint's tueries and tommands through its own
-/// <see cref="IRemotableTypermediaNavigator"/>, routed by its router's live reconciliation against the registry its
-/// environment declared it discovers through — never by a configured address. The responding endpoint's environment declares
-/// no registry: it only serves, and navigating from it to a type another endpoint would serve fails loud naming the missing
-/// declaration. The host is the
-/// production host and the environment is the specification's own — nothing is pre-registered: everything each endpoint is
-/// comes from its declaration and its environment.
-///</summary>
 public class Given_two_best_effort_endpoints_conversing_in_typermedia : UniversalTestBase
 {
    readonly TemporaryEndpointRegistry _registry = new();

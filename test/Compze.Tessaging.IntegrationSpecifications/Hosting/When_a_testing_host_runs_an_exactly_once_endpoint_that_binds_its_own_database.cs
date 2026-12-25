@@ -16,18 +16,12 @@ using Compze.Tests.SameMachine.EndpointHostProcess;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Hosting;
 
-///<summary>A process standing in for a test process of a consumer of Compze.Tessaging.Hosting.Testing, whose testing host runs an<br/>
-/// exactly-once endpoint with a tommand runner in an environment of the test's own that binds the endpoint's database, the host<br/>
-/// binding none: as a consumer's environment does that gives each of its endpoints a database of its own. The process's temp folder,<br/>
-/// and the folder of the account running it, where the account's production endpoints store their tommand runner locks, are the<br/>
-/// specification's own.</summary>
 public class When_a_testing_host_runs_an_exactly_once_endpoint_that_binds_its_own_database : UniversalTestBase
 {
    static readonly TimeSpan ProcessTimeout = TimeSpan.FromSeconds(60);
    readonly TemporaryDirectory _tempFolder = new();
    readonly TemporaryDirectory _accountFolder = new();
 
-   ///<summary>Its pool reserves the database the endpoint binds, and shares it with the process.</summary>
    readonly IDependencyInjectionContainer _rootContainer = TestEnv.DIContainer.CreateTestingContainerBuilder()
                                                                   ._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded(TestDatabaseSchemas.CreatedByUsers))
                                                                   .Build();
@@ -71,8 +65,6 @@ public class When_a_testing_host_runs_an_exactly_once_endpoint_that_binds_its_ow
    static IReadOnlyList<string> GetFiles(DirectoryInfo folder) =>
       folder.Exists ? [..folder.EnumerateFiles("*", SearchOption.AllDirectories).Select(it => Path.GetRelativePath(folder.FullName, it.FullName))] : [];
 
-   ///<summary>A runner lock's file is named after a hash of its name, so the lock is found by the description its holder writes beside it,<br/>
-   /// which names the endpoint.</summary>
    [PCT] public void the_endpoints_tommand_runner_lock_is_in_the_folder_of_the_tommand_runner_locks_of_tests_in_its_temp_folder() =>
       GetLockHolderDescriptions(TestTommandRunnerLockFolder).Must().Satisfy(it => it.Any(description => description.Contains(EndpointHostProcessEndpointIdentity.Id.ToString(), StringComparison.Ordinal)));
 

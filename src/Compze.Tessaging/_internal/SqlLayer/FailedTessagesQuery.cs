@@ -2,7 +2,6 @@ using Tessage = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.InboxTess
 
 namespace Compze.Tessaging._internal.SqlLayer;
 
-///<summary>Selects a page of an inbox's failed rows, or the one failed row identified by its tessage ID.</summary>
 sealed class FailedTessagesQuery
 {
    internal static FailedTessagesQuery Page(FailedTessagesCursor cursor, int pageSize, Type? tessageType = null) =>

@@ -7,8 +7,6 @@ using static Compze.Tessaging.Specifications.BestEffort.Handover.HandoverTopolog
 
 namespace Compze.Tessaging.Specifications.BestEffort.Handover;
 
-///<summary>The subscriber handled the old instance's tevent 1, and the old instance stopped, closing its connection, before<br/>
-/// the new instance discovers the subscriber and publishes tevent 2.</summary>
 public class When_a_publisher_hands_over_to_a_new_instance_after_the_old_instance_stopped : UniversalTestBase
 {
    //Far below the ten-second handover timeout, which only an old instance that stays connected makes the subscriber wait.

@@ -8,7 +8,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.Specifications.Typermedia.UnavailableEndpoints;
 
-///<summary>The Caller's handler, which serves a call from outside, calls another endpoint, and the Caller's stop waits for the handler.</summary>
 public abstract class When_an_endpoint_stops_while_its_handler_calls_another_endpoint : CallerSpecification
 {
    async Task<string> GetFailureOfCallThatWaitedSinceBeforeTheStopAsync<TException>()

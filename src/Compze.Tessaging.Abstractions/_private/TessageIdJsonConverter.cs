@@ -4,8 +4,6 @@ using Compze.Internals.Contracts;
 
 namespace Compze.Tessaging._private;
 
-///<summary>Has System.Text.Json write a <see cref="TessageId"/> as its <see cref="Guid"/>'s string, and read it back, as a value and as the key of a<br/>
-/// dictionary. <see cref="TessageId"/> carries it as its <see cref="JsonConverterAttribute"/>, so no <see cref="JsonSerializerOptions"/> need register it.</summary>
 sealed class TessageIdJsonConverter : JsonConverter<TessageId>
 {
    public override TessageId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => new(reader.GetGuid());

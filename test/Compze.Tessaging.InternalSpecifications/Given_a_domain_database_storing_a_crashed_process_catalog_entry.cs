@@ -14,10 +14,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.InternalSpecifications;
 
-///<summary>A crashed process never cleans up its bookkeeping: its process lock is released by the infrastructure —<br/>
-/// the database session or OS lock dies with the process — but its catalog entry, and its record as the lock's holder,<br/>
-/// linger. The endpoint's next process must not fail loud on that corpse: the lock, not the bookkeeping,<br/>
-/// decides — a free lock is claimed immediately, with no waiting and no manual cleanup.</summary>
 public class Given_a_domain_database_storing_a_crashed_process_catalog_entry : UniversalTestBase
 {
    readonly TestingEndpointHost _host;

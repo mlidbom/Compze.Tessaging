@@ -8,7 +8,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.Specifications.Administration.GoneTypes;
 
-///<summary>The Receiver stops while it still retries a tommand, whose sender was promised that it would be handled. It is then started without the tommand's type.</summary>
 public class Given_a_receiver_restarted_without_the_type_of_a_tommand_it_has_not_handled : RestartedReceiverSpecification
 {
    readonly NumberedExactlyOnceTommand _tommand = new(1);
@@ -25,7 +24,6 @@ public class Given_a_receiver_restarted_without_the_type_of_a_tommand_it_has_not
       await ActAfterFailedStartAsync();
    }
 
-   ///<summary>What a specification does once the Receiver has failed to start without the tommand's type.</summary>
    protected virtual Task ActAfterFailedStartAsync() => Task.CompletedTask;
 
    [PCT] public void the_receiver_does_not_start() => Receiver.IsRunning.Must().BeFalse();

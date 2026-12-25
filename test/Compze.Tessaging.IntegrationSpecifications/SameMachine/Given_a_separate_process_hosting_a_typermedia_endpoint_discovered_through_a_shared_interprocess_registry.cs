@@ -25,11 +25,6 @@ using Compze.Tests.Infrastructure.FileSystem;
 
 namespace Compze.Tessaging.IntegrationSpecifications.SameMachine;
 
-///<summary>The same-machine Typermedia story end to end, across REAL process boundaries: a separate OS process hosts a<br/>
-/// typermedia-serving endpoint over the specification's transport with no database anywhere in either process, both processes discover each other<br/>
-/// through a shared <see cref="InterprocessEndpointRegistry"/>, and the specification's endpoint navigates the other process's<br/>
-/// typermedia through its own <see cref="IRemotableTypermediaNavigator"/> — routed by its typermedia router's live reconciliation<br/>
-/// against the registry, never by a configured address.</summary>
 public partial class Given_a_separate_process_hosting_a_typermedia_endpoint_discovered_through_a_shared_interprocess_registry : UniversalTestBase
 {
    readonly TemporaryDirectory _workDirectory = new();
@@ -52,8 +47,6 @@ public partial class Given_a_separate_process_hosting_a_typermedia_endpoint_disc
       _specificationEndpoint = _specificationHost.RegisterEndpoint(new SpecificationEndpointDeclaration());
    }
 
-   ///<summary>The current test's transport and serializers, plus discovery through the shared interprocess registry — the<br/>
-   /// read side only: this endpoint navigates, it is not navigated to, so it announces nothing.</summary>
    class SharedRegistryDiscoveryEnvironment : IEndpointEnvironment
    {
       readonly InterprocessEndpointRegistry _registry;
@@ -83,8 +76,6 @@ public partial class Given_a_separate_process_hosting_a_typermedia_endpoint_disc
 
    static readonly TimeSpan HostProcessStartupTimeout = TimeSpan.FromSeconds(60);
 
-   ///<summary>The address the endpoint host process announced in the shared registry, once it has: what a pure client that finds<br/>
-   /// the endpoint through the registry, as the DbPool service's client does, connects to.</summary>
    private protected EndpointAddress AwaitHostProcessAddress()
    {
       var deadline = DateTime.UtcNow + HostProcessStartupTimeout;

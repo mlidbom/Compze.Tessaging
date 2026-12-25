@@ -17,9 +17,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Engine;
 
-///<summary>Dynamic observers, created through <see cref="IDynamicTeventObservers"/>: they observe as composed observers do, from<br/>
-/// their creation until they are disposed. A plain container has no other endpoints, so nothing is subscribed to for them: they<br/>
-/// may observe any tevent type.</summary>
 public partial class Given_a_container_composing_a_LocalTessagingEngine
 {
    IDynamicTeventObservers DynamicTeventObservers => Container.RootResolver.Resolve<IDynamicTeventObservers>();
@@ -150,8 +147,6 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
          PublishInUnitOfWork(new MyNumberedTevent(1));
       }
 
-      ///<summary>Starts <paramref name="wait"/> once the observer's call has disposed its observation and waits at the gate, then opens the<br/>
-      /// gate and awaits <paramref name="wait"/>. Returns whether <paramref name="wait"/> had completed before the gate opened.</summary>
       protected async Task<bool> HasCompletedBeforeObserverReturnAsync(Func<Task> wait)
       {
          await _gateAfterDisposing.AwaitQueueLengthEqualToAsync(1);

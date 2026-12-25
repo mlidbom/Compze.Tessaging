@@ -7,8 +7,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce.RequiredPeers;
 
-///<summary>The Shop requires Billing and Shipping, which it has never met, and publishes number 1 and an arrival. With the Shop stopped, someone<br/>
-/// executes SQL that the documentation gives, and the Shop is started again and publishes number 2.</summary>
 public abstract class When_what_is_held_for_a_peer_is_deleted_with_the_documented_sql : RequiredPeerSpecification
 {
    protected abstract IReadOnlyList<string> DocumentedSql { get; }
@@ -39,7 +37,6 @@ public abstract class When_what_is_held_for_a_peer_is_deleted_with_the_documente
       }
    }
 
-   ///<summary>The SQL of "Tevents held for a required endpoint" on <see href="https://compze.net/docs/tessaging/administration.html"/>.</summary>
    public class for_one_of_two_peers : When_what_is_held_for_a_peer_is_deleted_with_the_documented_sql
    {
       protected override IReadOnlyList<string> DocumentedSql =>
@@ -59,7 +56,6 @@ public abstract class When_what_is_held_for_a_peer_is_deleted_with_the_documente
       [PCT] public async Task the_other_peer_receives_everything_it_subscribes_to() => (await Shipping.NextHandledAsync(2)).Must().SequenceEqual(["number 1", "number 2"]);
    }
 
-   ///<summary>The SQL to execute before going back to a version of Compze that doesn't hold tevents, in the changelog of Compze.Tessaging.</summary>
    public class for_every_peer : When_what_is_held_for_a_peer_is_deleted_with_the_documented_sql
    {
       protected override IReadOnlyList<string> DocumentedSql =>

@@ -3,7 +3,6 @@ using Compze.Tessaging._internal.SqlLayer;
 
 namespace Compze.Tessaging.MicrosoftSql._private;
 
-///<summary>Identifies a deadlock victim by SQL Server's error 1205.</summary>
 sealed class MsSqlDomainDatabaseFailures : ITessagingSqlLayer.IDomainDatabaseFailures
 {
    public string Engine => "SQL Server";

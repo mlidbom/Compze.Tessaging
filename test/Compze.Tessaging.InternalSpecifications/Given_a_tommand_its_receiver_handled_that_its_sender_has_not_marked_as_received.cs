@@ -25,12 +25,6 @@ using Compze.Underscore;
 
 namespace Compze.Tessaging.InternalSpecifications;
 
-///<summary>The Receiver's inbox acknowledges a tessage at its admission, and the Sender marks it as received once the<br/>
-/// acknowledgment arrives. A Sender whose process ends between the two, as when it stops while the acknowledgment travels,<br/>
-/// still owes the tessage in its outbox, though the Receiver admitted it and may have handled it: the Sender's next process<br/>
-/// delivers it again, and the Receiver acknowledges that redelivery as a duplicate and handles nothing. The endpoints'<br/>
-/// earlier processes are scripted through their sql layers: the Sender knows the Receiver, and owes it the tommand,<br/>
-/// first in their delivery stream; the Receiver admitted the tommand, and handled it.</summary>
 public class Given_a_tommand_its_receiver_handled_that_its_sender_has_not_marked_as_received : UniversalTestBase
 {
    static readonly TimeSpan ConnectionTimeout = TimeSpan.FromSeconds(15);
@@ -99,8 +93,6 @@ public class Given_a_tommand_its_receiver_handled_that_its_sender_has_not_marked
          _undeliveredAfterHostDisposal = await GetUndeliveredTessagesAsync();
       }
 
-      ///<summary>The connection's delivery stream takes in what the Sender owes the Receiver as the connection is made, so the<br/>
-      /// redelivery is under way once the connection is.</summary>
       async Task AwaitSenderConnectionAsync()
       {
          var sendersRouter = _sender.ServiceLocator.Resolve<ITessagingRouter>();
@@ -127,7 +119,6 @@ public class Given_a_tommand_its_receiver_handled_that_its_sender_has_not_marked
          }
       }
 
-      ///<summary>Read through a host built over the same databases, and disposed unstarted.</summary>
       async Task<IReadOnlyList<ITessagingSqlLayer.UndeliveredTessage>> GetUndeliveredTessagesAsync()
       {
          BuildHost();

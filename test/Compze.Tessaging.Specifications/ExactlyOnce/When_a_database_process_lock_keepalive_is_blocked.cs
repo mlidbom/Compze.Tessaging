@@ -5,8 +5,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce;
 
-///<summary>Both endpoints' process locks ping their sessions every 30 seconds on the endpoints' clock, which the specification advances to<br/>
-/// their next pings, and the database server holds those pings.</summary>
 public class When_a_database_process_lock_keepalive_is_blocked() : ExactlyOnceSenderAndReceiverSpecification(null, new RunningFakeTimeProvider())
 {
    static readonly TimeSpan KeepaliveInterval = TimeSpan.FromSeconds(30);

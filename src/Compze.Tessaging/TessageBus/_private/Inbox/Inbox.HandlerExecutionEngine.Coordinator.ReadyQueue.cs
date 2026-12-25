@@ -9,16 +9,8 @@ partial class Inbox
    {
       partial class Coordinator
       {
-         ///<summary>Selects the earliest dispatchable tessage in the ready queue. Unordered tessages have no ordering dependencies.<br/>
-         /// Endpoint-wide ordering serializes a tessage with all other ordered tessages. Partitioned tessages also wait for<br/>
-         /// earlier tessages in their own partition. See <see cref="HandlingOrderScope.RequiresOrderingWith"/>.<br/>
-         /// Each partition contributes its head. Ordered executions block conflicting entries, even if shutdown<br/>
-         /// leaves them unhandled. Self-sent tessages wait separately for commit and for earlier conflicting self-sends.<br/>
-         /// Other streams can proceed. Offline partitions hold their tessages until <see cref="BringOnline"/> requeues them.</summary>
          sealed class ReadyQueue
          {
-            ///<param name="onHeldOffline">Called when a tessage moves to an offline partition.</param>
-            /// <param name="onRequeued">Called when the partition comes online and the tessage reenters the ready queue.</param>
             internal ReadyQueue(Action<HandlerExecutionTask> onHeldOffline, Action<HandlerExecutionTask> onRequeued)
             {
                _onHeldOffline = onHeldOffline;
@@ -28,7 +20,6 @@ partial class Inbox
             readonly Action<HandlerExecutionTask> _onHeldOffline;
             readonly Action<HandlerExecutionTask> _onRequeued;
 
-            ///<summary>Position to assign to the next entry.</summary>
             long _nextPosition;
 
             readonly Dictionary<HandlerExecutionTask, QueueEntry> _waiting = [];
@@ -36,34 +27,25 @@ partial class Inbox
             readonly SortedSet<QueueEntry> _endpointWide = new(QueueEntry.ByPosition);
             readonly Dictionary<OrderingPartitionId, SortedSet<QueueEntry>> _partitionQueues = [];
 
-            ///<summary>The earliest queued entry in each partition, sorted by position for comparison with the endpoint-wide head.</summary>
             readonly SortedSet<QueueEntry> _partitionHeads = new(QueueEntry.ByPosition);
 
-            ///<summary>Heads of partitions with no execution blocking the next tessage in that partition.</summary>
             readonly UnblockedPartitionHeads _unblockedPartitionHeads = new();
 
-            ///<summary>Partitions with a dispatched tessage that still blocks subsequent handling.</summary>
             readonly HashSet<OrderingPartitionId> _blockedPartitions = [];
 
-            ///<summary>Self-sent tessages awaiting sender commit or an earlier conflicting self-send, in queue order.</summary>
             readonly List<QueueEntry> _pendingSelfSends = [];
 
-            ///<summary>Ordering dependencies of dispatched tessages, including those left unhandled at shutdown.</summary>
             readonly HandlingOrderBlockers _handlingOrderBlockers = new();
 
-            ///<summary>Offline partitions and the tessages held for each.</summary>
             readonly Dictionary<OrderingPartitionId, OfflinePartitionQueue> _offlineOrderingPartitions = [];
 
             internal int Count => _waiting.Count;
 
-            ///<summary>Whether <paramref name="tessageId"/> is queued or held offline.</summary>
             internal bool Contains(TessageId tessageId) => _waiting.Keys.Any(it => it.TessageId == tessageId) || _offlineOrderingPartitions.Values.Any(it => it.Contains(tessageId));
 
             internal bool IsPartitionOffline(HandlerExecutionTask tessage) =>
                tessage.OrderScope.OrderingPartition is {} partition && _offlineOrderingPartitions.ContainsKey(partition);
 
-            ///<summary>Suspends dispatch for <paramref name="partition"/> and moves its queued tessages to the offline queue in order.<br/>
-            /// Repeated calls have no effect until <see cref="BringOnline"/>.</summary>
             internal void TakeOffline(OrderingPartitionId partition)
             {
                if(!_offlineOrderingPartitions.TryAdd(partition, new OfflinePartitionQueue())) return;
@@ -74,7 +56,6 @@ partial class Inbox
                queuedEntries.ForEach(HoldOffline);
             }
 
-            ///<summary>Appends held tessages to the ready queue in order. Has no effect if <paramref name="partition"/> is online.</summary>
             internal void BringOnline(OrderingPartitionId partition)
             {
                if(!_offlineOrderingPartitions.Remove(partition, out var offlineQueue)) return;
@@ -86,8 +67,6 @@ partial class Inbox
                }
             }
 
-            ///<summary>Holds <paramref name="executing"/> ahead of later admissions after its partition goes offline during<br/>
-            /// an unsuccessful handling attempt or retry delay. Releases its ordering dependencies.</summary>
             internal void HoldInterruptedTessageOffline(HandlerExecutionTask executing)
             {
                EndExecution(executing);
@@ -95,24 +74,18 @@ partial class Inbox
                _onHeldOffline(executing);
             }
 
-            ///<summary>Appends <paramref name="tessage"/> for dispatch, subject to ordering and capacity.</summary>
             internal void Enqueue(HandlerExecutionTask tessage) => MarkReady(AddEntry(tessage, isPendingSenderCommit: false));
 
-            ///<summary>Reserves a position for a self-sent tessage pending <see cref="OnSenderCommitted"/> or <see cref="Withdraw"/>.</summary>
             internal void EnqueuePendingSenderCommit(HandlerExecutionTask tessage) => _pendingSelfSends.Add(AddEntry(tessage, isPendingSenderCommit: true));
 
-            ///<summary>Releases committed self-sends in order, subject to earlier pending self-sends.</summary>
             internal void OnSenderCommitted(HandlerExecutionTask tessage)
             {
                _waiting[tessage].OnSenderCommitted();
                ReleaseUnblockedSelfSends();
             }
 
-            ///<summary>Removes <paramref name="tessage"/> without dispatch after rollback or postponement.</summary>
             internal void Withdraw(HandlerExecutionTask tessage) => RemoveEntry(tessage);
 
-            ///<summary>Finds the earliest entry that has capacity and satisfies its ordering dependencies.<br/>
-            /// <paramref name="canStartHandling"/> is constant across transactional entries and within each nontransactional registration.</summary>
             internal HandlerExecutionTask? FindFirstDispatchable(Func<HandlerExecutionTask, bool> canStartHandling)
             {
                var first = _unordered.FirstOrDefault(it => canStartHandling(it.Tessage));
@@ -122,13 +95,10 @@ partial class Inbox
                   one == null ? other : other == null || one.Position < other.Position ? one : other;
             }
 
-            ///<summary>Whether dispatch requires an existing execution to make progress. A pending self-send with capacity<br/>
-            /// and no ordering blocker can still become dispatchable when its sender commits.</summary>
             internal bool IsDispatchBlockedUntilExecutionEnds(Func<HandlerExecutionTask, bool> hasCapacity) =>
                FindFirstDispatchable(hasCapacity) == null
             && _pendingSelfSends.All(it => !hasCapacity(it.Tessage) || _handlingOrderBlockers.Blocks(it.Tessage.OrderScope));
 
-            ///<summary>Removes <paramref name="dispatchable"/> from the queue and registers its ordering dependencies.</summary>
             internal void StartExecution(HandlerExecutionTask dispatchable)
             {
                State.Assert(!_handlingOrderBlockers.Blocks(dispatchable.OrderScope), $"Tessage {dispatchable.TessageId} was dispatched while an earlier ordered tessage blocked it.");
@@ -137,15 +107,12 @@ partial class Inbox
                if(dispatchable.OrderScope.OrderingPartition is {} partition) UpdatePartition(partition, () => State.Assert(_blockedPartitions.Add(partition)));
             }
 
-            ///<summary>Releases the ordering dependencies of <paramref name="executing"/>.</summary>
             internal void EndExecution(HandlerExecutionTask executing)
             {
                _handlingOrderBlockers.Remove(executing.OrderScope);
                if(executing.OrderScope.OrderingPartition is {} partition) UpdatePartition(partition, () => State.Assert(_blockedPartitions.Remove(partition)));
             }
 
-            ///<summary>Checks that an ordered tessage left unhandled during shutdown still blocks conflicting tessages.<br/>
-            /// This preserves handling order when recovery resumes after restart.</summary>
             internal void AssertBlockedOnStop(HandlerExecutionTask executing) =>
                State.Assert(!executing.OrderScope.IsOrdered || _handlingOrderBlockers.Blocks(executing.OrderScope), $"Tessage {executing.TessageId}, left unhandled at shutdown, no longer blocks later ordered tessages.");
 
@@ -178,7 +145,6 @@ partial class Inbox
                else State.Assert((scope.IsOrdered ? _endpointWide : _unordered).Add(waiting));
             }
 
-            ///<summary>Moves <paramref name="waiting"/> from the ready queue into its offline partition in position order.</summary>
             void HoldOffline(QueueEntry waiting)
             {
                State.Assert(_waiting.Remove(waiting.Tessage), $"Tessage {waiting.Tessage.TessageId} cannot move offline because it is missing from the ready queue.");
@@ -192,7 +158,6 @@ partial class Inbox
                return waiting;
             }
 
-            ///<summary>Updates the partition head indexes around <paramref name="change"/>.</summary>
             void UpdatePartition(OrderingPartitionId partition, Action change)
             {
                if(_partitionQueues.TryGetValue(partition, out var before) && before.Min is {} headBefore)
@@ -214,8 +179,6 @@ partial class Inbox
                if(!_blockedPartitions.Contains(partition)) _unblockedPartitionHeads.Add(headAfter);
             }
 
-            ///<summary>Finds the earliest ordered entry with capacity and no ordering blocker. An endpoint-wide entry and<br/>
-            /// a partition head cannot overtake each other. Independent partitions can proceed concurrently.</summary>
             QueueEntry? FindFirstDispatchableOrderedEntry(Func<HandlerExecutionTask, bool> canStartHandling)
             {
                var endpointHead = _endpointWide.Min;
@@ -231,7 +194,6 @@ partial class Inbox
 
             bool IsUnblocked(QueueEntry orderedEntry) => !_handlingOrderBlockers.Blocks(orderedEntry.Tessage.OrderScope);
 
-            ///<summary>Releases committed self-sends in queue order unless an earlier pending self-send blocks them.</summary>
             void ReleaseUnblockedSelfSends()
             {
                var pendingBlockers = new HandlingOrderBlockers();
@@ -246,8 +208,6 @@ partial class Inbox
                }
             }
 
-            ///<summary>Holds tessages while a partition is offline. An interrupted execution precedes all queued entries<br/>
-            /// when the partition comes online.</summary>
             sealed class OfflinePartitionQueue
             {
                HandlerExecutionTask? _interruptedTessage;
@@ -260,7 +220,6 @@ partial class Inbox
 
                internal void Add(QueueEntry waiting) => State.Assert(_queuedEntries.Add(waiting));
 
-               ///<summary>Records the only execution that could have been interrupted when the partition went offline.</summary>
                internal void SetInterruptedTessage(HandlerExecutionTask tessage)
                {
                   State.Assert(_interruptedTessage == null, $"Tessage {tessage.TessageId} cannot be held as the interrupted execution. Tessage {_interruptedTessage?.TessageId} already occupies that position.");
@@ -268,8 +227,6 @@ partial class Inbox
                }
             }
 
-            ///<summary>Indexes unblocked partition heads by handling attempt capacity. All transactional heads share a limit.<br/>
-            /// Each nontransactional registration has its own limit. Only the earliest head in each group needs a capacity check.</summary>
             sealed class UnblockedPartitionHeads
             {
                readonly SortedSet<QueueEntry> _transactional = new(QueueEntry.ByPosition);
@@ -277,10 +234,8 @@ partial class Inbox
 
                internal void Add(QueueEntry head) => State.Assert(GetOrCreateGroup(head).Add(head));
 
-               ///<summary>Removes the head if present.</summary>
                internal void Remove(QueueEntry head) => GetOrCreateGroup(head).Remove(head);
 
-               ///<summary>Finds the earliest head for which <paramref name="canStartHandling"/> returns true.</summary>
                internal QueueEntry? FindFirstDispatchable(Func<HandlerExecutionTask, bool> canStartHandling)
                {
                   var first = FindEligibleHead(_transactional);
@@ -300,7 +255,6 @@ partial class Inbox
                }
             }
 
-            ///<summary>A queued tessage with its position in admission order.</summary>
             sealed class QueueEntry(HandlerExecutionTask tessage, long position, bool isPendingSenderCommit)
             {
                internal static readonly IComparer<QueueEntry> ByPosition = Comparer<QueueEntry>.Create((left, right) => left.Position.CompareTo(right.Position));
@@ -308,7 +262,6 @@ partial class Inbox
                internal HandlerExecutionTask Tessage { get; } = tessage;
                internal long Position { get; } = position;
 
-               ///<summary>True until the sender of this self-sent tessage commits.</summary>
                internal bool IsPendingSenderCommit { get; private set; } = isPendingSenderCommit;
 
                internal void OnSenderCommitted()

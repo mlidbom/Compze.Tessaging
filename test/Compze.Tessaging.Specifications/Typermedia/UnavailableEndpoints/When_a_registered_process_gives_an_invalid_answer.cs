@@ -7,7 +7,6 @@ using Compze.Tessaging.Typermedia.Client;
 
 namespace Compze.Tessaging.Specifications.Typermedia.UnavailableEndpoints;
 
-///<summary>The Caller's registry lists a process that speaks the protocol, but doesn't say correctly which endpoint it is, as a program with a bug.</summary>
 public abstract class When_a_registered_process_gives_an_invalid_answer : CallerSpecification
 {
    const string Id = """ "Id":"5d0c2a7e-93b1-4f68-8a4d-e7b6015c3f92" """;
@@ -58,7 +57,6 @@ public abstract class When_a_registered_process_gives_an_invalid_answer : Caller
       catch(Exception ended) when(ended is OperationCanceledException or IOException) {} //The fact has ended, and the Caller has closed its connection.
    }
 
-   ///<summary>Has the Caller ask the process which endpoint it is, until the process has sent an answer. The Caller may not have read it yet.</summary>
    Task ReconcileUntilTheProcessAnswersAsync()
    {
       var sentBefore = Volatile.Read(ref _answersSent);

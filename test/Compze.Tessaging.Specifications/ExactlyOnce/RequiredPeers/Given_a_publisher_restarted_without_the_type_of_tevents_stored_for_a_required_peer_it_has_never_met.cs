@@ -7,7 +7,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce.RequiredPeers;
 
-///<summary>The Shop requires Billing, and publishes number 1, an arrival and number 2. It is then started without the type of the numbers.</summary>
 public class Given_a_publisher_restarted_without_the_type_of_tevents_stored_for_a_required_peer_it_has_never_met : RequiredPeerSpecification
 {
    RejectedStart _rejectedStart = null!;

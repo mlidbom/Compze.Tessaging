@@ -27,7 +27,6 @@ public sealed class TypermediaClientBuilder
       _registry = registry;
    }
 
-   ///<summary>Registers the client's components with its container.</summary>
    internal IComponentRegistrar Registrar => _containerBuilder.Registrar;
 
    //todo: This just taking an IComponentRegistrar feels iffy. Can we make setting up the transport easier and safer to do?

@@ -11,8 +11,6 @@ using Compze.Threading.Testing;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Engine;
 
-///<summary>Ending dynamic observers with <see cref="IDynamicTeventObservation.EndAsync"/>, which, unlike disposing, waits for their<br/>
-/// call under way: so an observer whose call publishes can be ended, and the engine then stopped.</summary>
 public partial class Given_a_container_composing_a_LocalTessagingEngine
 {
    public class with_a_dynamic_observer_of_numbered_tevents_that_waits_at_a_closed_gate_and_then_publishes_tevent_3_when_it_observes_tevent_1 : Given_a_container_composing_a_LocalTessagingEngine

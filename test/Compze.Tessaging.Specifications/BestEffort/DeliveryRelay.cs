@@ -4,8 +4,6 @@ using Compze.Tessaging.Endpoints.Discovery;
 
 namespace Compze.Tessaging.Specifications.BestEffort;
 
-///<summary>A listener the publisher discovers in place of its subscriber. It forwards to the real listener until the
-/// specification drops a particular request or reply, preserving the advertised address for the next exchange.</summary>
 abstract class DeliveryRelay : IAsyncDisposable
 {
    internal enum Exchange { Other, Advertisement, BestEffortTevent, DeliveryStartedOrResumedNotice, SubscriberConfirmation, ExactlyOnceTessages }
@@ -14,16 +12,13 @@ abstract class DeliveryRelay : IAsyncDisposable
    protected CancellationToken Stopping => _stopping.Token;
    readonly ConcurrentDictionary<(Exchange, At), Interruption> _interruptions = [];
 
-   ///<summary>The part that the relay leaves out of each answer to discovery that it passes on, such as <c>HandledTessageTypes</c>. Null for none.</summary>
    internal string? PartMissingFromAnswers { get => _partMissingFromAnswers; set => _partMissingFromAnswers = value; }
    volatile string? _partMissingFromAnswers;
    int _discoveryQuestions;
-   ///<summary>How many times the relay has been asked which endpoint listens at its address.</summary>
    internal int DiscoveryQuestions => Volatile.Read(ref _discoveryQuestions);
    int _notificationExchanges;
    internal int NotificationExchanges => Volatile.Read(ref _notificationExchanges);
 
-   ///<summary>Where the relay forwards each connection to from now on.</summary>
    internal EndpointAddress Destination
    {
       get => _destination!;
@@ -37,10 +32,8 @@ abstract class DeliveryRelay : IAsyncDisposable
    readonly TaskCompletionSource _destinationSet = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly TaskCompletionSource _connected = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-   ///<summary>Completes once a client has connected to the relay, whether it has a destination yet or not.</summary>
    internal Task Connected => _connected.Task.WaitAsync(BaselineTopology.WaitTimeout);
 
-   ///<summary>Returns where to forward a new connection to, once the relay has a destination.</summary>
    protected async Task<EndpointAddress> AwaitDestinationAsync(CancellationToken connectionEnding)
    {
       _connected.TrySetResult();
@@ -53,8 +46,6 @@ abstract class DeliveryRelay : IAsyncDisposable
       if(destination != null) Destination = destination;
    }
 
-   ///<summary>An exactly-once tessage's delivery that the relay forwarded: which tessage, and its position in the sender's<br/>
-   /// delivery stream as the request declared it.</summary>
    internal sealed class ExactlyOnceDelivery(Guid tessageId, long sequenceNumber, long declaredPredecessor)
    {
       internal Guid TessageId { get; } = tessageId;
@@ -64,14 +55,12 @@ abstract class DeliveryRelay : IAsyncDisposable
 
    readonly ConcurrentQueue<ExactlyOnceDelivery> _exactlyOnceDeliveries = new();
 
-   ///<summary>The exactly-once tessages' deliveries the relay forwarded, in the order it forwarded them.</summary>
    internal IReadOnlyList<ExactlyOnceDelivery> ExactlyOnceDeliveries => [.._exactlyOnceDeliveries];
 
    protected void Forwarding(ExactlyOnceDelivery delivery) => _exactlyOnceDeliveries.Enqueue(delivery);
    internal abstract EndpointAddress Address { get; }
    internal static Task<DeliveryRelay> StartAsync(EndpointAddress destination) => Task.FromResult<DeliveryRelay>(new FramedDeliveryRelay(destination));
 
-   ///<summary>Starts a relay that holds the connections to it until <see cref="Destination"/> is set: for an endpoint that isn't listening yet.</summary>
    internal static DeliveryRelay StartWithoutDestination() => new FramedDeliveryRelay(destination: null);
 
    protected static Exchange DiscoveryQuery(string wireType) =>
@@ -116,18 +105,14 @@ abstract class DeliveryRelay : IAsyncDisposable
       }
    }
 
-   ///<summary>How many connections clients have opened to the relay while it was blocked.</summary>
    internal int ConnectionsWhileBlocked => Volatile.Read(ref _connectionsWhileBlocked);
    int _connectionsWhileBlocked;
 
-   ///<summary>While set, the destination can't be reached through the relay. See <see cref="Block"/>.</summary>
    volatile Blockade? _blockade;
    volatile CancellationTokenSource _connectionsEnding = new();
    readonly List<CancellationTokenSource> _endedConnections = [];
    protected CancellationToken ConnectionsEnding => _connectionsEnding.Token;
 
-   ///<summary>Makes the destination unreachable through the relay, until <see cref="Unblock"/>: ends every connection through it, and forwards<br/>
-   /// nothing over a new one, which it holds until <see cref="Blockade.EndConnections"/> and then ends.</summary>
    internal Blockade Block()
    {
       var blockade = new Blockade();
@@ -143,7 +128,6 @@ abstract class DeliveryRelay : IAsyncDisposable
       _blockade = null;
    }
 
-   ///<summary>Whether the relay is blocked. If so, returns once a new connection is to end.</summary>
    protected async Task<bool> AwaitEndOfBlockedConnectionAsync(CancellationToken stopping)
    {
       if(_blockade is not {} blockade) return false;
@@ -157,7 +141,6 @@ abstract class DeliveryRelay : IAsyncDisposable
       readonly TaskCompletionSource _connectionHeld = new(TaskCreationOptions.RunContinuationsAsynchronously);
       readonly TaskCompletionSource _connectionsEnded = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-      ///<summary>Completes when the relay holds a new connection.</summary>
       internal Task ConnectionHeld => _connectionHeld.Task.WaitAsync(BaselineTopology.WaitTimeout);
       internal void EndConnections() => _connectionsEnded.TrySetResult();
 

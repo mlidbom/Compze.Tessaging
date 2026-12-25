@@ -21,13 +21,6 @@ static class UnitOfWorkTommandSenderRegistrar
       => registrar.Register(_private.UnitOfWorkTommandSender.RegisterWith);
 }
 
-///<summary>The <see cref="IUnitOfWorkTommandSender"/>: the tommand sender, which consults the endpoint's<br/>
-/// <see cref="TessageHandlerMap"/> to honor the consistency law. A tommand whose handler is in the handler map executes inline,<br/>
-/// through the engine's one executor, in the sender's execution — exactly-once by construction: it is one transaction and no<br/>
-/// delivery machinery is involved. A tommand whose handler is in the handler map and deferred is admitted to the endpoint's own<br/>
-/// <see cref="IInbox"/> in the sender's transaction, which handles it in one of its own once the sender has committed. Only a<br/>
-/// tommand whose handler lives elsewhere crosses the endpoint boundary, through the <see cref="IOutbox"/>'s durable<br/>
-/// exactly-once delivery.</summary>
 [UsedImplicitly] class UnitOfWorkTommandSender : IUnitOfWorkTommandSender
 {
    public static void RegisterWith(IComponentRegistrar registrar)
@@ -107,9 +100,6 @@ static class UnitOfWorkTommandSenderRegistrar
       }
    }
 
-   ///<summary>Admits the caller's unit of work, which sends <paramref name="tommand"/>, to the engine's<br/>
-   /// <see cref="UnitOfWorkAdmission"/>, which rejects it once the endpoint's stop has begun, and returns it. Called once the<br/>
-   /// tommand is valid to send, so that a send that breaks a transaction policy says so first.</summary>
    IUnitOfWorkResolver AdmitSendingUnitOfWork(IAtLeastOnceTommand tommand)
    {
       var unitOfWork = IUnitOfWorkResolver.JoinAmbientTransaction(_scopeResolver);

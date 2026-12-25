@@ -12,9 +12,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.IntegrationSpecifications.EndpointLifecycle;
 
-///<summary>A host starts two exactly-once endpoints, whose work when claimed (<see cref="ExactlyOnceEndpointBuilder.OnClaimed"/>) throws an<br/>
-/// <see cref="IOException"/> of each endpoint's own when the specification says so. The host's start throws an <see cref="AggregateException"/><br/>
-/// of the failures, whose message names each endpoint that failed to start, with its failure's type and message.</summary>
 public abstract class When_a_host_starts_two_endpoints_whose_work_when_claimed_may_throw : UniversalTestBase
 {
    readonly TestingEndpointHost _host = MatrixEndpointHost.Create();

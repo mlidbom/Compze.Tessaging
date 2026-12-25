@@ -11,19 +11,6 @@ using Compze.TypeIdentifiers;
 
 namespace Compze.Tessaging._private.Routing;
 
-///<summary>Asserts, for each tevent this endpoint publishes to other endpoints, that this endpoint maps the tevent's<br/>
-/// type-closure: every type a subscription matching the tevent can be built from. Each wrapper type is walked once.</summary>
-///<remarks>A subscriber's advertisement names its subscriptions by type id, and this endpoint leaves out what it can't<br/>
-/// resolve (<see cref="ResolvedAdvertisement"/>). That is safe only because every subscription that matches a tevent this<br/>
-/// endpoint publishes does resolve here, which this assertion guarantees. Without it, a tevent would silently miss a<br/>
-/// subscriber whose subscription this endpoint couldn't resolve.</remarks>
-///<remarks>A subscription is a wrapper type (<see cref="IPublisherTevent{TTevent}"/> of a <see cref="IRemotableTevent"/>)<br/>
-/// that the published wrapper is assignable to: one of the published wrapper's own supertypes, or one of them with type<br/>
-/// arguments changed through variance. A covariant type parameter lets an argument become any of the argument's supertypes,<br/>
-/// so the walk goes on into each supertype of the argument that still makes the type around it a subscription. Invariant<br/>
-/// parameters, and value-type arguments, which variance never converts, leave the argument as it is. A contravariant type<br/>
-/// parameter lets an argument become any type derived from it, such as one in an assembly this endpoint has never heard<br/>
-/// of, so no endpoint can know what such a tevent matches: publishing one throws.</remarks>
 class TeventTypeClosures
 {
    internal static void RegisterWith(IComponentRegistrar registrar) =>
@@ -35,12 +22,8 @@ class TeventTypeClosures
 
    TeventTypeClosures(ITypeMap typeMap) => _typeMap = typeMap;
 
-   ///<summary>Throws unless this endpoint maps every type in the type-closure of tevents published in a wrapper of<br/>
-   /// <paramref name="publishedWrapperType"/>, or if that type-closure has a contravariant type parameter.</summary>
    internal void AssertTypeClosureMapped(Type publishedWrapperType) => GetMappedTypeIds(publishedWrapperType);
 
-   ///<summary>Returns the type-closure of tevents published in a wrapper of <paramref name="publishedWrapperType"/>, as it is stored with a<br/>
-   /// tevent held for a required peer. Throws as <see cref="AssertTypeClosureMapped"/> does.</summary>
    internal TeventTypeClosure GetTypeClosure(Type publishedWrapperType) =>
       _closuresByWrapperType.GetOrAdd(publishedWrapperType, static (type, @this) => new TeventTypeClosure(@this.GetMappedTypeIds(type)), this);
 
@@ -60,18 +43,12 @@ class TeventTypeClosures
          _typeMap = typeMap;
       }
 
-      ///<summary>The ids of the types in the closure. Throws unless every one is mapped.</summary>
       internal IReadOnlyList<string> GetMappedTypeIds()
       {
          AssertMatchingSupertypesMapped(_publishedWrapperType, buildSubscription: candidate => candidate);
          return _typeIds;
       }
 
-      ///<summary>Asserts mapped each supertype of <paramref name="type"/>, itself included, that can stand where<br/>
-      /// <paramref name="type"/> stands in a subscription. <paramref name="buildSubscription"/> builds the type a candidate makes<br/>
-      /// of the subscription around it, or null where the candidate can't stand there.</summary>
-      ///<remarks>A type is walked once, at the first place it can stand. Where else it can stand, its arguments can become<br/>
-      /// what they can there too, unless the type parameters around it are constrained differently there.</remarks>
       void AssertMatchingSupertypesMapped(Type type, Func<Type, Type?> buildSubscription)
       {
          foreach(var supertype in GetTypeAndSupertypes(type))
@@ -108,7 +85,6 @@ class TeventTypeClosures
          }
       }
 
-      ///<summary>Checks the constraints on <paramref name="parameter"/> that are independent of other type parameters.</summary>
       static bool SatisfiesTypeParameterConstraints(Type parameter, Type candidate) =>
          parameter.GetGenericParameterConstraints()
                   .Where(constraint => !constraint.ContainsGenericParameters)
@@ -122,8 +98,6 @@ class TeventTypeClosures
             yield return implementedInterface;
       }
 
-      ///<summary>The part of <paramref name="type"/> this endpoint has no type mapping for: an argument, an argument of an<br/>
-      /// argument and so on, or else the generic type definition, or the type itself.</summary>
       Type FindUnmappedType(Type type)
       {
          while(true)

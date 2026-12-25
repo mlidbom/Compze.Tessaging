@@ -18,12 +18,6 @@ using Xunit;
 
 namespace Compze.Tessaging.IntegrationSpecifications.EndpointLifecycle.FatalFailures;
 
-///<summary>An endpoint listening on a named pipe may open no more listening instances of its pipe: another program of the same<br/>
-/// user has taken that right from the user, as the pipe's access control lets it. Then a client connects. The endpoint replaces<br/>
-/// each listening instance that accepts a connection with a new one, which it now fails to open. An endpoint that can accept<br/>
-/// no connection is broken, so that failure is a fatal failure (<see cref="IEndpoint.Stopped"/>): the endpoint stops at once,<br/>
-/// and its host sees what stopped it.</summary>
-///<remarks>Only on Windows, where a pipe has access control of its own.</remarks>
 public class When_an_endpoint_may_open_no_more_listening_instances_of_its_pipe : UniversalTestBase
 {
    static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(30);
@@ -90,9 +84,6 @@ public class When_an_endpoint_may_open_no_more_listening_instances_of_its_pipe :
       _host.Stopped.Status.Must().Be(TaskStatus.Faulted);
    }
 
-   ///<summary>Sets the access control of the pipe named <paramref name="pipeName"/> so that its user may read and write it, and<br/>
-   /// nothing else, such as open a new instance of it. The access control is the pipe's, shared by all its instances, so the<br/>
-   /// program sets it through an instance of its own, which a program of the same user may open.</summary>
    [SupportedOSPlatform("windows")]
    static void RestrictPipeToReadWrite(string pipeName)
    {
@@ -103,8 +94,6 @@ public class When_an_endpoint_may_open_no_more_listening_instances_of_its_pipe :
       additionalPipeInstance.SetAccessControl(readWriteAccess);
    }
 
-   ///<summary>Connects a client to the pipe named <paramref name="pipeName"/> requesting only read and write access to it, which its access<br/>
-   /// control still lets the user do. Only the endpoint's own instances are there to connect to.</summary>
    [SupportedOSPlatform("windows")]
    static NamedPipeClientStream ConnectReadWriteClient(string pipeName)
    {
@@ -113,8 +102,6 @@ public class When_an_endpoint_may_open_no_more_listening_instances_of_its_pipe :
       return client;
    }
 
-   ///<summary>What <paramref name="endpoint"/>'s <see cref="IEndpoint.Stopped"/> faulted with, inner exceptions included: none unless it<br/>
-   /// faulted.</summary>
    static IReadOnlyList<Exception> GetStopFailures(IEndpoint endpoint) =>
       [..endpoint.Stopped.Exception?.Flatten().InnerExceptions.SelectMany(GetExceptionChain) ?? []];
 

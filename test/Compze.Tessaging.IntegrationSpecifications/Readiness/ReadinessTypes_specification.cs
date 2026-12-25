@@ -9,9 +9,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Readiness;
 
-///<summary>A <see cref="ReadinessTypes"/> set contains only remotable single-handler tessage types — tueries, typermedia<br/>
-/// tommands, exactly-once tommands — the kinds for which "a handler is available" means anything. Anything else, and a set<br/>
-/// that would be empty, fails at build time, before any wait for readiness.</summary>
 public class ReadinessTypes_specification
 {
    [XF] public void an_explicit_set_containing_a_tevent_type_fails_loud_naming_the_type_and_the_allowed_kinds() =>

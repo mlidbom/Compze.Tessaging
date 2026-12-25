@@ -6,16 +6,12 @@ using Compze.Tessaging._private.Transport;
 
 namespace Compze.Tessaging.TessageBus._private.Inbox;
 
-///<summary>Determines the ordering partition for an incoming tessage using the endpoint's partitioner.</summary>
 sealed class OrderingPartitioner
 {
    readonly Func<IAtLeastOnceTessage, OrderingPartitionId?>? _partitioner;
    readonly EndpointConfiguration _configuration;
    readonly FatalFailures _fatalFailures;
 
-   ///<param name="partitioner">The function the endpoint declared, or null when it declared none.</param>
-   ///<param name="configuration">The endpoint's.</param>
-   ///<param name="fatalFailures">The endpoint's, which a partitioner that throws is reported to.</param>
    internal OrderingPartitioner(Func<IAtLeastOnceTessage, OrderingPartitionId?>? partitioner, EndpointConfiguration configuration, FatalFailures fatalFailures)
    {
       _partitioner = partitioner;
@@ -23,9 +19,6 @@ sealed class OrderingPartitioner
       _fatalFailures = fatalFailures;
    }
 
-   ///<summary>Returns the partition's handling order scope or <paramref name="defaultScope"/> if the partitioner is absent,<br/>
-   /// returns null or the tessage cannot be deserialized. The deserialized instance is discarded while the<br/>
-   /// tessage waits in the ready queue. The handler reads a fresh instance.</summary>
    internal HandlingOrderScope GetHandlingOrderScope(TransportTessage.Incoming tessage, HandlingOrderScope defaultScope)
    {
       if(_partitioner == null || !tessage.TryReadApplicationTessageWithoutCaching(out var applicationTessage)) return defaultScope;
@@ -35,8 +28,6 @@ sealed class OrderingPartitioner
                 : defaultScope;
    }
 
-   ///<summary>Invokes the partitioner for <paramref name="applicationTessage"/>. An exception stops the endpoint because<br/>
-   /// it cannot determine the required handling order.</summary>
    OrderingPartitionId? FindPartition(IAtLeastOnceTessage applicationTessage, TransportTessage.Incoming tessage)
    {
       try

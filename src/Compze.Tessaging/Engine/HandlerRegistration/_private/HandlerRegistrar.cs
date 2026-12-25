@@ -2,7 +2,6 @@ using Compze.Internals.Contracts;
 
 namespace Compze.Tessaging.Engine.HandlerRegistration._private;
 
-///<summary>A registrar can add handlers or observers only while its registration callback is running.</summary>
 abstract class HandlerRegistrar
 {
    volatile bool _isCallbackCompleted;

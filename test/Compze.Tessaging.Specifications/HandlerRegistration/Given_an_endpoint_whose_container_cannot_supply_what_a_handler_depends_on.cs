@@ -20,8 +20,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.Specifications.HandlerRegistration;
 
-///<summary>A handler whose parameters the endpoint's container can't supply would fail every time it runs, so building the endpoint fails<br/>
-/// instead, naming the handler and what is missing. A component that no handler depends on may lack anything.</summary>
 public class Given_an_endpoint_whose_container_cannot_supply_what_a_handler_depends_on : UniversalTestBase
 {
    readonly TestingEndpointHost _host = MatrixEndpointHost.Create();

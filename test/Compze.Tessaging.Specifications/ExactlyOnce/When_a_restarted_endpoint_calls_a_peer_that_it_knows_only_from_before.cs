@@ -12,7 +12,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce;
 
-///<summary>The Sender discovers the receiver, and is then restarted while the receiver is down. It knows from its database that the receiver handles <see cref="AddTuery"/>.</summary>
 public class When_a_restarted_endpoint_calls_a_peer_that_it_knows_only_from_before : RedeployedReceiverSpecification
 {
    HandlerUnavailableException _failure = null!;

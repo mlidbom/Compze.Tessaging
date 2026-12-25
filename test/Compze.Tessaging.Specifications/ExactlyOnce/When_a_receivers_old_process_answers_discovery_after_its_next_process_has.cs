@@ -13,20 +13,14 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce;
 
-///<summary>The Sender asks a receiver's process which endpoint it is, and the answer is held up. Meanwhile the receiver is redeployed, subscribing to a type of tevent that it<br/>
-/// didn't before. The Sender discovers the new process, and publishes such a tevent. Before it is delivered, the old process's answer arrives, while the registry still<br/>
-/// lists the old process too.</summary>
-///<remarks>Were the old answer used, the Sender would record that the receiver doesn't subscribe to the tevent, and strand it: it would never be delivered.</remarks>
 public abstract class When_a_receivers_old_process_answers_discovery_after_its_next_process_has : RedeployedReceiverSpecification
 {
    const int TeventNumber = 1;
    int _handled;
 
-   ///<summary>Where the Sender finds the receiver's next process, whose address the relay gets only once that process listens.</summary>
    readonly DeliveryRelay _nextRelay = DeliveryRelay.StartWithoutDestination();
    ControlledEndpointDiscovery _discovery = null!;
 
-   ///<summary>Has the Sender ask the old process, and returns its answer, which has arrived at <paramref name="oldRelay"/> and is held there.</summary>
    private protected virtual async Task<DeliveryRelay.Interruption> AskOldProcessAsync(DeliveryRelay oldRelay)
    {
       var oldAnswer = oldRelay.Interrupt(DeliveryRelay.Exchange.Advertisement, DeliveryRelay.At.Reply);
@@ -83,7 +77,6 @@ public abstract class When_a_receivers_old_process_answers_discovery_after_its_n
       [PCT] public void the_receivers_next_process_still_handles_a_tevent_that_only_it_subscribes_to() => _handled.Must().Be(TeventNumber);
    }
 
-   ///<summary>The registry listed the address of the next process before it listened there, as a registry of fixed addresses does. So the question to it waited.</summary>
    public class and_the_next_process_was_asked_first : When_a_receivers_old_process_answers_discovery_after_its_next_process_has
    {
       private protected override async Task<DeliveryRelay.Interruption> AskOldProcessAsync(DeliveryRelay oldRelay)

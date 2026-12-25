@@ -143,8 +143,6 @@ public partial class Given_a_best_effort_publication
       (await optOut.NextAsync()).Must().Be(2);
    }
 
-   ///<summary>Blocks the first unit of work after commit but before its commit callbacks run. The second unit of work<br/>
-   /// commits meanwhile. The subscriber still receives both tevents in commit order.</summary>
    [PCT] public async Task a_subscriber_receives_the_tevents_of_units_of_work_in_the_order_they_committed_also_when_the_first_is_slow_to_complete()
    {
       using var discovery = new ControlledEndpointDiscovery();

@@ -12,8 +12,6 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce;
 
-///<summary>The Sender's registry lists one process of the receiver at two addresses, as a registry of fixed addresses does that has both the name of the receiver's machine and its<br/>
-/// IP address. The Sender sends it only exactly-once tevents: no call shows whether the process can be reached.</summary>
 public class When_a_receiver_is_listed_at_two_addresses : RedeployedReceiverSpecification
 {
    readonly SubscribedReceiver _receiver = new();

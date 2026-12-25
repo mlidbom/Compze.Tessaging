@@ -18,10 +18,6 @@ using Compze.Tessaging.Tests.Infrastructure.Matrix;
 
 namespace Compze.Tessaging.IntegrationSpecifications.ProductionSchemaCreation;
 
-///<summary>Two exactly-once endpoints, each on a domain database of its own, whose names are 28 characters long, the most an<br/>
-/// exactly-once endpoint's name may have. Each of an endpoint's tables in its database is named after it, as are their<br/>
-/// constraints and indexes: the longest such identifiers, such as <c>IX_EndpointWhoseNameIsAtTheCap1_OutboxTessages_Unique_TessageId</c>,<br/>
-/// are 63 characters long, PostgreSQL's limit, and one short of MySQL's.</summary>
 public class Given_two_exactly_once_endpoints_whose_names_are_at_the_28_character_cap : UniversalTestBase
 {
    readonly TestingEndpointHost _host = MatrixEndpointHost.Create(TestDatabaseSchemas.CreatedByUsers);
@@ -49,7 +45,6 @@ public class Given_two_exactly_once_endpoints_whose_names_are_at_the_28_characte
       await _firstReplyHandlerGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
    }
 
-   ///<summary>Handles <see cref="FirstEndpointReplyTommand"/>.</summary>
    class FirstEndpointDeclaration : ExactlyOnceEndpointDeclaration<FirstEndpointDeclaration>, IEndpointIdentity
    {
       public static string Name => "EndpointWhoseNameIsAtTheCap1";
@@ -64,7 +59,6 @@ public class Given_two_exactly_once_endpoints_whose_names_are_at_the_28_characte
          .ForTommand((FirstEndpointReplyTommand _) => _replyHandlerGate.AwaitPassThroughAsync());
    }
 
-   ///<summary>Handles <see cref="SecondEndpointTommand"/>.</summary>
    class SecondEndpointDeclaration : ExactlyOnceEndpointDeclaration<SecondEndpointDeclaration>, IEndpointIdentity
    {
       public static string Name => "EndpointWhoseNameIsAtTheCap2";

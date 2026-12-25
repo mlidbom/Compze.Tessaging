@@ -8,15 +8,12 @@ partial class Inbox
    {
       partial class Coordinator
       {
-         ///<summary>Holds committed work until its earliest handling time. An alarm on the <see cref="InboxClock"/> wakes the<br/>
-         /// coordinator when work is due. This queue and the ready queue share the coordinator's lock.</summary>
          sealed class DelayedWorkQueue(InboxClock clock) : IDisposable
          {
             readonly InboxClock _clock = clock;
             readonly PriorityQueue<HandlerExecutionTask, DateTime> _waiting = new();
             AlarmClock.Alarm? _alarm;
 
-            ///<summary>From now on, <paramref name="wakeForDueWork"/> is called when the earliest work waiting comes due.</summary>
             internal void Start(Action wakeForDueWork)
             {
                _alarm = _clock.CreateAlarm(wakeForDueWork);
@@ -39,7 +36,6 @@ partial class Inbox
                ScheduleNextWakeup();
             }
 
-            ///<summary>Schedules the earliest pending work or cancels the alarm if the queue is empty.</summary>
             void ScheduleNextWakeup()
             {
                if(_alarm == null) return;

@@ -10,34 +10,21 @@ using System.Diagnostics;
 
 namespace Compze.Tests.Infrastructure.Matrix;
 
-///<summary>Selects the current row's database pool for a standalone container or a shared root.</summary>
 public static class MatrixDbPoolRegistrations
 {
    //review-naming: MatrixDbPoolRegistrations in the suite's matrix composition.
    extension(IComponentRegistrar @this)
    {
-      ///<summary>Installs the active row's database pool the first time a root needs pooled storage. Clones reuse that selection.</summary>
-      ///<param name="schemas">Whether the pool sets the databases' schemas up, or leaves them to their users, as production does: the<br/>
-      /// specifications of production's schema creation do the latter.</param>
-      ///<param name="durability">Whether a commit to the databases returns before or after the server has it on disk:<br/>
-      /// <see cref="CommitDurability.Fastest"/>, the fastest the DbPool service can give, unless given. A performance test requests <see cref="PerformanceTestDatabases.CommitDurability"/>.</param>
       public IComponentRegistrar RegisterMatrixDbPoolIfNeeded(TestDatabaseSchemas schemas = TestDatabaseSchemas.CreatedByPool, CommitDurability durability = CommitDurability.Fastest) =>
          @this.RegisterMatrixDbPoolIfNeeded(reservationLength: null, schemas, durability);
 
-      ///<summary><see cref="RegisterMatrixDbPoolIfNeeded(IComponentRegistrar, TestDatabaseSchemas, CommitDurability)"/>, with reservations<br/>
-      /// that each last <paramref name="reservationLength"/> rather than the pool's default.</summary>
       public IComponentRegistrar RegisterMatrixDbPoolIfNeeded(TimeSpan reservationLength, TestDatabaseSchemas schemas = TestDatabaseSchemas.CreatedByPool,
                                                                        CommitDurability durability = CommitDurability.Fastest) =>
          @this.RegisterMatrixDbPoolIfNeeded((TimeSpan?)reservationLength, schemas, durability);
 
-      ///<summary>Registers the current test's database pool on this root, whose databases each have one pooled connection, and whose endpoints<br/>
-      /// create their tables, as production does: a second writer can complete only after the first released it. Endpoint hosts that<br/>
-      /// reuse the root get the same databases each time.</summary>
       public IComponentRegistrar RegisterSingleConnectionMatrixDbPool() =>
          @this.RegisterMatrixDbPoolWithConnectionLimit(1);
 
-      ///<summary>Limits each database's connection pool so the specification can run more handling attempts than there are connections.<br/>
-      /// The endpoints create their own tables.</summary>
       public IComponentRegistrar RegisterMatrixDbPoolWithConnectionLimit(int maximumConnections)
       {
          Contract.State.Assert(!@this.IsClone && !@this.IsRegistered<IDbPool>(), () => "Select the pool on the root, once.");
@@ -54,12 +41,6 @@ public static class MatrixDbPoolRegistrations
 
    extension(SqlLayer @this)
    {
-      /// <summary>Registers only the selected database pool, so deployments that share a test database
-      /// can each declare their own type mappings.</summary>
-      ///<param name="registrar">The root's registrar.</param>
-      ///<param name="schemas">Whether the pool sets the databases' schemas up, or leaves them to their users.</param>
-      ///<param name="reservationLength">How long each reservation lasts: the pool's default when null.</param>
-      ///<param name="durability">Whether a commit to the databases returns before or after the server has it on disk.</param>
       public IComponentRegistrar RegisterDbPool(IComponentRegistrar registrar, TestDatabaseSchemas schemas = TestDatabaseSchemas.CreatedByPool, TimeSpan? reservationLength = null,
                                                 CommitDurability durability = CommitDurability.Fastest) => @this switch
       {

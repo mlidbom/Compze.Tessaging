@@ -72,8 +72,6 @@ partial class HandlerAvailability : IHandlerAvailability
          + string.Join("; ", stillUnavailable.Select(DescribeHandlerUnavailability)));
    }
 
-   ///<summary>A local handler, a bindable tommand receiver or an unambiguous live request/response route<br/>
-   /// allows a send to proceed immediately. The outbox queues a tommand for a single known offline receiver.</summary>
    bool IsHandlerAvailable(Type tessageType) =>
       _handlerMap.HasTommandOrTueryHandler(tessageType) || IsRemoteHandlerAvailable(tessageType);
 
@@ -87,8 +85,6 @@ partial class HandlerAvailability : IHandlerAvailability
 
    bool HasBindableReceiver(Type tommandType) => _router.FindLiveHandlerConnection(tommandType) != null || _peerRegistry.GetHandlerIds(tommandType).Count == 1;
 
-   ///<summary>A typermedia tessage routed by its type needs exactly one live route. The type of an<br/>
-   /// <see cref="IEndpointAddressedTypermediaTessage"/> can have many, since each tessage names the endpoint it goes to.</summary>
    bool HasUnambiguousTypermediaRoute(Type tessageType)
    {
       var liveRouteCount = _router.GetTypermediaRoutes(tessageType).Count;

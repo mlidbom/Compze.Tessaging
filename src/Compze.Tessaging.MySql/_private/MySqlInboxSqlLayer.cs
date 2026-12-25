@@ -70,8 +70,6 @@ partial class MySqlInboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlSq
       });
    }
 
-   ///<summary>The update that advances the endpoint's stream to itself by one, taking its admission row's lock to the end of the<br/>
-   /// sender's transaction.</summary>
    MySqlCommand ConfigureSelfSendStreamAdvanceCommand(MySqlCommand command, EndpointId endpointId) =>
       command.SetCommandText(
                  $"""

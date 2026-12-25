@@ -6,7 +6,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce.RequiredPeers;
 
-///<summary>The Shop requires Billing, which doesn't exist yet, and publishes numbers 1 and 2, with an arrival and a departure among them.</summary>
 public class Given_a_required_peer_that_the_publisher_has_never_met : RequiredPeerSpecification
 {
    protected override async Task InitializeAsyncInternal()

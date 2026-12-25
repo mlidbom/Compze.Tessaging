@@ -15,9 +15,6 @@ static class IndependentTommandSenderRegistrar
       => registrar.Register(_private.IndependentTommandSender.RegisterWith);
 }
 
-///<summary>The <see cref="IIndependentTommandSender"/>: runs each send as its own unit of work — <c>ExecuteUnitOfWork</c><br/>
-/// around the endpoint's <see cref="IUnitOfWorkTommandSender"/> — after asserting that the caller stands outside any ambient<br/>
-/// transaction, so an independent send can never silently join a caller's unit of work.</summary>
 [UsedImplicitly] class IndependentTommandSender : IIndependentTommandSender
 {
    public static void RegisterWith(IComponentRegistrar registrar)

@@ -10,23 +10,14 @@ using Compze.Tessaging._internal.Transport;
 
 namespace Compze.Tessaging._private.Transport.FramedConnections;
 
-///<summary>Version 8 of the multiplexed protocol the framed-connection transports, named pipes and TCP, speak over their<br/>
-/// connections.<br/>
-/// The length of a frame includes its direction, kind or outcome,<br/>
-/// extension length, extensions and payload. The stream is reusable only after a complete exchange.</summary>
-///<remarks>The client's side reads and writes with blocking calls, on its connection's own threads<br/>
-/// (<see cref="ClientConnection"/>), and the server's side asynchronously.</remarks>
 static partial class ExchangeFraming
 {
-   ///<summary>The version of the protocol: the byte that ends each side's preface. Two peers of different versions reject<br/>
-   /// each other, and each learns the other's version from its preface (<see cref="ReadPeerProtocolVersionAsync"/>).</summary>
    internal const byte Version = 8;
    const byte RequestFrame = 1;
    const byte ResponseFrame = 2;
    const byte CancellationFrame = 3;
    const byte StopNoticeFrame = 4;
 
-   ///<summary>The exchange id of a stop notice, which concerns the connection and no exchange.</summary>
    const ulong NoExchangeId = 0;
    internal const ushort Window = 64;
    static readonly byte[] PrefacePrefix = [(byte)'C', (byte)'P', (byte)'Z', (byte)'E'];
@@ -34,8 +25,6 @@ static partial class ExchangeFraming
    static readonly TimeSpan RejectedClientCloseTimeout = TimeSpan.FromSeconds(2);
    static Encoding Utf8 => TransportText.Utf8;
 
-   ///<summary>The client's opening of a connection: its preface and <paramref name="introduction"/>, then the server's<br/>
-   /// preface and window. Returns the window: how many exchanges the client may have in flight at once.</summary>
    internal static int NegotiateAsClient(Stream stream, ClientIntroduction introduction)
    {
       stream.Write(Preface);
@@ -49,7 +38,6 @@ static partial class ExchangeFraming
       return Math.Min(window, Window);
    }
 
-   ///<summary>Reads what a client of this version says after its preface.</summary>
    internal static async Task<ClientIntroduction> ReadClientIntroductionAsync(Stream stream, CancellationToken token)
    {
       var introduction = new byte[ClientIntroduction.EncodedLength];
@@ -65,11 +53,6 @@ static partial class ExchangeFraming
       await stream.WriteAsync(acceptance, token).caf();
    }
 
-   ///<summary>Sends the server's preface to a client using an incompatible protocol version. Waits up to<br/>
-   /// <see cref="RejectedClientCloseTimeout"/> for the client to disconnect before the caller closes the connection.</summary>
-   ///<remarks>The client writes its entire introduction before reading the response. The server reads concurrently<br/>
-   /// with the write so neither side blocks on a full pipe. Closing with unread bytes can reset the connection<br/>
-   /// and discard the response before the client reads it.</remarks>
    internal static async Task RejectIncompatibleClientAsync(Stream stream, CancellationToken token)
    {
       using var closeTimeout = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -90,9 +73,6 @@ static partial class ExchangeFraming
       while(await stream.ReadAsync(discardBuffer, token).caf() != 0) {}
    }
 
-   ///<summary>Reads the peer's preface and returns its protocol version.</summary>
-   ///<remarks>Every version starts with <c>CPZE</c> and a single version byte. The client sends its preface first.<br/>
-   /// The endpoint responds with its own even on a mismatch (<see cref="RejectIncompatibleClientAsync"/>).</remarks>
    internal static async Task<byte> ReadPeerProtocolVersionAsync(Stream stream, CancellationToken token)
    {
       var oneByte = new byte[1];
@@ -105,7 +85,6 @@ static partial class ExchangeFraming
       return oneByte[0];
    }
 
-   ///<summary>The client's side of <see cref="ReadPeerProtocolVersionAsync"/>, with blocking reads.</summary>
    static byte ReadPeerProtocolVersion(Stream stream)
    {
       Span<byte> oneByte = stackalloc byte[1];
@@ -118,7 +97,6 @@ static partial class ExchangeFraming
       return oneByte[0];
    }
 
-   ///<summary>The preface is read a byte at a time, so that a peer that speaks something else is rejected at its first wrong byte.</summary>
    static void ValidatePrefaceByte(byte expected, byte received)
    {
       if(received != expected) throw new InvalidDataException("The peer does not speak Compze's transport protocol: what it said first is not a preface of it.");
@@ -142,8 +120,6 @@ static partial class ExchangeFraming
          else WritePayload(request, writer);
       });
 
-   ///<summary>Writes the tessages of a <see cref="TransportRequestKind.ExactlyOnceTessages"/> request: their sender, which they share,<br/>
-   /// and their count, then for each its id, its type's id and name, its body, its sequence number and its declared predecessor.</summary>
    static void WriteExactlyOnceTessages(IReadOnlyList<TransportRequest.ExactlyOnceTessage> tessages, BinaryWriter writer)
    {
       WriteString(writer, tessages[0].DeliveryStreamPosition.SenderEndpointId.Value.ToString());
@@ -175,13 +151,9 @@ static partial class ExchangeFraming
    internal static void WriteCancellation(Stream stream, ulong id) =>
       EncodeFrame(CancellationFrame, 0, budget: null, writer => writer.Write((ushort)0)).Write(stream, id);
 
-   ///<summary>Tells the client that the endpoint is stopping, which it does once on each connection: the client sends no more requests on the<br/>
-   /// connection, and closes it once it has the reply to every request it has sent. The endpoint goes on reading and replying until then.</summary>
    internal static Task WriteStopNoticeAsync(Stream stream, CancellationToken token) =>
       EncodeFrame(StopNoticeFrame, 0, budget: null, writer => writer.Write((ushort)0)).WriteAsync(stream, NoExchangeId, token);
 
-   ///<summary>Reads the next frame a client sends: a request, sent by the client instance whose presence is <paramref name="sender"/>,<br/>
-   /// or the cancellation of one, which has no request.</summary>
    internal static async Task<(ulong Id, TransportRequest? Request)> ReadRequestOrCancellationAsync(Stream stream, IClientInstancePresence sender, TimeProvider clock, CancellationToken token)
    {
       using var frame = CreateFrameReader(await ReadFrameAsync(stream, token).caf());
@@ -210,8 +182,6 @@ static partial class ExchangeFraming
       return (id, new TransportRequest(kind, tessageId, typeId, typeName, body, budget, publisher, sender));
    }
 
-   ///<summary>Reads the tessages of a <see cref="TransportRequestKind.ExactlyOnceTessages"/> request, as<br/>
-   /// <see cref="WriteExactlyOnceTessages"/> writes them.</summary>
    static IReadOnlyList<TransportRequest.ExactlyOnceTessage> ReadExactlyOnceTessages(BinaryReader frame)
    {
       var sender = new EndpointId(Guid.Parse(ReadString(frame)));
@@ -241,7 +211,6 @@ static partial class ExchangeFraming
       return (tessageId, typeId, typeName, body, publisher);
    }
 
-   ///<summary>Reads which instance of which endpoint published a best-effort tevent.</summary>
    static EndpointInstance ReadPublisher(BinaryReader frame)
    {
       var endpoint = new EndpointId(Guid.Parse(ReadString(frame)));
@@ -266,8 +235,6 @@ static partial class ExchangeFraming
          }
       });
 
-   ///<summary>Reads the next frame the server sends: the response to a request, or its stop notice (<see cref="WriteStopNoticeAsync"/>), which<br/>
-   /// has no response.</summary>
    internal static (ulong Id, TransportResponse? Response) ReadResponseOrStopNotice(Stream stream)
    {
       using var frame = CreateFrameReader(ReadFrame(stream));
@@ -297,9 +264,6 @@ static partial class ExchangeFraming
       return (id, response);
    }
 
-   ///<summary>Encodes all of a frame but its exchange id and, for a request whose call has a <paramref name="budget"/>,<br/>
-   /// the time remaining in it. The <paramref name="payload"/> leaves the eight bytes of the request's extension for that<br/>
-   /// time, which is known only when the frame is written.</summary>
    static EncodedFrame EncodeFrame(byte direction, byte code, RemoteCallBudget? budget, Action<BinaryWriter> payload)
    {
       using var frame = new MemoryStream();
@@ -314,10 +278,6 @@ static partial class ExchangeFraming
       return new EncodedFrame(frame.GetBuffer().AsMemory(0, length), budget);
    }
 
-   ///<summary>All fallible encoding is complete before the writer claims an id. The writer fills only fixed-width fields:<br/>
-   /// that id and the time left in the call's budget.</summary>
-   ///<remarks>A frame can wait for its turn to be written, so the time remaining is read as the frame is written: the<br/>
-   /// receiver counts it from when the frame arrives.</remarks>
    internal sealed class EncodedFrame(Memory<byte> bytes, RemoteCallBudget? budget)
    {
       const int IdOffset = sizeof(int) + 2;

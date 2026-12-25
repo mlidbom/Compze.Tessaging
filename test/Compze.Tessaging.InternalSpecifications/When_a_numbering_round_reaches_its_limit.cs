@@ -15,9 +15,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.InternalSpecifications;
 
-///<summary>The outbox stores one row for each receiver of a tessage, and a numbering round has a limit to the rows it numbers. Two<br/>
-/// tessages are committed, the first and then the second, each to the same two receivers: four rows.</summary>
-///<remarks>Specified through the outbox's storage, since nothing public controls what commits between two rounds.</remarks>
 public abstract class When_a_numbering_round_reaches_its_limit : UniversalTestBase
 {
    static readonly EndpointId OneReceiver = new(Guid.Parse("0d5f6a52-3f0c-4a0e-9c2b-6a1f1c8f7e01"));
@@ -48,7 +45,6 @@ public abstract class When_a_numbering_round_reaches_its_limit : UniversalTestBa
 
    Task<Outbox.NumberingRoundResult> RunRoundAsync(int limit) => _storage.NumberCommittedTessagesAsync(limit, CancellationToken.None);
 
-   ///<summary>What <paramref name="rounds"/> numbered for <paramref name="receiver"/>, in the order of the numbers: the order it is delivered in.</summary>
    IReadOnlyList<string> GetNumbered(EndpointId receiver, params IReadOnlyList<Outbox.NumberingRoundResult> rounds) =>
       [..rounds.SelectMany(it => it.NumberedTessages).Where(it => it.ReceiverId == receiver).OrderBy(it => it.Tessage.DeliveryStreamSequenceNumber).Select(it => _names[it.Tessage.TessageId])];
 
@@ -99,7 +95,6 @@ public abstract class When_a_numbering_round_reaches_its_limit : UniversalTestBa
       [PCT] public void it_says_that_tessages_remain() => _round.HasUnnumberedTessages.Must().BeTrue();
    }
 
-   ///<summary>The first tessage alone has more receivers than the round has rows.</summary>
    public class between_the_rows_of_the_first_tessage : When_a_numbering_round_reaches_its_limit
    {
       Outbox.NumberingRoundResult _round = null!;

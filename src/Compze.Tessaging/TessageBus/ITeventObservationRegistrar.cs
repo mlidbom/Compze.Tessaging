@@ -32,7 +32,5 @@ public interface ITeventObservationRegistrar
    ///<summary>The synchronous form of <see cref="ForTeventsPerUnitOfWork{TTevent}(System.Func{System.Collections.Generic.IReadOnlyList{TTevent},Compze.DependencyInjection.Abstractions.IScopeResolver,System.Threading.Tasks.Task})"/>.</summary>
    ITeventObservationRegistrar ForTeventsPerUnitOfWork<TTevent>(Action<IReadOnlyList<TTevent>, IScopeResolver> observer) where TTevent : ITevent;
 
-   ///<summary>Registers <paramref name="observer"/>, as every form that takes the observer's dependencies as parameters does:<br/>
-   /// <see cref="ITeventObservationRegistrarMI"/>.</summary>
    internal ITeventObservationRegistrar Register(TeventObserverRegistration observer);
 }

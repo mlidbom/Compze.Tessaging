@@ -13,15 +13,12 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce;
 
-///<summary>A Sender, and a receiver that subscribes to <see cref="NumberedExactlyOnceTevent"/> and is then redeployed without that subscription. It<br/>
-/// handles <see cref="NumberedExactlyOnceTommand"/> both before and after.</summary>
 public abstract class RedeployedReceiverSpecification : UniversalTestBase
 {
    const string ReceiverName = "RedeployedReceiver";
    protected static EndpointId ReceiverId { get; } = new(Guid.Parse("b9e0f7a8-2b0c-4a8e-8f35-6a1d2c9e4b13"));
    static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(30);
 
-   ///<param name="clock">The clock the Sender's container registers: null for the system clock.</param>
    private protected sealed class Sender(TimeProvider? clock = null) : ExactlyOnceEndpointDeclaration<Sender>, IEndpointIdentity
    {
       public static string Name => "SenderWhoseAnswerIsLost";
@@ -35,14 +32,12 @@ public abstract class RedeployedReceiverSpecification : UniversalTestBase
       }
    }
 
-   ///<summary>The receiver as each of its deployments declares it: the same endpoint, of the same name and identity.</summary>
    private protected abstract class ReceiverDeclaration<TIdentity> : ExactlyOnceEndpointDeclaration<TIdentity> where TIdentity : IEndpointIdentity
    {
       readonly Channel<int> _commits = Channel.CreateUnbounded<int>();
       internal ChannelReader<int> Commits => _commits.Reader;
       internal Task<int> NextCommitAsync() => Commits.ReadAsync().AsTask().WaitAsync(TestTimeout);
 
-      ///<summary>The clock the receiver's container registers: null for the system clock.</summary>
       internal TimeProvider? Clock { get; init; }
 
       protected override void RegisterComponents(IComponentRegistrar registrar)

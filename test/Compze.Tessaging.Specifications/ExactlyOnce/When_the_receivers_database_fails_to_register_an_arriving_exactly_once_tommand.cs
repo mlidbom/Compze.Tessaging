@@ -10,9 +10,6 @@ using Compze.Threading;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce;
 
-///<summary>An endpoint whose database fails to register an exactly-once tessage that arrives for it stops: a fatal failure<br/>
-/// (<see cref="IEndpoint.Stopped"/>). Its sender stores that tessage, and those it sent after it, in its outbox, and delivers<br/>
-/// them once the endpoint runs again.</summary>
 public class When_the_receivers_database_fails_to_register_an_arriving_exactly_once_tommand() : ExactlyOnceSenderAndReceiverSpecification(null)
 {
    static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(30);

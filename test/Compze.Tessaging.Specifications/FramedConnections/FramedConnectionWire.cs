@@ -6,50 +6,32 @@ using Compze.Tests.Infrastructure.Matrix;
 
 namespace Compze.Tessaging.Specifications.FramedConnections;
 
-///<summary>The wire that the framed-connection transports, named pipes and TCP, speak over their connections, as a<br/>
-/// specification that plays one side of a connection by hand writes and reads it: byte by byte, with nothing of the<br/>
-/// transport's own code.</summary>
 static class FramedConnectionWire
 {
-   ///<summary>A request, as a frame's kind.</summary>
    internal const byte RequestFrame = 1;
 
-   ///<summary>The cancellation of a request, as a frame's kind.</summary>
    internal const byte CancellationFrame = 3;
 
-   ///<summary>An endpoint's notice that it is stopping, as a frame's kind.</summary>
    internal const byte StopNoticeFrame = 4;
 
-   ///<summary>A typermedia tuery, as a request frame's code.</summary>
    internal const byte TypermediaTuery = 3;
 
-   ///<summary>The handler returned successfully, as a response frame's code.</summary>
    internal const byte Success = 1;
 
-   ///<summary>The endpoint rejected the request because it is stopping, as a response frame's code.</summary>
    internal const byte StoppingBeforeExecution = 3;
 
-   ///<summary>The endpoint rejected the request before running a handler, as a response frame's code.</summary>
    internal const byte RejectedBeforeExecution = 5;
 
-   ///<summary>How many outstanding requests an endpoint accepts on a connection.</summary>
    internal const ushort Window = 64;
 
-   ///<summary>How many bytes a client's introduction is: its 16-byte instance id, then its connection number.</summary>
    internal const int IntroductionLength = 16 + sizeof(ulong);
 
-   ///<summary>What either side of a connection says first: <c>CPZE</c> and the version of the wire, <see cref="TestTransportProtocol.Version"/>.</summary>
    internal static byte[] Preface => CreatePreface(TestTransportProtocol.Version);
 
-   ///<summary>The preface of a peer that speaks <paramref name="version"/> of the wire: every version has <c>CPZE</c> and<br/>
-   /// its number for one.</summary>
    internal static byte[] CreatePreface(byte version) => [(byte)'C', (byte)'P', (byte)'Z', (byte)'E', version];
 
-   ///<summary>Whether the current test's transport speaks this wire over a named pipe, and not over a TCP socket.</summary>
    internal static bool UsesNamedPipes => TestEnv.Transport == Compze.Tests.Infrastructure.Matrix.Transport.NamedPipes;
 
-   ///<summary>What a client says of itself after its preface: which client instance it is, and which of that instance's<br/>
-   /// connections this one is.</summary>
    internal static byte[] EncodeIntroduction(Guid clientInstance, ulong connectionNumber)
    {
       var introduction = new byte[IntroductionLength];
@@ -58,8 +40,6 @@ static class FramedConnectionWire
       return introduction;
    }
 
-   ///<summary>A whole frame: its length, <paramref name="kind"/>, <paramref name="code"/>, <paramref name="exchangeId"/>,<br/>
-   /// and what <paramref name="extensionsAndPayload"/> writes.</summary>
    internal static byte[] EncodeFrame(byte kind, byte code, ulong exchangeId, Action<BinaryWriter> extensionsAndPayload)
    {
       using var frame = new MemoryStream();
@@ -74,8 +54,6 @@ static class FramedConnectionWire
       return bytes;
    }
 
-   ///<summary>The request frame of a typermedia tuery whose caller says that <paramref name="millisecondsRemaining"/><br/>
-   /// remain until its deadline: two minutes, unless the specification says otherwise.</summary>
    internal static byte[] EncodeTueryFrame(ulong exchangeId, string typeId, string typeName, string serializedTuery, long millisecondsRemaining = 120_000) =>
       EncodeFrame(RequestFrame, TypermediaTuery, exchangeId, writer =>
       {
@@ -97,7 +75,6 @@ static class FramedConnectionWire
       writer.Write(bytes);
    }
 
-   ///<summary>Reads a response frame, and returns the id of the exchange it ends and the outcome it reports.</summary>
    internal static async Task<(ulong Id, byte Outcome)> ReadOutcomeAsync(Stream stream, CancellationToken token)
    {
       var frame = await ReadFrameAsync(stream, token);
@@ -105,14 +82,11 @@ static class FramedConnectionWire
       return (BinaryPrimitives.ReadUInt64LittleEndian(frame.AsSpan(2)), frame[1]);
    }
 
-   ///<summary>Tells the client that the peer is stopping, as an endpoint does.</summary>
    internal static Task WriteStopNoticeAsync(Stream stream, CancellationToken token) => WriteFrameAsync(stream, StopNoticeFrame, 0, 0, writer => writer.Write((ushort)0), token);
 
-   ///<summary>Reads an endpoint's notice that it is stopping: a frame with no code, exchange id, extensions or payload.</summary>
    internal static async Task ReadStopNoticeAsync(Stream stream, CancellationToken token) =>
       (await ReadFrameAsync(stream, token)).Must().SequenceEqual((byte[])[StopNoticeFrame, 0, ..new byte[sizeof(ulong) + sizeof(ushort)]]);
 
-   ///<summary>Reads the cancellation of a request, and returns the id of its exchange.</summary>
    internal static async Task<ulong> ReadCancellationAsync(Stream stream, CancellationToken token)
    {
       var frame = await ReadFrameAsync(stream, token);
@@ -120,10 +94,8 @@ static class FramedConnectionWire
       return BinaryPrimitives.ReadUInt64LittleEndian(frame.AsSpan(2));
    }
 
-   ///<summary>Reads a request frame, and returns the id of the exchange it begins.</summary>
    internal static async Task<ulong> ReadRequestIdAsync(Stream stream, CancellationToken token) => (await ReadRequestAsync(stream, token)).Id;
 
-   ///<summary>Reads a request frame, and returns the id of the exchange it begins, and the whole frame as UTF-8, in which the serialized tessage can be found.</summary>
    internal static async Task<(ulong Id, string Text)> ReadRequestAsync(Stream stream, CancellationToken token)
    {
       var frame = await ReadFrameAsync(stream, token);

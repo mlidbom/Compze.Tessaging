@@ -5,37 +5,16 @@ using static Compze.Internals.Contracts.Contract;
 
 namespace Compze.Tessaging.Tests.CodePolicies.Infrastructure;
 
-///<summary>The repository the running tests were built from: which projects it contains, whether each is a library, a test
-/// project or the website, and where its sources live — the facts the code policies judge the compiled assemblies against.</summary>
-///<remarks>Every one of those facts is read from <c>Compze.Tessaging.slnx</c>, never from the directories around the test
-/// assembly. The distinction matters because the tests do not always run where the repository is. NCrunch builds and runs each
-/// project in a workspace holding compiled output and a short list of copied files, and it may ship that workspace to a grid node
-/// on another machine entirely, where no path into the developer's working tree exists at all. A policy looking for test
-/// assemblies by checking for a <c>.csproj</c> there would pass without examining a single assembly. The solution file lists each<br/>
-/// csproj and whether it sits under <c>src</c>, <c>test</c> or <c>website</c>, and
-/// the project's <c>.ncrunchproject</c> already copies it into the workspace, so it travels wherever the tests do.</remarks>
 static class CompzeRepository
 {
    const string SolutionFileName = "Compze.Tessaging.slnx";
 
-   ///<summary>The directory holding <see cref="SolutionFileName"/>. In a normal run this is the repository root; in an NCrunch
-   /// workspace it is the workspace, which holds the copied solution file but no source tree — so check
-   /// <see cref="HasSourceTree"/> before reading sources.</summary>
    static string Root { get; } = FindRoot();
 
-   ///<summary>Every project in the solution, as the solution spells it: <c>src/Name/Name.csproj</c>, <c>test/Name/Name.csproj</c> or<br/>
-   /// <c>website/Name/Name.csproj</c>.</summary>
    static readonly IReadOnlySet<string> ProjectPaths = ReadProjectPathsFromSolution();
 
-   ///<summary>True when this repository's sources are reachable from <see cref="Root"/> — false in an NCrunch workspace, which
-   /// receives compiled output rather than a source tree.</summary>
    static bool HasSourceTree { get; } = Directory.Exists(Path.Combine(Root, "src")) && Directory.Exists(Path.Combine(Root, "test"));
 
-   ///<summary>A folder of this repository's sources, for the policies that read source text rather than compiled metadata.</summary>
-   ///<remarks>Throws where the sources are not reachable rather than returning a path that does not exist. A policy that reads
-   /// source files finds none in an NCrunch workspace and would otherwise report success having read nothing — the silent pass
-   /// this whole type exists to make impossible. Such a policy either needs its sources copied into the workspace (see this
-   /// project's <c>.ncrunchproject</c>) or needs to be rewritten to judge compiled metadata like every other policy here.</remarks>
    public static string SourceFolder(params string[] relativePath)
    {
       State.Assert(HasSourceTree,
@@ -43,39 +22,23 @@ static class CompzeRepository
       return Path.Combine([Root, .. relativePath]);
    }
 
-   ///<summary>The names of every project the solution places under <c>src/</c> — the shipped libraries.</summary>
    public static IEnumerable<string> LibraryProjectNames => GetProjectNamesInFolder("src");
 
-   ///<summary>The names of every project the solution places under <c>test/</c>.</summary>
    public static IEnumerable<string> TestProjectNames => GetProjectNamesInFolder("test");
 
-   ///<summary>The names of every project the solution places under <c>website/</c> — this repository's part of compze.net, which compiles the<br/>
-   /// samples on its pages.</summary>
    public static IEnumerable<string> WebsiteProjectNames => GetProjectNamesInFolder("website");
 
-   ///<summary>The names of every project in this repository: libraries, tests and the website.</summary>
    public static IEnumerable<string> ProjectNames => [.. LibraryProjectNames, .. TestProjectNames, .. WebsiteProjectNames];
 
-   ///<summary>True when <paramref name="projectName"/> is a shipped library — the solution places it under <c>src/</c>.</summary>
    public static bool IsLibraryProject(string projectName) => ProjectPaths.Contains($"src/{projectName}/{projectName}.csproj");
 
-   ///<summary>True when <paramref name="projectName"/> is a test project — the solution places it under <c>test/</c>.</summary>
    public static bool IsTestProject(string projectName) => ProjectPaths.Contains($"test/{projectName}/{projectName}.csproj");
 
-   ///<summary>True when <paramref name="projectName"/> is any project in this repository — under <c>src/</c>, <c>test/</c> or <c>website/</c>.</summary>
    public static bool IsRepoProject(string projectName) => IsLibraryProject(projectName) || IsTestProject(projectName) || ProjectPaths.Contains($"website/{projectName}/{projectName}.csproj");
 
-   ///<summary>True when <paramref name="projectName"/> is a test project that declares itself white-box — the <c>*.InternalSpecifications</c>
-   /// and <c>*.Internals</c> families, the only test projects allowed to reach past a library's public API.</summary>
-   ///<remarks>Matched on the name's ending, not on containing <c>Internals</c> anywhere: the <c>Compze.Internals.*</c> packages put that
-   /// word in the middle of the names of their perfectly ordinary black-box specification projects.</remarks>
    public static bool IsWhiteBoxTestProject(string projectName) =>
       IsTestProject(projectName) && (projectName.EndsWithOrdinal("InternalSpecifications") || projectName.EndsWithOrdinal(".Internals"));
 
-   ///<summary>The names of the projects <paramref name="folder"/> holds in the repository's flat layout — <c>folder/Name/Name.csproj</c>,
-   /// one top-level directory per project.</summary>
-   ///<remarks>Projects nested deeper than that are deliberately skipped. They are the build's own scaffolding — the solution-structure
-   /// validators, the msbuild tasks — not Compze libraries, and the code policies neither load nor govern them.</remarks>
    static IEnumerable<string> GetProjectNamesInFolder(string folder) =>
       ProjectPaths.Select(path => path.Split('/'))
                   .Where(segments => segments.Length == 3

@@ -10,9 +10,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce;
 
-///<summary>The Sender sends one tommand, which one receiver handles, and publishes 250 tevents, to which both receivers subscribe, in one<br/>
-/// unit of work. That makes 501 deliveries. The outbox numbers at most 500 at a time, so its limit falls between the two deliveries of<br/>
-/// the last tevent.</summary>
 public class When_a_unit_of_work_publishes_to_two_receivers_more_than_a_numbering_round_can_number : RestartedSenderSpecification
 {
    const int PublishedTevents = 250;

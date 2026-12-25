@@ -13,7 +13,5 @@ public interface ITessageBusHandlerRegistrar
    IExactlyOnceTeventHandlerRegistrar ExactlyOnceTevents { get; }
    IBestEffortTeventHandlerRegistrar BestEffortTevents { get; }
 
-   ///<summary>Lets the engine have handlers and observers, of typermedia too, that take what the container can't supply, for a test<br/>
-   /// that composes only the part of an application it tests. Such a handler fails when it runs.</summary>
    internal void AllowMissingDependencies();
 }

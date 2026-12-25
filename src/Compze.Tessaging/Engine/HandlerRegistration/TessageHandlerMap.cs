@@ -73,22 +73,12 @@ public class TessageHandlerMap
    public IReadOnlyList<Func<ITevent, IUnitOfWorkResolver, CancellationToken, Task>> GetTeventHandlers(Type wrapperTeventType) =>
       [..GetMatchingTeventHandlerRegistrations(wrapperTeventType).Select(it => (Func<ITevent, IUnitOfWorkResolver, CancellationToken, Task>)it.Handler.RunAsync)];
 
-   ///<summary>The registrations of the participation tevent handlers whose subscriptions match <paramref name="wrapperTeventType"/>, in<br/>
-   /// the order they were registered, whatever types they subscribe to. Every dispatch site invokes them one after another, in that<br/>
-   /// order, inside a unit of work — the publisher's own for a local publish, the inbox processing's own for an exactly-once arrival,<br/>
-   /// the direct dispatch's own for a best-effort arrival.</summary>
-   ///<remarks>The order is a guarantee: a handler may depend on what the handlers registered before it did (Magnus, 2026-11-24).</remarks>
    //performance: Use static caching trick.
    internal IReadOnlyList<TeventHandlerRegistration> GetMatchingTeventHandlerRegistrations(Type wrapperTeventType) =>
       [.._teventHandlers.Where(it => it.IsMatchingWrapperType(wrapperTeventType))];
 
-   ///<summary>Every composed tevent observer with its subscribed wrapper type — observation, the deliberately<br/>
-   /// transaction-ignoring watch surface. The engine's <see cref="TeventObservationDispatcher"/> builds its per-observer FIFO<br/>
-   /// dispatch queues from these; the transactional pipelines never touch them.</summary>
    internal IReadOnlyList<TeventObserverRegistration> TeventObserverRegistrations { get; }
 
-   ///<summary>The tevent types an endpoint subscribed to with <see cref="Endpoints.EndpointBuilder.SubscribeForDynamicObservers{TTevent}"/>:<br/>
-   /// in an endpoint, a dynamic observer may observe only tevents compatible with one of them.</summary>
    internal IReadOnlyList<Type> DynamicObserverSubscriptionTypes { get; }
 
    ///<summary>The one handler for the tommand type <paramref name="tommandType"/>, whose type declares no result, as an asynchronous<br/>
@@ -102,47 +92,31 @@ public class TessageHandlerMap
    ///<summary>The one handler for the tuery type <paramref name="tueryType"/>, as an asynchronous delegate.</summary>
    public Func<ITuery, IScopeResolver, CancellationToken, Task<object>> GetTueryHandler(Type tueryType) => GetRegisteredTueryHandler(tueryType).RunAsync;
 
-   ///<summary>The one handler for the tommand type <paramref name="tommandType"/>, whose type declares no result, in the form it was<br/>
-   /// registered in.</summary>
    internal TessageHandler<ITommand, IUnitOfWorkResolver> GetRegisteredVoidTommandHandler(Type tommandType) =>
       _voidTommandHandlers.TryGetValue(tommandType, out var registration) ? registration.Handler : throw new NoHandlerException(tommandType);
 
-   ///<summary>The one handler for the tommand type <paramref name="tommandType"/>, whose result is returned to the caller, in the form it was<br/>
-   /// registered in.</summary>
    internal TessageHandlerWithResult<ITommand, IUnitOfWorkResolver, object> GetRegisteredTommandHandlerWithResult(Type tommandType) =>
       _tommandHandlersWithResults.TryGetValue(tommandType, out var registration) ? registration.Handler : throw new NoHandlerException(tommandType);
 
-   ///<summary>The one handler for the non-transactional typermedia tommand type <paramref name="tommandType"/>, whose type declares no<br/>
-   /// result, in the form it was registered in.</summary>
    internal TessageHandler<ITommand, IScopeResolver> GetNonTransactionalTypermediaVoidTommandHandler(Type tommandType) =>
       _nonTransactionalTypermediaVoidTommandHandlers.TryGetValue(tommandType, out var handler) ? handler : throw new NoHandlerException(tommandType);
 
-   ///<summary>The one handler for the non-transactional typermedia tommand type <paramref name="tommandType"/>, whose result is returned to the<br/>
-   /// caller, in the form it was registered in.</summary>
    internal TessageHandlerWithResult<ITommand, IScopeResolver, object> GetNonTransactionalTypermediaTommandHandlerWithResult(Type tommandType) =>
       _nonTransactionalTypermediaTommandHandlersWithResults.TryGetValue(tommandType, out var registration) ? registration.Handler : throw new NoHandlerException(tommandType);
 
-   ///<summary>Whether the one handler of the typermedia tommand type <paramref name="tommandType"/>, whose type declares no result, was<br/>
-   /// registered in its synchronous form, of whichever kind the tommand declares.</summary>
    internal bool IsVoidTypermediaTommandHandlerSynchronous(Type tommandType) =>
       tommandType.Is<INonTransactionalTypermediaTommand>()
          ? GetNonTransactionalTypermediaVoidTommandHandler(tommandType).IsSynchronous
          : GetRegisteredVoidTommandHandler(tommandType).IsSynchronous;
 
-   ///<summary>Whether the one handler of the typermedia tommand type <paramref name="tommandType"/>, whose result is returned to the caller, was<br/>
-   /// registered in its synchronous form, of whichever kind the tommand declares.</summary>
    internal bool IsTypermediaTommandHandlerWithResultSynchronous(Type tommandType) =>
       tommandType.Is<INonTransactionalTypermediaTommand>()
          ? GetNonTransactionalTypermediaTommandHandlerWithResult(tommandType).IsSynchronous
          : GetRegisteredTommandHandlerWithResult(tommandType).IsSynchronous;
 
-   ///<summary>The one handler for the tuery type <paramref name="tueryType"/>, in the form it was registered in.</summary>
    internal TessageHandlerWithResult<ITuery, IScopeResolver, object> GetRegisteredTueryHandler(Type tueryType) =>
       _tueryHandlers.TryGetValue(tueryType, out var handler) ? handler : throw new NoHandlerException(tueryType);
 
-   ///<summary>Whether this engine has a handler for <paramref name="tommandType"/>. The sender runs a local handler<br/>
-   /// inline unless it is deferred (<see cref="IsTommandHandlingDeferred"/>). Only remote handling requires delivery<br/>
-   /// across the endpoint boundary.</summary>
    internal bool HasTommandHandler(Type tommandType) => _nonTransactionalTommands.ContainsKey(tommandType)
                                                   || _voidTommandHandlers.ContainsKey(tommandType)
                                                   || _tommandHandlersWithResults.ContainsKey(tommandType)
@@ -153,37 +127,18 @@ public class TessageHandlerMap
    internal bool HasNonTransactionalHandlers => _nonTransactionalTommands.Count > 0;
    internal IReadOnlyCollection<NonTransactionalTommandRegistration> NonTransactionalRegistrations => [.._nonTransactionalTommands.Values.Distinct()];
 
-   ///<summary>Whether the handler of the tommand type <paramref name="tommandType"/> is deferred: it never runs in its sender's<br/>
-   /// unit of work, since the endpoint's inbox runs it in one of its own once the sender has committed — see<br/>
-   /// <see cref="IDeferredTommandHandlerRegistrar"/>.</summary>
    internal bool IsTommandHandlingDeferred(Type tommandType) => _nonTransactionalTommands.ContainsKey(tommandType) || _voidTommandHandlers.TryGetValue(tommandType, out var registration) && registration.IsDeferred;
 
-   ///<summary>How the endpoint's inbox handles the tommands of the type <paramref name="tommandType"/>, as their handler's<br/>
-   /// registration chose. A tommand with no handler is handled as by default: each attempt to handle it fails with the<br/>
-   /// <see cref="NoHandlerException"/> until it is marked failed.</summary>
    internal InboxHandlingChoices GetTommandInboxHandling(Type tommandType) =>
       _voidTommandHandlers.TryGetValue(tommandType, out var registration) ? registration.InboxHandling : InboxHandlingChoices.Default;
 
-   ///<summary>How the endpoint's inbox handles a tevent whose wrapper is of <paramref name="wrapperTeventType"/>: its handlers run<br/>
-   /// together, in one unit of work — see <see cref="InboxHandlingChoices.FromTeventHandlers"/>.</summary>
    internal InboxHandlingChoices GetTeventInboxHandling(Type wrapperTeventType) =>
       InboxHandlingChoices.FromTeventHandlers([.._teventHandlers.Where(it => it.IsMatchingWrapperType(wrapperTeventType)).Select(it => it.InboxHandling)]);
 
-   ///<summary>Whether this handler map holds a handler for the single-handler tessage type <paramref name="tessageType"/> — a<br/>
-   /// tommand of either shape, or a tuery. What readiness checks for the endpoint's own half: a type the endpoint itself<br/>
-   /// serves is reachable in-boundary — inline for tommands, the strictly-local navigator for typermedia — needing no<br/>
-   /// discovery and no route (see <c>IHandlerAvailability</c>).</summary>
    internal bool HasTommandOrTueryHandler(Type tessageType) => HasTommandHandler(tessageType) || _tueryHandlers.ContainsKey(tessageType);
 
-   ///<summary>The engine's advertisement: the <see cref="TypeId"/> of every remotable, non-infrastructure tessage type this handler map<br/>
-   /// serves, of every kind, in the form remote routing matches against — tevent subscriptions as their translated wrapper types,<br/>
-   /// tommands and tueries as they stand. Computed once; asserts that every advertised type has a type-id mapping.</summary>
    internal ISet<TypeId> GetAdvertisedRemoteTessageTypeIds() => _handledRemoteTessageBusTypeIds.Value.Union(_handledRemoteTypermediaTypeIds.Value).ToHashSet();
 
-   ///<summary>Asserts that <paramref name="container"/> can supply what every handler and observer in this handler map takes as<br/>
-   /// parameters. One that it can't supply would fail every time it runs, so the assertion fails naming each of them, unless the<br/>
-   /// composition allowed it: <see cref="ITessageBusHandlerRegistrar.AllowMissingDependencies"/>.</summary>
-   ///<remarks>What a handler resolves itself, from an <see cref="IScopeResolver"/> or <see cref="IUnitOfWorkResolver"/> it takes, isn't known here.</remarks>
    internal void AssertContainerSuppliesHandlerDependencies(IDependencyInjectionContainer container)
    {
       if(_allowsMissingDependencies) return;
@@ -206,8 +161,6 @@ public class TessageHandlerMap
 
    static HandlerDependencies TommandHandlerDependencies(Type tommandType, IReadOnlyList<Type> dependencies) => new($"The handler of the tommand {tommandType.FullName}", dependencies);
 
-   ///<summary>Registered tessage types that require an exactly-once endpoint. Observation subscriptions count too,<br/>
-   /// since the inbox must receive the tevent exactly once even if only observers subscribe to it.</summary>
    internal IReadOnlyList<Type> GetRegisteredTypesRequiringExactlyOnceDelivery()
    {
       //Both subscription kinds count: an observation subscription joins the advertisement too, and observing a remote exactly-once tevent still requires receiving it exactly-once.

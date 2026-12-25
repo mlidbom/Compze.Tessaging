@@ -35,7 +35,6 @@ public interface ITypermediaTessage : ICannotBeSentRemotelyFromWithinTransaction
 ///<summary>A typermedia tessage whose handler must return a non-null instance of <typeparamref name="TResult"/>.</summary>
 public interface ITypermediaTessage<out TResult> : ITypermediaTessage where TResult : class
 {
-   ///<summary>The result type the tessage declares, including when accessed through a covariant interface.</summary>
    internal Type ResultType
    {
       //review-naming: ResultType refers to the declaration on the tessage.

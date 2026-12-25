@@ -11,8 +11,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.Specifications.Typermedia;
 
-///<summary>A pure client (<see cref="TypermediaClient"/>) whose registry lists no endpoint, and which waits for none: navigating fails loud with the no-handler<br/>
-/// failure, never silently.</summary>
 public class Given_a_pure_client_whose_registry_lists_no_endpoint : UniversalTestBase
 {
    readonly TemporaryEndpointRegistry _registry = new();

@@ -21,8 +21,6 @@ using EndpointHostProcessProgram = Compze.Tests.SameMachine.EndpointHostProcess.
 
 namespace Compze.Tessaging.IntegrationSpecifications.SameMachine;
 
-///<summary>Two instances of one best-effort endpoint overlap in separate processes during handover.<br/>
-/// A requester discovers the endpoint through the shared registry and identifies the responding process.</summary>
 public class When_a_newer_instance_of_a_best_effort_endpoint_starts_in_another_process_while_the_older_instance_runs : UniversalTestBase
 {
    static readonly TimeSpan ProcessTimeout = TimeSpan.FromSeconds(60);

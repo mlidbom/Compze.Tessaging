@@ -11,8 +11,6 @@ using Compze.TypeIdentifiers;
 
 namespace Compze.Tessaging.TessageBus._private.BestEffortDelivery;
 
-///<summary>The control exchanges of one installed route. Its notice numbers and its cancellation belong to this
-/// attachment, so a response to a retired attachment can only complete that attachment's work.</summary>
 sealed class BestEffortAttachment
 {
    readonly EndpointInstance _local;

@@ -11,9 +11,6 @@ using Compze.xUnitBDD;
 
 namespace Compze.Tessaging.IntegrationSpecifications.AcrossMachines;
 
-///<summary>Two <see cref="NetworkEndpointRegistry"/> instances opened on the same name on one <see cref="EndpointRegistryServer"/>,<br/>
-/// as two processes on two machines would open them: what one of them announces, the other lists, for as long as the<br/>
-/// announcing one's connection to the server lasts. Here both are in this process and the server listens on loopback.</summary>
 public class Given_two_network_registries_opened_on_the_same_name_on_a_registry_server : UniversalTestBase
 {
    const string RegistryName = "the registry both open";
@@ -80,9 +77,6 @@ public class Given_two_network_registries_opened_on_the_same_name_on_a_registry_
 
          [XF] public void the_other_lists_only_the_new_address() => _otherRegistry.AwaitListedAddresses(_newAddress).Must().SequenceEqual([_newAddress]);
 
-         ///<summary>The first address is retracted as the older of two instances of the endpoint in one process retracts it when it<br/>
-         /// stops after the newer one started. Another endpoint is announced after the retraction: once the other registry lists it,<br/>
-         /// what it lists is what the announcing one announced after the retraction.</summary>
          public class and_then_retracts_the_first_address_and_announces_another_endpoint : and_then_announces_a_new_address_for_the_same_endpoint
          {
             readonly EndpointAddress _otherEndpointAddress = new(new Uri("compze.tcp://192.0.2.1:1003/"));

@@ -8,8 +8,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.Specifications.AtLeastOnce;
 
-///<summary>The Worker's nontransactional handler of an <see cref="OutsideStep"/> has returned a tevent. The Worker handles the tevent in<br/>
-/// the transaction that completes the step, and its handler sends tommands 2 and 3 while the Worker stops.</summary>
 public abstract class When_a_nontransactional_handlers_result_leads_to_sends_while_its_endpoint_stops : SendDuringStopSpecification
 {
    async Task StopWorkerDuringCompletionAsync()

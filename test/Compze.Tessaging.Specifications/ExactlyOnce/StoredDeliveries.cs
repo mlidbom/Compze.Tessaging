@@ -8,15 +8,12 @@ using Compze.Tests.Infrastructure.Clock;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce;
 
-///<summary>The deliveries that an endpoint's outbox stores, of the endpoint built first in its database, whose tables a testing host prefixes with <c>E1</c>.</summary>
 static class StoredDeliveries
 {
    static readonly TimeSpan CleanupInterval = TimeSpan.FromSeconds(1);
 
    extension(IReservedDatabase @this)
    {
-      ///<summary>Each delivery stored for <paramref name="receiver"/>, in the order of their numbers, as its number and its state: <c>3 received</c>,<br/>
-      /// <c>4 stranded</c>, <c>4 stranded and received</c> or <c>5 waiting</c>.</summary>
       internal IReadOnlyList<string> ReadDeliveriesTo(EndpointId receiver)
       {
          using var connection = @this.OpenConnection();
@@ -30,8 +27,6 @@ static class StoredDeliveries
          bool IsSet(int column) => Convert.ToBoolean(reader.GetValue(column), CultureInfo.InvariantCulture);
       }
 
-      ///<summary>Awaits the outbox's cleanup, whose passes <paramref name="clock"/>, the endpoint's, brings on, leaving <paramref name="expected"/> of what is<br/>
-      /// stored for <paramref name="receiver"/>.</summary>
       internal async Task AwaitCleanupLeavingAsync(EndpointId receiver, RunningFakeTimeProvider clock, params IReadOnlyList<string> expected)
       {
          try

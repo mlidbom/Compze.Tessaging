@@ -99,13 +99,8 @@ partial class Outbox
       public async Task<IReadOnlyList<ITessagingSqlLayer.UndeliveredTessage>> GetUndeliveredTessagesForEndpointAsync(EndpointId endpointId, CancellationToken cancellationToken) =>
          await _sqlLayer.GetUndeliveredTessagesForEndpointAsync(endpointId, cancellationToken).caf();
 
-      ///<summary>Maximum tessages that one statement strands. Each is a parameter, of which SQL Server allows 2,100 in a statement, and<br/>
-      /// PostgreSQL 65,535.</summary>
       const int MaxStrandedTessagesPerStatement = 500;
 
-      ///<remarks>The peer's previous connection can mark tessages as received meanwhile, and a round can number them. Each locks the peer's rows in an<br/>
-      /// order of its own, so any of them can be a deadlock's victim. A retry runs every statement again, and each leaves alone what has been<br/>
-      /// received by then.</remarks>
       public Task StrandUndeliveredTessagesAsync(EndpointId endpointId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken) =>
          RetryDeadlockVictimAsync("stranding the tessages that a peer no longer handles", () => TransactionScopeBX.ExecuteAsync(async () =>
          {
@@ -115,8 +110,6 @@ partial class Outbox
             return tessageIds.Count;
          }), cancellationToken);
 
-      ///<summary>Reserved counter row locked first to serialize numbering rounds across endpoint processes.<br/>
-      /// No receiver uses this identifier.</summary>
       static readonly EndpointId NumberingLockId = new(new Guid("5e9a7c1e-0b4f-4d55-9a37-1c0f6a2b8d01"));
 
       public async Task<NumberingRoundResult> NumberCommittedTessagesAsync(int maxCount, CancellationToken cancellationToken)
@@ -164,10 +157,6 @@ partial class Outbox
             return (new NumberingRoundResult(numbered, stillHeld, hasMore), resolutions);
          });
 
-      ///<summary>Reads the unnumbered rows for one round, in write order up to <paramref name="bound"/>: all the rows of each tessage<br/>
-      /// that <paramref name="maxCount"/> rows have room for, and of the first one even if it has more. Also returns whether more remain.</summary>
-      ///<remarks>A round never numbers only some of a tessage's rows. The next round would first number any tessage written earlier that<br/>
-      /// has committed meanwhile, and the receivers of both would get them in opposite orders.</remarks>
       async Task<(IReadOnlyList<ITessagingSqlLayer.UnnumberedTessage> Rows, bool HasMore)> ReadRowsOfWholeTessagesAsync(long bound, int maxCount, CancellationToken cancellationToken)
       {
          for(var limit = maxCount;; limit *= 2)
@@ -181,10 +170,6 @@ partial class Outbox
          }
       }
 
-      ///<summary>A deadlock victim has a known rollback. Retry the whole round in a fresh transaction, or the same<br/>
-      /// acknowledged ids without posting again. A caller's ambient transaction cannot be restarted here.</summary>
-      ///<remarks>Once <paramref name="stopping"/> is cancelled, a deadlock victim's failure is thrown as an <see cref="OperationCanceledException"/><br/>
-      /// for that token. The rollback left nothing half done, so the next start does the work, and the stop has no failure to report.</remarks>
       async Task<TResult> RetryDeadlockVictimAsync<TResult>(string operation, Func<Task<TResult>> attempt, CancellationToken stopping)
       {
          const int MaxAttempts = 5;

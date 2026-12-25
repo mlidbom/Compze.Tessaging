@@ -7,19 +7,6 @@ using Compze.xUnitBDD;
 
 namespace Compze.Tessaging.Tests.CodePolicies;
 
-///<summary>Enforces that Compze's library code awaits through <c>caf()</c>, never through the BCL's ConfigureAwait methods that caf<br/>
-/// replaces: those of <see cref="Task"/>,<br/>
-/// <see cref="Task{TResult}"/>, <see cref="ValueTask"/> and <see cref="ValueTask{TResult}"/>, every overload, the one for the<br/>
-/// <see cref="IAsyncDisposable"/> of an <c>await using</c>, and those for what an <c>await foreach</c> enumerates: of an<br/>
-/// <see cref="IAsyncEnumerable{T}"/>, and of the <see cref="ConfiguredCancelableAsyncEnumerable{T}"/> that its <c>WithCancellation</c> gives.</summary>
-///<remarks>Why: <c>ConfigureAwait(false)</c> only declines to resume on a captured <see cref="SynchronizationContext"/>, so the code<br/>
-/// after the await still runs on whatever thread completed the task, which may be a thread outside the thread pool whose owner never<br/>
-/// meant to run it. caf resumes on the thread pool: see <see cref="ThreadPoolResumingTaskAwaitable"/>. CA2007 flags an await<br/>
-/// configured by nothing, but accepts <c>ConfigureAwait(false)</c>, and without this policy the gap reopened once.</remarks>
-///<remarks>How: it reads the compiled IL of every method of the library assemblies, and fails on each call to one of those<br/>
-/// ConfigureAwait methods, naming the member it was written in. So a ConfigureAwait in a doc comment or a string is no call, and a<br/>
-/// call is found in a lambda, a local function and an async method alike. A call that isn't awaited where it is made, such as one<br/>
-/// whose awaitable is returned, fails too: a configured awaitable has no use but to be awaited.</remarks>
 public static class AwaitThroughCafPolicy
 {
    [XF] public static void No_library_calls_a_ConfigureAwait_that_caf_replaces()
@@ -28,8 +15,6 @@ public static class AwaitThroughCafPolicy
       FindConfigureAwaitCallsReplacedByCaf(AppDomain.CurrentDomain.AllCompzeLibraryTypes()).Must().SequenceEqual([]);
    }
 
-   ///<summary>What the policy reaches: each of those ConfigureAwait methods, wherever the compiler puts the code that calls it, awaited<br/>
-   /// or not. Without this, a change to how the compiler emits awaits could blind the policy, and it would pass having found nothing.</summary>
    [XF] public static void It_finds_each_call_to_a_ConfigureAwait_that_caf_replaces_in_any_member_whether_awaited_or_not()
    {
       var member = typeof(ConfigureAwaitCallSamples).FullName;
@@ -49,7 +34,6 @@ public static class AwaitThroughCafPolicy
          ]);
    }
 
-   ///<summary>caf's own awaitables, which are built on the BCL's configured awaiters: each calls ConfigureAwait once, as it is constructed.</summary>
    static readonly IReadOnlySet<Type> CafAwaitableTypes = new HashSet<Type>
    {
       typeof(ThreadPoolResumingTaskAwaitable),
@@ -61,9 +45,6 @@ public static class AwaitThroughCafPolicy
 
    static bool IsCafAwaitable(Type type) => CafAwaitableTypes.Contains(type);
 
-   ///<summary>The types whose ConfigureAwait methods caf replaces, each of them: the tasks', the one of what <c>WithCancellation</c><br/>
-   /// gives an <c>await foreach</c>, and <see cref="TaskAsyncEnumerableExtensions"/>' for an <c>await using</c> and an<br/>
-   /// <c>await foreach</c>.</summary>
    static readonly IReadOnlySet<Type> ConfigureAwaitDeclaringTypes = new HashSet<Type>
    {
       typeof(Task), typeof(Task<>), typeof(ValueTask), typeof(ValueTask<>), typeof(ConfiguredCancelableAsyncEnumerable<>), typeof(TaskAsyncEnumerableExtensions)
@@ -87,8 +68,6 @@ public static class AwaitThroughCafPolicy
 
    static Type GetGenericTypeDefinitionOrSelf(Type type) => type.IsGenericType ? type.GetGenericTypeDefinition() : type;
 
-   ///<summary>Calls each ConfigureAwait that caf replaces, in each kind of member the compiler generates code for, for<br/>
-   /// <see cref="It_finds_each_call_to_a_ConfigureAwait_that_caf_replaces_in_any_member_whether_awaited_or_not"/>. Never run.</summary>
    static class ConfigureAwaitCallSamples
    {
       internal static async Task AwaitTaskFromAsyncMethod() => await YieldAsync().ConfigureAwait(false);

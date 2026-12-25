@@ -27,18 +27,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.InternalSpecifications;
 
-///<summary>
-/// Queue-while-down on the distributed tier (see <c>src/Compze.Tessaging/dev_docs/peers.md</c>): a publisher that has discovered a
-/// subscribing peer queues its tevents for it while the peer is down — in memory, in order, nothing persisted anywhere — and the
-/// peer's next connection drains them on its return. The subscriber lives in its own host so it can go down and return while
-/// the publisher stays up; identity is the subscriber's <see cref="EndpointId"/>, which its next instance retains — one
-/// declaration, several endpoint instances across the incarnations.
-///</summary>
-///<remarks>An internal specification because "down" is a fact about the publisher's router, not about anything a consumer can
-/// observe: queueing begins when the connection drops and draining begins when it returns, so every step here has to wait for
-/// <see cref="ITessagingRouter.HasLiveConnectionTo"/> to say so. A consumer never queries that — waiting sends, <c>RequirePeers</c>
-/// and readiness exist precisely so an application never has to — and its predecessor among the black-box specifications proved
-/// what pretending costs: it waited instead on the peer being <em>known</em>, which is true before the connection exists.</remarks>
 public class Given_a_discovered_distributed_tessaging_subscriber_that_goes_down : UniversalTestBase
 {
    static readonly WaitTimeout HandlerTimeout = WaitTimeout.Seconds(30);
@@ -164,9 +152,6 @@ public class Given_a_discovered_distributed_tessaging_subscriber_that_goes_down 
       });
    }
 
-   ///<summary>The shared given: the publisher discovers the subscriber (proven by tevent 1 arriving), then the subscriber goes<br/>
-   /// down — it retracts its announcement while still serving, so the publisher's router drops the connection cleanly and no<br/>
-   /// delivery can be in flight at a failure moment; only then does the subscriber's host go away.</summary>
    async Task DiscoverSubscriberDeliverFirstTeventAndStopSubscriberAsync()
    {
       await AwaitPublisherConnectionAsync();
@@ -182,8 +167,6 @@ public class Given_a_discovered_distributed_tessaging_subscriber_that_goes_down 
       _publisherEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
          unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new SequencedBestEffortTevent { SequenceNumber = sequenceNumber }));
 
-   ///<summary>Queueing begins when the connection drops and draining when it returns, so each step waits for the connection to
-   /// be in the state that step is about.</summary>
    async Task AwaitPublisherConnectionAsync() =>
       (await PublishersRouter.TryAwaitRoutingConditionAsync(() => PublishersRouter.HasLiveConnectionTo(SubscriberEndpointDeclaration.Id), PublisherRouterTimeout))
         .Must().Be(true, "the publisher's router connects to the subscriber");

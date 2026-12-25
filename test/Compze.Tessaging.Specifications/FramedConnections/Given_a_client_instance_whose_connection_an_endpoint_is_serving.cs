@@ -5,12 +5,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.Specifications.FramedConnections;
 
-///<summary>A client instance numbers the connections it opens, and an endpoint serves the highest-numbered one: a<br/>
-/// connection with a higher number says that the client has given the older one up, whether or not the endpoint has<br/>
-/// detected its closure. A connection with a number that is not higher is one the client gave up before it opened<br/>
-/// the one being served, however late it arrives.</summary>
-///<remarks>The client is played by hand, and holds both connections open: over TCP an endpoint can go on holding a<br/>
-/// connection whose client has closed it, whenever the close could not reach the endpoint's machine.</remarks>
 public abstract class Given_a_client_instance_whose_connection_an_endpoint_is_serving : GreeterEndpointSpecification
 {
    const ulong OriginalConnectionNumber = 5;

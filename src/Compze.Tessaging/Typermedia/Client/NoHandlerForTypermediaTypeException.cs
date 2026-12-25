@@ -51,7 +51,6 @@ public class NoHandlerForTypermediaTypeException : TessageNotExecutedException
       + "It has never been discovered handling the type: it is not running, does not announce to the registry that is searched, or the tessage was created with the id of the wrong endpoint.",
       failedConnections, registryFailure);
 
-   ///<summary>For a tessage addressed to the sending endpoint itself: its handlers are fixed when it is built, so there is nothing to wait for.</summary>
    internal static NoHandlerForTypermediaTypeException FromSendingEndpointWithoutHandler(Type tessageType, EndpointId endpoint) => new(
       $"The typermedia tessage of type {tessageType.GetFullNameCompilable()} is addressed to endpoint {endpoint}, the endpoint that sent it, which has no handler for the type.");
 }

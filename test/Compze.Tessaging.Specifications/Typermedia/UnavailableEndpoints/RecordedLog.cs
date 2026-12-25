@@ -5,8 +5,6 @@ using Xunit;
 
 namespace Compze.Tessaging.Specifications.Typermedia.UnavailableEndpoints;
 
-///<summary>Records what Compze logs in this process, at every level, and passes it on. A process has one log backend, which this replaces until it is disposed, so a<br/>
-/// specification that uses it is in the collection <see cref="SpecificationsRecordingTheLog"/>.</summary>
 sealed class RecordedLog : ILogBackend, IDisposable
 {
    readonly ILogBackend _backend = CompzeLogger.Backend;
@@ -25,7 +23,6 @@ sealed class RecordedLog : ILogBackend, IDisposable
       _backend.Write(line);
    }
 
-   ///<summary>The lines above debug level whose message or exception names <paramref name="about"/>.</summary>
    internal IEnumerable<LogLine> GetLinesAboveDebugLevel(EndpointAddress about) =>
       _lines.Where(it => it.Level is not (LogLevel.Debug or LogLevel.Trace) && $"{it.RenderedMessage()} {it.Exception}".Contains(about.Uri.ToString(), StringComparison.Ordinal));
 
@@ -36,7 +33,6 @@ sealed class RecordedLog : ILogBackend, IDisposable
    }
 }
 
-///<summary>The collection of the specifications that use a <see cref="RecordedLog"/>, which therefore don't run at the same time as each other.</summary>
 [CollectionDefinition(nameof(SpecificationsRecordingTheLog))]
 #pragma warning disable CA1711 // Identifiers should not have incorrect suffix
 public class SpecificationsRecordingTheLog;

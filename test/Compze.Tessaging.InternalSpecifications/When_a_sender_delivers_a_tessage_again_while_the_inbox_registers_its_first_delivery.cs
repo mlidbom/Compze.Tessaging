@@ -30,19 +30,10 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.InternalSpecifications;
 
-///<summary>A sender's connection to the receiver breaks while the receiver's inbox has admitted a tessage and not yet taken it<br/>
-/// into its handling order. The sender delivers the tessage again on a new connection, which the receiver serves while the first<br/>
-/// delivery is still being registered, and once that redelivery is acknowledged, the sender delivers the next tessage of its<br/>
-/// stream. The receiver handles, and observes, the tessage before its successor all the same.</summary>
-///<remarks>The inbox cannot distinguish redelivery on a new connection from any delivery that arrives while another is registered, so<br/>
-/// the specification delivers to the inbox directly, as the transport does, holding the first delivery where its admission has<br/>
-/// committed.</remarks>
 public abstract class When_a_sender_delivers_a_tessage_again_while_the_inbox_registers_its_first_delivery : UniversalTestBase
 {
    static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(15);
 
-   ///<summary>How long the specification gives the inbox to acknowledge the redelivery while the first delivery is held. It<br/>
-   /// mustn't acknowledge it, however long it is given.</summary>
    static readonly TimeSpan RedeliveryAcknowledgementTimeout = TimeSpan.FromMilliseconds(100);
 
    readonly IThreadGate _firstAdmissionCommitGate = IThreadGate.NewClosed(WaitTimeout.Seconds(30), "FirstAdmissionCommit");
@@ -59,8 +50,6 @@ public abstract class When_a_sender_delivers_a_tessage_again_while_the_inbox_reg
    protected TessageId FirstId { get; private set; } = null!;
    protected TessageId SuccessorId { get; private set; } = null!;
 
-   ///<summary>A new tessage of the sender's stream to the receiver: what travels, which for a tevent is its publisher wrapper,<br/>
-   /// and its identity.</summary>
    private protected abstract (ITessage Travelling, TessageId Id) CreateStreamTessage();
 
    protected override async Task InitializeAsyncInternal()
@@ -96,8 +85,6 @@ public abstract class When_a_sender_delivers_a_tessage_again_while_the_inbox_reg
       if(_host != null) await _host.DisposeAsync();
    }
 
-   ///<summary>The receiver's inbox, built as the endpoint builds it, over the endpoint's storage seen through<br/>
-   /// <see cref="FirstDeliveryCommitGateStorage"/>.</summary>
    async Task OpenReceiverInboxAsync()
    {
       _host = MatrixEndpointHost.Create();
@@ -117,7 +104,6 @@ public abstract class When_a_sender_delivers_a_tessage_again_while_the_inbox_reg
       _inbox.StartHandling();
    }
 
-   ///<summary>Delivers <paramref name="tessage"/> to the inbox as the transport does: acknowledged on admission.</summary>
    Task DeliverAsync(ITessage tessage, TessageId id, long sequenceNumber)
    {
       var travelling = TransportTessage.Outgoing.Create(tessage, id, _typeMap, _serializer);
@@ -156,8 +142,6 @@ public abstract class When_a_sender_delivers_a_tessage_again_while_the_inbox_reg
       [PCT] public void the_receiver_observes_the_tevent_once_and_before_its_successor() => ReceivingEndpoint.Observed.Must().SequenceEqual([FirstId, SuccessorId]);
    }
 
-   ///<summary>The endpoint's storage, except that it holds the first delivery of one tessage at a gate where its admission has<br/>
-   /// committed: where the inbox has saved it, and not yet queued it for the observers nor taken it into the handling order.</summary>
    sealed class FirstDeliveryCommitGateStorage : Inbox.ITessageStorage
    {
       readonly Inbox.ITessageStorage _inner;

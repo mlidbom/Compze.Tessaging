@@ -19,12 +19,8 @@ using Compze.Sql.Testing;
 
 namespace Compze.Tessaging.IntegrationSpecifications.ProductionSchemaCreation;
 
-///<summary>Two exactly-once endpoints, each on a domain database of its own, which a host started and stopped, and another host<br/>
-/// started again, as a deployment restarts its processes. Before the restart, the first endpoint sent the second a tommand. Each<br/>
-/// start runs the endpoint's schema creation, so the second runs it over the tables the first created and the rows in them.</summary>
 public class Given_two_exactly_once_endpoints_restarted_on_their_domain_databases : UniversalTestBase
 {
-   ///<summary>Holds the DbPool, so that the host started again reserves each endpoint the database it had.</summary>
    readonly IDependencyInjectionContainer _rootContainer = TestEnv.DIContainer.CreateTestingContainerBuilder()
                                                                    ._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded(TestDatabaseSchemas.CreatedByUsers))
                                                                    .Build();
@@ -68,7 +64,6 @@ public class Given_two_exactly_once_endpoints_restarted_on_their_domain_database
       await _firstReplyHandlerGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
    }
 
-   ///<summary>Handles <see cref="FirstEndpointReplyTommand"/>.</summary>
    class FirstEndpointDeclaration : ExactlyOnceEndpointDeclaration<FirstEndpointDeclaration>, IEndpointIdentity
    {
       public static string Name => "First";
@@ -83,7 +78,6 @@ public class Given_two_exactly_once_endpoints_restarted_on_their_domain_database
          .ForTommand((FirstEndpointReplyTommand _) => _replyHandlerGate.AwaitPassThroughAsync());
    }
 
-   ///<summary>Handles <see cref="SecondEndpointTommand"/>.</summary>
    class SecondEndpointDeclaration : ExactlyOnceEndpointDeclaration<SecondEndpointDeclaration>, IEndpointIdentity
    {
       public static string Name => "Second";

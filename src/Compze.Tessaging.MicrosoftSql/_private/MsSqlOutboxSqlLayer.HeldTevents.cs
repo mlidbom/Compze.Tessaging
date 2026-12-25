@@ -13,14 +13,12 @@ using TessageTable = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.Outb
 
 namespace Compze.Tessaging.MicrosoftSql._private;
 
-///<summary>The tevents the outbox holds for required peers, on SQL Server.</summary>
 partial class MsSqlOutboxSqlLayer
 {
    const string TessageIdsFromJson = "OPENJSON(@Ids) WITH (TessageId uniqueidentifier '$') ids";
 
    static string SerializeTessageIds(IReadOnlyList<TessageId> tessageIds) => JsonSerializer.Serialize(tessageIds.Select(it => it.Value));
 
-   ///<summary>Appends the insert of one mark for each peer that the tessage of <paramref name="command"/> is held for.</summary>
    void AppendHeldTeventInserts(SqlCommand command, ITessagingSqlLayer.HeldDeliveries heldFor)
    {
       command.AddParameter(HeldTable.TypeClosureId, heldFor.TypeClosure.Id);

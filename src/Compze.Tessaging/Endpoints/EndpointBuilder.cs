@@ -68,7 +68,6 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    readonly List<IEndpointAddressAnnouncer> _addressAnnouncers = [];
    readonly List<EndpointId> _requiredPeers = [];
 
-   ///<summary>The peers declared with <see cref="RequirePeers"/>, once the declaration is complete.</summary>
    private protected IReadOnlySet<EndpointId> RequiredPeerIds => _requiredPeers.ToHashSet();
 
    readonly BestEffortSubscriptionDeclarations _subscriptionDeclarations;
@@ -78,7 +77,6 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
 
    readonly List<EndpointId> _unqueuedPeers = [];
 
-   ///<summary>The peers declared with <see cref="DoNotQueueTeventsFor"/>, once the declaration is complete.</summary>
    private protected IReadOnlySet<EndpointId> UnqueuedPeerIds => _unqueuedPeers.ToHashSet();
 
    readonly AdministrationSettings _administration = new();
@@ -290,9 +288,6 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
       _administration.TeventQueueCapacity = capacity;
    }
 
-   ///<summary>Supplies the endpoint with the tessages-in-flight tracker its testing composition awaits quiescence through — the<br/>
-   /// testing device behind "a test cannot pass with work silently in flight". Production compositions declare none and get<br/>
-   /// the do-nothing tracker.</summary>
    internal EndpointBuilder UseTessagesInFlightTracker(ITessagesInFlightTracker tracker)
    {
       AssertStillComposing();
@@ -309,10 +304,6 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
                    () => "The endpoint declares no transport protocol. Declare it in the environment — endpointBuilder.NamedPipeEndpointTransport() or endpointBuilder.TcpEndpointTransport(listenAddress).");
    }
 
-   ///<summary>The registrations both endpoint tiers share: the engine and its application-facing interfaces, identity, discovery serving, the<br/>
-   /// transport-speaking substrate (router, known peers and administration, the best-effort delivery leg, request handling),<br/>
-   /// Typermedia's serving and navigating sides — both tiers serve all four tessage kinds, unconditionally — and the endpoint's<br/>
-   /// administration.</summary>
    void RegisterSharedEndpointCore()
    {
       Registrar.Register(Singleton.For<EndpointId>().Instance(Configuration.Id),
@@ -383,8 +374,6 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
       }
    }
 
-   ///<summary>Preserve the build error while the partial graph finishes releasing. There is no endpoint to dispose later. The engine, if<br/>
-   /// the container created it, stops first, as it must before its container is disposed.</summary>
    static async Task DisposeAfterFailedBuildAsync(IDependencyInjectionContainer container)
    {
       var reporter = container.RootResolver.Resolve<IBackgroundExceptionReporter>();
@@ -401,8 +390,6 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
       await container.DisposeAsync().caf();
    }
 
-   ///<summary>The endpoint <paramref name="createEndpoint"/> creates in <paramref name="container"/>, once the endpoint's type map, handler map,<br/>
-   /// what its handlers depend on and advertisement have proven sound. A composition that fails leaves no endpoint to dispose the container, so its build does.</summary>
    TBuiltEndpoint CreateConfiguredEndpoint<TBuiltEndpoint>(IDependencyInjectionContainer container, Func<IDependencyInjectionContainer, TBuiltEndpoint> createEndpoint) where TBuiltEndpoint : Endpoint
    {
       //Compose the type map here, at composition, so a missing or contradicting type-mapping requirement fails while the
@@ -426,16 +413,10 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
       return createEndpoint(container);
    }
 
-   ///<summary>The tier's own registrations — the exactly-once endpoint's durable vertical; the best-effort endpoint's administration<br/>
-   /// of the inbox it doesn't have.</summary>
    private protected virtual void RegisterTierComponents() {}
 
-   ///<summary>The handler map's soundness fails at build, not when the first peer queries: computing the advertisement asserts that<br/>
-   /// every advertised type has a type-id mapping and gets a route on the peers' routers. The best-effort tier additionally<br/>
-   /// asserts that no registered handler demands more than the endpoint delivers.</summary>
    private protected virtual ISet<TypeId> ValidateHandlerMapAndGetAdvertisedTypeIds(TessageHandlerMap handlerMap) => handlerMap.GetAdvertisedRemoteTessageTypeIds();
 
-   ///<summary>The handler registrations of the endpoint's engine, for the registration surfaces only a tier has.</summary>
    private protected TessageHandlerRegistrations HandlerRegistrations => _engine.HandlerRegistrations;
 
    private protected IReadOnlyList<IEndpointAddressAnnouncer> AddressAnnouncers => _addressAnnouncers;

@@ -30,7 +30,6 @@ static class InboxRegistrar
    public static IComponentRegistrar Inbox(this IComponentRegistrar registrar)
       => registrar.Register(_private.Inbox.Inbox.RegisterWith);
 
-   ///<summary>Registers the <see cref="IOrderingPartitions"/> of an endpoint that declares an ordering partitioner.</summary>
    public static IComponentRegistrar OrderingPartitions(this IComponentRegistrar registrar)
       => registrar.Register(Singleton.For<IOrderingPartitions>().CreatedBy((Inbox.HandlerExecutionEngine handling) => new OrderingPartitions(handling)));
 }
@@ -67,7 +66,6 @@ static class InboxRegistrar
    readonly FailureNotificationRepublisher _failureNotificationRepublisher;
    readonly RunOnce _disposal = new();
 
-   ///<summary>What each unit of work that has yet to complete sends the endpoint itself, by its transaction's local identifier.</summary>
    readonly IThreadShared<Dictionary<string, UnitOfWorkBatch>> _batchesByTransactionId = IThreadShared.New(new Dictionary<string, UnitOfWorkBatch>());
 
    internal Inbox(HandlerExecutionEngine handlerExecutionEngine, ITessageStorage tessageStorage, TeventObservationDispatcher observationDispatcher, AdministrationTeventDispatcher administrationTevents, ITaskRunner taskRunner, ITypeMap typeMap, TessagingSerializer serializer, FatalFailures fatalFailures, EndpointConfiguration configuration)
@@ -97,11 +95,6 @@ static class InboxRegistrar
       _handlerExecutionEngine.OpenSelfSendAdmission();
    }
 
-   ///<summary>Recovers admitted tessages whose handling did not commit. The sender can already have an acknowledgement<br/>
-   /// and therefore has no reason to redeliver. Recovery runs before the transport starts serving, so older<br/>
-   /// tessages precede new arrivals. The handling transaction prevents duplicate execution.<br/>
-   /// Observers receive only first registrations. Recovery resumes the stored failed handling attempt count<br/>
-   /// and failing duration, excluding downtime.</summary>
    void RequeueUnhandledTessages(IReadOnlyList<ITessagingSqlLayer.UnhandledTessage> unhandled)
    {
       if(unhandled.Count == 0) return;
@@ -121,9 +114,6 @@ static class InboxRegistrar
    public async Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(FailedTessagesQuery query, CancellationToken cancellationToken) =>
       await _storage.GetFailedTessagesAsync(query, cancellationToken).caf();
 
-   ///<summary>Serializes the row update with the ready queue update. Only the retry that changes the row to unhandled<br/>
-   /// enqueues it. Subsequent retries skip a queued tessage or a row no longer marked failed. The retry of a tessage whose type is<br/>
-   /// gone from the endpoint's code throws, and leaves the tessage marked failed.</summary>
    public async Task RetryAsync(TessageId tessageId, CancellationToken cancellationToken) =>
       await _handlerExecutionEngine.RetryExclusivelyAsync(tessageId, async linkedCancellation =>
       {
@@ -158,8 +148,6 @@ static class InboxRegistrar
       return Task.CompletedTask;
    }
 
-   ///<summary>The admissions of the tommands the ambient unit of work sends the endpoint, which it writes as the unit of work<br/>
-   /// prepares to commit.</summary>
    UnitOfWorkBatch GetAmbientUnitOfWorkBatch()
    {
       var unitOfWork = Transaction.Current._assert().NotNull();
@@ -175,7 +163,6 @@ static class InboxRegistrar
       return batch;
    }
 
-   ///<summary>Starts admitting a self-sent <paramref name="tommand"/> and serializes it in the sender's transaction.</summary>
    (HandlerExecutionEngine.Coordinator.SelfSendAdmission Admission, TransportTessage.Incoming Tessage) StartSelfSendAdmission(IAtLeastOnceTommand tommand)
    {
       var transaction = Transaction.Current._assert().NotNull();
@@ -188,7 +175,6 @@ static class InboxRegistrar
       return (admission, new TransportTessage.Incoming(_serializer.SerializeTessage(tommand), _typeMap.GetId(tommand.GetType()).CanonicalString, tommand.Id, _typeMap, _serializer));
    }
 
-   ///<summary>Describes the tommand or scheduled tevent while shutdown waits for its sender transaction.</summary>
    string DescribeSelfSentTommand(IAtLeastOnceTommand tommand) =>
       tommand is ScheduledTeventPublication publication
          ? $"the tevent {_typeMap.GetId(publication.TeventTypeId).Type.FullName}, scheduled for later publication"

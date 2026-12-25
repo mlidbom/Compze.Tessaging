@@ -12,14 +12,8 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.PerformanceSpecifications.ExactlyOnce;
 
-///<summary>Two exactly-once endpoints in a host of their own, with databases of their own: a Sender, with no handlers, and a<br/>
-/// Receiver, which partitions its handling order by the key of the <see cref="IKeyedThroughputTevent.Published"/>s the Sender<br/>
-/// publishes, and handles them. Its handler waits for as long as each tevent says, and counts the tevents that reach it before<br/>
-/// the one of their key published before them. The endpoints' databases commit as production's do when the test's timings<br/>
-/// are asserted: <see cref="PerformanceTestDatabases.CommitDurability"/>.</summary>
 class KeyedSenderAndReceiver : IAsyncDisposable
 {
-   ///<summary>How many units of work publish at the same time, at most: each key's tevents are published by one of them.</summary>
    const int MaxConcurrentPublishers = 10;
 
    readonly TestingEndpointHost _host;
@@ -38,19 +32,14 @@ class KeyedSenderAndReceiver : IAsyncDisposable
       _teventPublisher = sender.ServiceLocator.Resolve<IIndependentTeventPublisher>();
    }
 
-   ///<summary>How many tevents the Receiver's handler got before the tevent of the same key published before them.</summary>
    internal int OutOfOrderTeventCount => Volatile.Read(ref _outOfOrderTeventCount);
 
-   ///<summary>Starts the Sender and the Receiver, and completes once they have discovered each other.</summary>
    internal async Task StartAsync()
    {
       await _host.StartAsync();
       await _host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
    }
 
-   ///<summary>Has the Sender publish <paramref name="tevents"/> tevents, spread evenly over <paramref name="keys"/> keys, each in a<br/>
-   /// unit of work of its own, <see cref="MaxConcurrentPublishers"/> at a time, whose handler waits for <paramref name="handlerWork"/>; and<br/>
-   /// completes once the Receiver has handled them all.</summary>
    internal async Task PublishAndAwaitHandlingAsync(int tevents, int keys, TimeSpan handlerWork)
    {
       var teventsPerKey = Math.Max(1, tevents / keys);

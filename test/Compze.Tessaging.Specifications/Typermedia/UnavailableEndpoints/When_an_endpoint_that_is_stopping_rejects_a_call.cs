@@ -11,7 +11,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.Specifications.Typermedia.UnavailableEndpoints;
 
-///<summary>The Server's stop has begun and goes on until the specification ends, so the Server rejects each of the Caller's calls.</summary>
 public abstract class When_an_endpoint_that_is_stopping_rejects_a_call : ReplacedServerSpecification
 {
    protected override async Task InitializeAsyncInternal()
@@ -22,7 +21,6 @@ public abstract class When_an_endpoint_that_is_stopping_rejects_a_call : Replace
 
    public class and_the_endpoints_next_process_starts : When_an_endpoint_that_is_stopping_rejects_a_call
    {
-      ///<summary>The next process starts only once the Server has rejected the call.</summary>
       async Task AssertExecutedOnceByTheNextProcessAsync<TResult>(string tessageType, Func<IRemotableTypermediaNavigator, Task<TResult>> call)
       {
          var outcome = await StartWaitingCallAsync(call);
@@ -61,7 +59,6 @@ public abstract class When_an_endpoint_that_is_stopping_rejects_a_call : Replace
          }));
    }
 
-   ///<summary>The Caller discovers the Server through a relay, whose address stays the same when the relay leads to the Server's next process.</summary>
    public class and_the_endpoints_next_process_listens_at_the_same_address : When_an_endpoint_that_is_stopping_rejects_a_call
    {
       DeliveryRelay _relay = null!;
@@ -102,7 +99,6 @@ public abstract class When_an_endpoint_that_is_stopping_rejects_a_call : Replace
          Server.Executed.Must().BeEmpty();
       }
 
-      ///<summary>The Caller doesn't send the second call, since the Server has rejected the first. So only the first has a rejection of its own.</summary>
       [PCTForEachCaller] public async Task the_callers_next_call_fails_for_the_same_reason()
       {
          await StartWaitingCallAsync(navigator => navigator.GetAsync(new NumberTuery()));
@@ -191,7 +187,6 @@ public abstract class When_an_endpoint_that_is_stopping_rejects_a_call : Replace
          _otherServerDeclaration.Executed.Must().Be(0);
       }
 
-      ///<summary>While both endpoints were connected, the call waited for one of them to go.</summary>
       [PCTForEachCaller] public async Task a_call_that_had_waited_before_the_stopping_endpoint_rejected_it_waits_only_for_the_rest_of_the_timeout()
       {
          var outcome = Navigator.GetAsync(new NumberTuery());
@@ -236,7 +231,6 @@ public abstract class When_an_endpoint_that_is_stopping_rejects_a_call : Replace
          (await GetFailureAsync<TessageHandlerFailedException>(callToHandler)).Message.Must().Contain(nameof(HandlerUnavailableException)).Contain(nameof(EndpointStoppingBeforeExecutionException));
       }
 
-      ///<summary>As when a host stops both endpoints.</summary>
       [PCT] public async Task a_handlers_call_that_is_rejected_after_the_stop_has_begun_fails_at_once()
       {
          var callToHandler = await StartCallToCallersHandlerAsync();

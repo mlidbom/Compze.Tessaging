@@ -19,9 +19,6 @@ using Compze.Threading.Testing;
 
 namespace Compze.Tessaging.IntegrationSpecifications.SameMachine;
 
-///<summary>The tessaging router keeps reconciling its connections with the registry's membership: an endpoint that appears — here in a<br/>
-/// host started AFTER the sender's host, so the sender's startup connection pass could not have seen it — is discovered and connected<br/>
-/// to, and until it is discovered, sending to it fails loud rather than queueing for an unknown handler.</summary>
 public class Given_two_hosts_sharing_an_interprocess_registry_where_the_receiving_host_starts_last : UniversalTestBase
 {
    readonly TemporaryEndpointRegistry _registry = new();
@@ -46,8 +43,6 @@ public class Given_two_hosts_sharing_an_interprocess_registry_where_the_receivin
 
    IContainerBuilder CreateEndpointContainerBuilder() => _root.CreateCloneContainerBuilder();
 
-   ///<summary>The current test's transport and domain-database binding, plus participation in the specification's shared<br/>
-   /// interprocess registry — the discovery this specification is about.</summary>
    class SharedRegistryEnvironment : IEndpointEnvironment
    {
       readonly InterprocessEndpointRegistry _registry;

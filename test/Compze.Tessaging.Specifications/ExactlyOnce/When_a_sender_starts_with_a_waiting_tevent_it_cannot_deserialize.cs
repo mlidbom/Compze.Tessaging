@@ -20,10 +20,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce;
 
-///<summary>A Sender publishes an exactly-once tevent while its Receiver is down, and stops with the tevent waiting in its outbox. It<br/>
-/// starts again unable to deserialize the tevent, as a deployment that changed the tevent's class might be, and the Receiver starts<br/>
-/// again too. The Sender delivers the tevent as it stored it: it has no need to read it. The tevent's first deserialization fails<br/>
-/// wherever it is made, so the Receiver, the first to read it, marks it failed at its first handling attempt, and handles it once it is retried.</summary>
 public class When_a_sender_starts_with_a_waiting_tevent_it_cannot_deserialize : UniversalTestBase
 {
    static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(30);
@@ -79,8 +75,6 @@ public class When_a_sender_starts_with_a_waiting_tevent_it_cannot_deserialize : 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
    }
 
-   ///<summary>A Receiver that handles the tevent and doesn't observe it, so that it reads it only to handle it: the handling attempt that fails to<br/>
-   /// deserialize it marks it failed.</summary>
    sealed class ReceiverDeclaration : ExactlyOnceEndpointDeclaration<ReceiverDeclaration>, IEndpointIdentity
    {
       public static string Name => "ReceiverOfABacklog";

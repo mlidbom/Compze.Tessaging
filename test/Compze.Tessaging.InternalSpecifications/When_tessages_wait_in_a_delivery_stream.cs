@@ -19,9 +19,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.InternalSpecifications;
 
-///<summary>A sender's delivery stream sends, in one exchange, the run of consecutive tessages waiting at the head of its queue, up to<br/>
-/// 100 tessages and a million characters of their bodies. Each fact saves the tessages it names, numbered from 1 in the order they<br/>
-/// were saved, and starts a delivery stream that loads them all, unless the fact holds one back.</summary>
 public class When_tessages_wait_in_a_delivery_stream
 {
    static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(60);
@@ -46,7 +43,6 @@ public class When_tessages_wait_in_a_delivery_stream
 
    static TextTommand CreateWithText(int characters) => new() { Text = new string('x', characters) };
 
-   ///<summary>One exchange of the delivery stream: the positions of the tessages it delivered, and whether the receiver rejected them.</summary>
    sealed class Exchange
    {
       readonly bool _rejected;
@@ -61,11 +57,6 @@ public class When_tessages_wait_in_a_delivery_stream
       public override string ToString() => string.Join(" ", Positions) + (_rejected ? " rejected" : "");
    }
 
-   ///<summary>Saves <paramref name="tommands"/> for the receiver, has the outbox's numbering number them, and delivers them through a<br/>
-   /// delivery stream that loads them all as it starts, but the one at the position <paramref name="positionHeldUntilRejection"/>, if given:<br/>
-   /// that one is queued once the receiver has rejected an exchange, as a round of the numbering that runs late queues its tessage,<br/>
-   /// before the stream learns of the rejection. Asserts that the receiver handles each once, in the<br/>
-   /// order they were saved, and that the sender records them all received. Returns the stream's exchanges.</summary>
    static async Task<IReadOnlyList<Exchange>> DeliverAsync(IReadOnlyList<Remotable.ExactlyOnce.Tommand> tommands, int? positionHeldUntilRejection = null)
    {
       await using var sendersHost = MatrixEndpointHost.Create();

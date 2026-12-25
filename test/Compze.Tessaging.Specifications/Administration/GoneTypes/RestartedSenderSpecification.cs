@@ -18,11 +18,6 @@ namespace Compze.Tessaging.Specifications.Administration.GoneTypes;
 
 using ArchiveBookTommand = Library.ArchiveTommand<Library.Book>;
 
-///<summary>A Sender that a specification starts, stops and starts again on the same database, with the tessage types its code has at each<br/>
-/// start: a type it doesn't map is gone from its code. Two other endpoints receive what it publishes: <see cref="Receiver"/>, which has<br/>
-/// joined the same domain database, and <see cref="OtherReceiver"/>, which hasn't. The first also receives what it sends. The<br/>
-/// specification stops them to have tessages wait for them. The Sender also schedules tevents, on a clock that the specification<br/>
-/// advances, and sends itself a tommand whose handling fails until the specification ends.</summary>
 public abstract partial class RestartedSenderSpecification : RestartedHostSpecification
 {
    const string SendersDatabase = nameof(SendersDatabase);
@@ -37,7 +32,6 @@ public abstract partial class RestartedSenderSpecification : RestartedHostSpecif
 
    static NamedDomainDatabaseEnvironment JoinSendersDatabaseIn(TestingEndpointHost host) => new(host.Environment, SendersDatabase);
 
-   ///<summary>Starts the Sender, with <paramref name="sendersTypes"/>, and both receivers in the next host, and awaits them discovering each other.</summary>
    protected async Task StartAsync(AvailableTypes sendersTypes)
    {
       var host = await BuildNextHostAsync();
@@ -48,21 +42,14 @@ public abstract partial class RestartedSenderSpecification : RestartedHostSpecif
       await host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
    }
 
-   ///<summary>As <see cref="StartAsync"/>, for a start that the Sender must reject.</summary>
    protected Task<RejectedStart> StartRejectedAsync(AvailableTypes sendersTypes) => RejectedStart.CatchAsync(() => StartAsync(sendersTypes));
 
-   ///<summary>The database that the Sender and the <see cref="Receiver"/> have joined.</summary>
    protected IReservedDatabase Database => RootContainer.RootResolver.Resolve<IDbPool>().GetDatabase(SendersDatabase);
 
-   ///<summary>Awaits the Sender's outbox being cleaned up until it stores <paramref name="expected"/> for <paramref name="receiver"/>:<br/>
-   /// see <see cref="StoredDeliveries"/>.</summary>
    protected Task AwaitOutboxCleanupLeavingAsync(ReceivingEndpoint receiver, params IReadOnlyList<string> expected) => Database.AwaitCleanupLeavingAsync(receiver.Id, _sendersClock, expected);
 
-   ///<summary>Awaits the Sender's outbox having given everything that is stored for <paramref name="receiver"/> its number in the delivery stream to it. A Sender<br/>
-   /// that is stopped before that leaves it to its next start, and what is stranded then never gets a number.</summary>
    protected Task AwaitNumberedAsync(ReceivingEndpoint receiver) => Database.PollAwaitAsync(it => it.ReadDeliveriesTo(receiver.Id).All(delivery => char.IsAsciiDigit(delivery[0])));
 
-   ///<summary>Awaits everything published and sent so far being received, acknowledged and handled.</summary>
    protected Task AwaitNoTessagesInFlightAsync() => Host.AwaitNoTessagesInFlightAsync(Timeout);
 
    protected async Task PublishAsync(params ITevent[] tevents)
@@ -72,10 +59,8 @@ public abstract partial class RestartedSenderSpecification : RestartedHostSpecif
 
    protected async Task SendAsync(IExactlyOnceTommand tommand) => await Sender.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(tommand);
 
-   ///<summary>Has the Sender send itself a tommand that its handler fails to handle, however often it is retried.</summary>
    protected Task SendUnhandleableTommandToSenderAsync() => SendAsync(new ArchiveBookTommand { Contents = new Library.Book() });
 
-   ///<summary>Has the Sender schedule <paramref name="tevent"/> for publication <paramref name="days"/> days from now, by its clock.</summary>
    protected async Task ScheduleAsync(IExactlyOnceTevent tevent, int days) =>
       await Sender.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(unitOfWork => unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAtAsync(tevent, _sendersClock.GetUtcNow().AddDays(days)));
 

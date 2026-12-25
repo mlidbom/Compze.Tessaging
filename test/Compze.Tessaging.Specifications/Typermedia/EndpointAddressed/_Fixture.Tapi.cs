@@ -5,7 +5,6 @@ using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.Specifications.Typermedia.EndpointAddressed;
 
-///<summary>Gets the running editors from the one endpoint that knows them.</summary>
 public class ListRunningEditorsTuery : Remotable.NonTransactional.Tueries.Tuery<RunningEditorsResource>;
 
 public class RunningEditorsResource(IReadOnlyList<EditorResource> editors)
@@ -15,8 +14,6 @@ public class RunningEditorsResource(IReadOnlyList<EditorResource> editors)
    public EditorResource Editor(string name) => Editors.Single(it => it.Name == name);
 }
 
-///<summary>One running editor. Every editor's endpoint serves the same tueries and tommands, so those this resource creates are<br/>
-/// addressed to its own.</summary>
 public class EditorResource(EndpointId endpoint, string name)
 {
    public EndpointId Endpoint { get; } = endpoint;
@@ -68,7 +65,6 @@ public class ShowDocumentTommand(EndpointId endpoint, string path) : Remotable.N
    public string Path { get; } = path;
 }
 
-///<summary>Implements the interface with no base class, and is created with no endpoint, which the interface forbids.</summary>
 public class UnaddressedTuery : IEndpointAddressedTuery<DocumentResource>
 {
    public EndpointId Endpoint => null!;

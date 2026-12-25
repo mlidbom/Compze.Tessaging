@@ -28,8 +28,6 @@ public class When_a_testing_host_serves_a_pure_client_without_a_database
       (await client.Navigator.GetAsync(new ResponderIdentityTuery())).AnsweredBy.Must().Be(RespondingEndpointDeclaration.Name);
    }
 
-   ///<summary>The host was given no binding of its endpoints' databases, so it leaves the binding to the environment an endpoint is<br/>
-   /// registered in: its own binds none.</summary>
    [XF] public async Task adding_an_exactly_once_endpoint_that_nothing_binds_a_database_of_fails_naming_the_missing_declaration()
    {
       var builder = new MicrosoftContainerBuilder();

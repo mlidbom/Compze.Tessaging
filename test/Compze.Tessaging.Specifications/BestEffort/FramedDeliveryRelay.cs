@@ -11,7 +11,6 @@ namespace Compze.Tessaging.Specifications.BestEffort;
 
 sealed class FramedDeliveryRelay : DeliveryRelay
 {
-   ///<summary>Connecting to a pipe that isn't there waits for one to come.</summary>
    static readonly TimeSpan PipeConnectTimeout = TimeSpan.FromSeconds(2);
 
    readonly TcpListener? _tcp;
@@ -161,9 +160,6 @@ sealed class FramedDeliveryRelay : DeliveryRelay
       }
    }
 
-   ///<summary>Reads the exactly-once deliveries in <paramref name="request"/>. After the frame's header and its empty<br/>
-   /// extension block come their sender and their count, then for each the tessage's id, its type's id and name and its body, each<br/>
-   /// a length and UTF-8, then its sequence number and its declared predecessor.</summary>
    static IReadOnlyList<ExactlyOnceDelivery> ReadExactlyOnceDeliveries(byte[] request)
    {
       using var reader = new BinaryReader(new MemoryStream(request, sizeof(int) + 2 + sizeof(ulong) + sizeof(ushort), request.Length - (sizeof(int) + 2 + sizeof(ulong) + sizeof(ushort))), Encoding.UTF8);

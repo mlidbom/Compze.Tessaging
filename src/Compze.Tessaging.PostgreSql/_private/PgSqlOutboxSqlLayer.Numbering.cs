@@ -10,8 +10,6 @@ using TessageTable = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.Outb
 
 namespace Compze.Tessaging.PostgreSql._private;
 
-///<summary>The outbox's numbering, on PostgreSQL: the statements of a round, which gives the committed dispatching rows that have no<br/>
-/// sequence number theirs, in the order they were written.</summary>
 partial class PgSqlOutboxSqlLayer
 {
    public async Task<long> LockDeliveryStreamCounterAsync(EndpointId receiverId, CancellationToken cancellationToken) =>

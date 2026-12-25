@@ -17,12 +17,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Hosting;
 
-///<summary>
-/// A <see cref="TestingEndpointHost"/> whose receiving endpoint gives up on each tommand and tevent the sending endpoint sends it at
-/// its first failed try, and marks it failed. A specification that means a tessage's handling to fail awaits that failure with
-/// <see cref="TestingEndpointHost.AwaitHandlingFailureAsync{TTessage}"/>, and disposing the host then doesn't rethrow it. A
-/// failure no specification awaited, disposing the host still rethrows.
-///</summary>
 public class Given_a_testing_host_whose_receiving_endpoint_marks_failed_each_tommand_and_tevent_it_handles : UniversalTestBase
 {
    readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
@@ -227,12 +221,10 @@ public class Given_a_testing_host_whose_receiving_endpoint_marks_failed_each_tom
       public int Number { get; set; }
    }
 
-   ///<summary>The tevents the specification publishes, each numbered.</summary>
    protected internal interface ISampleTevent : IExactlyOnceTevent
    {
       int Number { get; }
 
-      ///<summary>A tevent whose handler on the receiving endpoint fails.</summary>
       interface WithFailingHandler : ISampleTevent;
    }
 

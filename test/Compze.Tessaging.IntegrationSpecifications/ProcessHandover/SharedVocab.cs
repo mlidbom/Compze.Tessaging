@@ -4,8 +4,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.IntegrationSpecifications.ProcessHandover;
 
-///<summary>The vocab every instance of the <see cref="VocabEndpoint"/> endpoint works on, in memory. A change takes effect once its unit of<br/>
-/// work has committed, as in the domain database the instances share.</summary>
 sealed class SharedVocab
 {
    readonly IMonitor _monitor = IMonitor.New();

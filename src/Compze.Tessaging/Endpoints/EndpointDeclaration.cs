@@ -29,8 +29,6 @@ namespace Compze.Tessaging.Endpoints;
 /// identity type works too, for identities that live apart from their declarations, such as in a tapi that processes share.</typeparam>
 public abstract class EndpointDeclaration<TIdentity> where TIdentity : IEndpointIdentity
 {
-   ///<summary>The endpoint's human-readable name and durable <see cref="EndpointId"/> — the identity every composition shares,<br/>
-   /// read from <typeparamref name="TIdentity"/>'s statics.</summary>
    private protected EndpointConfiguration Configuration { get; }
 
    protected EndpointDeclaration() => Configuration = new EndpointConfiguration(TIdentity.Name, TIdentity.Id);
@@ -81,9 +79,6 @@ public abstract class EndpointDeclaration<TIdentity> where TIdentity : IEndpoint
       //review-naming:administration: ObserveAdministrationTevents, as src/Compze.Tessaging/dev_docs/TODO/tessaging-administration-bus.md names it.
    }
 
-   ///<summary>Declares everything the tiers share onto the builder: the scalar aspects and the shared registration overrides. The tier's own<br/>
-   /// <c>Build</c> is the template — environment first, then this, then the tier's own registration overrides, then the general<br/>
-   /// <c>Declare</c> override, then the build.</summary>
    private protected void ConfigureSharedAspects(EndpointBuilder builder)
    {
       if(HandlerAvailabilityTimeout is {} timeout) builder.SetHandlerAvailabilityTimeout(timeout);

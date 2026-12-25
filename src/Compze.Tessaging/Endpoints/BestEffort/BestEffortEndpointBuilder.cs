@@ -16,8 +16,6 @@ public sealed class BestEffortEndpointBuilder : EndpointBuilder
    internal BestEffortEndpoint Build() =>
       BuildEndpoint(container => new BestEffortEndpoint(container, Configuration, AddressAnnouncers, EndpointRegistry));
 
-   ///<summary>Asserts that no peer is declared both as required and as one not to queue for. An exactly-once endpoint holds its exactly-once<br/>
-   /// tevents for such a peer. This endpoint publishes none, so requiring the peer would do nothing, and nobody would be told.</summary>
    private protected override void AssertConfigurationComplete()
    {
       base.AssertConfigurationComplete();
@@ -26,14 +24,8 @@ public sealed class BestEffortEndpointBuilder : EndpointBuilder
                    $"The best-effort endpoint '{Configuration.Name}' declares {string.Join(", ", peersInBoth)} both as a peer it requires ({nameof(RequirePeers)}) and as one it queues no tevents for ({nameof(DoNotQueueTeventsFor)}). All it publishes is best-effort, so nothing would be held for the peer. Declare the peer in one of the two. If tevents must be held for it, declare an exactly-once endpoint, which holds its exactly-once tevents for a peer in both.");
    }
 
-   ///<summary>The administration of the inbox this endpoint doesn't have: nothing in it is marked failed.</summary>
    private protected override void RegisterTierComponents() => NoInboxAdministration.RegisterWith(Registrar);
 
-   ///<summary>The wiring rule (see <c>src/Compze.Tessaging/dev_docs/tevent-delivery-model.md</c>): a handler demanding more than<br/>
-   /// the endpoint delivers fails at composition. This endpoint has no inbox to persist, dedup, and retry with, so a handler<br/>
-   /// for a tessage type whose declared contract demands exactly-once delivery could never be honored: advertising it would<br/>
-   /// pull exactly-once traffic the endpoint must reject, stalling every sender's in-order delivery to it — and silently<br/>
-   /// downgrading the guarantee instead is data loss dressed as success.</summary>
    private protected override ISet<TypeId> ValidateHandlerMapAndGetAdvertisedTypeIds(TessageHandlerMap handlerMap)
    {
       var exactlyOnceTessageTypes = handlerMap.GetRegisteredTypesRequiringExactlyOnceDelivery();

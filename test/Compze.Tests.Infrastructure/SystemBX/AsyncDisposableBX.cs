@@ -4,8 +4,6 @@ public static class AsyncDisposableBX
 {
    extension(IAsyncDisposable @this)
    {
-      ///<summary>Disposes it, and returns what its disposal threw: null when the disposal threw nothing. For a specification<br/>
-      /// of what disposal throws, whose assertions then read the result.</summary>
       public async Task<Exception?> DisposeAndCaptureFailureAsync()
       {
          try

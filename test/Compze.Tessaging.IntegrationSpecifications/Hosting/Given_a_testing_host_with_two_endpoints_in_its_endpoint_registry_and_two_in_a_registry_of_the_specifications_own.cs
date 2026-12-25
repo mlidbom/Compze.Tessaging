@@ -16,9 +16,6 @@ using static Compze.Tessaging.IntegrationSpecifications.Hosting.Given_two_best_e
 
 namespace Compze.Tessaging.IntegrationSpecifications.Hosting;
 
-///<summary>Two pairs of endpoints discover each other through separate registries. One pair uses<br/>
-/// the host's default registry, the other supplies its own through <see cref="TestingEndpointHost.EnvironmentWithoutEndpointRegistry"/>.<br/>
-/// The responders handle the same tuery. The returned identity shows which pair discovered each other.</summary>
 public class Given_a_testing_host_with_two_endpoints_in_its_endpoint_registry_and_two_in_a_registry_of_the_specifications_own : UniversalTestBase
 {
    readonly TemporaryEndpointRegistry _specificationRegistry = new();
@@ -59,8 +56,6 @@ public class Given_a_testing_host_with_two_endpoints_in_its_endpoint_registry_an
    static ResponderIdentityResource GetResponse(BestEffortEndpoint requestingEndpoint) =>
       requestingEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteInIsolatedScope(scope => scope.Resolve<IRemotableTypermediaNavigator>().Get(new ResponderIdentityTuery()));
 
-   ///<summary>The host's environment without its endpoint registry, with a discovery of the endpoint's own declared besides, as a<br/>
-   /// production composition decorates its production environment.</summary>
    sealed class CustomDiscoveryEnvironment : IEndpointEnvironment
    {
       readonly IEndpointEnvironment _environmentWithoutRegistry;

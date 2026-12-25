@@ -17,13 +17,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Specifications.TestingHost;
 
-///<summary>
-/// A <see cref="TestingEndpointHost"/> whose subscriber cannot deserialize the best-effort tevent its publisher publishes, which
-/// is a fatal failure of the subscriber's own: it stops on it. A specification that means an endpoint to stop on a fatal failure
-/// awaits the stop with <see cref="TestingEndpointHost.AwaitFatalStopAsync"/>, and disposing the host then doesn't throw it. A
-/// fatal stop no specification awaited, disposing the host throws, so that a test fails when an endpoint stops in a way it didn't
-/// expect.
-///</summary>
 public class Given_a_testing_host_whose_subscriber_cannot_deserialize_the_tevent_its_publisher_publishes : UniversalTestBase
 {
    readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
@@ -52,7 +45,6 @@ public class Given_a_testing_host_whose_subscriber_cannot_deserialize_the_tevent
    protected TestingEndpointHost Host => _host;
    protected BestEffortEndpoint PublisherEndpoint => _publisher;
    protected BestEffortEndpoint SubscriberEndpoint => _subscriber;
-   ///<summary>The whole text of what disposing the host threw, inner exceptions included: null when it threw nothing.</summary>
    protected string? HostDisposalFailure => _hostDisposalFailure;
 
    protected async Task DisposeHostAsync()

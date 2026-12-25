@@ -16,10 +16,6 @@ using Compze.Tests.Infrastructure.FileSystem;
 
 namespace Compze.Tessaging.IntegrationSpecifications.WithEveryThreadPoolThreadHeld;
 
-///<summary>A <see cref="NetworkEndpointRegistry"/> opened while every thread-pool thread of this process is held<br/>
-/// (<see cref="ExhaustedThreadPool"/>), as the DbPool service's client opens one within a test's first, synchronous,<br/>
-/// reservation: it connects to its registry server and comes to list what is announced there on threads of its own. The<br/>
-/// registry server runs in a process of its own, which serves it on its own pool.</summary>
 [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
 public class The_network_endpoint_registry : UniversalTestBase
 {

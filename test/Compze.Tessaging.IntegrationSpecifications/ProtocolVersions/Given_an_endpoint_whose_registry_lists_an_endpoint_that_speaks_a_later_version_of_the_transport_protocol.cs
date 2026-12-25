@@ -20,12 +20,6 @@ using Compze.Tessaging.Tests.Infrastructure.Matrix;
 
 namespace Compze.Tessaging.IntegrationSpecifications.ProtocolVersions;
 
-///<summary>An endpoint discovers its peers through a registry that lists an endpoint of the transport protocol's next<br/>
-/// version, where the endpoint itself speaks the current one. The next is one that no Compze speaks yet, so that endpoint is<br/>
-/// simulated (<see cref="SimulatedNextVersionEndpoint"/>).</summary>
-///<remarks>The endpoint cannot retrieve the peer's advertisement, so it passes it over. Whatever the peer serves is then<br/>
-/// missing, and a call that waits for a handler of it ends as one for a type that nothing serves. What that failure<br/>
-/// says is the only place that explains the incompatibility.</remarks>
 public class Given_an_endpoint_whose_registry_lists_an_endpoint_that_speaks_a_later_version_of_the_transport_protocol : UniversalTestBase
 {
    readonly TemporaryEndpointRegistry _registry = new();

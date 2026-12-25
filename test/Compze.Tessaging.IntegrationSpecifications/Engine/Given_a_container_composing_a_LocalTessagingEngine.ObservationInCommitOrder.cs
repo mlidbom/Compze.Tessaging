@@ -16,9 +16,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Engine;
 
-///<summary>Observers observe tevents in the order their units of work committed, also when the unit of work that committed first<br/>
-/// is blocked after its commit, as it completes, before its commit hooks have run, while one after it commits. A unit of work<br/>
-/// that rolls back as it prepares to commit does not block subsequent commits.</summary>
 public partial class Given_a_container_composing_a_LocalTessagingEngine
 {
    public class with_one_observer_per_tevent_and_one_per_unit_of_work : Given_a_container_composing_a_LocalTessagingEngine

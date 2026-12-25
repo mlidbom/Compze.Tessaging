@@ -18,12 +18,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.InternalSpecifications;
 
-///<summary>A stop waits for the send loops of an endpoint's connections and for its outbox's workers to end, and for the send loops of a<br/>
-/// connection being installed to start. While other threads keep every processor busy, Windows gives a thread of lower than normal<br/>
-/// priority a processor only every few seconds. Two send loops of such a priority, started one after the other, once took a forced<br/>
-/// stop beyond its five seconds, in a test run of Cloyt.</summary>
-///<remarks>A specification of internals, because a consumer can't see a thread's priority, and could see its effect only on a machine<br/>
-/// with every processor busy, by waiting for seconds.</remarks>
 public class The_threads_that_a_stop_of_an_endpoint_waits_for
 {
    static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(60);
@@ -82,7 +76,6 @@ public class The_threads_that_a_stop_of_an_endpoint_waits_for
 
    static TaskCompletionSource<ThreadPriority> NewResult() => new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-   ///<summary>Reports the priority of the thread that posts: a send loop's own, on which it calls its poster.</summary>
    static Task ReportPriority(TaskCompletionSource<ThreadPriority> priority)
    {
       priority.TrySetResult(Thread.CurrentThread.Priority);
@@ -91,7 +84,6 @@ public class The_threads_that_a_stop_of_an_endpoint_waits_for
 
    static BestEffortTeventQueues CreateQueues(ExactlyOnceEndpoint sender) => new([], [], sender.ServiceLocator.Resolve<ITypeMap>(), new NullOpTessagesInFlightTracker());
 
-   ///<summary>Runs <paramref name="specify"/> on a sender, with the address of a receiver that its own router doesn't discover, each in a host of its own.</summary>
    static async Task<TResult> RunOnStartedSenderAsync<TResult>(Func<ExactlyOnceEndpoint, Endpoints.Discovery.EndpointAddress, Task<TResult>> specify)
    {
       await using var sendersHost = MatrixEndpointHost.Create();

@@ -12,8 +12,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.IntegrationSpecifications.EndpointLifecycle;
 
-///<summary>Starting an endpoint can't take part in a transaction: a start inside one is rejected before anything has started, and the<br/>
-/// same endpoint, or host, can then be started outside it.</summary>
 public abstract class When_an_endpoint_is_started_inside_a_transaction : EndpointStartSpecification
 {
    static async Task<Exception> GetRejectionOfStartInsideTransactionAsync(Func<Task> start)
@@ -65,7 +63,6 @@ public abstract class When_an_endpoint_is_started_inside_a_transaction : Endpoin
          [PCT] public void nothing_has_started() => AssertNothingHasStarted();
          [PCT] public async Task it_starts_afterwards_outside_the_transaction() => await AssertStartsOutsideTheTransactionAsync();
 
-         ///<summary>The process lock admits one instance at a time, so the rejected start hasn't claimed it.</summary>
          [PCT] public async Task another_instance_of_it_can_start() => await CreateAnnouncer().StartAsync();
       }
 

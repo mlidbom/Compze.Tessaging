@@ -23,9 +23,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Engine;
 
-///<summary>A generic host given the container through the service provider factory of Compze.DependencyInjection.Microsoft.Extensions.Hosting<br/>
-/// or Compze.DependencyInjection.Autofac.Extensions.Hosting disposes the container as the host is disposed. The application stops the<br/>
-/// engine as the host stops, in a hosted service of its own: the host stops its hosted services before it disposes the container.</summary>
 public class Given_a_generic_host_whose_container_composes_a_LocalTessagingEngine : UniversalTestBase
 {
    readonly ConcurrentQueue<int> _observedSequenceNumbers = [];

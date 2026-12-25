@@ -22,11 +22,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.IntegrationSpecifications.EndpointLifecycle;
 
-///<summary>An exactly-once endpoint whose orders a strictly local tommand places through the endpoint's<br/>
-/// <see cref="IIndependentLocalTypermediaNavigator"/>, publishing an exactly-once tevent for each, and whose placed orders a<br/>
-/// composed observer observes. Its stop closes it to every unit of work that would begin publishing or sending through it, and waits<br/>
-/// for those that began before: nothing commits through it once the stop has begun, and what commits before is observed before the<br/>
-/// stop completes, and written before the endpoint gives up its process lock.</summary>
 public class Given_an_exactly_once_endpoint_whose_placed_orders_are_observed : UniversalTestBase
 {
    readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
@@ -55,7 +50,6 @@ public class Given_an_exactly_once_endpoint_whose_placed_orders_are_observed : U
 
    Task PlaceOrderThroughNavigatorAsync(EntityId orderId) => _navigator.ExecuteAsync(new PlaceOrderTommand(orderId));
 
-   ///<summary>Publishes that the order is placed, and records the order once the unit of work has committed.</summary>
    void PlaceOrder(EntityId orderId, IUnitOfWorkResolver unitOfWork)
    {
       unitOfWork.OnCommittedSuccessfully(() => _committedOrders.TryAdd(orderId, true));
@@ -94,8 +88,6 @@ public class Given_an_exactly_once_endpoint_whose_placed_orders_are_observed : U
       [PCT] public void the_observer_observes_neither_order() => _observerGate.Passed.Must().Be(0);
    }
 
-   ///<summary>The stop begins after the unit of work has placed its order, while it is held before it commits, and so after the endpoint's<br/>
-   /// router has stopped by the time it commits.</summary>
    public class when_it_stops_while_a_unit_of_work_that_has_placed_an_order_has_not_committed : Given_an_exactly_once_endpoint_whose_placed_orders_are_observed
    {
       readonly EntityId _orderPlaced = EntityId.New();
@@ -136,7 +128,6 @@ public class Given_an_exactly_once_endpoint_whose_placed_orders_are_observed : U
       [PCT] public void the_observer_has_observed_the_order_when_the_stop_completes() => _observationCountAtStop.Must().Be(1);
    }
 
-   ///<summary>The stop would wait for the unit of work it runs in, which can't end before the stop does.</summary>
    public class when_it_is_stopped_in_a_unit_of_work_that_has_placed_an_order : Given_an_exactly_once_endpoint_whose_placed_orders_are_observed
    {
       readonly EntityId _orderPlaced = EntityId.New();
@@ -165,8 +156,6 @@ public class Given_an_exactly_once_endpoint_whose_placed_orders_are_observed : U
       [PCT] public void the_order_the_unit_of_work_placed_is_committed() => IsOrderCommitted(_orderPlaced).Must().BeTrue();
    }
 
-   ///<summary>The disposal's stop would wait for the unit of work it runs in, which can't end before the disposal does. The endpoint<br/>
-   /// owns its container, and disposes none of it under work that still runs.</summary>
    public class when_it_is_disposed_in_a_unit_of_work_that_has_placed_an_order : Given_an_exactly_once_endpoint_whose_placed_orders_are_observed
    {
       readonly EntityId _orderPlaced = EntityId.New();

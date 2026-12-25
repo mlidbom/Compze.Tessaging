@@ -25,14 +25,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Hosting;
 
-///<summary>
-/// Two best-effort endpoints (<see cref="BestEffortEndpointDeclaration{TIdentity}"/>) converse in best-effort tevents:
-/// guarantee-free Tessaging with no outbox, no inbox, and no database anywhere in either endpoint. Everything exactly-once
-/// is exactly what such an endpoint cannot speak: the tier's declaration base has no exactly-once registration overrides,
-/// and a declaration that reaches the demand through the surfaces that remain — the general <c>Declare</c> override, the
-/// shared <c>ObserveTevents</c> override — fails loud at build. The host is the production host and the environment is the
-/// specifications' own — nothing is pre-registered: everything each endpoint is comes from its declaration and its environment.
-///</summary>
 public class Given_two_best_effort_endpoints : UniversalTestBase
 {
    static readonly WaitTimeout HandlerTimeout = WaitTimeout.Seconds(30);
@@ -60,9 +52,6 @@ public class Given_two_best_effort_endpoints : UniversalTestBase
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationSpecificationTypeMappings();
 
-      ///<summary>The declaration states the relationship: a tevent published before the subscriber's first contact — the two<br/>
-      /// endpoints start in parallel and discover each other by reconciliation — is held for it and delivered on discovery,<br/>
-      /// instead of being lost to the startup race (queue-before-first-contact).</summary>
       protected override IReadOnlyList<EndpointId> RequiredPeers => [SubscriberEndpointDeclaration.Id];
    }
 
@@ -136,9 +125,6 @@ public class Given_two_best_effort_endpoints : UniversalTestBase
         .Must().Throw<Exception>().Which.Message.Must().Contain("The endpoint declares no transport protocol");
    }
 
-   ///<summary>The tier's declaration base makes an exactly-once tevent subscription structurally inexpressible — there is no<br/>
-   /// registration override for it — so this declaration reaches the demand through the one surface where it can still be<br/>
-   /// written, the general <c>Declare</c> override, pinning the build-time handler map check as the last line of defense.</summary>
    class ExactlyOnceSubscriptionEndpointDeclaration : BestEffortEndpointDeclaration<ExactlyOnceSubscriptionEndpointDeclaration>, IEndpointIdentity
    {
       public static string Name => "ExactlyOnceSubscriptionOnABestEffortEndpoint";
@@ -150,8 +136,6 @@ public class Given_two_best_effort_endpoints : UniversalTestBase
          endpoint.RegisterTessageBusHandlers(handle => handle.ExactlyOnceTevents.ForTevent((ISampleTevent.RequiringExactlyOnceDelivery _) => Task.CompletedTask));
    }
 
-   ///<summary>The <c>ObserveTevents</c> override is shared across the tiers, so this exactly-once demand is expressible at<br/>
-   /// declaration time — the build-time handler map check catches it instead.</summary>
    class ExactlyOnceObservationEndpointDeclaration : BestEffortEndpointDeclaration<ExactlyOnceObservationEndpointDeclaration>, IEndpointIdentity
    {
       public static string Name => "ExactlyOnceObservationOnABestEffortEndpoint";
@@ -162,9 +146,6 @@ public class Given_two_best_effort_endpoints : UniversalTestBase
       protected override void ObserveTevents(ITeventObservationRegistrar observe) => observe.ForTevent((ISampleTevent.RequiringExactlyOnceDelivery _) => {});
    }
 
-   ///<summary>The tier's declaration base makes an exactly-once tommand handler structurally inexpressible — there is no<br/>
-   /// registration override for it — so this declaration reaches the demand through the general <c>Declare</c> override,<br/>
-   /// pinning the build-time handler map check as the last line of defense.</summary>
    class ExactlyOnceTommandHandlerEndpointDeclaration : BestEffortEndpointDeclaration<ExactlyOnceTommandHandlerEndpointDeclaration>, IEndpointIdentity
    {
       public static string Name => "ExactlyOnceTommandHandlerOnABestEffortEndpoint";
@@ -182,7 +163,6 @@ public class Given_two_best_effort_endpoints : UniversalTestBase
       public static EndpointId Id { get; } = new(Guid.Parse("3C1FD1F9-C52E-455F-97D8-1F409D83F84B"));
    }
 
-   ///<summary>An environment that deliberately declares no transport protocol, so composing in it pins the missing-transport foundation assert.</summary>
    class MissingTransportEnvironment : IEndpointEnvironment
    {
       public void Configure(EndpointBuilder endpointBuilder) {}
@@ -198,10 +178,8 @@ public class Given_two_best_effort_endpoints : UniversalTestBase
       await _publisherEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(async unitOfWork =>
                                                                                                  await unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(tevent));
 
-   ///<summary>The tevents the specification publishes on its own: none of the common fixture's.</summary>
    protected internal interface ISampleTevent : ITevent
    {
-      ///<summary>A tevent that declares the exactly-once guarantee, which a best-effort endpoint cannot provide.</summary>
       interface RequiringExactlyOnceDelivery : ISampleTevent, IExactlyOnceTevent;
    }
 

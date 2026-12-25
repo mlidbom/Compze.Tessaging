@@ -12,8 +12,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce.RequiredPeers;
 
-///<summary>A unit of work of the Shop, which requires Billing, publishes number 1 and an arrival. The Shop discovers Billing, which subscribes to<br/>
-/// numbers, and only then does the unit of work commit. Then the Shop publishes number 2.</summary>
 public class When_a_unit_of_work_publishes_before_a_required_peer_is_discovered_and_commits_after_it : RequiredPeerSpecification
 {
    readonly IThreadGate _commitGate = IThreadGate.NewClosed(WaitTimeout.Seconds(30), "Commit");

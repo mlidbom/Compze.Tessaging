@@ -7,8 +7,6 @@ using static Compze.Tessaging.Specifications.BestEffort.Handover.HandoverTopolog
 
 namespace Compze.Tessaging.Specifications.BestEffort.Handover;
 
-///<summary>Two instances of the publisher run, the older one started first. The newer one discovers the subscriber and publishes<br/>
-/// tevent 1. Only then does the older one discover the subscriber, and publish tevent 2, and after it the newer one publishes 3.</summary>
 public class When_an_older_instance_of_a_publisher_first_discovers_the_subscriber_after_a_newer_instance : UniversalTestBase
 {
    HandoverTopology _topology = null!;

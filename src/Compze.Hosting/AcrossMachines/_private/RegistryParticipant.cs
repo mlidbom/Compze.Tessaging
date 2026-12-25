@@ -5,16 +5,11 @@ using Compze.Threading.ResourceAccess;
 
 namespace Compze.Hosting.AcrossMachines._private;
 
-///<summary>One participant of a registry, as the <see cref="EndpointRegistryServer"/> serves it: the connection from one<br/>
-/// <see cref="NetworkEndpointRegistry"/>. What the participant announces is in the registry for as long as the connection<br/>
-/// lasts, and leaves it when the connection ends, however it ends.</summary>
 sealed class RegistryParticipant : IAsyncDisposable
 {
    readonly RegistryConnection _connection;
    readonly IAwaitableThreadShared<NamedRegistries> _registries;
 
-   ///<summary>The participant at the other end of <paramref name="connection"/>, which the server accepted, and which this owns from here<br/>
-   /// on.</summary>
    internal RegistryParticipant(Stream connection, IAwaitableThreadShared<NamedRegistries> registries)
    {
       _connection = new RegistryConnection(new ServerConnectionStream(connection));
@@ -23,11 +18,6 @@ sealed class RegistryParticipant : IAsyncDisposable
 
    public ValueTask DisposeAsync() => _connection.DisposeAsync();
 
-   ///<summary>Receives announcements and sends membership updates until the connection ends<br/>
-   /// or <paramref name="serverStops"/> is canceled.</summary>
-   ///<remarks>A read or a write that fails ends the connection, whatever it fails with: the participant then connects again. A failure that<br/>
-   /// is neither the server's own stop (<see cref="ServerConnectionStream"/>) nor how a connection ends<br/>
-   /// (<see cref="ConnectionErrors"/>) is logged.</remarks>
    internal async Task ServeConnectionAsync(CancellationToken serverStops)
    {
       NamedRegistry? registry = null;
@@ -68,8 +58,6 @@ sealed class RegistryParticipant : IAsyncDisposable
          versionSent = await SendNextMembershipVersionAsync(versionSent, registry, connectionEnds).caf();
    }
 
-   ///<summary>Waits until the registry's membership is of another version than <paramref name="versionSent"/>, sends it, and<br/>
-   /// returns the version it sent. Sends at once when nothing was sent before.</summary>
    async Task<long> SendNextMembershipVersionAsync(long? versionSent, NamedRegistry registry, CancellationToken connectionEnds)
    {
       var (membership, version) = await _registries.ReadWhenAsync(_ => registry.MembershipVersion != versionSent,

@@ -6,6 +6,5 @@ namespace Compze.Tessaging.Administration;
 /// tessage its inbox marked failed. Only an <see cref="IAdministrationNavigator"/> takes one, and only Compze implements it.</summary>
 public interface IAdministrationTommand
 {
-   ///<summary>Has the administered endpoint act on the tommand.</summary>
    internal Task ExecuteAsync(EndpointUnderAdministration endpoint, CancellationToken cancellationToken);
 }

@@ -9,8 +9,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.InternalSpecifications.FramedConnections;
 
-///<summary>A read fails on a connection that an endpoint serves over TCP, because the operating system has no buffer space left. Neither the<br/>
-/// endpoint, the client nor the network ended the connection. That is a failure of the endpoint's own, and the endpoint stops on it.</summary>
 public class When_a_read_fails_for_lack_of_buffer_space_on_a_connection_that_an_endpoint_serves_over_TCP : UniversalTestBase
 {
    static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(15);

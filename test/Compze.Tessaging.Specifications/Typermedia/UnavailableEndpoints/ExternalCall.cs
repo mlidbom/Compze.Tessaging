@@ -5,7 +5,6 @@ using Compze.Tests.Infrastructure.Matrix;
 
 namespace Compze.Tessaging.Specifications.Typermedia.UnavailableEndpoints;
 
-///<summary>One call to an endpoint from outside every endpoint, by a <see cref="TypermediaClient"/> of its own.</summary>
 sealed class ExternalCall : IAsyncDisposable
 {
    readonly TypermediaClient _client;

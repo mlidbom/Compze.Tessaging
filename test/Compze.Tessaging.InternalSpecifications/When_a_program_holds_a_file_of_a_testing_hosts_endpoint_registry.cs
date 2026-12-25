@@ -9,10 +9,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.InternalSpecifications;
 
-///<summary>On Windows a file that a program holds open can't be deleted, and a virus scanner can hold a file just written for a moment. A<br/>
-/// testing host once failed to delete its registry's directory for that, and failed the test. Elsewhere such a file can be deleted, so<br/>
-/// there the disposal succeeds at once.</summary>
-///<remarks>A specification of internals, because only the host knows where its registry is.</remarks>
 public class When_a_program_holds_a_file_of_a_testing_hosts_endpoint_registry : UniversalTestBase
 {
    readonly TestingEndpointHost _host = MatrixEndpointHost.Create();

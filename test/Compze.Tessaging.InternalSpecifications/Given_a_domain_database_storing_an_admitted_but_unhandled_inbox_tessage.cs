@@ -20,10 +20,6 @@ using Compze.TypeIdentifiers;
 
 namespace Compze.Tessaging.InternalSpecifications;
 
-///<summary>The inbox acknowledges a tessage to its sender at admission, so a hard crash between admission and<br/>
-/// handler-commit leaves a row whose handling never finished and for which no redelivery will ever come — the sender was<br/>
-/// notified of its arrival. The endpoint's next process must honor the delivery guarantee: its inbox<br/>
-/// recovery scan re-enqueues every admitted but unhandled tessage at start, and the handler runs.</summary>
 public class Given_a_domain_database_storing_an_admitted_but_unhandled_inbox_tessage : UniversalTestBase
 {
    static readonly EndpointId CrashedSenderId = new(Guid.Parse("A93F5B27-1E60-4D84-B7C2-08D4F6E39A15"));

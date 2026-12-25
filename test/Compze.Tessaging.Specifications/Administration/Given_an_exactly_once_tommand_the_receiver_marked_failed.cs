@@ -14,8 +14,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.Specifications.Administration;
 
-///<summary>The receiver gives up after the first failed handling attempt, marks the first tommand failed,<br/>
-/// then handles the second. The host is disposed with no tessages in flight before the assertions run.</summary>
 public class Given_an_exactly_once_tommand_the_receiver_marked_failed : ExactlyOnceSenderAndReceiverSpecification
 {
    static readonly WaitTimeout HandlingTimeout = WaitTimeout.Seconds(30);
@@ -46,7 +44,6 @@ public class Given_an_exactly_once_tommand_the_receiver_marked_failed : ExactlyO
       _hostDisposalException = await DisposeHostAsync();
    }
 
-   ///<summary>What a specification does once the Receiver has marked the first tommand failed, while the host runs.</summary>
    protected virtual Task ActAfterFailureAsync() => Task.CompletedTask;
 
    protected FailedTessageResource FailedTommand => _receiversFailedTessages.FailedTessages.Single();

@@ -5,8 +5,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.Specifications.Administration.GoneTypes;
 
-///<summary>The Sender publishes a tevent while the OtherReceiver is down, which comes back no longer handling the tevent's type. So the Sender<br/>
-/// strands the tevent: it never sends it.</summary>
 public abstract class Given_a_sender_that_has_stranded_a_tevent : RestartedSenderSpecification
 {
    protected override async Task InitializeAsyncInternal()

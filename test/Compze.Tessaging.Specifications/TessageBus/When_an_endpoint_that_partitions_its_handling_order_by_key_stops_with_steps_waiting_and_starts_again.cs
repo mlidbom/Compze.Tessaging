@@ -19,10 +19,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Specifications.TessageBus;
 
-///<summary>An exactly-once endpoint that partitions its handling order by a <see cref="KeyedStep"/>'s key sends itself steps of<br/>
-/// two keys, A and B, in one unit of work: 1 of A, 2 of A, 3 of B, 4 of B and 5 of A. The handlers of the first of each key run, and<br/>
-/// wait, while the others wait behind them. The endpoint then stops with a cancelled token, which cancels the active handling attempts, and<br/>
-/// its next process, over the same database, handles the steps without waiting.</summary>
 public class When_an_endpoint_that_partitions_its_handling_order_by_key_stops_with_steps_waiting_and_starts_again : UniversalTestBase
 {
    static readonly WaitTimeout HandlingTimeout = WaitTimeout.Seconds(30);
@@ -36,10 +32,8 @@ public class When_an_endpoint_that_partitions_its_handling_order_by_key_stops_wi
    ExactlyOnceEndpoint _endpoint = null!;
    volatile bool _blockHandlersUntilCancellation = true;
 
-   ///<summary>Passed through once by each step handling attempt.</summary>
    IThreadGate HandlingAttemptsGate { get; } = IThreadGate.NewOpen(HandlingTimeout, nameof(HandlingAttemptsGate));
 
-   ///<summary>Passed through once by each step handled.</summary>
    IThreadGate HandledGate { get; } = IThreadGate.NewOpen(HandlingTimeout, nameof(HandledGate));
 
    protected override async Task InitializeAsyncInternal()

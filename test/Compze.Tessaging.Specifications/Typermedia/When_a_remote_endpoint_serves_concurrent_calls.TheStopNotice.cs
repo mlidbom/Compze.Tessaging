@@ -7,7 +7,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.Specifications.Typermedia;
 
-///<summary>What a client does once an endpoint has told it that it is stopping. The endpoint is played by hand.</summary>
 public partial class When_a_remote_endpoint_serves_concurrent_calls
 {
    [PCT] public async Task a_client_with_no_call_in_flight_closes_the_connection_when_the_endpoint_says_that_it_is_stopping()

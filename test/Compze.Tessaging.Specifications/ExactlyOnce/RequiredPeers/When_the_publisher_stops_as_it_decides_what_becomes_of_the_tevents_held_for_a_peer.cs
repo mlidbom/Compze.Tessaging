@@ -6,10 +6,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce.RequiredPeers;
 
-///<summary>The Shop requires Billing, which it has never met, and publishes number 1, an arrival and number 2. It discovers Billing, which subscribes<br/>
-/// to numbers, and is stopped while the database server holds a command of the transaction that decides which of them to deliver.</summary>
-///<remarks>On SQL Server, each of these commands has a join hint, so the server warns about it as it compiles it: 8625 [The join order has been<br/>
-/// enforced because a local join hint is used]. SqlClient reports the cancellation and that warning in one <c>SqlException</c>.</remarks>
 public abstract class When_the_publisher_stops_as_it_decides_what_becomes_of_the_tevents_held_for_a_peer : RequiredPeerSpecification
 {
    static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);

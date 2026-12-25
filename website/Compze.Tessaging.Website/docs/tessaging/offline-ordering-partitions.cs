@@ -27,7 +27,6 @@ interface IRecipientTevent : IExactlyOnceTevent
    interface CameBack : IRecipientTevent;
 }
 
-///<summary>The application's own record of the recipients who are away.</summary>
 interface IAwayRecipients
 {
    IReadOnlyList<Guid> GetAllIds();

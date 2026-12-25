@@ -20,12 +20,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Engine;
 
-///<summary>The <see cref="TessageHandlerMap"/>: the closed set of what one engine understands. Every lookup speaks one<br/>
-/// language for a missing handler — <see cref="NoHandlerException"/> naming the tessage type, never a raw dictionary failure<br/>
-/// (the two Type-keyed lookups the remote executor calls regressed to raw indexers once: KeyNotFoundException, retried<br/>
-/// server-side). Tueries and tommands are single-handler kinds whose second registration explodes at declaration; the registrar<br/>
-/// split routes each tommand kind to its sibling's registrar at declaration; and synchrony follows the type: a subscription<br/>
-/// demanding exactly-once delivery explodes when declared with a synchronous handler.</summary>
 public class TessageHandlerMap_specification : UniversalTestBase
 {
    IDependencyInjectionContainer? _container;
@@ -64,7 +58,6 @@ public class TessageHandlerMap_specification : UniversalTestBase
             .Must().Throw<NoHandlerException>()
             .Which.Message.Must().Contain(typeof(UnhandledVoidTommand).FullName!);
 
-      ///<summary>Tevents are the multi-subscriber kind: zero matching handlers is a legal fan-out of zero, not a missing handler.</summary>
       [PCT] public void the_tevent_handler_lookup_returns_an_empty_list_rather_than_throwing() =>
          _handlerMap.GetTeventHandlers(typeof(IPublisherTevent<ISampleTevent.Unsubscribed>)).Must().BeEmpty();
    }
@@ -86,10 +79,6 @@ public class TessageHandlerMap_specification : UniversalTestBase
             .Which.Message.Must().Contain(typeof(HandledVoidTommand).FullName!).Contain("single-handler");
    }
 
-   ///<summary>The registrar split partitions the tommand kinds by how they are served: the exactly-once tommand is sent<br/>
-   /// through the bus, every other tommand kind is navigated. The bus registrar's constraints enforce its side statically —<br/>
-   /// a synchronous exactly-once tommand handler is no longer even expressible — so the declaration-time protection left to pin<br/>
-   /// is the typermedia registrar rejecting the bus's kind.</summary>
    public class declaring_an_exactly_once_tommand_handler_through_the_typermedia_registrar : TessageHandlerMap_specification
    {
       [PCT] public void explodes_at_declaration_pointing_to_the_TessageBus_registration_verb() =>
@@ -115,12 +104,9 @@ public class TessageHandlerMap_specification : UniversalTestBase
    protected class HandledTuery : Remotable.NonTransactional.Tueries.Tuery<Result>;
    protected class HandledVoidTommand : Remotable.AtMostOnce.AtMostOnceTypermediaTommand;
    protected class HandledExactlyOnceTommand : Remotable.ExactlyOnce.Tommand;
-   ///<summary>The tevents looked up in the handler map: one that is handled, and one nothing subscribes to.</summary>
    protected interface ISampleTevent : ITevent
    {
-      ///<summary>A tevent whose handlers are registered for exactly-once delivery.</summary>
       interface HandledExactlyOnce : ISampleTevent, IExactlyOnceTevent;
-      ///<summary>A tevent nothing subscribes to.</summary>
       interface Unsubscribed : ISampleTevent;
    }
 }

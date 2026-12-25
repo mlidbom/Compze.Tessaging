@@ -3,9 +3,6 @@ using System.Globalization;
 
 namespace Compze.Tessaging._private;
 
-///<summary>Converts a <see cref="TessageId"/> to and from the text of the <see cref="Guid"/> it holds, for what reads types through<br/>
-/// <see cref="TypeDescriptor"/>. <see cref="TessageId"/> carries it as its<br/>
-/// <see cref="TypeConverterAttribute"/>.</summary>
 sealed class TessageIdTypeConverter : TypeConverter
 {
    public override bool CanConvertFrom(ITypeDescriptorContext? context, Type sourceType) => sourceType == typeof(string) || base.CanConvertFrom(context, sourceType);

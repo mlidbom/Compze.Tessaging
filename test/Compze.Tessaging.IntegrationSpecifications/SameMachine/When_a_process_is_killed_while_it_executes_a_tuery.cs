@@ -21,8 +21,6 @@ using EndpointHostProcessProgram = Compze.Tests.SameMachine.EndpointHostProcess.
 
 namespace Compze.Tessaging.IntegrationSpecifications.SameMachine;
 
-///<summary>The operating system closes the connection of the process that is killed. The endpoint's next process starts only once the killed one<br/>
-/// has exited.</summary>
 public class When_a_process_is_killed_while_it_executes_a_tuery : UniversalTestBase
 {
    static readonly TimeSpan ProcessTimeout = TimeSpan.FromSeconds(60);

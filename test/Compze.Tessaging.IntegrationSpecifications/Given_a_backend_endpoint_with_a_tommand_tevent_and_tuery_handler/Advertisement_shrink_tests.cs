@@ -7,9 +7,6 @@ using Compze.Threading;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler;
 
-///<summary>When a peer drops a handler or subscription, the outbox retains the affected tessages but excludes<br/>
-/// them from recovery until explicitly resolved. The peer returns with the same identity and a smaller advertisement.<br/>
-/// Tessages for retained handlers and subscriptions must still be delivered.</summary>
 [LongRunning]
 public class Advertisement_shrink_tests : EndpointHostTestBase
 {

@@ -6,14 +6,11 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce.RequiredPeers;
 
-///<summary>The Shop requires Billing, which it has never met, and publishes 600 numbers, with an arrival before the last of them. Then it discovers<br/>
-/// Billing, which subscribes to numbers, and decides, 500 tevents at a time, which of them to deliver. Its database fails meanwhile.</summary>
 public abstract class When_the_publisher_fails_as_it_decides_what_becomes_of_the_tevents_held_for_a_peer : RequiredPeerSpecification
 {
    const int PublishedNumbers = 600;
    static readonly IReadOnlyList<string> Numbers = [..Enumerable.Range(1, PublishedNumbers).Select(it => $"number {it}")];
 
-   ///<summary>Which of the transactions that each decide on up to 500 tevents fails, from 1.</summary>
    protected abstract int FailingTransaction { get; }
 
    protected override async Task InitializeAsyncInternal()

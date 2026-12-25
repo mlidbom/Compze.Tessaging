@@ -4,7 +4,6 @@ namespace Compze.Tessaging.Hosting.Testing._private;
 
 static class DirectoryInfoBX
 {
-   ///<summary>How long to wait for a program to let go of a file. On a busy machine a virus scanner has held a file just written for seconds.</summary>
    static readonly TimeSpan ReleaseTimeout = TimeSpan.FromSeconds(10);
    static readonly TimeSpan PauseBetweenAttempts = TimeSpan.FromMilliseconds(50);
    const int SharingViolation = unchecked((int)0x80070020);
@@ -12,9 +11,6 @@ static class DirectoryInfoBX
 
    extension(DirectoryInfo @this)
    {
-      ///<summary>Deletes the directory with everything in it. While a program holds one of its files open, as on Windows a virus scanner can for a<br/>
-      /// moment, tries again for <see cref="ReleaseTimeout"/> on <paramref name="clock"/>, then throws an <see cref="IOException"/> that names<br/>
-      /// each file left, with the processes that hold it.</summary>
       internal async Task DeleteOnceReleasedAsync(TimeProvider clock)
       {
          var start = clock.GetTimestamp();

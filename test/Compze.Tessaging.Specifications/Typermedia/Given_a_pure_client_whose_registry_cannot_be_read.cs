@@ -10,8 +10,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.Specifications.Typermedia;
 
-///<summary>The file of the registry of a pure client (<see cref="TypermediaClient"/>) is damaged for a time, so every read of the registry fails. Nobody would be told that<br/>
-/// the client had given up, or could start it again, so it goes on, and says why it found no endpoint.</summary>
 public class Given_a_pure_client_whose_registry_cannot_be_read : UniversalTestBase
 {
    static readonly TimeSpan CallTimeout = TimeSpan.FromSeconds(30);
@@ -71,7 +69,6 @@ public class Given_a_pure_client_whose_registry_cannot_be_read : UniversalTestBa
       (await client.Navigator.GetAsync(new NumberTuery()).WaitAsync(CallTimeout)).Value.Must().Be(1);
    }
 
-   ///<summary>The endpoint has left the registry before, so the client is connected to no process of it, and nothing else than the registry has failed.</summary>
    [PCT] public async Task a_call_to_an_endpoint_that_was_found_before_and_is_gone_fails_with_the_registrys_failure_as_its_inner_exception()
    {
       var client = BuildClient(handlerAvailabilityTimeout: TimeSpan.Zero);
@@ -97,7 +94,6 @@ public class Given_a_pure_client_whose_registry_cannot_be_read : UniversalTestBa
       }
    }
 
-   ///<summary>Only the failure of a call shows whether the client has found that it can't read the registry.</summary>
    static async Task<NoHandlerForTypermediaTypeException> GetFailureOfUnhandledCallAsync(TypermediaClient client) =>
       (await InvokingAsync(() => client.Navigator.GetAsync(new UnhandledTuery()).WaitAsync(CallTimeout)).Must().ThrowAsync<NoHandlerForTypermediaTypeException>()).Which;
 }

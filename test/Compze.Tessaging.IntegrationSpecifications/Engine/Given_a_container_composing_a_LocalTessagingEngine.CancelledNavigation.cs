@@ -11,8 +11,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Engine;
 
-///<summary>The caller's token reaches a strictly-local handler, through <see cref="IIndependentLocalTypermediaNavigator"/> and<br/>
-/// <see cref="ILocalTypermediaNavigatorSession"/>, and a cancelled call commits nothing its handler did.</summary>
 public partial class Given_a_container_composing_a_LocalTessagingEngine
 {
    public class with_strictly_local_handlers_that_wait_for_the_token_of_their_call : Given_a_container_composing_a_LocalTessagingEngine
@@ -96,8 +94,6 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
            .Must().DeepEqual(new { Call = TaskStatus.Canceled, HandlerEntered = false });
       }
 
-      ///<summary>The status of <paramref name="call"/> once it has ended, or <see cref="CallTimeout"/> later: it shows a call still<br/>
-      /// running as well as one that ended.</summary>
       static async Task<TaskStatus> GetCallStatusAfterWaitAsync(Task call)
       {
          try { await call.WaitAsync(CallTimeout); }

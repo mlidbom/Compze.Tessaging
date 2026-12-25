@@ -7,8 +7,6 @@ using Compze.Tessaging.Validation._internal;
 
 namespace Compze.Tessaging.Administration._private;
 
-///<summary>Executes administration tueries and tommands locally against <see cref="EndpointUnderAdministration"/>.<br/>
-/// The navigator rejects calls inside a transaction, and tueries and tommands addressed to another endpoint.</summary>
 class LocalAdministrationNavigator(EndpointUnderAdministration endpoint) : IAdministrationNavigator
 {
    internal static void RegisterWith(IComponentRegistrar registrar) =>

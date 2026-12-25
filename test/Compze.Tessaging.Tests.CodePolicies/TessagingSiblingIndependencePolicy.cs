@@ -5,9 +5,6 @@ using Compze.xUnitBDD;
 
 namespace Compze.Tessaging.Tests.CodePolicies;
 
-///<summary>Enforces that Tessaging's two siblings stay blind to each other: no source file under a TessageBus
-/// folder imports a Typermedia namespace, and vice versa. Only the shared substrate and the endpoint
-/// composition layer may see both — the seam a future project split would cut along.</summary>
 public static class TessagingSiblingIndependencePolicy
 {
    [XF] public static void TessageBus_sources_never_import_Typermedia_namespaces() =>

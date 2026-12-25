@@ -19,10 +19,6 @@ using static Compze.Tessaging.IntegrationSpecifications.EndpointLifecycle.BestEf
 
 namespace Compze.Tessaging.IntegrationSpecifications.EndpointLifecycle.BestEffortEndpointInstances;
 
-///<summary>The older instance of a best-effort endpoint runs, and a peer has discovered it, when the newer instance starts: a handover<br/>
-/// to a new process that overlaps the old one. Each participates in one registry on an <see cref="EndpointRegistryServer"/><br/>
-/// through a <see cref="NetworkEndpointRegistry"/> of its own, as processes on different machines would. The newer instance<br/>
-/// reads the registry as the server last reported, which can still list the older instance.</summary>
 public class When_a_newer_instance_starts_while_the_older_instance_runs : UniversalTestBase
 {
    const string RegistryName = "the registry the instances and the peer share";

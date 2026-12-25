@@ -15,10 +15,6 @@ namespace Compze.Tessaging.IntegrationSpecifications.SameMachine;
 
 public partial class Given_a_separate_process_hosting_a_typermedia_endpoint_discovered_through_a_shared_interprocess_registry
 {
-   ///<summary>The calling thread sends the request and reads the response without using a thread-pool thread.<br/>
-   /// The endpoint host process serves the request on its own pool.</summary>
-   ///<remarks>The first call, made while the pool is free, waits out the discovery of the endpoint host process, which is the<br/>
-   /// router's background work, on the pool.</remarks>
    public abstract class after_a_first_synchronous_tuery : Given_a_separate_process_hosting_a_typermedia_endpoint_discovered_through_a_shared_interprocess_registry
    {
       private protected IRemotableTypermediaNavigator Navigator { get; private set; } = null!;
@@ -32,10 +28,6 @@ public partial class Given_a_separate_process_hosting_a_typermedia_endpoint_disc
 
       void RunInitialSynchronousTuery() => Navigator.Get(new HostEndpointIdentityTuery());
 
-      ///<summary>What stalled the DbPool service's synchronous reservations in CI: more synchronous calls at once than the pool has<br/>
-      /// threads, each made from a pool thread, which it blocks until it returns. While a reply needed a pool thread to be read,<br/>
-      /// every reply waited for the pool to add threads for all the calls queued ahead of it, about one every second.</summary>
-      ///<remarks>The pool's minimum is lowered to the processor count meanwhile, so that it adds no threads at once.</remarks>
       [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
       public class when_four_times_as_many_synchronous_tueries_as_the_thread_pool_has_threads_are_made_from_it_at_once : after_a_first_synchronous_tuery
       {

@@ -12,10 +12,6 @@ namespace Compze.Tessaging.TessageBus._private.Inbox;
 
 partial class Inbox
 {
-   ///<summary>Republishes <see cref="ITessageMarkedFailed"/> for each stored failure on startup. A process can exit<br/>
-   /// between recording a failure and notifying observers, so observers must tolerate duplicate notifications.<br/>
-   /// With observers registered, the background task waits for publishing capacity. Shutdown waits for it<br/>
-   /// to finish before draining administration tevents.</summary>
    sealed class FailureNotificationRepublisher : IDisposable
    {
       const int PageSize = 100;
@@ -38,7 +34,6 @@ partial class Inbox
          _taskRunner = taskRunner;
       }
 
-      ///<summary>Starts republishing, on a task of its own, unless nothing observes the endpoint's administration tevents.</summary>
       internal void Start()
       {
          if(!_administrationTevents.HasObservers) return;
@@ -46,7 +41,6 @@ partial class Inbox
          _taskRunner.Run(TaskName, RunAsync);
       }
 
-      ///<summary>Ends the republishing, and waits until it has ended. Does nothing more once it has.</summary>
       internal async Task StopAsync()
       {
          await _stopping.CancelAsync().caf();
@@ -91,7 +85,6 @@ partial class Inbox
             new HandlingFailure(failed.ExceptionType, failed.ExceptionMessage, failed.ExceptionStackTrace),
             _stopping.Token).caf();
 
-      ///<summary>Returns the deserialized tessage for a typed notification or null if its type is gone or deserialization fails.</summary>
       ITessage? TryDeserialize(ITessagingSqlLayer.FailedTessage failed)
       {
          if(failed.Type.IsGone)

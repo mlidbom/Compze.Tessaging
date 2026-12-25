@@ -16,9 +16,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.Specifications.Typermedia.EndpointAddressed;
 
-///<summary>Two running editors serve the same tueries and tommands, each an <see cref="IEndpointAddressedTypermediaTessage"/>, and a<br/>
-/// third endpoint knows both editors. Whoever navigates takes the tueries and tommands from the resources, and each goes to the<br/>
-/// editor whose resource it was taken from.</summary>
 public abstract class Given_two_endpoints_serving_the_same_endpoint_addressed_API : UniversalTestBase
 {
    readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
@@ -102,7 +99,6 @@ public abstract class Given_two_endpoints_serving_the_same_endpoint_addressed_AP
          await _directoryEndpoint.AwaitReadinessAsync(ReadinessTypes.From(typeof(GetDocumentTuery), typeof(OpenDocumentTommand)));
    }
 
-   ///<summary>The navigating endpoint handles the types itself: a type it handles that isn't addressed never leaves it.</summary>
    public class navigated_by_one_of_them : Given_two_endpoints_serving_the_same_endpoint_addressed_API
    {
       protected override Task<IRemotableTypermediaNavigator> CreateNavigatorAsync() => Task.FromResult(_firstEditorEndpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>());

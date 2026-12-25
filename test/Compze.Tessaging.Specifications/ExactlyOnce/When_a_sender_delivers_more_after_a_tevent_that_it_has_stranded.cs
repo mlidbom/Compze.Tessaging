@@ -7,8 +7,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce;
 
-///<summary>The OtherReceiver receives Ada, and is down as the Sender publishes tevent 1. It comes back no longer subscribing to that tevent's type, so<br/>
-/// the Sender strands the tevent. Then it receives Grace and Hedy.</summary>
 public class When_a_sender_delivers_more_after_a_tevent_that_it_has_stranded : RestartedSenderSpecification
 {
    protected override async Task InitializeAsyncInternal()
@@ -29,7 +27,6 @@ public class When_a_sender_delivers_more_after_a_tevent_that_it_has_stranded : R
    [PCT] public async Task the_outbox_stores_only_the_stranded_tevent_and_the_last_one_received() =>
       await AwaitOutboxCleanupLeavingAsync(OtherReceiver, "2 stranded", "4 received");
 
-   ///<summary>Compze's earlier versions deleted nothing that was received after a stranded tevent.</summary>
    public class and_it_starts_with_a_received_tevent_that_an_earlier_version_left_after_the_stranded_one : When_a_sender_delivers_more_after_a_tevent_that_it_has_stranded
    {
       protected override async Task InitializeAsyncInternal()
@@ -44,7 +41,6 @@ public class When_a_sender_delivers_more_after_a_tevent_that_it_has_stranded : R
          await PublishAsync(Guest("Mary"));
       }
 
-      ///<summary>Stores a copy of the tevent with number 4 with the number <paramref name="sequenceNumber"/>.</summary>
       void LeaveReceivedTevent(long sequenceNumber)
       {
          var id = Guid.NewGuid();

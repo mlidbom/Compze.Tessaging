@@ -9,14 +9,10 @@ using Compze.Threading.Tasks;
 
 namespace Compze.Tessaging._private.Routing;
 
-///<summary>An endpoint's connection to another endpoint, with the streams that deliver to it.</summary>
 partial class TessagingConnection : EndpointConnection, ITessagingInboxConnection, IAsyncDisposable
 {
-   ///<summary>Also when best-effort delivery has found that another instance of the endpoint answers at <see cref="EndpointConnection.RemoteAddress"/>.<br/>
-   /// Asking consumes that finding.</summary>
    internal override bool RequiresRediscovery() => _bestEffortStream.ConsumeRediscoveryRequest() || base.RequiresRediscovery();
 
-   ///<summary>Also when delivery was the last to try.</summary>
    internal override bool CouldNotReachProcess => base.CouldNotReachProcess || _bestEffortStream.CouldNotReachPeer || _exactlyOnceStream?.CouldNotReachPeer == true;
 
    readonly ITessagesInFlightTracker _tessagesInFlightTracker;
@@ -28,7 +24,6 @@ partial class TessagingConnection : EndpointConnection, ITessagingInboxConnectio
    readonly BestEffortDeliveryStream _bestEffortStream;
    readonly CancellationTokenSource _cancellationSource = new();
    bool _deliveryRunning;
-   ///<summary>Whether the tessages-in-flight tracker counts this connection as being installed (<see cref="StartInstallation"/>).</summary>
    bool _isInstalling;
 
    internal TessagingConnection(ITessagesInFlightTracker tessagesInFlightTracker,
@@ -59,8 +54,6 @@ partial class TessagingConnection : EndpointConnection, ITessagingInboxConnectio
       _exactlyOnceStream!.Enqueue([tessage]);
    }
 
-   ///<summary>Tracks installation as work in flight from before the peer is recorded until delivery starts<br/>
-   /// or the connection is disposed. Publications can target the peer during this interval.</summary>
    internal void StartInstallation()
    {
       State.Assert(!Interlocked.Exchange(ref _isInstalling, true), () => "A connection is installed once.");
@@ -72,8 +65,6 @@ partial class TessagingConnection : EndpointConnection, ITessagingInboxConnectio
       if(Interlocked.Exchange(ref _isInstalling, false)) _tessagesInFlightTracker.ConnectionInstallationFinished(EndpointInformation.Id);
    }
 
-   ///<summary>Starts the delivery streams, and so ends the install: the exactly-once stream counts what it owes the peer from its<br/>
-   /// start.</summary>
    public void StartDelivery()
    {
       _deliveryRunning = true;
@@ -82,8 +73,6 @@ partial class TessagingConnection : EndpointConnection, ITessagingInboxConnectio
       FinishInstallation();
    }
 
-   ///<summary>Stops this connection being the peer's delivery path and requests shutdown of its send loops, without waiting for them to<br/>
-   /// end: brief, so the router does it while holding its monitor. <see cref="AwaitDeliveryStoppedAsync"/> waits for the loops.</summary>
    public void RequestDeliveryStop()
    {
       if(!_deliveryRunning) return;
@@ -96,12 +85,9 @@ partial class TessagingConnection : EndpointConnection, ITessagingInboxConnectio
       _cancellationSource.Cancel();
    }
 
-   ///<summary>Waits without blocking a thread for the send loops to stop. Endpoint shutdown bounds the wait.</summary>
    public async Task AwaitDeliveryStoppedAsync() =>
       await Task.WhenAll(_exactlyOnceStream?.AwaitSendLoopTerminationAsync() ?? Task.CompletedTask, _bestEffortStream.AwaitSendLoopTerminationAsync()).caf();
 
-   ///<summary>Dropping a connection during reconciliation has a five-second bound before reporting a fatal failure.<br/>
-   /// The pass still owns the actual join so shutdown cannot release the retired writer's process lock early.</summary>
    internal async Task RetireAsync(FatalFailures fatalFailures)
    {
       var retiring = DisposeAsync().AsTask();

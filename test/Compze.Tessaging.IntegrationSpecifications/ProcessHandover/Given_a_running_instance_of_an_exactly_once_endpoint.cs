@@ -22,10 +22,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.IntegrationSpecifications.ProcessHandover;
 
-///<summary>An instance of an exactly-once endpoint runs. Each instance is a container of its own, as each process of an endpoint is<br/>
-/// (<see cref="VocabEndpointInstance"/>). They work on one <see cref="SharedVocab"/>, as processes work on what their domain database holds.<br/>
-/// Each instance runs on a clock of its own (<see cref="VocabEndpointInstance.Clock"/>), which a specification advances past what the instance<br/>
-/// would otherwise wait out.</summary>
 public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoint : UniversalTestBase
 {
    readonly IDependencyInjectionContainer _root;
@@ -35,7 +31,6 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
 
    private protected VocabEndpointInstance First { get; }
 
-   ///<param name="firstHandoverTimeout">Whether the first instance hands over between processes, and how long its start waits for it.</param>
    protected Given_a_running_instance_of_an_exactly_once_endpoint(WaitTimeout? firstHandoverTimeout)
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
@@ -44,7 +39,6 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
       First = CreateInstance(firstHandoverTimeout);
    }
 
-   ///<summary>A new instance of the endpoint, not yet started, which hands over between processes if <paramref name="handoverTimeout"/> is given.</summary>
    private protected VocabEndpointInstance CreateInstance(WaitTimeout? handoverTimeout)
    {
       var instance = new VocabEndpointInstance(_root, Vocab, handoverTimeout);
@@ -52,13 +46,10 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
       return instance;
    }
 
-   ///<summary>The endpoint's domain database, which every instance joins.</summary>
    private protected IReservedDatabase DomainDatabase => _root.RootResolver.Resolve<IDbPool>().GetDatabase(VocabEndpoint.Id.ToString());
 
    protected override async Task InitializeAsyncInternal() => await First.Endpoint.StartAsync();
 
-   ///<summary>Whether <paramref name="command"/> records the holder of the endpoint's process lock, which it runs on the session that has just<br/>
-   /// taken the lock: the session that holds it.</summary>
    private protected static bool IsProcessLockHolderRegistration(DbCommand command) =>
       command.Parameters.Contains("LockName") && Equals(command.Parameters["LockName"].Value, $"Compze.Tessaging.Endpoint:{nameof(VocabEndpoint)}");
 
@@ -91,10 +82,6 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
          [PCT] public async Task disposing_the_first_throws_nothing() => await First.DisposeAsync();
       }
 
-      ///<summary>The first sends itself, in one unit of work, a deferred tommand for each of the numbers 1 to 5 to append to the vocab's<br/>
-      /// meaning, and every append attempt by the first instance fails. Tommand 1 waits for a retry, and the others wait behind it.<br/>
-      /// After two failed handling attempts for tommand 1, another instance that hands over starts, whose append attempts succeed, and which sends<br/>
-      /// itself such a tommand of the number 6 when claimed.</summary>
       public class when_tommands_the_first_sent_itself_wait_behind_one_it_fails_to_handle_and_another_instance_that_hands_over_and_sends_itself_one_more_when_claimed_starts : that_hands_over_between_processes
       {
          static readonly IReadOnlyList<int> FirstAppendNumbers = [1, 2, 3, 4, 5];
@@ -123,9 +110,6 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
          [PCT] public void the_second_attempts_to_append_once_for_each_number() => _second.AppendAttemptGate.Passed.Must().Be(FirstAppendNumbers.Count + SecondClaimAppendNumbers.Count);
       }
 
-      ///<summary>Another instance that hands over starts while a component of the first's container is slow to dispose: as the first hands<br/>
-      /// itself over, its container's disposal is held in that component until half a second has passed, five times as long as the other<br/>
-      /// instance waits between its attempts to claim the endpoint.</summary>
       public class when_another_instance_that_hands_over_starts_while_a_component_of_the_firsts_container_is_slow_to_dispose : that_hands_over_between_processes
       {
          readonly VocabEndpointInstance _second;
@@ -158,9 +142,6 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
          [PCT] public void the_second_runs_once_the_firsts_container_is_disposed() => _second.Endpoint.IsRunning.Must().BeTrue();
       }
 
-      ///<summary>Another instance that hands over, waiting a minute, starts while a component of the first's container is slower to dispose than<br/>
-      /// the first's stop is given to drain: as the first hands itself over, its container's disposal is held in that component while the<br/>
-      /// first's clock is advanced 36 seconds, past the stop's 30-second grace and 5-second final join.</summary>
       public class when_another_instance_that_hands_over_starts_while_a_component_of_the_firsts_container_takes_longer_to_dispose_than_the_stop_is_given_to_drain : that_hands_over_between_processes
       {
          readonly VocabEndpointInstance _second;
@@ -191,9 +172,6 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
          [PCT] public void the_second_runs() => _second.Endpoint.IsRunning.Must().BeTrue();
       }
 
-      ///<summary>Another instance that hands over starts while a component of the first's container is slow to dispose, and once the first's<br/>
-      /// handover is held disposing that component, the first is stopped with a cancelled token, which forces its stop. Once the stop's<br/>
-      /// 5-second final join has begun, the first's clock is advanced past it.</summary>
       public class when_the_first_is_stopped_with_a_cancelled_token_while_a_component_of_its_container_is_slow_to_dispose_as_it_hands_itself_over : that_hands_over_between_processes
       {
          static readonly TimeSpan FinalJoinTimeout = TimeSpan.FromSeconds(5);
@@ -239,11 +217,6 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
          [PCT] public void the_second_runs_once_the_firsts_container_is_disposed() => _second.Endpoint.IsRunning.Must().BeTrue();
       }
 
-      ///<summary>Another instance that hands over starts while a component of the first's container is slow to dispose, and withdraws its request once<br/>
-      /// the first's handover is held disposing that component: its start is cancelled. The session holding the first's process lock then<br/>
-      /// ends, as when the database becomes unreachable from the first's process. The first's clock is advanced to the lock's next ping,<br/>
-      /// 30 seconds on, which finds the session ended, and once the stop that loss forces has begun its final join, past those 5 seconds.<br/>
-      /// The disposal stays held meanwhile.</summary>
       public class when_the_session_holding_the_firsts_process_lock_ends_while_a_component_of_its_container_is_slow_to_dispose_as_it_hands_itself_over : that_hands_over_between_processes
       {
          static readonly TimeSpan KeepaliveInterval = TimeSpan.FromSeconds(30);
@@ -284,8 +257,6 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
             await DisposeFirstAfterHandoverAsync();
          }
 
-         ///<summary>Disposes the first once its handover has ended: until then, a disposal throws what the stop's attempt failed on, and leaves the<br/>
-         /// endpoint to a later disposal.</summary>
          async Task DisposeFirstAfterHandoverAsync()
          {
             var waited = Stopwatch.StartNew();
@@ -313,8 +284,6 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
             _firstStopFailure.Must().Contain("Work is still running (disposing its container, to hand the endpoint over)");
       }
 
-      ///<summary>The first is disposed. Another instance that hands over then starts, claims the endpoint at once, and is held in its work when<br/>
-      /// claimed, at its gate, while a third instance that hands over starts, and requests the endpoint.</summary>
       public class when_a_third_instance_that_hands_over_requests_the_endpoint_while_another_is_held_in_its_work_when_claimed : that_hands_over_between_processes
       {
          readonly VocabEndpointInstance _second;
@@ -349,9 +318,6 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
          [PCT] public void the_third_runs() => _third.Endpoint.IsRunning.Must().BeTrue();
       }
 
-      ///<summary>The first is stopped as another instance that hands over starts, and requests the endpoint. Once the stop has ended and<br/>
-      /// half a second has passed, five of the other instance's attempts to claim the endpoint, the first is disposed, while a component of<br/>
-      /// its container is slow to dispose.</summary>
       public class when_the_first_is_stopped_as_another_instance_that_hands_over_starts_and_is_then_disposed_while_a_component_of_its_container_is_slow_to_dispose : that_hands_over_between_processes
       {
          readonly VocabEndpointInstance _second;
@@ -396,8 +362,6 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
          [PCT] public void the_second_runs_once_the_first_is_disposed() => _second.Endpoint.IsRunning.Must().BeTrue();
       }
 
-      ///<summary>A unit of work of the first changes the vocab's meaning, and its commit is held while it prepares.<br/>
-      /// Another instance that hands over then starts, and once the first has begun to hand itself over, the commit goes on.</summary>
       public class when_another_instance_that_hands_over_starts_while_a_unit_of_work_of_the_first_changing_the_vocab_commits : that_hands_over_between_processes
       {
          readonly VocabEndpointInstance _second;
@@ -461,8 +425,6 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
 
          [PCT] public void the_first_runs_on() => First.Endpoint.IsRunning.Must().BeTrue();
 
-         ///<summary>The first is disposed, which releases the endpoint, and a third instance, which hands over between processes, then claims it<br/>
-         /// at once, and polls for handover requests. A second and a half covers three polls.</summary>
          public class and_the_first_is_then_disposed_and_a_third_instance_that_hands_over_starts : when_another_instance_that_hands_over_waiting_a_second_starts
          {
             readonly VocabEndpointInstance _third;
@@ -481,7 +443,6 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
          }
       }
 
-      ///<summary>The first is stopped, and another instance, which doesn't hand over either, then starts.</summary>
       public class when_the_first_is_stopped_and_another_instance_starts : that_does_not_hand_over_between_processes
       {
          readonly VocabEndpointInstance _second;
@@ -502,7 +463,6 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
          [PCT] public void the_seconds_rejection_names_the_domain_database_holding_the_endpoints_process_lock_and_its_server_as_a_connection_to_it_names_them() =>
             _secondStartupRejection.Message.Must().Contain($"its process lock in the domain database {DomainDatabase.GetDatabaseDescription()} is held for running the endpoint");
 
-         ///<summary>The first is then disposed, and a third instance, which doesn't hand over either, starts.</summary>
          public class and_the_first_is_then_disposed_and_a_third_instance_starts : when_the_first_is_stopped_and_another_instance_starts
          {
             readonly VocabEndpointInstance _third;
@@ -520,16 +480,11 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
          }
       }
 
-      ///<summary>Another instance that hands over, waiting a minute, starts, and requests handover from the first. While the request is active, a<br/>
-      /// third instance that hands over, waiting two seconds, starts, and its clock is advanced past those two seconds. Then the second's is<br/>
-      /// advanced past its minute.</summary>
       public class when_another_instance_that_hands_over_requests_handover_and_a_third_that_hands_over_waiting_two_seconds_starts_while_that_request_is_active : that_does_not_hand_over_between_processes
       {
          static readonly TimeSpan SecondHandoverTimeout = TimeSpan.FromMinutes(1);
          static readonly TimeSpan ThirdHandoverTimeout = TimeSpan.FromSeconds(2);
 
-         ///<summary>How often the keepalive of a held lock pings its session: the second instance holds a request lock, so the keepalive's first wait<br/>
-         /// begins on the second's clock as the second requests handover.</summary>
          static readonly TimeSpan KeepaliveInterval = TimeSpan.FromSeconds(30);
 
          readonly VocabEndpointInstance _second;

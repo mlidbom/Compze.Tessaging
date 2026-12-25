@@ -8,7 +8,6 @@ using Compze.TypeIdentifiers.DependencyInjection;
 
 namespace Compze.Tessaging.Specifications;
 
-///<summary>The type identity of this specification assembly's tessage types: an assembly declares exactly one mapper.</summary>
 #pragma warning disable CA1812 // Instantiated via reflection through the [assembly: AssemblyTypeMapper(typeof(...))] attribute.
 class AssemblyTypeMapper : IAssemblyTypeMapper
 {
@@ -102,7 +101,6 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
 
 public static class TessagingSpecificationTypeMappings
 {
-   /// <summary>Requires the type identity of this specification assembly — its test message types.</summary>
    public static IComponentRegistrar RequireTessagingSpecificationTypeMappings(this IComponentRegistrar @this)
       => @this.RequireMappedTypesFromAssemblyContaining<AssemblyTypeMapper>();
 }

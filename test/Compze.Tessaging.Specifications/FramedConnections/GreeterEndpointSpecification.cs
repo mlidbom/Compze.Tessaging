@@ -14,10 +14,6 @@ using Compze.TypeIdentifiers;
 
 namespace Compze.Tessaging.Specifications.FramedConnections;
 
-///<summary>A running endpoint that responds to each <see cref="GreetingTuery"/> with the name it carries, to one that carries<br/>
-/// <see cref="HeldName"/> only once <see cref="ReleaseHeldGreeting"/> lets it, for specifications<br/>
-/// of the connections that clients open to it, whether real clients or clients played by hand<br/>
-/// (<see cref="TestClientConnection"/>).</summary>
 public abstract class GreeterEndpointSpecification : UniversalTestBase
 {
    readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
@@ -29,19 +25,15 @@ public abstract class GreeterEndpointSpecification : UniversalTestBase
 
    protected GreeterEndpointSpecification() => _greeter = new Greeter(Clock);
 
-   ///<summary>The endpoint's clock, which follows real time and can be advanced.</summary>
    protected RunningFakeTimeProvider Clock { get; } = new();
 
    protected BestEffortEndpoint Endpoint { get; private set; } = null!;
 
-   ///<summary>Completes once the handler of a tuery that carries <see cref="HeldName"/> runs.</summary>
    protected Task HeldGreetingBegun => _greeter.HeldGreetingBegun.Task.WaitAsync(TimeoutToken);
    protected void ReleaseHeldGreeting() => _greeter.HeldGreetingReleased.TrySetResult();
 
-   ///<summary>Cancelled once the specification has run for 15 seconds: what it waits for on the wire has not come.</summary>
    protected CancellationToken TimeoutToken => _timeout.Token;
 
-   ///<summary>Where the endpoint listens.</summary>
    protected EndpointAddress EndpointAddress { get; private set; } = null!;
 
    protected override async Task InitializeAsyncInternal()
@@ -60,8 +52,6 @@ public abstract class GreeterEndpointSpecification : UniversalTestBase
       _timeout.Dispose();
    }
 
-   ///<summary>Sends a <see cref="GreetingTuery"/> as exchange 1 of <paramref name="connection"/>, and returns the id and<br/>
-   /// the outcome of the response the endpoint sends back.</summary>
    private protected async Task<(ulong Id, byte Outcome)> SendTueryAndReadOutcomeAsync(TestClientConnection connection)
    {
       await SendTueryAsync(connection, exchangeId: 1, name: "anyone");

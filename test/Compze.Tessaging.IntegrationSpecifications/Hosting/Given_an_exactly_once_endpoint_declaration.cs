@@ -11,9 +11,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Hosting;
 
-///<summary>An exactly-once endpoint's name is identifier material — it prefixes the endpoint's table-set in the domain<br/>
-/// database it joins: a letter followed by letters, digits, or underscores, at most 28 characters (PostgreSQL's identifier<br/>
-/// limit minus the longest generated identifier). Asserted loud at build, never sanitized silently.</summary>
 public class Given_an_exactly_once_endpoint_declaration : UniversalTestBase
 {
    [PCT] public async Task whose_name_contains_a_dot_building_fails_loud_naming_the_name_and_the_identifier_material_rule()

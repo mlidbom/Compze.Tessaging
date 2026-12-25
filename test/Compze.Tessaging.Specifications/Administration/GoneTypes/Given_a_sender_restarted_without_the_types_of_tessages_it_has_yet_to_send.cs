@@ -7,8 +7,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.Specifications.Administration.GoneTypes;
 
-///<summary>The Sender publishes tevents of two types, and sends a tommand, while its receivers are down. It is then started without the types of<br/>
-/// the tommand and of one of the tevents.</summary>
 public class Given_a_sender_restarted_without_the_types_of_tessages_it_has_yet_to_send : RestartedSenderSpecification
 {
    RejectedStart _rejectedStart = null!;

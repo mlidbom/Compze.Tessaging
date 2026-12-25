@@ -9,24 +9,17 @@ namespace Compze.Tessaging.TessageBus._private.Outbox;
 // ReSharper disable once ClassCannotBeInstantiated rider is plain confused
 partial class Outbox
 {
-   ///<summary>What becomes of tevents held for a required peer, by the peer's advertisement.</summary>
    sealed class HeldTeventResolution
    {
-      ///<summary>What becomes of one held tevent.</summary>
       internal enum Outcome
       {
-         ///<summary>The peer subscribes to it: it is delivered, like any tevent bound to the peer.</summary>
          Bound,
 
-         ///<summary>The peer's advertisement could match the type as it was published, but doesn't match it as it is now. It isn't<br/>
-         /// delivered, and stays stored, like a bound tevent whose peer comes back without the subscription.</summary>
          Stranded,
 
-         ///<summary>The peer doesn't subscribe to it. The only outcome that deletes a tevent.</summary>
          Deleted
       }
 
-      ///<summary>Decides by today's types first, so that a type that has gained an interface the peer subscribes through is delivered.</summary>
       internal static Outcome Decide(KnownPeer peer, Type publishedWrapperType, TeventTypeClosure typeClosureAtPublication, ITypeMap typeMap) =>
          peer.SubscribesToTeventsOf(publishedWrapperType)
             ? Outcome.Bound
@@ -47,14 +40,12 @@ partial class Outbox
 
       internal IReadOnlyList<TessageId> GetTessageIds(Outcome outcome) => [.._tevents.Where(it => it.Outcome == outcome).Select(it => it.Tevent.TessageId)];
 
-      ///<summary>Those of <paramref name="rows"/> that the peer is to get: all but the ones that this strands or deletes.</summary>
       internal IReadOnlyList<ITessagingSqlLayer.UnnumberedTessage> GetRowsToDeliver(IReadOnlyList<ITessagingSqlLayer.UnnumberedTessage> rows)
       {
          var removed = _tevents.Where(it => it.Outcome != Outcome.Bound).Select(it => it.Tevent.TessageId).ToHashSet();
          return [..rows.Where(it => !removed.Contains(it.TessageId))];
       }
 
-      ///<summary>Logs one line for all of <paramref name="resolutions"/>, and a warning for what they stranded. Called once they have committed.</summary>
       internal static void Log(IReadOnlyCollection<HeldTeventResolution> resolutions)
       {
          foreach(var ofPeer in resolutions.GroupBy(it => it._peer.Id, it => it._tevents))

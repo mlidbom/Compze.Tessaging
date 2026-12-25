@@ -15,9 +15,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.Specifications.Typermedia;
 
-///<summary>What a pure client (<see cref="TypermediaClient"/>) that waits for no endpoint receives when nothing listens at the address that its registry lists: a<br/>
-/// <see cref="NoHandlerForTypermediaTypeException"/> that says why the address couldn't be connected to, whatever the transport. Nothing was sent, so nothing can have<br/>
-/// executed.</summary>
 public class Given_a_pure_client_whose_registry_lists_an_address_where_nothing_listens : UniversalTestBase
 {
    readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
@@ -46,11 +43,6 @@ public class Given_a_pure_client_whose_registry_lists_an_address_where_nothing_l
       failure.InnerException.Must().BeNull();
    }
 
-   ///<summary>The address with its port, if the transport's addresses have one, replaced by a port outside the range the<br/>
-   /// operating system picks servers' ports from, so that nothing listens there now or later.</summary>
-   ///<remarks>The port the endpoint listened at is free once it has stopped, and the operating system may give it to<br/>
-   /// another test's server at any moment. A connect to it would then reach that server. A named pipe's address is never<br/>
-   /// anyone else's.</remarks>
    static EndpointAddress UseNonEphemeralPort(EndpointAddress address) =>
       address.Uri.Port == -1
          ? address

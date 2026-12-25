@@ -5,10 +5,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.Specifications.FramedConnections;
 
-///<summary>As its stop begins, an endpoint tells each connected client so, and goes on reading and replying until the client has closed its<br/>
-/// connection. So nothing that the client sends goes unread, however late in the stop it is sent.</summary>
-///<remarks>The client is played by hand, so it closes its connection only when the specification does. Its first call has begun to run when the<br/>
-/// stop begins.</remarks>
 public class When_an_endpoint_stops_while_a_client_is_connected : GreeterEndpointSpecification
 {
    static readonly TimeSpan ClientCloseTimeout = TimeSpan.FromSeconds(5);
@@ -62,7 +58,6 @@ public class When_an_endpoint_stops_while_a_client_is_connected : GreeterEndpoin
       await later.ReadStopNoticeAsync(TimeoutToken);
    }
 
-   ///<summary>The endpoint has executed everything, and waits only for its clients to close their connections.</summary>
    public class and_the_endpoint_has_finished_all_it_executed : When_an_endpoint_stops_while_a_client_is_connected
    {
       TestClientConnection _silentConnection = null!;

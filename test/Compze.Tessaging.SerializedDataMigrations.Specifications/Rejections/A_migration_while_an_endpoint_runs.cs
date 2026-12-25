@@ -11,9 +11,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.SerializedDataMigrations.Specifications.Rejections;
 
-///<summary>The clerk of the build of version 0 sends the archive a <see cref="FileReceiptAsOfVersion0"/>, which waits in the archive's inbox as<br/>
-/// the archive fails to handle it. The archive runs on while the migration program migrates the database, then stops, and the build of<br/>
-/// version 0 starts it again.</summary>
 public class A_migration_while_an_endpoint_runs : ApplicationDomainDatabase
 {
    static readonly Receipt QueuedReceipt = new(Guid.NewGuid(), accepted: false, refusalReason: "Too late");

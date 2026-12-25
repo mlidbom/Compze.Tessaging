@@ -21,9 +21,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Observation;
 
-///<summary>The testing host's disposal contract for tevent observation holds for an async observer as it does for a<br/>
-/// synchronous one (<see cref="Tevent_observation_at_host_disposal_tests"/>): disposal waits for an observation in flight,<br/>
-/// and a throwing observer's failure is rethrown when the host disposes.</summary>
 public class An_async_tevent_observer_at_host_disposal : UniversalTestBase
 {
 #pragma warning disable CA2213 // Disposed in DisposeAsyncInternal through the base lifecycle, which the analyzer cannot see

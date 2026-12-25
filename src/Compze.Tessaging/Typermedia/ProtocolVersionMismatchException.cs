@@ -30,6 +30,5 @@ public sealed class ProtocolVersionMismatchException : Exception
    ///<summary>The version of Compze's transport protocol that the endpoint speaks.</summary>
    public int EndpointProtocolVersion { get; }
 
-   ///<summary>Says which of the two processes to upgrade: the one that speaks the older version.</summary>
    internal string UpgradeGuidance => ProtocolVersionDifference.GetUpgradeGuidance(LocalProtocolVersion, peerProtocolVersion: EndpointProtocolVersion, peerProcessDescription: EndpointProcessDescription);
 }

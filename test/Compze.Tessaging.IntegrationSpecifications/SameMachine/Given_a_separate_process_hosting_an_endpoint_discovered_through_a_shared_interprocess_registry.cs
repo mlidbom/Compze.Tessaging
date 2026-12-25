@@ -29,10 +29,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.IntegrationSpecifications.SameMachine;
 
-///<summary>The same-machine story end to end, across REAL process boundaries: a separate OS process hosts an endpoint over named<br/>
-/// pipes, both processes discover each other through a shared <see cref="InterprocessEndpointRegistry"/>, and an exactly-once<br/>
-/// tommand conversation crosses in both directions — no web stack, no configuration. Each process stores its endpoint's tables in a<br/>
-/// database the specification's pool reserves.</summary>
 public partial class Given_a_separate_process_hosting_an_endpoint_discovered_through_a_shared_interprocess_registry : UniversalTestBase
 {
    //The parent needs its database during startup, the 90-second outside-work scenario and shutdown.
@@ -59,8 +55,6 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
       _specificationEndpoint = _specificationHost.RegisterEndpoint(new SpecificationEndpointDeclaration(this));
    }
 
-   ///<summary>The current test's transport and domain-database binding, plus participation in the shared interprocess<br/>
-   /// registry the endpoint host process is discovered through.</summary>
    class SharedRegistryEnvironment : IEndpointEnvironment
    {
       readonly InterprocessEndpointRegistry _registry;
@@ -100,9 +94,6 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
 
    protected override Task InitializeAsyncInternal() => _specificationHost.StartAsync();
 
-   ///<summary>The reservation of the database that each endpoint host process this specification starts stores its endpoint's tables in,<br/>
-   /// which the specification's pool shares, and the process's own pool joins: the same one for every process, as a replacement takes over<br/>
-   /// what the process it replaces left behind.</summary>
    Task<DbPool.SharedReservation> GetHostProcessDatabaseAsync() =>
       _root.RootResolver.Resolve<DbPool.IDbPool>().GetDatabase("endpoint host process").ShareReservationAsync();
 

@@ -11,8 +11,6 @@ using Compze.Tessaging._private.Transport.Advertisement;
 
 namespace Compze.Tessaging.Peers._private;
 
-///<summary>Stores the latest advertisement of each known peer in the domain database.<br/>
-/// <see cref="KnownPeerMap"/> serves reads from memory.</summary>
 [UsedImplicitly] class DurablePeerRegistry : IPeerRegistry
 {
    readonly ITessagingSqlLayer.IPeerRegistrySqlLayer _sqlLayer;

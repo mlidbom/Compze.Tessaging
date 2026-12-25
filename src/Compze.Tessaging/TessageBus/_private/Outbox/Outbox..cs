@@ -19,8 +19,6 @@ namespace Compze.Tessaging.TessageBus._private.Outbox;
 
 static class OutboxRegistrar
 {
-   ///<param name="registrar">The container's.</param>
-   ///<param name="requiredPeerIds">The peers that exactly-once tevents are held for until they have advertised.</param>
    public static IComponentRegistrar Outbox(this IComponentRegistrar registrar, IReadOnlySet<EndpointId> requiredPeerIds)
       => registrar.Register(it => _private.Outbox.Outbox.RegisterWith(it, requiredPeerIds));
 }
@@ -56,7 +54,6 @@ partial class Outbox : IOutbox
    readonly HeldTeventLog _heldTeventLog;
    readonly IReadOnlySet<EndpointId> _requiredPeerIds;
 
-   ///<summary>What each unit of work that has yet to complete publishes or sends through the outbox, by its transaction's local identifier.</summary>
    readonly IThreadShared<Dictionary<string, UnitOfWorkBatch>> _batchesByTransactionId = IThreadShared.New(new Dictionary<string, UnitOfWorkBatch>());
 
    Outbox(ITessageStorage tessageStorage, IPeerRegistry peerRegistry, IHandlerAvailability handlerAvailability, Numbering numbering, Cleanup cleanup, TeventTypeClosures teventTypeClosures, HeldTeventLog heldTeventLog, IReadOnlySet<EndpointId> requiredPeerIds)
@@ -117,7 +114,6 @@ partial class Outbox : IOutbox
       return GetAmbientUnitOfWorkBatch();
    }
 
-   ///<summary>What the ambient unit of work publishes and sends through the outbox, which it writes as the unit of work prepares to commit.</summary>
    UnitOfWorkBatch GetAmbientUnitOfWorkBatch()
    {
       var unitOfWork = Transaction.Current._assert().NotNull();
@@ -142,8 +138,6 @@ partial class Outbox : IOutbox
 
    Phase _phase;
 
-   ///<summary>Starts the outbox while the endpoint opens its inbox. Once storage is ready, <see cref="StopAsync"/> owns<br/>
-   /// the shutdown of both workers, even if only one starts.</summary>
    public async Task StartAsync()
    {
       State.Assert(_phase == Phase.NotStarted);

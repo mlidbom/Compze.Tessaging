@@ -5,8 +5,6 @@ using Compze.Threading.Testing;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Transactions;
 
-///<summary>Blocks the commit during preparation until the specification calls <see cref="AllowCommit"/> or <see cref="ForceRollback"/>.<br/>
-/// Enlist it after publication so that the engine prepares first.</summary>
 sealed class CommitBlockingPrepareParticipant : IEnlistmentNotification
 {
    readonly IThreadGate _prepareGate = IThreadGate.NewClosed(WaitTimeout.Seconds(30), "TheCommitHeldAsItPrepares");
@@ -14,7 +12,6 @@ sealed class CommitBlockingPrepareParticipant : IEnlistmentNotification
 
    internal void EnlistInAmbientTransaction() => Transaction.Current._assert().NotNull().EnlistVolatile(this, EnlistmentOptions.None);
 
-   ///<summary>Completes when preparation reaches the closed gate.</summary>
    internal Task AwaitBlockedPrepareAsync() => _prepareGate.AwaitQueueLengthEqualToAsync(1);
 
    internal void AllowCommit() => _prepareGate.Open();

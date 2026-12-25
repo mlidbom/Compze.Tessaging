@@ -10,11 +10,6 @@ using Compze.Tessaging._private.Transport;
 
 namespace Compze.Tessaging.TessageBus._private.TessageHandling.Dispatching;
 
-///<summary>The receiving half of the best-effort delivery leg — the direct-dispatch counterpart of the inbox: an arriving best-effort<br/>
-/// tevent is dispatched through the engine's one executor (<see cref="TessageHandlerExecutor"/>) to this endpoint's subscribed<br/>
-/// handlers right here, in its own unit of work, with no store,<br/>
-/// no dedup and no retry (see <c>src/Compze.Tessaging/dev_docs/tevent-delivery-model.md</c>). Handlers execute before the transport<br/>
-/// acknowledgement is written, so one-tessage-in-flight-per-destination preserves send order during handling.</summary>
 class BestEffortTeventDirectDispatcher
 {
    public static void RegisterWith(IComponentRegistrar registrar)

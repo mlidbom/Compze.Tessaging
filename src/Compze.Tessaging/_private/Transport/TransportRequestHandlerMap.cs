@@ -10,10 +10,6 @@ using Compze.Tessaging._private.Transport.Advertisement;
 
 namespace Compze.Tessaging._private.Transport;
 
-///<summary>Everything the endpoint's transport server serves: the union of every communication style's contributed request<br/>
-/// handlers (<see cref="ITransportRequestHandlerContribution"/>), plus the <see cref="TransportRequestKind.EndpointDiscoveryQuery"/><br/>
-/// handler — which the map supplies itself, because every endpoint responds to discovery queries no matter what it speaks. One handler per<br/>
-/// <see cref="TransportRequestKind"/>; the named-pipe and TCP transport servers both dispatch through this one map.</summary>
 sealed class TransportRequestHandlerMap : IDisposable
 {
    public static void RegisterWith(IComponentRegistrar registrar) =>
@@ -76,9 +72,6 @@ sealed class TransportRequestHandlerMap : IDisposable
    internal Task DispatchLoopbackAsync(TransportRequest request, Func<TransportResponse, Task> reply, CancellationToken abandoned) =>
       DispatchAsync(_loopback, request, reply, abandoned);
 
-   ///<summary>Executes <paramref name="request"/>, a synchronous call to a type this endpoint serves itself, on the calling thread with<br/>
-   /// <paramref name="execute"/>: through the same admission as <see cref="DispatchLoopbackAsync"/>, so that stopping the endpoint<br/>
-   /// drains it, with the same deadline, and returning the same responses.</summary>
    internal TransportResponse DispatchLoopback(TransportRequest request, SynchronousTransportRequestHandler execute, CancellationToken abandoned)
    {
       if(!_loopback.TryAdmit()) return TransportResponse.Stopping;
@@ -156,8 +149,6 @@ sealed class TransportRequestHandlerMap : IDisposable
       }
    }
 
-   ///<summary>The response to an admitted request whose execution threw <paramref name="exception"/>: rejected before execution, the<br/>
-   /// handler's failure, or, without proof of a handler outcome, that uncertainty.</summary>
    TransportResponse CreateFailureResponse(TransportRequest request, Exception exception)
    {
       switch(exception)
@@ -176,8 +167,6 @@ sealed class TransportRequestHandlerMap : IDisposable
       }
    }
 
-   ///<summary>The server side of endpoint-discovery queries: deserializes the query from the fixed discovery format<br/>
-   /// (<see cref="EndpointInformationQuerySerializer"/>), executes it, and serializes the result back.</summary>
    static TransportRequestHandler CreateEndpointDiscoveryQueryHandler(EndpointInformationQueryExecutor executor, ITypeMap typeMap) =>
       (request, _, _) =>
       {

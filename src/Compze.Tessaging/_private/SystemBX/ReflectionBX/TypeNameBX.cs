@@ -3,12 +3,10 @@ using Compze.Internals.SystemBX.ReflectionBX;
 
 namespace Compze.Tessaging._private.SystemBX.ReflectionBX;
 
-///<summary>Extensions of <see cref="TypeName"/>, a type's name parsed without loading the type, which needn't exist.</summary>
 static class TypeNameBX
 {
    extension(TypeName @this)
    {
-      ///<summary>The name that <see cref="TypeBX.GetFullNameCompilable"/> gives the type that <paramref name="this"/> names.</summary>
       internal string GetFullNameCompilable()
       {
          //refactor: TypeBX.GetFullNameCompilable writes a Type's name by the same rules, and the two must always agree. This class

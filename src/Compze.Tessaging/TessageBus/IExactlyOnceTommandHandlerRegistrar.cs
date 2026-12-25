@@ -37,7 +37,5 @@ public interface IExactlyOnceTommandHandlerRegistrar
    /// inbox runs either form.</summary>
    IExactlyOnceTommandHandlerRegistrar ForTommand<TTommand>(Action<TTommand, IUnitOfWorkResolver> handler, HandlingOrder order = HandlingOrder.Ordered, TimeSpan? transactionTimeout = null) where TTommand : IExactlyOnceTommand;
 
-   ///<summary>Registers <paramref name="handler"/>, as every form that takes the handler's dependencies as parameters does:<br/>
-   /// <see cref="IExactlyOnceTommandHandlerRegistrarMI"/>.</summary>
    internal IExactlyOnceTommandHandlerRegistrar Register<TTommand>(TessageHandler<TTommand, IUnitOfWorkResolver> handler, HandlingOrder order = HandlingOrder.Ordered, TimeSpan? transactionTimeout = null) where TTommand : IExactlyOnceTommand;
 }

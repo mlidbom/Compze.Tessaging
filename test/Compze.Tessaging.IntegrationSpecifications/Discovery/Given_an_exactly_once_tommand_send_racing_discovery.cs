@@ -19,11 +19,6 @@ using Compze.Threading.Testing;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Discovery;
 
-///<summary>The cold-start half of waiting sends for exactly-once tommands: a send whose type's handler has never been discovered does not<br/>
-/// explode — it waits, within the endpoint's handler-availability timeout, for the first contact, and only then binds to its<br/>
-/// one specific receiver. The wait strictly precedes the bind, so the exactly-once in-order guarantee is untouched: the<br/>
-/// tommand still binds exactly once, before its row is saved, and rides the bound pair's single ordered, receiver-deduped<br/>
-/// delivery stream (see <c>src/Compze.Tessaging/dev_docs/peers.md</c>).</summary>
 public class Given_an_exactly_once_tommand_send_racing_discovery : UniversalTestBase
 {
    TestingEndpointHost _host = null!;
@@ -89,8 +84,6 @@ public class Given_an_exactly_once_tommand_send_racing_discovery : UniversalTest
       _senderEndpoint = _host.RegisterEndpoint(new SenderEndpointDeclaration());
    }
 
-   ///<summary>One host generation in which the sender discovers <paramref name="handlerEndpoint"/> — an endpoint handling<br/>
-   /// <see cref="LateEndpointExactlyOnceTommand"/> — and stores its advertisement.</summary>
    async Task DiscoverHandlerInSeparateHostAsync(IExactlyOnceEndpointDeclaration handlerEndpoint)
    {
       await _host.DisposeAsync();
@@ -107,9 +100,6 @@ public class Given_an_exactly_once_tommand_send_racing_discovery : UniversalTest
       await _host.StartAsync();
    }
 
-   ///<summary>Composes and starts the endpoint handling <see cref="LateEndpointExactlyOnceTommand"/> — after<br/>
-   /// the host's phase barrier already ran, so the specification drives the late endpoint's own lifecycle phases: the same<br/>
-   /// phases, in the same order. The send waits for the announcement until the handler availability timeout.</summary>
    async Task StartLateHandlerEndpointAsync()
    {
       var lateHandlerEndpoint = _host.RegisterEndpoint(new LateHandlerEndpointDeclaration(_lateHandlerThreadGate));
@@ -124,8 +114,6 @@ public class Given_an_exactly_once_tommand_send_racing_discovery : UniversalTest
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationSpecificationTypeMappings();
    }
 
-   ///<summary>What the two tommand-handling endpoints share — everything but identity: the gated handler of<br/>
-   /// <see cref="LateEndpointExactlyOnceTommand"/>.</summary>
    abstract class TommandHandlingEndpointDeclaration<TIdentity> : ExactlyOnceEndpointDeclaration<TIdentity> where TIdentity : IEndpointIdentity
    {
       readonly IThreadGate _handlerGate;

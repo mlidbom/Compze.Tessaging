@@ -19,12 +19,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Specifications.TessageBus;
 
-///<summary>An exactly-once endpoint partitions handling by key. <see cref="KeyedStep"/> has a transactional handler.<br/>
-/// <see cref="KeyedOutsideStep"/> has a nontransactional handler that runs one handling attempt at a time<br/>
-/// and retries after one minute. The partitioner returns null for tessages without a key.<br/>
-/// The specification advances a <see cref="FakeTimeProvider"/> and controls handler failures, blocked handlers<br/>
-/// and offline partitions. The retry policy gives up after five minutes. Restarting uses the same databases<br/>
-/// and restores offline partitions when the endpoint is claimed.</summary>
 public abstract class PartitionedHandlingOrderFixture : UniversalTestBase
 {
    static readonly WaitTimeout HandlingTimeout = WaitTimeout.Seconds(30);
@@ -47,25 +41,18 @@ public abstract class PartitionedHandlingOrderFixture : UniversalTestBase
    readonly ConcurrentQueue<IAtLeastOnceTessage> _partitionerInputs = new();
    readonly ConcurrentDictionary<string, bool> _offlinePartitionKeys = new();
 
-   ///<summary>Passed through once by each step or tommand handled.</summary>
    IThreadGate HandledGate { get; } = IThreadGate.NewOpen(HandlingTimeout, nameof(HandledGate));
 
-   ///<summary>Closed until the specification releases the blocked handlers: a held handler waits in it, until its handling attempt is cancelled.</summary>
    IThreadGate BlockedHandlersGate { get; } = IThreadGate.NewClosed(HandlingTimeout, nameof(BlockedHandlersGate));
 
-   ///<summary>Passed through by each handling attempt that fails.</summary>
    IThreadGate FailedHandlingAttemptsGate { get; } = IThreadGate.NewOpen(HandlingTimeout, nameof(FailedHandlingAttemptsGate));
 
-   ///<summary>Passed through as the endpoint reports each failed handling attempt it recorded (<see cref="ITessageHandlingAttemptFailed"/>).</summary>
    IThreadGate RecordedFailedHandlingAttemptsGate { get; } = IThreadGate.NewOpen(HandlingTimeout, nameof(RecordedFailedHandlingAttemptsGate));
 
-   ///<summary>The numbers of the steps and tommands handled, in the order their handlers ended.</summary>
    protected IReadOnlyList<int> HandledNumbers => [.. _handled];
 
    protected int GetHandlingAttemptCount(int number) => _handlingAttempts.GetValueOrDefault(number);
 
-   ///<summary>For each handling attempt of tommand <paramref name="number"/>, the previous attempt number reported<br/>
-   /// without an outcome, or null if none was reported.</summary>
    protected IReadOnlyList<int?> GetPreviousAttemptsWithoutOutcome(int number) => [.. _tommandHandlingAttempts.Where(it => it.Number == number).Select(it => it.PreviousAttemptWithoutOutcome)];
 
    protected IReadOnlyList<Type> PartitionerInputTypes => [.. _partitionerInputs.Select(it => it.GetType())];
@@ -82,7 +69,6 @@ public abstract class PartitionedHandlingOrderFixture : UniversalTestBase
 
    protected void AllowSuccessfulHandling(int number) => _failureCountsByNumber.TryRemove(number, out _);
 
-   ///<summary>Takes the partition of <paramref name="key"/> offline, and holds it offline across the endpoint's restarts.</summary>
    protected void TakeOffline(string key)
    {
       _offlinePartitionKeys[key] = true;
@@ -95,10 +81,8 @@ public abstract class PartitionedHandlingOrderFixture : UniversalTestBase
       _endpoint.ServiceLocator.Resolve<IOrderingPartitions>().BringOnline(OrderingPartitionId.FromName(key));
    }
 
-   ///<summary>Moves the endpoint's clock on by <paramref name="time"/>.</summary>
    protected void AdvanceClock(TimeSpan time) => _clock.Advance(time);
 
-   ///<summary>Moves the endpoint's clock to when a tommand whose handling attempt failed now is retried.</summary>
    protected void AdvanceClockToTommandRetry() => AdvanceClock(TommandRetryDelay);
 
    protected override async Task InitializeAsyncInternal() => await StartEndpointAsync();
@@ -110,8 +94,6 @@ public abstract class PartitionedHandlingOrderFixture : UniversalTestBase
       await _rootContainer.DisposeAsync();
    }
 
-   ///<summary>Stops the endpoint, as an application stops it, and disposes its host: <see cref="RestartEndpointAsync"/> starts<br/>
-   /// it again.</summary>
    protected async Task StopEndpointAsync()
    {
       await _endpoint.StopAsync();
@@ -120,10 +102,8 @@ public abstract class PartitionedHandlingOrderFixture : UniversalTestBase
       await host.DisposeWithoutAwaitingTessagesInFlightAsync();
    }
 
-   ///<summary>Starts the stopped endpoint again in a new host, over the same databases.</summary>
    protected async Task RestartEndpointAsync() => await StartEndpointAsync();
 
-   ///<summary>Sends <paramref name="tommands"/> to the endpoint itself, in order, in one unit of work, which then commits.</summary>
    protected async Task SendInUnitOfWorkAsync(params IAtLeastOnceTommand[] tommands) =>
       await _endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(async unitOfWork =>
       {
@@ -139,8 +119,6 @@ public abstract class PartitionedHandlingOrderFixture : UniversalTestBase
 
    protected async Task AwaitFailedHandlingAttemptsAsync(int count) => await FailedHandlingAttemptsGate.AwaitAsync(it => it.Passed >= count, timeout: HandlingTimeout);
 
-   ///<summary>Awaits a failed handling attempt that the endpoint has recorded: from then on, the tommand is not retried before its time,<br/>
-   /// whether its process goes on or stops.</summary>
    protected async Task AwaitRecordedFailedHandlingAttemptAsync() => await RecordedFailedHandlingAttemptsGate.AwaitAsync(it => it.Passed >= 1, timeout: HandlingTimeout);
 
    async Task StartEndpointAsync()

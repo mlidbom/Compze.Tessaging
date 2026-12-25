@@ -36,8 +36,6 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    readonly List<Func<IRootResolver, CancellationToken, Task>> _claimCallbacks = [];
    readonly List<Func<IRootResolver, CancellationToken, Task>> _handoverRequestCallbacks = [];
 
-   ///<summary>Has a testing host store the endpoint's tommand runner locks in <paramref name="folder"/>, unless the endpoint declares a folder of<br/>
-   /// its own with <see cref="StoreTommandRunnerLocksIn"/>: the host's environment configures the endpoint before the endpoint declares itself.</summary>
    internal void StoreTestTommandRunnerLocksIn(DirectoryInfo folder)
    {
       AssertStillComposing();
@@ -217,10 +215,6 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
                        + "no process requests it to hand over, so the work would never run. Declare both, or neither, as in a build of the application that never gives up the endpoint.");
    }
 
-   ///<summary>The durable vertical: the declared domain database, the endpoint's place in it (the table-set and the endpoint<br/>
-   /// catalog's process lock), the inbox (receiver dedup, transactional handling and its retries), the outbox (durable rows, recovery backlog,<br/>
-   /// per-peer exactly-once in-order delivery streams), the tommand senders, and the exactly-once request handling that<br/>
-   /// receives arriving tessages into the inbox.</summary>
    private protected override void RegisterTierComponents()
    {
       //Computed eagerly, so an endpoint name that cannot key storage fails loud at build, not at first resolution.
@@ -251,10 +245,6 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
          return new ExactlyOnceEndpoint(container, Configuration, AddressAnnouncers, EndpointRegistry, [.._claimCallbacks], [.._handoverRequestCallbacks]);
       });
 
-   ///<summary>Has the endpoint take its place in its domain database as it is built, rather than as it starts: its <see cref="EndpointTableSet"/>,<br/>
-   /// and its <see cref="EndpointSchemaManager"/>. A test database pool then numbers the endpoints of a database (<see cref="EndpointTableNumbering"/>)<br/>
-   /// in the order they are built, which a composition repeats every time, rather than in the order they happen to start; and every<br/>
-   /// endpoint a test builds passes its tables to the pool before the first of them starts and reserves the database.</summary>
    static void InitializeEndpointTables(IDependencyInjectionContainer container)
    {
       container.RootResolver.Resolve<EndpointTableSet>();

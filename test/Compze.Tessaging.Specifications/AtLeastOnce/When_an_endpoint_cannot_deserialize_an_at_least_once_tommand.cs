@@ -23,8 +23,6 @@ using Compze.Underscore;
 
 namespace Compze.Tessaging.Specifications.AtLeastOnce;
 
-///<summary>An endpoint receives an <see cref="OutsideStep"/> it cannot deserialize. Retrying with the same<br/>
-/// deployment cannot resolve the failure.</summary>
 public abstract class When_an_endpoint_cannot_deserialize_an_at_least_once_tommand : UniversalTestBase
 {
    static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(30);
@@ -34,21 +32,16 @@ public abstract class When_an_endpoint_cannot_deserialize_an_at_least_once_tomma
    readonly ConcurrentQueue<IAdministrationTevent> _administrationTevents = new();
    bool _onGivingUpRan;
 
-   ///<summary>Passed through once by each administration tevent the endpoint's observer of every administration tevent observes.</summary>
    protected IThreadGate AdministrationTeventsGate { get; } = IThreadGate.NewOpen(WaitTimeout.Seconds(30), nameof(AdministrationTeventsGate));
 
    protected TestingEndpointHost Host { get; private set; } = null!;
    protected ExactlyOnceEndpoint Worker { get; private set; } = null!;
    protected OutsideStep UndeserializableStep { get; } = OutsideStep.CreateUndeserializable(1);
 
-   ///<summary>The retry policy of the endpoint's handler of <see cref="OutsideStep"/>.</summary>
    protected abstract RetryPolicy RetryPolicy { get; }
 
-   ///<summary>Whether the handler's <see cref="TommandExecutionPolicy{TTommand}.OnGivingUp"/> ran.</summary>
    protected bool OnGivingUpRan => _onGivingUpRan;
 
-   ///<summary>The kind of each administration tevent the endpoint's observer of every administration tevent observed, in order:<br/>
-   /// <c>ITessageHandlingAttemptFailed</c>, <c>ITessageMarkedFailed</c>, or else the tevent's class.</summary>
    protected IReadOnlyList<string> ObservedAdministrationTeventKinds =>
       [.._administrationTevents.Select(it => it switch
       {
@@ -75,8 +68,6 @@ public abstract class When_an_endpoint_cannot_deserialize_an_at_least_once_tomma
       finally { await _root.DisposeAsync(); }
    }
 
-   ///<summary>The retry policy gives up after five minutes. Deserialization fails permanently, so the endpoint marks the<br/>
-   /// step failed on the first handling attempt and handles the next step.</summary>
    public class whose_retry_policy_gives_up_after_five_minutes : When_an_endpoint_cannot_deserialize_an_at_least_once_tommand
    {
       protected override RetryPolicy RetryPolicy => RetryPolicy.GiveUpAfter(TimeSpan.FromMinutes(5));
@@ -106,7 +97,6 @@ public abstract class When_an_endpoint_cannot_deserialize_an_at_least_once_tomma
       [PCT] public void the_endpoint_handles_a_step_sent_after() => _nextHandledStep.Must().Be(2);
    }
 
-   ///<summary>With <see cref="RetryPolicy.RetryForever"/> the endpoint retries until a deployment can read the step.</summary>
    public class whose_retry_policy_retries_forever : When_an_endpoint_cannot_deserialize_an_at_least_once_tommand
    {
       protected override RetryPolicy RetryPolicy => RetryPolicy.RetryForever;

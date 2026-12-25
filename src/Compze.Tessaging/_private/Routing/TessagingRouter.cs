@@ -26,10 +26,6 @@ static class TessagingTransportRegistrar
                   .Register(ReceivedTessageTypes.RegisterWith);
 }
 
-///<summary>An endpoint's router. To the routes of a <see cref="TypermediaRouter{TConnection}"/> it adds delivery: each connection has the streams that deliver best-effort<br/>
-/// tevents, and what the outbox holds for the endpoint, in an exactly-once endpoint.</summary>
-///<remarks>How installing and dropping connections keeps delivery exactly-once and in order is walked through in<br/>
-/// <c>src/Compze.Tessaging/dev_docs/how-endpoints-are-discovered.md</c>.</remarks>
 class TessagingRouter : TypermediaRouter<TessagingConnection>, ITessagingRouter
 {
    public static void RegisterWith(IComponentRegistrar registrar)
@@ -97,7 +93,6 @@ class TessagingRouter : TypermediaRouter<TessagingConnection>, ITessagingRouter
       discovery.StartLoop(onFailed: _fatalFailures.Report);
    }
 
-   ///<summary>None: an endpoint whose registry can't be read stops, since that is a fatal failure.</summary>
    public override Exception? RegistryFailure => null;
 
    public override IReadOnlyList<EndpointId> GetKnownHandlerIds(Type tessageType) => _peerRegistry.GetHandlerIds(tessageType);
@@ -167,19 +162,6 @@ class TessagingRouter : TypermediaRouter<TessagingConnection>, ITessagingRouter
       return true;
    }
 
-   ///<summary>Decides what this endpoint does on discovering <paramref name="other"/>, another instance of itself, at<br/>
-   /// <paramref name="address"/>: the registry lists it, so they overlap, as in a handover to a new process. The older of a<br/>
-   /// best-effort endpoint's two instances stops, and the newer runs on, announcing its address again so that a registry that<br/>
-   /// lists one address for an endpoint lists the newer one, where the older one then discovers it. Both instances decide by the<br/>
-   /// same order (<see cref="EndpointInstance.IsNewerThan"/>), so never both stop, nor both run on.</summary>
-   ///<remarks>The order is that of when each instance started, by the clock of its own machine. When the two clocks differ by<br/>
-   /// more than the time between the two starts, or one machine's clock was set back by more than that between them, the<br/>
-   /// instance that actually started last is the one that stops. It says so, naming the other, and subscribers order the two<br/>
-   /// instances' tevents by the same order, so none are handled out of order: see<br/>
-   /// <c>src/Compze.Tessaging/dev_docs/when-two-instances-of-an-endpoint-discover-each-other.md</c>.</remarks>
-   ///<remarks>An exactly-once endpoint runs in exactly one process at a time: its process lock rejects a second instance at<br/>
-   /// its start. Discovering another instance means the two store their state in different domain databases, a misconfiguration,<br/>
-   /// and whichever instance discovers the other stops.</remarks>
    void HandleInstanceConflict(EndpointInstance other, EndpointAddress address)
    {
       State.Assert(other != _instance, $"Endpoint '{_configuration.Name}' ({_configuration.Id}) connected to itself at {address.Uri}: the address it announced is not the address its transport server listens at.");
@@ -191,7 +173,6 @@ class TessagingRouter : TypermediaRouter<TessagingConnection>, ITessagingRouter
       _ownAnnouncement!.ReannounceIfActive();
    }
 
-   ///<summary>Whether this endpoint delivers exactly-once: it has an outbox, and so the exactly-once delivery streams.</summary>
    bool HasExactlyOnceDelivery => _exactlyOnceStreamFactory != null;
 
    public void StartDelivery() => Monitor.Update(() =>

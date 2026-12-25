@@ -14,8 +14,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Engine;
 
-///<summary>The engine's stop (<see cref="ILocalTessagingEngine.StopAsync"/>) closes it to every unit of work that would begin publishing,<br/>
-/// and waits for those that began before: what they commit is observed before the stop completes.</summary>
 public partial class Given_a_container_composing_a_LocalTessagingEngine
 {
    public class when_the_engine_stops_while_a_unit_of_work_that_has_published_a_tevent_has_not_committed : Given_a_container_composing_a_LocalTessagingEngine
@@ -60,7 +58,6 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
          _observationsAtStopCompletion.Must().SequenceEqual([1]);
    }
 
-   ///<summary>The stop would wait for the unit of work it runs in, which can't end before the stop does.</summary>
    public class when_the_engine_is_stopped_in_a_unit_of_work_that_has_published_a_tevent : Given_a_container_composing_a_LocalTessagingEngine
    {
       readonly ConcurrentQueue<int> _observedSequenceNumbers = [];

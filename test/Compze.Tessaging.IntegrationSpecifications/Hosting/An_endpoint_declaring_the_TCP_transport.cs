@@ -18,14 +18,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Hosting;
 
-///<summary>
-/// What declaring the TCP transport (<c>TcpEndpointTransport(listenAddress)</c>) makes of an endpoint's address: the endpoint
-/// listens on the one IP address its declaration names, at a port the operating system picks when it starts, and that
-/// address and port are the address it has and announces. An address that stands for every network interface is rejected
-/// when the endpoint is built: nothing could connect to the address the endpoint would announce.
-/// What endpoints then say to each other over TCP is specified by every specification that runs on the Tcp leg of the
-/// pluggable-component matrix. The host is the production host and the environment is the specification's own.
-///</summary>
 public class An_endpoint_declaring_the_TCP_transport : UniversalTestBase
 {
    readonly IEndpointHost _host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder());
@@ -69,8 +61,6 @@ public class An_endpoint_declaring_the_TCP_transport : UniversalTestBase
            .Which.Message.Must().Contain("every network interface");
    }
 
-   ///<summary>This specification's point, as an environment: the TCP transport listening on the address the specification<br/>
-   /// names, whatever transport the current test's combination names, and no place in any topology.</summary>
    class TcpTransportEnvironment : IEndpointEnvironment
    {
       readonly IPAddress _listenAddress;

@@ -1,7 +1,5 @@
 namespace Compze.Tessaging.TessageBus._private.TessageHandling;
 
-///<summary>Runs the first three handling attempts without delay. Subsequent delays double from one second to a<br/>
-/// maximum of one minute, allowing immediate recovery from deadlocks and slower retries during failover.</summary>
 class HandlingRetrySchedule
 {
    const int ImmediateHandlingAttempts = 3;
@@ -10,7 +8,6 @@ class HandlingRetrySchedule
 
    int _consecutiveFailures;
 
-   ///<summary>Records a consecutive failure and returns the delay before the next handling attempt.</summary>
    internal TimeSpan RecordFailureAndGetRetryDelay() => GetRetryDelay(++_consecutiveFailures);
 
    internal static TimeSpan GetRetryDelay(int failedHandlingAttempts)

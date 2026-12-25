@@ -16,11 +16,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Engine;
 
-///<summary>A dynamic observer created while the commit of a unit of work is under way: the unit of work has prepared to commit, and<br/>
-/// so has positions in the existing observer queues, and its transaction has yet to complete. The observer observes<br/>
-/// it if it commits, in the order the observers there were observe it, and nothing of it if it rolls back. Each such unit of work<br/>
-/// here is held as it prepares, by a participant of the specification's own, which enlists after the publish and so prepares after<br/>
-/// the engine's participant.</summary>
 public partial class Given_a_container_composing_a_LocalTessagingEngine
 {
    public class with_an_observer_of_numbered_tevents_composed_with_the_engine : Given_a_container_composing_a_LocalTessagingEngine
@@ -34,8 +29,6 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       void CreateDynamicObserver() =>
          DynamicTeventObservers.ObserveTevents(observe => observe.ForTevent((IMyNumberTevent.Published tevent) => DynamicObserverSequenceNumbers.Enqueue(tevent.SequenceNumber)));
 
-      ///<summary>Runs, on a thread of its own, a unit of work that publishes tevent <paramref name="sequenceNumber"/> and whose commit<br/>
-      /// <paramref name="heldCommit"/> holds, after <paramref name="beforeCommit"/> has returned.</summary>
       Task PublishWithBlockedCommitAsync(int sequenceNumber, CommitBlockingPrepareParticipant heldCommit, Action? beforeCommit = null) =>
          Task.RunOnDedicatedThreadAsync(() => Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
          {
@@ -48,11 +41,8 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       {
          readonly CommitBlockingPrepareParticipant _heldCommit = new();
 
-         ///<summary>The unit of work that publishes tevent 1, on a thread of its own.</summary>
          protected Task PublishingUnitOfWork { get; private set; } = Task.CompletedTask;
 
-         ///<summary>Creates the dynamic observer while the commit of <see cref="PublishingUnitOfWork"/> is held, then releases it with<br/>
-         /// <paramref name="end"/>.</summary>
          async Task RegisterObserverDuringCommitAndReleaseAsync(Action<CommitBlockingPrepareParticipant> end)
          {
             PublishingUnitOfWork = PublishWithBlockedCommitAsync(1, _heldCommit);
@@ -89,8 +79,6 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
          }
       }
 
-      ///<summary>The unit of work that publishes tevent 1 publishes first, and prepares to commit after the one that publishes tevent 2:<br/>
-      /// the observers observe tevent 2 first, the order of the commits, not that of the publishes.</summary>
       public class when_a_dynamic_observer_is_created_while_the_commits_of_units_of_work_that_published_tevents_1_and_2_are_under_way_tevent_2s_ahead : with_an_observer_of_numbered_tevents_composed_with_the_engine
       {
          readonly IThreadGate _firstCommitGate = IThreadGate.NewClosed(WaitTimeout.Seconds(30), "FirstCommitGate");

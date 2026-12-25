@@ -5,7 +5,6 @@ using Compze.Tessaging.Specifications.BestEffort;
 
 namespace Compze.Tessaging.Specifications.Typermedia.UnavailableEndpoints;
 
-///<summary>The Server's process answers which endpoint it is only after the registry has ceased to list it. It still runs, so it would execute a call.</summary>
 public class When_an_endpoint_answers_discovery_only_once_it_is_registered_no_more : CallerSpecification
 {
    [PCTForEachCaller] public async Task a_waiting_call_does_not_go_to_it_but_to_its_next_process()

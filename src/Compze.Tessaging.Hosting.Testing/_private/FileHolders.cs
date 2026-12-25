@@ -4,12 +4,10 @@ using Microsoft.Win32.SafeHandles;
 
 namespace Compze.Tessaging.Hosting.Testing._private;
 
-///<summary>The processes that hold the files of a directory open, as Windows tells them.</summary>
 static partial class FileHolders
 {
    //refactor: A copy of FileSystem.FileHolderDiagnostics in Compze.Tests.Infrastructure, which FileSystem.TemporaryDirectory uses. Compze and
    //   Compze.Threading have copies in their test infrastructure too. A package of Compze's could offer it to all of them.
-   ///<summary>Each file still in <paramref name="directory"/>, with the processes that hold it open.</summary>
    internal static string Describe(DirectoryInfo directory) =>
       string.Join(Environment.NewLine, directory.EnumerateFiles("*", SearchOption.AllDirectories)
                                                 .Select(file => $"{file.FullName} is held by: {DescribeFileHolders(file)}"));
@@ -43,8 +41,6 @@ static partial class FileHolders
       }
    }
 
-   ///<summary>The processes that hold <paramref name="file"/> open: NtQueryInformationFile's FileProcessIdsUsingFileInformation, which the<br/>
-   /// Restart Manager is built on. Opening the file only to read its attributes is compatible with all share modes.</summary>
    static IReadOnlyList<int> GetFileHolderProcessIds(FileInfo file)
    {
       using var handle = CreateFile(file.FullName, FileReadAttributes, FileShare.ReadWrite | FileShare.Delete, IntPtr.Zero, FileMode.Open, FileFlagBackupSemantics, IntPtr.Zero);

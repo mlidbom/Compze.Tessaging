@@ -9,21 +9,10 @@ using Xunit;
 
 namespace Compze.Tests.Infrastructure.ConsumerProjects;
 
-/// <summary>
-/// The compiler of a consumer of Compze's packages, as the consumer's build runs it: with the analyzers the packages give it, and with the<br/>
-/// .NET SDK's warnings that tevents break on purpose turned on: CA1040, CA1715, CA1034 and CA1812, which the SDK's default analysis level<br/>
-/// leaves off.
-/// </summary>
-/// <remarks>
-/// It compiles code that has no usings of its own, and reports the warnings the packages suppress too. A <see cref="ConsumerProject"/> has files and<br/>
-/// code fixes, as in the consumer's IDE. The specifications' csproj imports SdkCodeQualityAnalyzers.targets, which copies the SDK's analyzers<br/>
-/// beside them.
-/// </remarks>
 public sealed class ConsumerCompiler
 {
    //refactor: This compiles a consumer's code much as ConsumerProject does. Let ConsumerProject do it for these specifications too: it
    //   lacks the SDK's warnings, and a way to report the suppressed ones.
-   /// <summary>The id of the warning a compiler gives where an analyzer throws, in place of what the analyzer would have reported.</summary>
    const string AnalyzerExceptionDiagnosticId = "AD0001";
    static readonly ImmutableArray<string> RelevantSdkWarningIds = ["CA1040", "CA1715", "CA1034", "CA1812"];
    static readonly Lazy<ImmutableArray<DiagnosticAnalyzer>> SdkAnalyzers = new(LoadSdkAnalyzers);
@@ -33,10 +22,6 @@ public sealed class ConsumerCompiler
    readonly Lazy<ImmutableArray<DiagnosticAnalyzer>> _packageAnalyzers;
    readonly CSharpCompilationOptions _options;
 
-   /// <param name="imports">The usings each code compiled may count on, each on a line of its own.</param>
-   /// <param name="assemblies">The packages' assemblies, which the code compiles against, as it does against the runtime's.</param>
-   /// <param name="analyzerAssemblies">The assemblies of the packages' analyzers.</param>
-   /// <param name="disabledWarningIds">The packages' warnings that this build leaves out.</param>
    public ConsumerCompiler(string imports, IEnumerable<Assembly> assemblies, IEnumerable<AnalyzerAssembly> analyzerAssemblies, params string[] disabledWarningIds)
    {
       _imports = imports;
@@ -49,11 +34,6 @@ public sealed class ConsumerCompiler
                                         ..disabledWarningIds.Select(it => new KeyValuePair<string, ReportDiagnostic>(it, ReportDiagnostic.Suppress))]);
    }
 
-   /// <summary>
-   /// Each warning of the packages' analyzers that compiling <paramref name="inAnotherAssembly"/> gives, in an assembly that references the<br/>
-   /// assembly compiled from <paramref name="code"/>; or, without <paramref name="inAnotherAssembly"/>, that compiling <paramref name="code"/><br/>
-   /// gives. In the order of the code, each as its id and the code it is reported at: <c>CompzeTeventive0001 at IUserTevent.IRegistered</c>.
-   /// </summary>
    public async Task<IReadOnlyList<string>> GetPackageWarningsAsync(string code, string? inAnotherAssembly = null, bool referenceBuiltAssembly = false)
    {
       var (source, compilation) = inAnotherAssembly is null
@@ -62,16 +42,9 @@ public sealed class ConsumerCompiler
       return [..(await GetPackageWarningsAsync(compilation)).Select(it => $"{it.Id} at {GetFlaggedCode(it, source)}")];
    }
 
-   /// <summary>The full message of each warning of the packages' analyzers that compiling <paramref name="code"/> gives, as the consumer's build log and IDE show it.</summary>
    public async Task<IReadOnlyList<string>> GetPackageWarningMessagesAsync(string code) =>
       [..(await GetPackageWarningsAsync(Compile("Consumer", code).Compilation)).Select(it => it.GetMessage(CultureInfo.InvariantCulture))];
 
-   /// <summary>
-   /// Each warning of the .NET SDK's CA1040, CA1715, CA1034 and CA1812 that compiling <paramref name="code"/> gives, in the order of the code, and<br/>
-   /// of their ids where two are at the same code:<br/>
-   /// its id and the code it is reported at, followed by <c>warns</c>, or by <c>is suppressed</c> when an analyzer of the packages<br/>
-   /// suppresses it, so that the consumer's build doesn't show it: <c>CA1715 at Renamed is suppressed</c>.
-   /// </summary>
    public async Task<IReadOnlyList<string>> GetSdkWarningsAsync(string code)
    {
       var (source, compilation) = Compile("Consumer", code);
@@ -129,10 +102,6 @@ public sealed class ConsumerCompiler
       return analyzers;
    }
 
-   /// <summary>
-   /// The analyzers of the .NET SDK that report CA1040, CA1715, CA1034 and CA1812, from the SDK's code-quality analyzers the build copies beside<br/>
-   /// the specifications, loaded as a compiler loads them.
-   /// </summary>
    static ImmutableArray<DiagnosticAnalyzer> LoadSdkAnalyzers()
    {
       IReadOnlyList<DiagnosticAnalyzer> analyzers =

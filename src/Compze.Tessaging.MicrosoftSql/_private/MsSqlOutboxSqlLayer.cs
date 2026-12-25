@@ -43,8 +43,6 @@ partial class MsSqlOutboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlS
       await _connectionFactory.UseCommandAsync(async command => await ConfigureTessageAndDispatchInsertCommand(command, tessageWithReceivers, internedTypeId).ExecuteNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
    }
 
-   ///<summary>The insert of the tessage row, and of one dispatching row for each receiver, with no sequence number: the outbox's<br/>
-   /// numbering numbers it once it is committed.</summary>
    SqlCommand ConfigureTessageAndDispatchInsertCommand(SqlCommand command, ITessagingSqlLayer.OutboxTessageWithReceivers tessageWithReceivers, int internedTypeId)
    {
       command
@@ -135,8 +133,6 @@ partial class MsSqlOutboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlS
 
    string StreamPositionIndex => $"IX_{_tables.Prefix}_OutboxStreamPosition";
 
-   ///<summary>The pair's floor, as <see cref="ITessagingSqlLayer.IOutboxSqlLayer.GetDeletableReceivedTessageIdsAsync"/> says:<br/>
-   /// its last received sequence number below its first unreceived one that isn't stranded. Null when nothing below that one is received.</summary>
    string StreamFloorQuery =>
       $"""
        SELECT MAX(received.{DispatchingTable.DeliveryStreamSequenceNumber})
@@ -159,8 +155,6 @@ partial class MsSqlOutboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlS
    public Task DeleteUndeliveredTessagesAsync(EndpointId receiverId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken) =>
       DeleteTessagesAsync(receiverId, tessageIds, $"d.{DispatchingTable.IsReceived} = 0", cancellationToken);
 
-   ///<summary>Deletes those of the dispatching rows <c>d</c> of <paramref name="tessageIds"/> to <paramref name="receiverId"/> that meet<br/>
-   /// <paramref name="condition"/>, and each of the tessages that then has no dispatching row.</summary>
    async Task DeleteTessagesAsync(EndpointId receiverId, IReadOnlyList<TessageId> tessageIds, string condition, CancellationToken cancellationToken)
    {
       if(tessageIds.Count == 0) return;

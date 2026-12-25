@@ -66,18 +66,10 @@ public class When_an_endpoint_releases_its_server_database : UniversalTestBase
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationSpecificationTypeMappings();
    }
 
-   ///<summary>An application's own database, with a login of its own, created for this case on the server of a database the test's DbPool<br/>
-   /// lends, through a session on that database, whose login may create databases and logins. The database pool exposes no connection string, so the<br/>
-   /// application's is that session's, which its driver shows without the password, with the database and the login of its own.</summary>
-   ///<remarks>Other test processes may still have idle connections to a database previously released to the shared <see cref="IDbPool"/>, so<br/>
-   /// the reservation only locates the server.</remarks>
    sealed class ServerDatabase : IDisposable
    {
-      ///<summary>How long the administrator's database is reserved: for the whole case, as its session is, and PostgreSQL's DROP DATABASE may take<br/>
-      /// up to the 180 s the commands allow, twice, the tested drop and the cleanup's.</summary>
       static readonly TimeSpan AdministrationReservation = TimeSpan.FromMinutes(10);
 
-      ///<summary>The name of the database and of its login: short, as a MySQL user's name has at most 32 characters.</summary>
       readonly string _name = $"disposal_{Guid.NewGuid().ToString("N")[..16]}";
       readonly string _password = $"Compze!1{Guid.NewGuid():N}";
       readonly IDependencyInjectionContainer _pool;
@@ -117,11 +109,9 @@ public class When_an_endpoint_releases_its_server_database : UniversalTestBase
          return builder.Build();
       }
 
-      ///<summary>Configuration as an application has it, holding the endpoint's connection string by the name its domain database is declared by.</summary>
       IConfiguration CreateApplicationConfiguration() =>
          new ConfigurationBuilder().AddInMemoryCollection([new($"ConnectionStrings:{EndpointDeclaration.Id}", _connectionString)]).Build();
 
-      ///<summary>Creates the database, owned by its login.</summary>
       internal void Create()
       {
          switch(TestEnv.SqlLayer)

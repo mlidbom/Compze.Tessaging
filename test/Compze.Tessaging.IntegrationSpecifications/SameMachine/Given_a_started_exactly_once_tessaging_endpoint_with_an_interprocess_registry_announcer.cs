@@ -12,8 +12,6 @@ using Compze.Tessaging.Tests.Infrastructure.Matrix;
 
 namespace Compze.Tessaging.IntegrationSpecifications.SameMachine;
 
-///<summary>The endpoint announces where it listens after its own listening phase and retracts the announcement as the first<br/>
-/// act of its disposal — so the registry only ever lists addresses that are actually listening and fully ready.</summary>
 public class Given_a_started_exactly_once_tessaging_endpoint_with_an_interprocess_registry_announcer : UniversalTestBase
 {
 
@@ -34,8 +32,6 @@ public class Given_a_started_exactly_once_tessaging_endpoint_with_an_interproces
       public static EndpointId Id { get; } = new(Guid.Parse("B25BE88A-F594-4E7A-ACA9-7D49EA8C17D8"));
    }
 
-   ///<summary>The wrapped <see cref="IEndpointEnvironment"/> plus announcing to one more <see cref="IEndpointAddressAnnouncer"/> —<br/>
-   /// here: the testing host's environment plus the specification's own separate registry.</summary>
    class AdditionalAnnouncerEnvironment : IEndpointEnvironment
    {
       readonly IEndpointEnvironment _environment;

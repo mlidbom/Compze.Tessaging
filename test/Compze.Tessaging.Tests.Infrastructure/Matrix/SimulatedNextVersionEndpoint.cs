@@ -9,11 +9,8 @@ using Compze.Tests.Infrastructure.Net;
 
 namespace Compze.Tessaging.Tests.Infrastructure.Matrix;
 
-///<summary>Simulates a peer using the next transport protocol version. It reports its version<br/>
-/// over the active matrix transport independently of the production transport implementation.</summary>
 public abstract class SimulatedNextVersionEndpoint : IAsyncDisposable
 {
-   ///<summary>The version of the protocol that it speaks: one that no released Compze speaks yet.</summary>
    public const byte ProtocolVersion = TestTransportProtocol.Version + 1;
 
    int _connectionCount;
@@ -25,18 +22,14 @@ public abstract class SimulatedNextVersionEndpoint : IAsyncDisposable
       _                    => throw new NotSupportedException($"No endpoint of a later version is simulated for {TestEnv.Transport}.")
    };
 
-   ///<summary>The address clients connect to.</summary>
    public abstract EndpointAddress Address { get; }
 
-   ///<summary>How many times a client has connected to it.</summary>
    public int ConnectionCount => Volatile.Read(ref _connectionCount);
 
    public abstract ValueTask DisposeAsync();
 
    void RecordConnection() => Interlocked.Increment(ref _connectionCount);
 
-   ///<summary>A pipe named as every version names its pipes, <c>Compze.v&lt;version&gt;.</c> and what makes the name unique.<br/>
-   /// The client learns the protocol version from the pipe name alone. No response is sent.</summary>
    sealed class NamedPipeEndpoint : SimulatedNextVersionEndpoint
    {
       readonly string _pipeName = $"Compze.v{ProtocolVersion}.{Guid.NewGuid():N}";
@@ -73,7 +66,6 @@ public abstract class SimulatedNextVersionEndpoint : IAsyncDisposable
       }
    }
 
-   ///<summary>Listens on the loopback address, and responds to each client that connects, one at a time.</summary>
    abstract class SocketEndpoint : SimulatedNextVersionEndpoint
    {
       readonly TcpListener _listener = EphemeralPortTcpListener.StartOnLoopback();
@@ -84,8 +76,6 @@ public abstract class SimulatedNextVersionEndpoint : IAsyncDisposable
 
       protected IPEndPoint ListenAddress => (IPEndPoint)_listener.LocalEndpoint;
 
-      ///<summary>Says on <paramref name="connection"/> what an endpoint of the later version says to a client of an<br/>
-      /// earlier one. The connection is closed after it.</summary>
       protected abstract Task RespondAsync(Stream connection, CancellationToken token);
 
       async Task ServeClientsAsync()
@@ -111,8 +101,6 @@ public abstract class SimulatedNextVersionEndpoint : IAsyncDisposable
          }
       }
 
-      ///<summary>Closing the connection before the client has would reset it, which can discard what the client has not<br/>
-      /// read of the response yet.</summary>
       static async Task ReadUntilDisconnectAsync(Stream connection, CancellationToken token)
       {
          var receiveBuffer = new byte[256];
@@ -128,8 +116,6 @@ public abstract class SimulatedNextVersionEndpoint : IAsyncDisposable
       }
    }
 
-   ///<summary>Responds to a client's preface with its own, <c>CPZE</c> and its version, as an endpoint of every version does,<br/>
-   /// also to a client whose version it does not speak.</summary>
    sealed class TcpEndpoint : SocketEndpoint
    {
       const int PrefaceLength = 5;

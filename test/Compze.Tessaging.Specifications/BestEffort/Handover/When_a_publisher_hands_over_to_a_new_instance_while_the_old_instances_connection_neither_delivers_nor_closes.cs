@@ -8,9 +8,6 @@ using static Compze.Tessaging.Specifications.BestEffort.Handover.HandoverTopolog
 
 namespace Compze.Tessaging.Specifications.BestEffort.Handover;
 
-///<summary>The old instance's tevent 1 is held in a relay in front of the subscriber, so the old instance's connection stays<br/>
-/// open and delivers nothing, when the new instance discovers the subscriber and publishes tevent 2. Once the subscriber has<br/>
-/// handled 2, the relay lets 1 through, and the new instance publishes 3.</summary>
 public class When_a_publisher_hands_over_to_a_new_instance_while_the_old_instances_connection_neither_delivers_nor_closes : UniversalTestBase
 {
    HandoverTopology _topology = null!;

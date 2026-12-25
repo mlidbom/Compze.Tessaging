@@ -5,7 +5,6 @@ using Compze.Tessaging.Typermedia.Client;
 
 namespace Compze.Tessaging._private.HandlerAvailability;
 
-///<summary>Waits for the endpoint the tessage is addressed to, whichever other endpoints handle its type.</summary>
 sealed class AddressedEndpointRouteWait : TypermediaRouteWait
 {
    readonly EndpointId _endpoint;

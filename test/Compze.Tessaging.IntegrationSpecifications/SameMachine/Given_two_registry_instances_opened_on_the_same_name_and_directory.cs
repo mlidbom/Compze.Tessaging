@@ -68,7 +68,6 @@ public class Given_two_registry_instances_opened_on_the_same_name_and_directory 
 
          [XF] public void only_the_new_address_is_listed() => _readingRegistry.ServerEndpointAddresses.Single().Must().Be(_replacementAddress);
 
-         ///<summary>What the older of two instances of the endpoint in one process does when it stops after the newer one started.</summary>
          public class and_then_retracts_the_first_address : and_then_announces_a_new_address_for_the_same_endpoint
          {
             public and_then_retracts_the_first_address() => AnnouncingRegistry.RetractEndpointAddress(_endpointId, _address);

@@ -14,10 +14,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.IntegrationSpecifications.WithEveryThreadPoolThreadHeld;
 
-///<summary>The tevent publishers, <see cref="IUnitOfWorkTeventPublisher"/> and <see cref="IIndependentTeventPublisher"/>, of a container<br/>
-/// composing a LocalTessagingEngine, publishing to a participation handler: each synchronous publish runs while every thread-pool<br/>
-/// thread is held (<see cref="ExhaustedThreadPool"/>). One that finishes needs no pool thread. One that waits for one stalls<br/>
-/// whenever the pool is busy, as it is under load.</summary>
 public class The_tevent_publishers : Given_a_container_composing_a_LocalTessagingEngine
 {
    int _participations;
@@ -49,9 +45,6 @@ public class The_tevent_publishers : Given_a_container_composing_a_LocalTessagin
          PublishIndependentlyAndCountParticipations().Must().Be(1);
    }
 
-   ///<summary>The participation handler is registered in its asynchronous form, and awaits before it returns, as one that does<br/>
-   /// asynchronous I/O does. A synchronous publish rejects it at once, before it runs, saying to call <c>PublishAsync</c>: waiting for it<br/>
-   /// would need a pool thread to run the code after its await.</summary>
    [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
    public class with_a_participation_handler_registered_in_its_asynchronous_form : The_tevent_publishers
    {

@@ -10,10 +10,6 @@ using Compze.xUnitBDD;
 
 namespace Compze.Tessaging.InternalSpecifications.FramedConnections;
 
-///<summary>A client closes a connection that it has not opened and negotiated in time, and that close can come just as the negotiation<br/>
-/// ends: <see cref="ClosedAsNegotiationEndsOpener"/> makes it come then every time. The connection ends because of the timeout, not<br/>
-/// because the client was disposed, which would close it in the same way. So the request that waited for it can go out over another<br/>
-/// connection.</summary>
 public class When_a_clients_timeout_for_opening_a_connection_elapses_just_as_the_negotiation_ends : UniversalTestBase
 {
    static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(15);

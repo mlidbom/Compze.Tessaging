@@ -16,9 +16,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce;
 
-///<summary>A receiver has received tommand 1. It then admits tommand 2 and tevents 3 and 4 in one exchange, whose acknowledgement is lost, and<br/>
-/// comes back redeployed, no longer subscribing to the tevents. So the Sender strands the two tevents, without knowing that the receiver has<br/>
-/// them, and delivers tommand 2 again. Then it sends more tommands, while the outbox's cleanup deletes what was received.</summary>
 public class When_tessages_follow_stranded_tevents_that_the_receiver_had_admitted : RedeployedReceiverSpecification
 {
    readonly RunningFakeTimeProvider _sendersClock = new();
@@ -88,7 +85,6 @@ public class When_tessages_follow_stranded_tevents_that_the_receiver_had_admitte
 
    static Task SendAsync(ExactlyOnceEndpoint sender, int number) => sender.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new NumberedExactlyOnceTommand(number));
 
-   ///<summary>The Sender doesn't know that the receiver has the two tevents until the receiver rejects what follows them.</summary>
    [PCT] public async Task the_outbox_stores_the_last_tommand_received_and_the_two_tevents_none_recorded_as_received()
    {
       _handledBeforeRedeployment.Must().SequenceEqual([1, 2, 3, 4]);
@@ -107,7 +103,6 @@ public class When_tessages_follow_stranded_tevents_that_the_receiver_had_admitte
 
       readonly List<int> _handled = [];
 
-      ///<summary>That is how the Sender learns that the receiver has the last of the two tevents, and nothing tells it of the other.</summary>
       [PCT] public void its_first_delivery_declares_tommand_2_as_its_predecessor_and_its_last_the_last_of_the_tevents() =>
          _relay.ExactlyOnceDeliveries.Where(it => it.SequenceNumber == 5).Select(it => it.DeclaredPredecessor).Must().SequenceEqual([2L, 4L]);
 

@@ -10,11 +10,8 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.Specifications.Typermedia.UnavailableEndpoints;
 
-///<summary>The Caller's registry lists a process that accepts and negotiates the Caller's connection, and never answers which endpoint it is. Nothing but the time that it has to<br/>
-/// answer ends the question: the transport itself limits only how long it takes to open and negotiate a connection.</summary>
 public abstract class When_a_registered_process_hangs : CallerSpecification
 {
-   ///<summary>How long a process has to answer which endpoint it is.</summary>
    static readonly TimeSpan AnswerTimeout = TimeSpan.FromSeconds(15);
 
    readonly TestServerPeer _hangingProcess = TestServerPeer.CreateForCurrentTransport();
@@ -25,7 +22,6 @@ public abstract class When_a_registered_process_hangs : CallerSpecification
       Discovery.Registry.AnnounceEndpointAddress(EndpointId.New(), _hangingProcess.Address);
    }
 
-   ///<summary>Completes once <paramref name="process"/> has been asked which endpoint it is.</summary>
    static async Task AwaitQuestionAsync(TestServerPeer process)
    {
       using var timeout = new CancellationTokenSource(WaitTimeout);
@@ -65,7 +61,6 @@ public abstract class When_a_registered_process_hangs : CallerSpecification
       }
    }
 
-   ///<summary>The process is listed only once the Caller has started.</summary>
    public class while_the_caller_runs : CallerSpecification
    {
       readonly TestServerPeer _hangingProcess = TestServerPeer.CreateForCurrentTransport();
@@ -111,7 +106,6 @@ public abstract class When_a_registered_process_hangs : CallerSpecification
          (await GetFailureAsync<NoHandlerForTypermediaTypeException>(call)).FailedConnections[_hangingProcess.Address].Must().BeAssignableTo<TimeoutException>();
       }
 
-      ///<summary>Waits until the Caller has recorded that the process didn't answer in time, which only a failing call shows.</summary>
       async Task AwaitFailedConnectionAsync()
       {
          using var timeout = new CancellationTokenSource(WaitTimeout);

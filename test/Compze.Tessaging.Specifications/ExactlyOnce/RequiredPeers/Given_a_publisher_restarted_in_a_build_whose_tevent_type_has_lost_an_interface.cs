@@ -7,9 +7,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce.RequiredPeers;
 
-///<summary>The Shop requires Billing and Shipping, and publishes an <see cref="AnnouncedVisit"/>, which is an arrival, and number 1. In its next build,<br/>
-/// what was published as that class is read as a <see cref="RecordedVisit"/>, which is no arrival. Billing subscribes to numbers and arrivals,<br/>
-/// and Shipping to numbers alone.</summary>
 public class Given_a_publisher_restarted_in_a_build_whose_tevent_type_has_lost_an_interface : RequiredPeerSpecification
 {
    protected override async Task InitializeAsyncInternal()

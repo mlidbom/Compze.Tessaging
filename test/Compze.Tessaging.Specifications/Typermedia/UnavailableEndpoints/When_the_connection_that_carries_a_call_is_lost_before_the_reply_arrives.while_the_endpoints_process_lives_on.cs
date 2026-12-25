@@ -9,7 +9,6 @@ namespace Compze.Tessaging.Specifications.Typermedia.UnavailableEndpoints;
 
 public abstract partial class When_the_connection_that_carries_a_call_is_lost_before_the_reply_arrives
 {
-   ///<summary>The Caller's registry clock stands still, so the Caller doesn't ask again who listens at the address.</summary>
    public class while_the_endpoints_process_lives_on : When_the_connection_that_carries_a_call_is_lost_before_the_reply_arrives
    {
       async Task AssertAskedAgainAsync(Func<IRemotableTypermediaNavigator, Task<NumberResource>> call)

@@ -15,9 +15,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.Specifications.Administration;
 
-///<summary>The caller of the Receiver's administration API (<see cref="IAdministrationNavigator"/>) gives up a call while the<br/>
-/// database server holds the call's command. The Receiver's retry policy gives up at once, so the first tommand is marked<br/>
-/// failed after its one failed handling attempt, and the Receiver then handles the second.</summary>
 public class When_an_administration_call_held_by_the_database_server_is_cancelled() : ExactlyOnceSenderAndReceiverSpecification(RetryPolicy.GiveUpAfter(TimeSpan.Zero))
 {
    static readonly TimeSpan CancellationTimeout = TimeSpan.FromSeconds(15);
@@ -63,7 +60,6 @@ public class When_an_administration_call_held_by_the_database_server_is_cancelle
       await VerifyFirstTommandFailureAndDisposeHostAsync();
    }
 
-   ///<summary>Observes the first tommand's failure before disposal so the host reports no further failure.</summary>
    async Task VerifyFirstTommandFailureAndDisposeHostAsync()
    {
       (await GetTommandFailureMessageAsync()).Must().Be("Intentional failure of handling attempt 1 of tommand 1");

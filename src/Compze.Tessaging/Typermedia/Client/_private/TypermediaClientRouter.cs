@@ -11,15 +11,12 @@ using Compze.TypeIdentifiers;
 
 namespace Compze.Tessaging.Typermedia.Client._private;
 
-///<summary>The router of a <see cref="TypermediaClient"/>. It finds endpoints, routes to them and waits for them with the code of an endpoint's router<br/>
-/// (<see cref="TypermediaRouter{TConnection}"/>), and delivers nothing: connecting to an endpoint is no more than knowing what it serves, and where.</summary>
 sealed class TypermediaClientRouter : TypermediaRouter<EndpointConnection>
 {
    readonly ITypeMap _typeMap;
    readonly RetryingEndpointRegistry _registry;
    readonly KnownPeerMap _knownEndpoints = new();
 
-   ///<summary>What ended the discovery loop, if anything did but the client's disposal: a failure in Compze's own code, which waiting doesn't mend.</summary>
    Exception? _discoveryFailure;
 
    internal TypermediaClientRouter(IEndpointRegistry registry, ITypeMap typeMap, IEndpointInformationQueryTransport endpointInformationQueryTransport, TimeProvider clock)
@@ -29,7 +26,6 @@ sealed class TypermediaClientRouter : TypermediaRouter<EndpointConnection>
       _registry = new RetryingEndpointRegistry(registry);
    }
 
-   ///<summary>Starts to find endpoints, and returns at once. A call waits for the endpoint that it goes to.</summary>
    internal void Start() => CreateDiscovery(_registry, ignoredAddresses: new HashSet<EndpointAddress>()).Start(OnConnectedToRegisteredEndpoints, OnDiscoveryFailed);
 
    void OnDiscoveryFailed(Exception failure)
@@ -71,7 +67,6 @@ sealed class TypermediaClientRouter : TypermediaRouter<EndpointConnection>
       if(_discoveryFailure != null) throw new TessageNotExecutedException($"The client can't find endpoints any more: {_discoveryFailure.Message}", _discoveryFailure);
    }
 
-   ///<summary>Ends every wait for an endpoint at once, then the discovery.</summary>
    public override async ValueTask DisposeAsync()
    {
       OnStopRequested();

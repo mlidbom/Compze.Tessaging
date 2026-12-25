@@ -43,7 +43,6 @@ public abstract partial class EndpointHostTestBase : UniversalTestBase
    public IThreadGate MyExactlyOnceTeventRemoteObserverThreadGate { get; }
    public IThreadGate TueryHandlerThreadGate { get; }
 
-   ///<summary>Every <see cref="IMyPriceTevent.Quoted"/> the Remote endpoint's handler has received, in handling order — best-effort delivery promises in-order arrival within a connected session.</summary>
    protected ConcurrentQueue<IMyPriceTevent.Quoted> RemotelyReceivedBestEffortTevents { get; } = new();
 
    IReadOnlyList<IThreadGate> AllGates  { get; }
@@ -111,9 +110,6 @@ public abstract partial class EndpointHostTestBase : UniversalTestBase
       await StartHostAndConnectClientAsync();
    }
 
-   ///<summary>Starts a host containing only the Backend endpoint — the Remote endpoint is down. An endpoint retains its identity<br/>
-   /// and database across host rebuilds (see <see cref="BackendEndpointDeclaration"/>), so pairing this with <see cref="StartHostAsync"/><br/>
-   /// scripts the Remote endpoint's downtime: rebuild the host without it, later rebuild it back in.</summary>
    protected async Task StartBackendOnlyHostAsync()
    {
       CreateHostAndRegisterBackendEndpoint();
@@ -121,10 +117,6 @@ public abstract partial class EndpointHostTestBase : UniversalTestBase
       await StartHostAndConnectClientAsync();
    }
 
-   ///<summary>Starts a host in which the Remote endpoint returns with a reduced advertisement: it no longer handles<br/>
-   /// <see cref="RemoteExactlyOnceTommand"/>, while every tevent subscription remains — the deployment<br/>
-   /// where a handler was removed from an endpoint that retains its identity (see the advertisement lifecycle in<br/>
-   /// <c>src/Compze.Tessaging/dev_docs/peers.md</c>).</summary>
    protected async Task StartHostWithoutRemoteTommandHandlerAsync()
    {
       CreateHostAndRegisterBackendEndpoint();
@@ -132,9 +124,6 @@ public abstract partial class EndpointHostTestBase : UniversalTestBase
       await StartHostAndConnectClientAsync();
    }
 
-   ///<summary>The mirror of <see cref="StartHostWithoutRemoteTommandHandlerAsync"/>: the Remote<br/>
-   /// endpoint returns without tevent subscriptions. Its advertisement lists only the tommand handler — the<br/>
-   /// deployment where an endpoint retaining its identity stopped subscribing.</summary>
    protected async Task StartHostWithoutRemoteTeventSubscriptionsAsync()
    {
       CreateHostAndRegisterBackendEndpoint();
@@ -142,9 +131,6 @@ public abstract partial class EndpointHostTestBase : UniversalTestBase
       await StartHostAndConnectClientAsync();
    }
 
-   ///<summary>Starts a host containing the Backend endpoint and a successor to the Remote endpoint: a NEW endpoint identity<br/>
-   /// (<see cref="RemoteSuccessorEndpointDeclaration"/>) whose advertisement handles <see cref="RemoteExactlyOnceTommand"/> —<br/>
-   /// the blue/green replacement shape: the predecessor retired, and a different endpoint advertises the same tommand type.</summary>
    protected async Task StartHostWithBackendAndRemoteSuccessorAsync()
    {
       CreateHostAndRegisterBackendEndpoint();

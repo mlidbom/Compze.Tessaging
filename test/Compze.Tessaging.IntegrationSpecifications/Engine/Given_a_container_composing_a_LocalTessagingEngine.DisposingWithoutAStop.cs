@@ -16,11 +16,8 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Engine;
 
-///<summary>Container disposal requires the application to stop the engine first. It fails if the engine is still running.</summary>
 public partial class Given_a_container_composing_a_LocalTessagingEngine
 {
-   ///<summary>Each observation takes two seconds, and the disposal begins once the first is under way, so the other four are still<br/>
-   /// queued when the disposal reaches the observers.</summary>
    public class when_the_container_is_disposed_without_stopping_the_engine_while_an_async_observer_still_has_published_tevents_to_observe : Given_a_container_composing_a_LocalTessagingEngine
    {
       readonly IThreadGate _observerCalls = IThreadGate.NewOpen(WaitTimeout.Seconds(30), nameof(_observerCalls));
@@ -85,11 +82,8 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       [PCT] public void cleanup_registered_after_publishing_still_runs() => _cleanupRan.Must().BeTrue();
    }
 
-   ///<summary>The container disposes a component created after the engine before the engine. While it does, it rejects new scopes, which observers<br/>
-   /// need, and the engine doesn't know yet that it is being disposed.</summary>
    public class when_an_observers_turn_to_observe_comes_after_the_containers_disposal_has_begun_and_before_it_reaches_the_engine : Given_a_container_composing_a_LocalTessagingEngine
    {
-      ///<summary>How long the disposal of the component gives the observer to get rid of its tevents. It mustn't, however long it gets.</summary>
       static readonly TimeSpan InFlightWaitTimeout = TimeSpan.FromMilliseconds(250);
 
       readonly IThreadGate _observerCalls = IThreadGate.NewClosed(WaitTimeout.Seconds(30), nameof(_observerCalls));
@@ -144,7 +138,6 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       public async ValueTask DisposeAsync() => await _onDisposal();
    }
 
-   ///<summary>The caller began the transaction itself, so no unit of work's runner can throw what fails after the commit: only the commit can.</summary>
    public class when_the_container_is_disposed_after_publishing_in_a_transaction_the_caller_began_and_before_its_commit : Given_a_container_composing_a_LocalTessagingEngine
    {
       readonly CompletionHandlerRegisteringParticipant _participant = new();
@@ -207,8 +200,6 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       }
    }
 
-   ///<summary>Registers a handler of the transaction's completion only as the transaction prepares, as a connection does that a participant<br/>
-   /// opens then, such as the outbox to write its rows.</summary>
    sealed class CompletionHandlerRegisteringParticipant : IEnlistmentNotification
    {
       Transaction? _transaction;

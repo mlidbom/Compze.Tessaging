@@ -4,10 +4,6 @@ using Compze.Threading;
 
 namespace Compze.Tessaging.InternalSpecifications.FramedConnections;
 
-///<summary>Opens a connection to a peer that accepts it, which a specification uses to have the client close the connection just as the<br/>
-/// negotiation ends: the read that ends the negotiation gets the peer's last bytes only once the client has closed the connection.</summary>
-///<remarks>A close can catch any connection at that moment, once the read has its bytes and before the client has recorded that it<br/>
-/// negotiated. Without this opener the moment lasts a few instructions, and only a race finds it.</remarks>
 sealed class ClosedAsNegotiationEndsOpener : IConnectionOpener
 {
    public Stream OpenConnection(EndpointAddress address, CancellationToken cancellationToken) => new Connection();

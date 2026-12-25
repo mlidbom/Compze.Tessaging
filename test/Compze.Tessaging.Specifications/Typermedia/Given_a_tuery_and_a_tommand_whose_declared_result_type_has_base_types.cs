@@ -15,9 +15,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.Specifications.Typermedia;
 
-///<summary><see cref="IRemotableTuery{TResult}"/> and <see cref="IRemotableTypermediaTommand{TResult}"/> are covariant, so a tuery that<br/>
-/// declares a <see cref="TaxiResource"/> as its result can be navigated as one that returns a <see cref="CarResource"/>. The result is<br/>
-/// the whole <see cref="TaxiResource"/> all the same.</summary>
 public abstract class Given_a_tuery_and_a_tommand_whose_declared_result_type_has_base_types : UniversalTestBase
 {
    readonly TestingEndpointHost _host = MatrixEndpointHost.Create();

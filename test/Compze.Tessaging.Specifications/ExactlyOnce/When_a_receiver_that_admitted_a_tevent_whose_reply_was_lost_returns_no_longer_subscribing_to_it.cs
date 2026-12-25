@@ -10,10 +10,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce;
 
-///<summary>A receiver admits a tevent, and the acknowledgement to the Sender is lost. The receiver comes back, redeployed, no<br/>
-/// longer subscribing to the tevent's type, so the Sender strands the tevent, without having recorded that the receiver admitted<br/>
-/// it. Then the Sender sends the receiver a tommand. Its first delivery declares the last tessage before the tevent as its<br/>
-/// predecessor, since a stranded tessage is never delivered, and the receiver, whose last admitted is the tevent, rejects it.</summary>
 public class When_a_receiver_that_admitted_a_tevent_whose_reply_was_lost_returns_no_longer_subscribing_to_it : RedeployedReceiverSpecification
 {
    const int PublishedTeventNumber = 1;

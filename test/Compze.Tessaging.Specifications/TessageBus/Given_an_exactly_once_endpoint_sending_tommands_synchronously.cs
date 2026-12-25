@@ -17,9 +17,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Specifications.TessageBus;
 
-///<summary>An exactly-once endpoint alone, which handles <see cref="InlineTommand"/> itself, not deferred, and discovers no endpoint<br/>
-/// that handles <see cref="UnhandledTommand"/>, waiting at most a tenth of a second for one. It sends with the synchronous<br/>
-/// <see cref="IUnitOfWorkTommandSender.Send"/>, which runs an inline handler only if it was registered in its synchronous form.</summary>
 public abstract class Given_an_exactly_once_endpoint_sending_tommands_synchronously : UniversalTestBase
 {
    readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
@@ -32,15 +29,12 @@ public abstract class Given_an_exactly_once_endpoint_sending_tommands_synchronou
 
    protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync();
 
-   ///<summary>Registers the handler of <see cref="InlineTommand"/>, which records <see cref="HandlerRan"/> in the unit of work it runs in.</summary>
    protected abstract void RegisterHandler(IExactlyOnceTommandHandlerRegistrar handle);
 
    protected void HandlerRan(IUnitOfWorkResolver unitOfWork) => _handlerUnitsOfWork.Add(unitOfWork.Id);
 
    protected IReadOnlyList<UnitOfWorkId> HandlerUnitsOfWork => _handlerUnitsOfWork;
 
-   ///<summary>Sends <paramref name="tommand"/> with the synchronous <see cref="IUnitOfWorkTommandSender.Send"/>, in a unit of work that<br/>
-   /// then commits, and returns that unit of work.</summary>
    protected UnitOfWorkId SendSynchronouslyInUnitOfWork(IExactlyOnceTommand tommand) =>
       _endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
       {

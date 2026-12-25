@@ -20,19 +20,10 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.InternalSpecifications;
 
-///<summary>An exactly-once publisher has discovered a subscriber and recorded it as a peer, so that what it publishes fans out to the<br/>
-/// subscriber, and has not yet installed its connection to the subscriber, whose delivery stream delivers that. A testing host's<br/>
-/// wait for rest must wait for the install, and for the delivery after it: in a CI run it didn't, and the host stopped its endpoints<br/>
-/// before the subscriber had any of the three tevents published meanwhile.</summary>
-///<remarks>An internal specification because the install follows the recording at once, with nothing a consumer can hold in<br/>
-/// between. The specification holds the publisher's router, from before it records the subscriber, until it lets the install go on:<br/>
-/// the install takes the router's monitor, and the hold has taken it first.</remarks>
 public class Given_a_publisher_that_has_discovered_a_subscriber_and_not_yet_installed_its_connection_to_it : UniversalTestBase
 {
    static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(15);
 
-   ///<summary>How long the specification gives the endpoints to reach zero tessages in flight while the install is held. They mustn't, however long<br/>
-   /// they are given.</summary>
    static readonly TimeSpan InFlightWaitTimeout = TimeSpan.FromMilliseconds(250);
 
    readonly IThreadGate _connectionInstallation = IThreadGate.NewClosed(WaitTimeout.Seconds(30), "PublisherConnectionInstallation");
@@ -84,9 +75,6 @@ public class Given_a_publisher_that_has_discovered_a_subscriber_and_not_yet_inst
       [PCT] public void the_subscriber_has_handled_the_tevent_once_no_tessages_are_in_flight() => _handledWhenNoTessagesInFlight.Must().SequenceEqual([_tevent.Id]);
    }
 
-   ///<summary>Holds the publisher's router from its first contact with the subscriber, before it records the subscriber, until<br/>
-   /// <see cref="Given_a_publisher_that_has_discovered_a_subscriber_and_not_yet_installed_its_connection_to_it._connectionInstallation"/> opens: a wait for a condition of the router's connections, whose condition the router evaluates<br/>
-   /// holding its monitor, waits at the gate.</summary>
    sealed class PublisherRouterInstallationGate : IPeerLifecycleObserver
    {
       readonly Given_a_publisher_that_has_discovered_a_subscriber_and_not_yet_installed_its_connection_to_it _specification;

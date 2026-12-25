@@ -19,11 +19,6 @@ using Compze.Tessaging.IntegrationSpecifications.Hosting;
 
 namespace Compze.Tessaging.IntegrationSpecifications.AcrossMachines;
 
-///<summary>Two best-effort endpoints, each in a production host of its own with a <see cref="NetworkEndpointRegistry"/> of<br/>
-/// its own, as two processes on two machines would have them. Both registries are opened on the same name on one<br/>
-/// <see cref="EndpointRegistryServer"/>, and that is all the two hosts share: each endpoint announces where it listens<br/>
-/// through its host's registry, and finds the other through it. The endpoints converse over the current test's transport;<br/>
-/// the registry is reached over TCP whatever that transport is.</summary>
 public class Given_two_best_effort_endpoints_in_hosts_of_their_own_each_participating_in_the_same_registry_on_a_registry_server : UniversalTestBase
 {
    const string RegistryName = "the registry both hosts open";

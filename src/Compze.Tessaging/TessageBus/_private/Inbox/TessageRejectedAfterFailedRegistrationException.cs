@@ -2,8 +2,6 @@ using Compze.Tessaging._private.Transport;
 
 namespace Compze.Tessaging.TessageBus._private.Inbox;
 
-///<summary>The inbox rejected an arrival because an earlier registration failure stopped the endpoint.<br/>
-/// The sender retains the tessage for redelivery after restart.</summary>
 class TessageRejectedAfterFailedRegistrationException : TessageRejectedByInboxException
 {
    internal TessageRejectedAfterFailedRegistrationException(TransportTessage.Incoming tessage, TessageRegistrationFailedException failedRegistration)

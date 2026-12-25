@@ -4,8 +4,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Engine.HandlerRegistration._private;
 
-///<summary>The handler of a tommand type that declares no result, as the <see cref="TessageHandlerMap"/> holds it: the handler,<br/>
-/// whether it is deferred, and how the endpoint's inbox handles its tommands.</summary>
 sealed class VoidTommandHandlerRegistration
 {
    internal VoidTommandHandlerRegistration(TessageHandler<ITommand, IUnitOfWorkResolver> handler, bool isDeferred, InboxHandlingChoices inboxHandling)
@@ -17,10 +15,7 @@ sealed class VoidTommandHandlerRegistration
 
    internal TessageHandler<ITommand, IUnitOfWorkResolver> Handler { get; }
 
-   ///<summary>Whether the handler never runs in its sender's unit of work, since the endpoint's inbox runs it in one of its own<br/>
-   /// once the sender has committed: see <see cref="IDeferredTommandHandlerRegistrar"/>.</summary>
    internal bool IsDeferred { get; }
 
-   ///<summary>How the endpoint's inbox handles the tommands, where it handles them.</summary>
    internal InboxHandlingChoices InboxHandling { get; }
 }

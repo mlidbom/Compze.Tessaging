@@ -15,9 +15,6 @@ static class IndependentTeventPublisherRegistrar
       => registrar.Register(_private.IndependentTeventPublisher.RegisterWith);
 }
 
-///<summary>The <see cref="IIndependentTeventPublisher"/>: runs each publish as its own unit of work —<br/>
-/// <c>ExecuteUnitOfWork</c> around the endpoint's <see cref="IUnitOfWorkTeventPublisher"/> — after asserting that the caller<br/>
-/// stands outside any ambient transaction, so an independent publish can never silently join a caller's unit of work.</summary>
 [UsedImplicitly] class IndependentTeventPublisher : IIndependentTeventPublisher
 {
    public static void RegisterWith(IComponentRegistrar registrar)

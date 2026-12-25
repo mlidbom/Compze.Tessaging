@@ -15,13 +15,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.IntegrationSpecifications.AcrossMachines;
 
-///<summary>An <see cref="EndpointRegistryServer"/> serves a registry opened on it. Then the operating system forbids the server's<br/>
-/// process to accept connections, as the system's firewall forbidding them would, and a client connects: accepting the<br/>
-/// connection fails. A server that can't accept is broken, so it stops at once, as disposal stops it, and its<br/>
-/// <see cref="EndpointRegistryServer.Stopped"/> task fails with what accepting failed with.</summary>
-///<remarks>The server runs in a process of its own, which forbids itself to accept on request from this specification.</remarks>
-///<remarks>Only on Linux: no Windows process can have the system forbid it to accept, and nothing else that a specification can do<br/>
-/// makes accepting fail there.</remarks>
 public class When_the_operating_system_forbids_a_registry_server_to_accept_connections : UniversalTestBase
 {
    const string LinuxOnlyReason = "Only Linux lets a process forbid itself to accept connections.";
@@ -54,12 +47,6 @@ public class When_the_operating_system_forbids_a_registry_server_to_accept_conne
       _serverFailureType = await _serverProcess.AwaitRegistryServerFailureTypeAsync(connectionCancellation.Token);
    }
 
-   ///<summary>Connects <see cref="_client"/> to the server, whose attempt to accept the connection then fails.</summary>
-   ///<remarks>The operating system makes the connection without the server: it waits in the listener's queue until the server<br/>
-   /// accepts it, and the connect completes meanwhile. But accepting it fails, so the server stops and closes its listener, and the<br/>
-   /// operating system then resets the connections in the listener's queue. This process may look at its connect only after that,<br/>
-   /// such as when its thread pool is busy, and the connect then fails with <see cref="SocketError.ConnectionReset"/>. Either way<br/>
-   /// the connection was made: a connection the server had refused would fail with <see cref="SocketError.ConnectionRefused"/>.</remarks>
    async Task ConnectClientAsync(CancellationToken cancellationToken)
    {
       _client = new Socket(_serverAddress.AddressFamily, SocketType.Stream, ProtocolType.Tcp);

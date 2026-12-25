@@ -23,12 +23,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.IntegrationSpecifications.SameMachine;
 
-///<summary>The guarantee-free same-machine story end to end, across REAL process boundaries: a separate OS process hosts a<br/>
-/// best-effort endpoint over the specification's transport, both processes discover each other through a shared<br/>
-/// <see cref="InterprocessEndpointRegistry"/>, and a best-effort tevent conversation crosses in both directions — no web stack, no<br/>
-/// configuration, and no database anywhere in either process: neither process promises persistence.<br/>
-/// The specification's endpoint declares under the shared <see cref="SpecificationProcessEndpointIdentity"/>, so the endpoint<br/>
-/// host process can require it by identity.</summary>
 public class Given_a_separate_process_hosting_a_distributed_tessaging_endpoint_discovered_through_a_shared_interprocess_registry : UniversalTestBase
 {
    readonly TemporaryDirectory _workDirectory = new();
@@ -51,8 +45,6 @@ public class Given_a_separate_process_hosting_a_distributed_tessaging_endpoint_d
       _specificationEndpoint = _specificationHost.RegisterEndpoint(new SpecificationEndpointDeclaration(this));
    }
 
-   ///<summary>The current test's transport and serializers, plus participation in the shared interprocess registry the<br/>
-   /// endpoint host process is discovered through — no database anywhere.</summary>
    class SharedRegistryEnvironment : IEndpointEnvironment
    {
       readonly InterprocessEndpointRegistry _registry;
@@ -67,8 +59,6 @@ public class Given_a_separate_process_hosting_a_distributed_tessaging_endpoint_d
       public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) {}
    }
 
-   ///<summary>Declares under the shared <see cref="SpecificationProcessEndpointIdentity"/>: the endpoint host process requires<br/>
-   /// that identity, so its reply tevent is held for this endpoint and delivered on first contact.</summary>
    class SpecificationEndpointDeclaration : BestEffortEndpointDeclaration<SpecificationProcessEndpointIdentity>
    {
       readonly Given_a_separate_process_hosting_a_distributed_tessaging_endpoint_discovered_through_a_shared_interprocess_registry _specification;
@@ -76,9 +66,6 @@ public class Given_a_separate_process_hosting_a_distributed_tessaging_endpoint_d
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireMappedTypesFromAssemblyContaining<HostProcessTommand>();
 
-      ///<summary>Requiring the endpoint host process's endpoint makes the outbound leg deterministic: the tevent published<br/>
-      /// before either process has discovered the other is held for the required peer and delivered on first contact instead<br/>
-      /// of vanishing into the discovery race.</summary>
       protected override IReadOnlyList<EndpointId> RequiredPeers => [EndpointHostProcessEndpointIdentity.Id];
 
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) => handle

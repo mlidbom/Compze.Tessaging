@@ -17,9 +17,6 @@ using Compze.xUnitBDD;
 
 namespace Compze.Tessaging.Specifications.Tapis;
 
-///<summary>Specifies that a tapi, such as the processes of an application share, needs Compze.Tessaging.Abstractions<br/>
-/// alone to name an endpoint by its <see cref="EndpointId"/> and to publish a <see cref="NavigationSpecification{TResult}"/>, and<br/>
-/// that both work for the endpoints Compze.Tessaging runs: <see cref="GreeterEndpoint"/> and <see cref="GreeterApi"/>.</summary>
 public class Given_a_tapi_that_references_Compze_Tessaging_Abstractions_alone : UniversalTestBase
 {
    static readonly TimeSpan DeliveryTimeout = TimeSpan.FromSeconds(30);
@@ -60,7 +57,6 @@ public class Given_a_tapi_that_references_Compze_Tessaging_Abstractions_alone : 
       [PCT] public async Task the_tapis_navigation_specification_navigated_asynchronously_on_the_subscriber_returns_the_text_of_the_greeting_it_navigates_to() =>
          (await _subscriberNavigator.NavigateAsync(GreeterApi.GreetingTextFor("Ada"))).Must().Be("Hello, Ada");
 
-      ///<summary>The endpoint the tapi's <see cref="GreeterEndpoint"/> identifies, declared under it: serves <see cref="GreeterApi"/>.</summary>
       sealed class GreeterEndpointDeclaration : BestEffortEndpointDeclaration<GreeterEndpoint>
       {
          protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireMappedTypesFromAssemblyContaining<GreeterEndpoint>();
@@ -70,8 +66,6 @@ public class Given_a_tapi_that_references_Compze_Tessaging_Abstractions_alone : 
             .ForTuery((GreetingTuery tuery) => new Greeting { Text = $"Hello, {tuery.Name}" });
       }
 
-      ///<summary>Subscribes to the greeter's <see cref="IGreeterTevent.Greeted"/>, and names the greeter by the tapi's <see cref="EndpointId"/><br/>
-      /// to receive notification when delivery starts.</summary>
       sealed class SubscriberDeclaration : BestEffortEndpointDeclaration<SubscriberDeclaration>, IEndpointIdentity
       {
          readonly with_an_endpoint_declared_under_its_endpoint_identity_and_another_subscribing_to_its_tevents _specification;

@@ -18,10 +18,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.IntegrationSpecifications.EndpointLifecycle;
 
-///<summary>Cancelling the token of a start (<see cref="IEndpoint.StartAsync"/>, <see cref="IEndpointHost.StartAsync"/>) leaves<br/>
-/// no half-started endpoint: the start stops the endpoint, which retracts its address and stops listening, before it ends<br/>
-/// cancelled. The endpoint holds its process lock until it is disposed, as after any stop. A token cancelled once the start has<br/>
-/// completed changes nothing.</summary>
 public class When_the_token_of_a_start_is_cancelled : EndpointStartSpecification
 {
    readonly CancellationTokenSource _startupCancellation = new();
@@ -35,8 +31,6 @@ public class When_the_token_of_a_start_is_cancelled : EndpointStartSpecification
       _startupCancellation.Dispose();
    }
 
-   ///<summary>Lists a peer in the registry that accepts a discoverer's connection and never responds to its discovery request: a<br/>
-   /// discoverer's start waits in initial discovery until it is stopped or its token is cancelled.</summary>
    void AnnounceNonRespondingPeer()
    {
       _nonRespondingPeer = NonRespondingPeer.StartListeningOnMatrixTransport();

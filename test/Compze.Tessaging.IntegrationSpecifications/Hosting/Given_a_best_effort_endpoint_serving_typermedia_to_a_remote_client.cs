@@ -20,14 +20,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Hosting;
 
-///<summary>
-/// A best-effort endpoint (<see cref="BestEffortEndpointDeclaration{TIdentity}"/>) hosts everything that persists nothing: it
-/// serves remote tueries and tommands with no outbox, no inbox, and no database anywhere, and an external client application
-/// navigates its typermedia at its address. The durable vertical is exactly what such an endpoint cannot carry: an
-/// exactly-once declaration built in an environment binding no domain database fails loud at build, naming the missing
-/// declaration. The host is the production host and the environment is the specification's own — nothing is pre-registered:
-/// everything the endpoint is comes from its declaration and its environment.
-///</summary>
 public class Given_a_best_effort_endpoint_serving_typermedia_to_a_remote_client : UniversalTestBase
 {
    readonly IEndpointHost _host;
@@ -45,7 +37,6 @@ public class Given_a_best_effort_endpoint_serving_typermedia_to_a_remote_client 
       public static string Name => "DatabaselessTypermediaEndpoint";
       public static EndpointId Id { get; } = new(Guid.Parse("D2F9C1A4-6E83-4B57-9A02-8C5D41E7F6B0"));
 
-      ///<summary>The endpoint's whole state: no database stands behind this endpoint, so what it serves lives in process memory.</summary>
       readonly List<UserResource> _registeredUsers = [];
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationSpecificationTypeMappings();
@@ -89,7 +80,6 @@ public class Given_a_best_effort_endpoint_serving_typermedia_to_a_remote_client 
          .Must().Throw<Exception>().Which.Message.Must().Contain("The endpoint declares no domain database");
    }
 
-   ///<summary>An exactly-once declaration whose environment (<see cref="MatrixBestEffortEnvironment"/>) binds no domain database — the missing declaration this specification pins.</summary>
    class MissingDomainDatabaseEndpointDeclaration : ExactlyOnceEndpointDeclaration<MissingDomainDatabaseEndpointDeclaration>, IEndpointIdentity
    {
       public static string Name => "TessagingWithoutADatabase";

@@ -11,14 +11,8 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.Specifications.Typermedia.UnavailableEndpoints;
 
-///<summary>The Server's process can't be reached at the address at which the Caller has discovered it, and the Caller hasn't learned that from its<br/>
-/// registry: as in the first second after the process was killed.</summary>
 public abstract class When_a_call_cannot_reach_the_endpoint_it_goes_to : ReplacedServerSpecification
 {
-   ///<summary>Starts <paramref name="call"/> as the base does, and again as long as its outcome is unknown: the Caller sends a call in vain over the<br/>
-   /// connection it had until it has noticed that the connection has ended.</summary>
-   ///<remarks>Only a tommand's outcome is unknown then. A tuery is asked again, and if that fails too, its failure says that its connection was lost.<br/>
-   /// So where the failure matters, the call is a tommand.</remarks>
    private protected override async Task<Task<TResult>> StartWaitingCallAsync<TResult>(Func<IRemotableTypermediaNavigator, Task<TResult>> call)
    {
       var outcome = await StartUntilConnectionIsKnownToHaveEndedAsync(call, AwaitWaitingForEndpointAsync);
@@ -26,8 +20,6 @@ public abstract class When_a_call_cannot_reach_the_endpoint_it_goes_to : Replace
       return outcome;
    }
 
-   ///<summary>Starts <paramref name="call"/>, and awaits <paramref name="progress"/> of it, again as long as the call's outcome is unknown. The progress is passed the<br/>
-   /// call, and how many waits had begun on the Caller's clock before it.</summary>
    async Task<Task<TResult>> StartUntilConnectionIsKnownToHaveEndedAsync<TResult>(Func<IRemotableTypermediaNavigator, Task<TResult>> call, Func<Task, int, Task> progress)
    {
       while(true)
@@ -63,8 +55,6 @@ public abstract class When_a_call_cannot_reach_the_endpoint_it_goes_to : Replace
          await Server.Endpoint.StopAsync();
       }
 
-      ///<summary>The Caller doesn't reconcile its connections with its registry meanwhile, so only the first call has found that the process is gone. Its next process may handle<br/>
-      /// the type that the second is of.</summary>
       [PCTForEachCaller] public async Task a_call_of_a_type_that_no_discovered_endpoint_handles_then_fails_with_the_reason_for_the_endpoints_address()
       {
          await StartWaitingCallAsync(navigator => navigator.PostAsync(RecordNumberTommand.Create(1)));
@@ -105,7 +95,6 @@ public abstract class When_a_call_cannot_reach_the_endpoint_it_goes_to : Replace
       }
    }
 
-   ///<summary>The Caller discovers the Server through a relay, whose address stays the same whatever process it leads to, if any.</summary>
    public class at_an_address_that_leads_to_a_process_again_later : When_a_call_cannot_reach_the_endpoint_it_goes_to
    {
       private protected DeliveryRelay Relay { get; private set; } = null!;
@@ -159,7 +148,6 @@ public abstract class When_a_call_cannot_reach_the_endpoint_it_goes_to : Replace
       }
    }
 
-   ///<summary>The Server's next process speaks a version of the transport protocol that no Compze speaks yet, so it is simulated.</summary>
    public class and_the_endpoints_next_process_at_the_same_address_speaks_another_version_of_the_transport_protocol : at_an_address_that_leads_to_a_process_again_later
    {
       readonly SimulatedNextVersionEndpoint _next = SimulatedNextVersionEndpoint.CreateForMatrixTransport();

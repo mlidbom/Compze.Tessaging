@@ -7,9 +7,6 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace Compze.Tessaging.Specifications.Typermedia.UnavailableEndpoints;
 
-///<summary>The handler that executes the tuery runs on when the endpoint is forced to stop. The stop closes the connection at once and then waits<br/>
-/// for the handler, so the stopping process goes on listening while the tuery is asked again. It must not use up the one time that a tuery is<br/>
-/// asked again.</summary>
 public class When_an_endpoint_is_forced_to_stop_while_it_executes_a_tuery : ReplacedServerSpecification
 {
    protected override TimeProvider ServerClock { get; } = new FakeTimeProvider(); //The Server's stop never gives up waiting for the handler.

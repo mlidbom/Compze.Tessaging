@@ -18,11 +18,6 @@ static class TypermediaRoutingRegistrar
                   .Register(_private.TypermediaRouting.RegisterWith);
 }
 
-///<summary>An endpoint's <see cref="ITypermediaRouting"/>: a typermedia tessage whose type the endpoint serves itself is executed<br/>
-/// here, through the <see cref="TypermediaLoopback"/>, even when another endpoint serves the type too. Every other one goes to another endpoint, through the<br/>
-/// <see cref="RemoteTypermediaRouting"/>, which routes it through the endpoint's one router: the same router, connections and discovery that every tessage kind<br/>
-/// uses. An <see cref="IEndpointAddressedTypermediaTessage"/> goes to the endpoint it is addressed to and to no other, whichever endpoints<br/>
-/// serve its type, this one included.</summary>
 class TypermediaRouting : ITypermediaRouting
 {
    public static void RegisterWith(IComponentRegistrar registrar)
@@ -79,8 +74,6 @@ class TypermediaRouting : ITypermediaRouting
          ? _loopback.Get(tuery, call)
          : _remote.Get(tuery, call);
 
-   ///<summary>Whether this endpoint is the one to execute <paramref name="tessage"/>: the endpoint it is addressed to, for an<br/>
-   /// <see cref="IEndpointAddressedTypermediaTessage"/>, and otherwise any endpoint that serves its type.</summary>
    bool IsExecutedHere(ITypermediaTessage tessage)
    {
       var isServedHere = _handlerMap.HasTommandOrTueryHandler(tessage.GetType());

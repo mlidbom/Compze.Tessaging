@@ -7,44 +7,33 @@ using Compze.Tests.Infrastructure.Matrix;
 
 namespace Compze.Tessaging.Specifications.FramedConnections;
 
-///<summary>A peer of the current test's framed-connection transport that a specification plays by hand: it listens at<br/>
-/// an address of its own, and says on the wire only what the specification writes to its <see cref="Connection"/>.</summary>
 abstract class TestServerPeer : IAsyncDisposable
 {
    internal static TestServerPeer CreateForCurrentTransport() =>
       FramedConnectionWire.UsesNamedPipes ? new NamedPipePeer() : new TcpPeer();
 
-   ///<summary>The listening address passed to clients.</summary>
    internal abstract EndpointAddress Address { get; }
 
-   ///<summary>Waits for the client's next connection, which is the peer's <see cref="Connection"/> from then on.</summary>
    protected abstract Task AcceptConnectionAsync(CancellationToken token);
 
-   ///<summary>The connection accepted last.</summary>
    internal abstract Stream Connection { get; }
 
-   ///<summary>Ends the connection without a word, as a peer whose process died does. The peer goes on listening.</summary>
    internal abstract void DropConnection();
 
    public abstract ValueTask DisposeAsync();
 
-   ///<summary>Waits for the client's next connection and reads what the client says first on it, its preface and its<br/>
-   /// introduction, without responding: the client goes on waiting for the peer's acceptance.</summary>
    internal async Task AcceptConnectionAndReadIntroductionAsync(CancellationToken token)
    {
       await AcceptConnectionAsync(token);
       await Connection.ReadExactlyAsync(new byte[FramedConnectionWire.Preface.Length + FramedConnectionWire.IntroductionLength], token);
    }
 
-   ///<summary>Waits until the client, which says nothing more on the connection, has closed it, and closes the peer's end of it too.</summary>
    internal async Task AwaitConnectionClosedByClientAsync(CancellationToken token)
    {
       if(await Connection.ReadAsync(new byte[1], token) != 0) throw new InvalidOperationException("The client said more on the connection, where it was to close it.");
       DropConnection();
    }
 
-   ///<summary><see cref="AcceptConnectionAndReadIntroductionAsync"/>, then accepts the connection on the wire, offering<br/>
-   /// a window of <paramref name="window"/> outstanding requests: the client sends its requests from then on.</summary>
    internal async Task AcceptExchangesAsync(ushort window, CancellationToken token)
    {
       await AcceptConnectionAndReadIntroductionAsync(token);
@@ -55,20 +44,16 @@ abstract class TestServerPeer : IAsyncDisposable
       await Connection.WriteAsync(acceptance, token);
    }
 
-   ///<summary>Tells the client that the peer is stopping, as an endpoint does. The client closes the connection once it has the reply to every request it has sent.</summary>
    internal Task WriteStopNoticeAsync(CancellationToken token) => FramedConnectionWire.WriteStopNoticeAsync(Connection, token);
 
-   ///<summary>Reads the cancellation of a request, which must be the client's next frame, and returns the id of its exchange.</summary>
    internal Task<ulong> ReadCancellationAsync(CancellationToken token) => FramedConnectionWire.ReadCancellationAsync(Connection, token);
 
-   ///<summary>Reads the client's next request frame, and returns the id of the exchange it begins.</summary>
    internal Task<ulong> ReadRequestIdAsync(CancellationToken token) => FramedConnectionWire.ReadRequestIdAsync(Connection, token);
    internal Task<(ulong Id, string Text)> ReadRequestAsync(CancellationToken token) => FramedConnectionWire.ReadRequestAsync(Connection, token);
 
    internal Task WriteFrameAsync(byte kind, byte code, ulong exchangeId, Action<BinaryWriter> extensionsAndPayload, CancellationToken token) =>
       FramedConnectionWire.WriteFrameAsync(Connection, kind, code, exchangeId, extensionsAndPayload, token);
 
-   ///<summary>One instance of a pipe: it is the listener and, once a client has connected, the connection.</summary>
    sealed class NamedPipePeer : TestServerPeer
    {
       readonly string _pipeName = TestTransportProtocol.CreateUniquePipeName();
@@ -83,7 +68,6 @@ abstract class TestServerPeer : IAsyncDisposable
       public override ValueTask DisposeAsync() => _pipe.DisposeAsync();
    }
 
-   ///<summary>A socket listening on the loopback address, and the connection it accepted last.</summary>
    sealed class TcpPeer : TestServerPeer
    {
       readonly TcpListener _listener = EphemeralPortTcpListener.StartOnLoopback();

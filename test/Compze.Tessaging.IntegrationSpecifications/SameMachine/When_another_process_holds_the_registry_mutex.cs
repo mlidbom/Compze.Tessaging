@@ -10,7 +10,6 @@ public class When_another_process_holds_the_registry_mutex : UniversalTestBase
 {
    const string RegistryDirectoryVariable = "COMPZE_MEMBERSHIP_WAIT_SPECIFICATION_REGISTRY_DIRECTORY";
 
-   ///<summary>Disposed with the specification, not in its body: a failure to delete the registry's directory must not hide what failed in the body.</summary>
    readonly TemporaryEndpointRegistry _registry = new();
 
    protected override void DisposeInternal() => _registry.Dispose();
@@ -32,7 +31,6 @@ public class When_another_process_holds_the_registry_mutex : UniversalTestBase
       finally { await pipe.WriteAsync(new byte[1], pipeCancellation.Token); }
    }
 
-   ///<summary>What the other process runs: a class of its own, so that it opens no registry of its own as it starts.</summary>
    public class MutexHolderProcess
    {
       [XF(Explicit = true)] public void hold_the_registry_mutex_until_the_parent_releases_it()

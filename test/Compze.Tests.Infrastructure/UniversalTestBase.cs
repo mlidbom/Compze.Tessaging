@@ -2,8 +2,6 @@ using Xunit;
 
 namespace Compze.Tests.Infrastructure;
 
-///<summary>The base class of tests that set up and tear down: it implements <see cref="IDisposable"/> and <see cref="IAsyncLifetime"/><br/>
-/// through protected virtual methods that a test overrides.</summary>
 public abstract class UniversalTestBase : IDisposable, IAsyncLifetime
 {
    public void Dispose() => DisposeInternal();

@@ -17,8 +17,6 @@ using Compze.Tessaging._private.Transport.Advertisement;
 
 namespace Compze.Tessaging.InternalSpecifications;
 
-///<summary>A sender's connection to a receiver, with its delivery streams, built as the router builds one, from what the<br/>
-/// specification gives it in place of the sender's own: how it posts, and the outbox storage its exactly-once stream uses.</summary>
 static class DeliveryStreamConnection
 {
    internal static async Task<TessagingConnection> CreateAsync(ExactlyOnceEndpoint sender, EndpointAddress address, ITransportMessagePoster poster,
@@ -29,8 +27,6 @@ static class DeliveryStreamConnection
           storage == null ? null : new TessagingConnection.ExactlyOnceDeliveryStream.Factory(storage, sender.ServiceLocator.Resolve<Outbox.Numbering>(), sender.ServiceLocator.Resolve<Outbox.Cleanup>()), sender.ServiceLocator.Resolve<ITaskRunner>());
 }
 
-///<summary>Posts what the delivery streams post as the specification has it: the best-effort tevents one at a time, or the<br/>
-/// exactly-once tessages a batch at a time.</summary>
 sealed class Posting : ITransportMessagePoster
 {
    readonly Func<TransportTessage.Outgoing, EndpointAddress, CancellationToken, Task>? _postBestEffortTevent;
@@ -54,22 +50,16 @@ sealed class Posting : ITransportMessagePoster
       _postExactlyOnceTessages._assert().NotNull()(exactlyOnceTessages, endPointAddress, cancellationToken);
 }
 
-///<summary>The outbox's storage, as the specification has it: what it is given for marking tessages received and for the backlog<br/>
-/// a delivery stream loads as it starts, and the outbox's own storage for the rest.</summary>
 sealed class OutboxStorage : Outbox.ITessageStorage
 {
    readonly Outbox.ITessageStorage _inner;
 
-   ///<param name="inner">The outbox's own storage.</param>
    internal OutboxStorage(Outbox.ITessageStorage inner) => _inner = inner;
 
-   ///<summary>Marks tessages received in place of the outbox's own storage.</summary>
    internal Func<IReadOnlyList<TessageId>, EndpointId, Task>? MarkingAsReceived { get; init; }
 
-   ///<summary>What of the outbox's own backlog a delivery stream loads as it starts.</summary>
    internal Func<IReadOnlyList<ITessagingSqlLayer.UndeliveredTessage>, IReadOnlyList<ITessagingSqlLayer.UndeliveredTessage>>? Backlog { get; init; }
 
-   ///<summary>Deletes received tessages in place of the outbox's own storage, and returns how many it deleted.</summary>
    internal Func<Task<int>>? DeletingReceived { get; init; }
 
    public Task MarkAsReceivedAsync(IReadOnlyList<TessageId> ids, EndpointId peer) => MarkingAsReceived?.Invoke(ids, peer) ?? _inner.MarkAsReceivedAsync(ids, peer);

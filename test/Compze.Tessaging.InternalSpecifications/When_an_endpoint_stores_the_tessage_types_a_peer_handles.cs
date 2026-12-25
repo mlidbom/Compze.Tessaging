@@ -14,9 +14,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.InternalSpecifications;
 
-///<summary>An exactly-once endpoint stores the tessage types each of its peers handles in its domain database, replacing them<br/>
-/// whenever the peer advertises others, however many there are.</summary>
-///<remarks>An internal specification because through the public API it would take a peer that declares thousands of tessage types.</remarks>
 public class When_an_endpoint_stores_the_tessage_types_a_peer_handles : UniversalTestBase
 {
    static readonly EndpointId PeerId = new(Guid.Parse("7B0C4C2E-52D5-4C0E-8E0B-0C5B1B8F3D61"));

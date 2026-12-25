@@ -11,15 +11,10 @@ namespace Compze.Tessaging.Typermedia._private;
 
 static class TypermediaTransportServerRegistrar
 {
-   ///<summary>Registers Typermedia's request handling (<see cref="TypermediaRequestHandlers"/>), contributed to the endpoint's one<br/>
-   /// transport server — the protocol registration supplies the server itself.</summary>
    public static IComponentRegistrar TypermediaTransportServer(this IComponentRegistrar registrar)
       => registrar.Register(TypermediaRequestHandlers.RegisterWith);
 }
 
-///<summary>Typermedia's contribution to the endpoint's transport server: serves remote clients' tueries and tommands through the<br/>
-/// <see cref="TypermediaHandlerExecutor"/> — served identically over named pipes and TCP. It also serves the synchronous calls to the<br/>
-/// types the endpoint serves itself, on the calling thread (<see cref="ExecuteSynchronously"/>).</summary>
 class TypermediaRequestHandlers : ITransportRequestHandlerContribution
 {
    public static void RegisterWith(IComponentRegistrar registrar) =>
@@ -63,8 +58,6 @@ class TypermediaRequestHandlers : ITransportRequestHandlerContribution
       };
    }
 
-   ///<summary>Executes <paramref name="request"/> on the calling thread: the <see cref="SynchronousTransportRequestHandler"/> of a<br/>
-   /// synchronous call to a type this endpoint serves itself.</summary>
    internal string ExecuteSynchronously(TransportRequest request, RemoteCallLifetime? call, CancellationToken endpointForcedStop)
    {
       switch(request.Kind)
@@ -84,8 +77,6 @@ class TypermediaRequestHandlers : ITransportRequestHandlerContribution
    }
 
 #pragma warning disable CA1031 // These two boundaries classify failures from consumer serializers and type maps by when they occurred.
-   ///<summary>The tessage <paramref name="request"/> carries. The request is rejected, before any handler runs, if it can't be read as<br/>
-   /// a <typeparamref name="T"/> or is addressed to another endpoint.</summary>
    T Deserialize<T>(TransportRequest request) where T : ITypermediaTessage
    {
       try

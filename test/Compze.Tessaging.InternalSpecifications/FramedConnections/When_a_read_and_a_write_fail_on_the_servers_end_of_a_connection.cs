@@ -9,9 +9,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.InternalSpecifications.FramedConnections;
 
-///<summary>A read and a write under way on the server's end of a connection fail, each with an exception that doesn't say why. Whether<br/>
-/// the server had ended them is what decides how they fail to the server, never what the exception looks like: in each case here the<br/>
-/// transport's stream fails them with the same one.</summary>
 public abstract class When_a_read_and_a_write_fail_on_the_servers_end_of_a_connection : UniversalTestBase
 {
    readonly PendingOperationsStream _transportStream = new();
@@ -91,7 +88,6 @@ public abstract class When_a_read_and_a_write_fail_on_the_servers_end_of_a_conne
       [XF] public async Task the_write_fails_with_a_ServerClosedConnectionException_that_wraps_the_failure() => (await InvokingAsync(() => _write).Must().ThrowAsync<ServerClosedConnectionException>()).Which.InnerException.Must().Be(_failure);
    }
 
-   ///<summary>A transport's stream, on which every read and write waits until the specification fails it.</summary>
    sealed class PendingOperationsStream : MemoryStream
    {
       readonly TaskCompletionSource _failure = new(TaskCreationOptions.RunContinuationsAsynchronously);

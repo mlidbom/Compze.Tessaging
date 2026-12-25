@@ -16,18 +16,13 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.Specifications.Typermedia;
 
-///<summary>When a tuery's handler fails, its caller gets a <see cref="TessageHandlerFailedException"/> that holds the type and the message<br/>
-/// of the exception that failed the call, each in a property of its own. It is the same for a remote caller as for the endpoint<br/>
-/// itself, which calls through its loopback, and for an asynchronous call as for a synchronous one.</summary>
 public class Given_an_endpoint_whose_typermedia_handlers_fail : UniversalTestBase
 {
    readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
    TypermediaClient _remoteCaller = null!;
 
-   ///<summary>What the handler of <see cref="UnreliableTuery"/> does.</summary>
    Func<UnreliableResult> HandlerBehavior { get; init; } = () => new UnreliableResult();
 
-   ///<summary>What each caller got: the remote one from an asynchronous and a synchronous call, then the endpoint itself from the same two.</summary>
    IReadOnlyList<TessageHandlerFailedException> CallerFailures { get; set; } = null!;
 
    protected override async Task InitializeAsyncInternal()
@@ -126,8 +121,6 @@ public class Given_an_endpoint_whose_typermedia_handlers_fail : UniversalTestBas
 
    sealed class ArchiveLockedException(string message) : InvalidOperationException(message);
 
-   ///<summary>Its message is exactly what it was created with, also null, and its <see cref="ToString"/> leaves the message out: so what<br/>
-   /// the message is matters nowhere but in <see cref="TessageHandlerFailedException.OriginalExceptionMessage"/>.</summary>
    sealed class ExceptionWithoutMessageInItsText(string message) : Exception
    {
       public override string Message { get; } = message;

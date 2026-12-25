@@ -11,11 +11,6 @@ using Compze.Tessaging.Tests.Infrastructure.Hosting;
 
 namespace Compze.Tessaging.IntegrationSpecifications.EndpointLifecycle;
 
-///<summary>A start that fails once the endpoint has claimed its process lock (<see cref="IEndpoint.StartAsync"/>) leaves no<br/>
-/// half-started endpoint: the start stops the endpoint, which retracts its address and stops listening, then throws the failure.<br/>
-/// The endpoint holds its process lock until it is disposed, as after any stop. Here the endpoint announces its address to one<br/>
-/// registry and discovers its peers through<br/>
-/// another, whose file is damaged: the start fails in its first discovery, once it has announced the address.</summary>
 public class When_the_registry_an_exactly_once_endpoint_discovers_through_is_unreadable_at_its_start : EndpointStartSpecification
 {
    readonly TemporaryEndpointRegistry _unreadableRegistry = new();

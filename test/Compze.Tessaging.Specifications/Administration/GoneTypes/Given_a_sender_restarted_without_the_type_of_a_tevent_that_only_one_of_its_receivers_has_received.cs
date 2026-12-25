@@ -5,7 +5,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.Specifications.Administration.GoneTypes;
 
-///<summary>The Sender publishes a tevent while the OtherReceiver is down. The Receiver receives it. The Sender is then started without its type.</summary>
 public class Given_a_sender_restarted_without_the_type_of_a_tevent_that_only_one_of_its_receivers_has_received : RestartedSenderSpecification
 {
    RejectedStart _rejectedStart = null!;

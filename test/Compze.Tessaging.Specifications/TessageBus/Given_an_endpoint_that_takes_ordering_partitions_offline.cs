@@ -5,10 +5,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.Specifications.TessageBus;
 
-///<summary>An exactly-once endpoint that partitions its handling order by key, as <see cref="PartitionedHandlingOrderFixture"/><br/>
-/// describes it, whose application takes partitions offline and brings them back online.</summary>
-///<remarks>An unkeyed step uses endpoint-wide ordering. Earlier ordered tessages block it until they finish<br/>
-/// or their partition goes offline and they leave the ready queue.</remarks>
 public abstract class Given_an_endpoint_that_takes_ordering_partitions_offline : PartitionedHandlingOrderFixture
 {
    public class when_a_partition_is_offline_and_steps_of_it_of_another_partition_and_with_no_key_are_sent

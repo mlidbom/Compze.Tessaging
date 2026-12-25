@@ -22,9 +22,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.InternalSpecifications;
 
-///<summary>An endpoint with nontransactional handlers holds an OS lock while its tommand runner runs, of the folder its<br/>
-/// <see cref="ExactlyOnceEndpointBuilder.StoreTommandRunnerLocksIn"/> declares. The folder is shared by every process of the account on the<br/>
-/// machine, so it must not retain a file for every endpoint that ever ran.</summary>
 public class The_folder_of_the_tommand_runner_locks : UniversalTestBase
 {
    const int ManyEndpoints = 10;
@@ -67,8 +64,6 @@ public class The_folder_of_the_tommand_runner_locks : UniversalTestBase
       }
    }
 
-   ///<summary>A host of a worker whose runner row holds a generation open in the lock domain of an earlier version of Tessaging on this machine,<br/>
-   /// as such a version's process leaves it when it dies: the earlier domain's id in <c>lock-domain.id</c> in the folder, and the row naming it.</summary>
    async Task<TestingEndpointHost> CreateWorkerWithOpenLegacyGenerationAsync()
    {
       var earlierVersionsDomain = Guid.NewGuid();
@@ -102,7 +97,6 @@ public class The_folder_of_the_tommand_runner_locks : UniversalTestBase
 
       public static string Name => "LockFolderWorker";
 
-      ///<summary>New in each test process, so that what a run of these specifications in another process puts in a shared folder is never this one's.</summary>
       public static EndpointId Id { get; } = new(Guid.NewGuid());
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingInternalSpecificationTypeMappings();

@@ -6,8 +6,6 @@ using Compze.Tessaging._internal.TessagesInFlight;
 
 namespace Compze.Tessaging._private.TessagesInFlight;
 
-///<summary>The wait for no tessages in flight timed out. Reports holders and their current steps<br/>
-/// (<see cref="TessageHolderStep"/>), pending observations, connections, backlog loads and outbox numbering rounds.</summary>
 class AwaitNoTessagesInFlightTimeoutException(ConditionWaitTimeoutException innerException, IReadOnlyList<TessagesInFlightTracker.InFlightTessage> tessagesInFlight, IReadOnlyDictionary<string, int> pendingObservations, int backlogsBeingLoaded, int outboxNumberingsDue,
                                                IReadOnlyList<EndpointId> pendingConnectionPeerIds)
    : Exception(FormatMessage(tessagesInFlight, pendingObservations, backlogsBeingLoaded, outboxNumberingsDue, pendingConnectionPeerIds), innerException)

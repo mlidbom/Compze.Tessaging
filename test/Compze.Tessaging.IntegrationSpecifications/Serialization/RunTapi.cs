@@ -6,7 +6,6 @@ using Compze.TypeIdentifiers;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Serialization;
 
-/// <summary>Two deployments of the same tapi. Each type retains its GUID across the change.</summary>
 public static class RunTapi
 {
    // The assembly mapper runs synchronously during composition, independently on each specification's thread.

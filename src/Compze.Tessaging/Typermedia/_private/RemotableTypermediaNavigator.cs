@@ -60,8 +60,6 @@ static class RemotableTypermediaNavigatorRegistrar
                                                                   ? Task.FromResult(TessageValidator.RequireResult(selfCreating, selfCreating.CreateResult()))
                                                                   : _typermediaRouting.GetAsync(tuery, call));
 
-   ///<summary>A synchronous call, from start to finish on the calling thread: for a type another endpoint serves, every wait in<br/>
-   /// it is woken without a thread-pool thread.</summary>
    TResult Navigate<TResult>(ITypermediaTessage tessage, RemoteCallDeadline? deadline, CancellationToken caller, Func<RemoteCallLifetime, TResult> navigate)
    {
       using var call = RemoteCallLifetime.CreateForCaller(RemoteCallBudget.FromDeadline(deadline, _clock), caller);

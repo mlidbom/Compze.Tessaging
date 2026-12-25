@@ -2,7 +2,6 @@ using Compze.Internals.Contracts;
 
 namespace Compze.Tessaging.Endpoints.Discovery._private;
 
-///<summary>Always lists the same addresses: see <see cref="IEndpointRegistry.FromAddresses"/>.</summary>
 sealed class FixedEndpointRegistry : IEndpointRegistry
 {
    readonly IReadOnlyList<EndpointAddress> _addresses;

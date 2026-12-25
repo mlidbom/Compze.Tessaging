@@ -15,14 +15,12 @@ namespace Compze.Tessaging.Specifications.Administration.GoneTypes;
 
 using BookArchive = Library.ArchiveTommand<Dictionary<string, Dictionary<string, Dictionary<string, Dictionary<string, Dictionary<string, List<Library.Book>[]>>>>>>;
 
-///<summary>The Receiver marks two tommands and then a tevent failed, and is started again with the tevent's type and without the tommands' types.</summary>
 public class Given_a_receiver_restarted_without_the_types_of_tommands_it_marked_failed : RestartedReceiverSpecification
 {
    readonly NumberedExactlyOnceTommand _tommand = new(1);
    readonly BookArchive _genericTommand = new() { Contents = [] };
    readonly GuestArrived _tevent = new() { Name = "Ada" };
 
-   ///<summary>What the Receiver listed while its code had every type.</summary>
    IReadOnlyList<FailedTessageResource> _listedWithTypes = null!;
    IReadOnlyList<FailedTessageResource> _listedWithoutTypes = null!;
    readonly List<ITessageMarkedFailed> _marksObservedOnRestart = [];
@@ -42,7 +40,6 @@ public class Given_a_receiver_restarted_without_the_types_of_tommands_it_marked_
       await ActAfterRestartAsync();
    }
 
-   ///<summary>What a specification does once the Receiver runs without the tommands' types.</summary>
    protected virtual Task ActAfterRestartAsync() => Task.CompletedTask;
 
    [PCT] public void the_receiver_runs() => Receiver.IsRunning.Must().BeTrue();

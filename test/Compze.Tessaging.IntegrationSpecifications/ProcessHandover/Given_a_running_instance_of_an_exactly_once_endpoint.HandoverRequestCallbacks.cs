@@ -16,9 +16,6 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
 {
    public partial class that_hands_over_between_processes
    {
-      ///<summary>The first's handover request callback records whether the first runs, changes the vocab's meaning to "to eat" in a unit of<br/>
-      /// work, sends itself an append of the number 7, waits until its inbox tries to handle it, and then waits at a gate, which is held<br/>
-      /// closed for half a second once the work reaches it. Another instance that hands over then starts.</summary>
       public class when_another_instance_that_hands_over_starts_and_the_firsts_handover_request_callback_changes_the_meaning_sends_itself_an_append_and_is_held : that_hands_over_between_processes
       {
          readonly VocabEndpointInstance _second;
@@ -75,8 +72,6 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
          [PCT] public void the_second_runs() => _second.Endpoint.IsRunning.Must().BeTrue();
       }
 
-      ///<summary>The first's handover request callback starts work, and returns without waiting for it. Another instance that hands over then<br/>
-      /// starts. Once the first has stopped, the work goes on, and runs a <see cref="TransactionScope"/> of its own.</summary>
       public class when_another_instance_that_hands_over_starts_and_the_firsts_handover_request_callback_leaves_work_running : that_hands_over_between_processes
       {
          readonly VocabEndpointInstance _second;
@@ -121,10 +116,6 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
          [PCT] public void the_callback_sees_the_async_local_values_of_what_started_the_first() => _asyncLocalInCallback.Must().Be(StartersAsyncLocalValue);
       }
 
-      ///<summary>The first's handover request callback throws, and a component of the first's container is slow to dispose: as the first<br/>
-      /// hands itself over, its container's disposal is held while the first's clock is advanced six seconds, longer than the five-second final<br/>
-      /// join that a forced stop gives it.<br/>
-      /// Another instance that hands over, waiting a minute, then starts.</summary>
       public class when_another_instance_that_hands_over_starts_and_the_firsts_handover_request_callback_throws_while_a_component_of_its_container_is_slow_to_dispose : that_hands_over_between_processes
       {
          const string CallbackFailureMessage = "The handover request callback failed, as the specification makes it.";
@@ -172,9 +163,6 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
             _firstStopFailure.Must().Satisfy(it => it.Single().Contains("The endpoint handed itself over all the same", StringComparison.Ordinal));
       }
 
-      ///<summary>The first's handover request callback waits until its cancellation token is cancelled, then ends without throwing. Another<br/>
-      /// instance that hands over, waiting two seconds, starts, and once the first's work runs, its clock is advanced past those two seconds.<br/>
-      /// Once the first has stopped, a third instance that hands over starts.</summary>
       public class when_another_instance_that_hands_over_waiting_two_seconds_starts_and_the_firsts_handover_request_callback_waits_for_its_token_to_be_cancelled : that_hands_over_between_processes
       {
          static readonly TimeSpan SecondHandoverTimeout = TimeSpan.FromSeconds(2);
@@ -198,8 +186,6 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
             };
          }
 
-         ///<summary>The two seconds are measured on the second's clock, which times its wait, and not on a stopwatch: a clock that follows real<br/>
-         /// time a tick at a time ends a wait up to a tick short of a stopwatch's time.</summary>
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
@@ -223,9 +209,6 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
          [PCT] public void the_third_runs() => _third.Endpoint.IsRunning.Must().BeTrue();
       }
 
-      ///<summary>The first's handover request callback waits until its cancellation token is cancelled, then ends without throwing. Another<br/>
-      /// instance that hands over starts, and once the first's work runs, the first is stopped; a second later, the stop's token is cancelled,<br/>
-      /// which forces the stop. Once the stop has ended, the first is disposed.</summary>
       public class when_the_first_is_stopped_while_its_handover_request_callback_runs_and_the_stops_token_is_cancelled_a_second_later : that_hands_over_between_processes
       {
          readonly VocabEndpointInstance _second;
@@ -270,7 +253,6 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
          [PCT] public void the_second_runs_once_the_first_is_disposed() => _second.Endpoint.IsRunning.Must().BeTrue();
       }
 
-      ///<summary>Completes once <paramref name="cancellationToken"/> is cancelled, as work does that runs until cancellation is requested.</summary>
       static async Task WaitForCancellationAsync(CancellationToken cancellationToken)
       {
          try

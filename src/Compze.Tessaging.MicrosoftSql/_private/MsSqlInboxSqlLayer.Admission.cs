@@ -39,8 +39,6 @@ partial class MsSqlInboxSqlLayer
       }).caf();
    }
 
-   ///<summary>Holds the mark, or its place on first contact, until the transaction ends. The ordered select assigns the<br/>
-   /// generated ids in stream order, which the recovery scan relies on.</summary>
    string AdmissionSql() =>
       $"""
        DECLARE @Previous bigint = (SELECT {Admissions.LastAdmittedSequenceNumber}

@@ -8,8 +8,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.Specifications.FramedConnections;
 
-///<summary>Many clients connect to one endpoint at the same moment, and each sends it a tuery of its<br/>
-/// own. Each client opens a connection of its own, so the endpoint accepts a burst of connections at once.</summary>
 public class When_many_clients_connect_to_an_endpoint_at_the_same_moment : GreeterEndpointSpecification
 {
    const int NumberOfClients = 32;

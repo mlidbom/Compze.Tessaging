@@ -10,17 +10,10 @@ using Compze.TypeIdentifiers;
 
 namespace Compze.Tessaging.SerializedDataMigrations.Specifications.TheStoredTypes;
 
-///<summary>The two builds of the application whose stored data the specifications migrate: the build of version 1 of this assembly's<br/>
-/// serialized data, which this assembly declares, and the build of version 0, before a <see cref="Receipt"/>'s members were renamed. Each<br/>
-/// build has a type map of its own, which maps its types to the same TypeIds: the types the build of version 0 had, such as<br/>
-/// <see cref="ReceiptAsOfVersion0"/>, are those of version 1 as they were then.</summary>
 static class ApplicationBuilds
 {
    internal const int Version1 = 1;
 
-   ///<summary>The type map of the build of <paramref name="version"/>, 0 or 1, with the mappings of Compze's assemblies that its<br/>
-   /// endpoints require: a container is given it in place of the one it would compose. Without the mappings of <paramref name="excludedTypes"/>,<br/>
-   /// as a build that no longer has those types.</summary>
    internal static ITypeMap CreateTypeMap(int version, params Type[] excludedTypes)
    {
       //hack: TypeMapBuilder maps an assembly's types only through the assembly's one IAssemblyTypeMapper, so the type maps of the two builds
@@ -41,15 +34,12 @@ static class ApplicationBuilds
       }
    }
 
-   ///<summary>This assembly's name, as a domain database records its version.</summary>
    internal static string AssemblyName => typeof(ApplicationBuilds).Assembly.GetName().Name!;
 
-   ///<summary>The TypeIds of this assembly's types, as the build whose type map is built maps them: see <see cref="ApplicationBuilds.CreateTypeMap"/>.</summary>
 #pragma warning disable CA1812 // Instantiated through the [assembly: AssemblyTypeMapper(typeof(...))] attribute.
    internal sealed class TypeIds : IAssemblyTypeMapper
 #pragma warning restore CA1812
    {
-      ///<summary>The build whose type map this flow builds: see <see cref="ApplicationBuilds.CreateTypeMap"/>. Null outside it, as for the build of version 1.</summary>
       internal static readonly AsyncLocal<BuildMappingContext?> CurrentBuild = new();
 
       public void Map(IAssemblyTypeMappingRegistrar map)
@@ -76,7 +66,6 @@ static class ApplicationBuilds
       }
    }
 
-   ///<summary>The build whose type map is built: its version, and the types its map leaves unmapped.</summary>
    internal sealed class BuildMappingContext(int version, IReadOnlyCollection<Type> excludedTypes)
    {
       internal int Version { get; } = version;

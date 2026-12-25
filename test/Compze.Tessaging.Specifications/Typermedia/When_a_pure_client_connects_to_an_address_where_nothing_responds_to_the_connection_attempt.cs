@@ -10,20 +10,10 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.Specifications.Typermedia;
 
-///<summary>A pure client (<see cref="TypermediaClient"/>) that waits for no endpoint, and whose registry lists an address where nothing responds to the connection attempt, as<br/>
-/// when the machine there has vanished: it was paused, turned off or cut off from the network.</summary>
-///<remarks>The address is 192.0.2.1, in TEST-NET-1 (RFC 5737), for the TCP transport: it is reserved<br/>
-/// for documentation and never assigned, so no server responds there. This machine's network and CI's runners drop such a connect silently, which<br/>
-/// is what has the connect timeout end it. A network that reports the address unreachable fails the connect sooner, as<br/>
-/// not executed too, so the specification holds there as well, without exercising the connect timeout.<br/>
-/// A local listener that never accepts would not do: the operating system completes the connect for it, and on Windows<br/>
-/// refuses a connect once its queue of connects is full.</remarks>
 public class When_a_pure_client_connects_to_an_address_where_nothing_responds_to_the_connection_attempt : UniversalTestBase
 {
    static EndpointAddress UnresponsiveAddress => new(new Uri("compze.tcp://192.0.2.1:8080/"));
    static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(5);
-   ///<summary>For a timer that fires late on a loaded machine. Without the connect timeout, Windows gives up the connect<br/>
-   /// after 21 seconds, and Linux after over two minutes.</summary>
    static readonly TimeSpan Margin = TimeSpan.FromSeconds(5);
 
    [PCT] public async Task a_call_fails_once_the_five_second_connect_timeout_runs_out_saying_that_the_address_could_not_be_connected_to()

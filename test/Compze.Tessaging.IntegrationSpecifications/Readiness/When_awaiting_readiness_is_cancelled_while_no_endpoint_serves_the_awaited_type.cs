@@ -13,8 +13,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Readiness;
 
-///<summary>The caller's token ends a wait for readiness (<see cref="IEndpoint.AwaitReadinessAsync"/>), as an orchestrator's<br/>
-/// readiness probe that gives up does, and the endpoint goes on as it was.</summary>
 public class When_awaiting_readiness_is_cancelled_while_no_endpoint_serves_the_awaited_type : UniversalTestBase
 {
    static readonly TimeSpan ReadinessTimeout = TimeSpan.FromMinutes(5);

@@ -6,15 +6,11 @@ using Compze.TypeIdentifiers;
 
 namespace Compze.Tessaging.Specifications.Administration.GoneTypes;
 
-///<summary>The mappings of <see cref="PatronArrived"/> and <see cref="AnnouncedVisit"/> before and after they were merged into<br/>
-/// <see cref="RegularArrived"/> and <see cref="RecordedVisit"/>, which what was stored as either is read as from then on.</summary>
 static class MergedTeventMappings
 {
    //An assembly has one mapper, which runs synchronously as a type map is built: only a map built here has the merged mapping.
    [ThreadStatic] static bool _isMerged;
 
-   ///<summary>The type map of an endpoint whose code has every type of this assembly, with <see cref="PatronArrived"/> and<br/>
-   /// <see cref="AnnouncedVisit"/> merged.</summary>
    internal static ITypeMap BuildMerged()
    {
       _isMerged = true;

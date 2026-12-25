@@ -15,11 +15,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Specifications.BestEffort;
 
-///<summary>The Subscriber's handler for delivery starting from the Publisher starts work, and returns without waiting for it, as an<br/>
-/// application does that starts its monitors there. The work runs one unit of work after another in the Subscriber's container. The<br/>
-/// first is under way until the specification lets it end.</summary>
-///<remarks>.NET keeps a <see cref="TransactionScope"/> that has ended as the ambient one of what started inside it, if another scope inside<br/>
-/// it ends later. Reading the ambient transaction then throws, which beginning a unit of work does.</remarks>
 public class When_a_subscription_notification_handler_leaves_work_running : UniversalTestBase
 {
    static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(30);

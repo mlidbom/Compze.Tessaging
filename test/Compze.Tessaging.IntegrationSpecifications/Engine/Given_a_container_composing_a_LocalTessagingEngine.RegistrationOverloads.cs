@@ -15,9 +15,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Engine;
 
-///<summary>The registration-overload vocabulary (see the main partial): every <c>ForTommand</c>/<c>ForTuery</c>/<c>ForTevent</c><br/>
-/// overload — the core resolver-taking verbs and every convenience form that resolves extra lambda parameters — declares a<br/>
-/// handler that actually handles, with its dependencies actually resolved. One handler per overload, one tessage through each.</summary>
 public partial class Given_a_container_composing_a_LocalTessagingEngine
 {
    static void RegisterHandlerDependencies(IComponentRegistrar registrar) =>
@@ -72,14 +69,12 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       void ExecuteInUnitOfWork(IStrictlyLocalTommand tommand) =>
          Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<ILocalTypermediaNavigatorSession>().Execute(tommand));
 
-      ///<summary>Executes a tommand whose handler was declared through an asynchronous overload: only ExecuteAsync runs one.</summary>
       async Task ExecuteInUnitOfWorkAsync(IStrictlyLocalTommand tommand) =>
          await Container.ScopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork => await unitOfWork.Resolve<ILocalTypermediaNavigatorSession>().ExecuteAsync(tommand));
 
       TResult Execute<TTuery, TResult>(IStrictlyLocalTuery<TTuery, TResult> tuery) where TTuery : IStrictlyLocalTuery<TTuery, TResult> where TResult : class =>
          Container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.Resolve<ILocalTypermediaNavigatorSession>().Execute(tuery));
 
-      ///<summary>Executes a tuery whose handler was declared through an asynchronous overload: only ExecuteAsync runs one.</summary>
       async Task<TResult> ExecuteAsync<TTuery, TResult>(IStrictlyLocalTuery<TTuery, TResult> tuery) where TTuery : IStrictlyLocalTuery<TTuery, TResult> where TResult : class =>
          await Container.ScopeFactory.ExecuteInIsolatedScopeAsync(async scope => await scope.Resolve<ILocalTypermediaNavigatorSession>().ExecuteAsync(tuery));
 
@@ -175,8 +170,6 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
                 return Task.CompletedTask;
              })));
 
-      ///<summary>Uses <see cref="IUnitOfWorkTeventPublisher.PublishAsync"/> because three overloads register asynchronous<br/>
-      /// handlers, which <see cref="IUnitOfWorkTeventPublisher.Publish"/> rejects.</summary>
       [PCT] public async Task publishing_one_tevent_reaches_the_handlers_of_all_six_ForTevent_overloads_with_their_dependencies_resolved()
       {
          await Container.ScopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork => await unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(new MySpecialGreetingRequestedTevent()));

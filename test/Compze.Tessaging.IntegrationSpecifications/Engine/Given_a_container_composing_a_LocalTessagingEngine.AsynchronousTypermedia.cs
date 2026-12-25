@@ -13,8 +13,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Engine;
 
-///<summary>The asynchronous forms of the local navigators: <c>ExecuteAsync</c> on <see cref="IIndependentLocalTypermediaNavigator"/><br/>
-/// and <see cref="ILocalTypermediaNavigatorSession"/>, beside each <c>Execute</c> (see the Typermedia partial).</summary>
 public partial class Given_a_container_composing_a_LocalTessagingEngine
 {
    public class with_a_declared_strictly_local_tuery_handler_and_tommand_handler_navigated_asynchronously : Given_a_container_composing_a_LocalTessagingEngine
@@ -76,9 +74,6 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
          .Which.Message.Must().Contain("but there is no transaction");
    }
 
-   ///<summary>Each handler awaits a closed gate, without blocking a thread while it waits, so every navigation is started from the one thread<br/>
-   /// of the specification: an <c>ExecuteAsync</c> that held its caller's thread while the handler awaits would never return to start<br/>
-   /// the next.</summary>
    public class with_a_strictly_local_tommand_handler_that_awaits_a_closed_gate : Given_a_container_composing_a_LocalTessagingEngine
    {
       const int Navigations = 10;
@@ -109,7 +104,6 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
             _gate.Passed.Must().Be(Navigations);
          }
 
-         ///<summary>Lets the navigations that a specification left waiting at the gate complete before the container is disposed.</summary>
          protected override async Task DisposeAsyncInternal()
          {
             _gate.Open();

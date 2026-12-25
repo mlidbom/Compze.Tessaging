@@ -17,12 +17,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Readiness;
 
-///<summary>Readiness — the explicit awaitable: an application awaits, at a moment of its own choosing, "complete when this<br/>
-/// endpoint can reach handlers for these types" (<see cref="IEndpoint.AwaitReadinessAsync"/>), front-loading the startup<br/>
-/// discovery wait that a waiting send would otherwise make the first unlucky caller pay. A handler is reachable when the<br/>
-/// endpoint itself serves the type, or when a send of the type would proceed without waiting; a readiness timeout throws<br/>
-/// <see cref="EndpointNotReadyException"/> naming every type still unavailable<br/>
-/// (see <c>src/Compze.Tessaging/dev_docs/peers.md</c>).</summary>
 public class Given_an_endpoint_awaiting_readiness : UniversalTestBase
 {
    readonly TestingEndpointHost _host;
@@ -109,9 +103,6 @@ public class Given_an_endpoint_awaiting_readiness : UniversalTestBase
       await InvokingAsync(() => readinessTask.WaitAsync(TimeSpan.FromSeconds(30))).Must().ThrowAsync<InvalidOperationException>();
    }
 
-   ///<summary>Composes and starts the endpoint serving the late-handled types — after the host's phase barrier already ran,<br/>
-   /// so the specification drives the late endpoint's own lifecycle phases: the same phases, in the same order. Its<br/>
-   /// announcement is what the readiness await is spent waiting for.</summary>
    async Task StartLateHandlerEndpointAsync()
    {
       var lateHandlerEndpoint = _host.RegisterEndpoint(new LateHandlerEndpointDeclaration());

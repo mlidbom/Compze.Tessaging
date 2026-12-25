@@ -4,10 +4,8 @@ using Tessage = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.InboxTess
 
 namespace Compze.Tessaging._private.SqlLayer;
 
-///<summary>The SQL that deletes tessages an inbox hasn't handled yet, for a person to execute. Every database engine accepts it.</summary>
 sealed class UnhandledTessagesSql(EndpointTableSet tables)
 {
-   ///<summary>The most IDs in one statement: SQL Server fails on a list of many thousands.</summary>
    const int MaxIdsPerStatement = 1000;
 
    readonly EndpointTableSet _tables = tables;

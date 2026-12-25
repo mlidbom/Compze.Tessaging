@@ -5,8 +5,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce.RequiredPeers;
 
-///<summary>The Shop knows Billing, which subscribes to numbers and arrivals. While Billing is down, the Shop publishes number 1, more arrivals than<br/>
-/// the 2,100 parameters that SQL Server allows in a statement, and number 2. Billing returns in a build that subscribes to numbers only.</summary>
 public class When_a_known_peer_returns_without_its_subscription_to_thousands_of_waiting_tevents : RequiredPeerSpecification
 {
    const int PublishedArrivals = 2200;

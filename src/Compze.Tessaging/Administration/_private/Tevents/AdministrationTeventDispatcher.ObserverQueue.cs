@@ -9,9 +9,6 @@ namespace Compze.Tessaging.Administration._private.Tevents;
 
 sealed partial class AdministrationTeventDispatcher
 {
-   ///<summary>One observer's bounded queue: the tevents it observes, handed to it one at a time, in order, each in a fresh scope<br/>
-   /// with no transaction. When the queue drops a tevent, the observer, if it observes<br/>
-   /// <see cref="IAdministrationTeventsDropped"/>, is notified before its next tevent.</summary>
    sealed class ObserverQueue
    {
       readonly AdministrationTeventObserver _observer;
@@ -29,7 +26,6 @@ sealed partial class AdministrationTeventDispatcher
 
       internal bool Observes(IAdministrationTevent tevent) => _observer.Observes(tevent);
 
-      ///<summary>Queues <paramref name="tevent"/> for the observer: false when its queue was full, and the tevent dropped.</summary>
       internal bool TryEnqueue(IAdministrationTevent tevent, DateTime readFromUtc) => _queue.TryEnqueue(tevent, readFromUtc);
 
       internal Task AwaitDrainedAsync(WaitTimeout timeout) => _queue.AwaitDrainedAsync(timeout);

@@ -7,8 +7,6 @@ namespace Compze.Tessaging.Tests.Infrastructure.Given_a_backend_endpoint_with_a_
 
 public abstract partial class EndpointHostTestBase
 {
-   ///<summary>The successor to the Remote endpoint — deliberately a NEW identity: a blue/green replacement is a different<br/>
-   /// endpoint that advertises the same tommand type, never the old identity reused.</summary>
    protected class RemoteSuccessorEndpointDeclaration : ExactlyOnceEndpointDeclaration<RemoteSuccessorEndpointDeclaration>, IEndpointIdentity
    {
       public static string Name => "RemoteSuccessor";

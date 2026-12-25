@@ -14,9 +14,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.IntegrationSpecifications.EndpointLifecycle;
 
-///<summary>An exactly-once endpoint runs in a container of its own that holds the test databases, rather than in a clone of a root that<br/>
-/// holds them, as their packages say, and is then disposed: its container's disposal disposes the test databases, which closes the session of<br/>
-/// the endpoint's process lock before the endpoint releases the lock, last.</summary>
 public class When_an_exactly_once_endpoint_whose_own_container_holds_the_test_databases_is_disposed : UniversalTestBase
 {
    readonly IEndpointHost _host;
@@ -35,7 +32,6 @@ public class When_an_exactly_once_endpoint_whose_own_container_holds_the_test_da
       public static EndpointId Id { get; } = new(Guid.Parse("AF8FE586-8349-4449-9A41-23C3815A3D52"));
    }
 
-   ///<summary>The current test's transport protocol, serializer and domain database.</summary>
    sealed class MatrixEndpointEnvironment : IEndpointEnvironment
    {
       public void Configure(EndpointBuilder endpointBuilder)

@@ -21,9 +21,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.Specifications.Typermedia;
 
-///<summary>The Caller observes a tevent that it publishes itself, and stops while its observer runs. The observer then calls other endpoints:<br/>
-/// only once the stop has ended the Caller's discovery of other endpoints, and two calls of an <see cref="UnhandledTuery"/>, which<br/>
-/// would otherwise wait for a handler for an hour. The stop waits for the observer.</summary>
 public abstract class When_a_tevent_observer_calls_another_endpoint_while_its_endpoint_stops : UniversalTestBase
 {
    static readonly WaitTimeout TestTimeout = WaitTimeout.Seconds(30);
@@ -38,16 +35,12 @@ public abstract class When_a_tevent_observer_calls_another_endpoint_while_its_en
    protected BestEffortEndpoint Caller => _caller;
    protected IRemotableTypermediaNavigator CallersNavigator { get; private set; } = null!;
 
-   ///<summary>What the two calls that waited for a handler since before the stop failed with: the asynchronous one, then the synchronous one.</summary>
    IReadOnlyList<Exception> WaitingCallFailures { get; set; } = [];
 
-   ///<summary>How long the stop took, from the observer's calls on.</summary>
    TimeSpan StopDurationFromCalls { get; set; }
 
-   ///<summary>The calls the observer makes.</summary>
    protected abstract Task CallAsync(IRemotableTypermediaNavigator navigator);
 
-   ///<summary>Runs once the Caller no longer discovers other endpoints, before its observer calls them.</summary>
    protected virtual Task OnCallersDiscoveryEndedAsync() => Task.CompletedTask;
 
    protected override async Task InitializeAsyncInternal()
@@ -170,7 +163,6 @@ public abstract class When_a_tevent_observer_calls_another_endpoint_while_its_en
          AssertSaysThatTheEndpointWasStopping<MultipleHandlersForTypermediaTypeException>(_failures, typeof(AddTuery));
    }
 
-   ///<summary>As when a host stops all its endpoints: the called endpoint was connected as the Caller's discovery ended, and has stopped since.</summary>
    public class that_has_stopped_in_the_meantime : When_a_tevent_observer_calls_another_endpoint_while_its_endpoint_stops
    {
       readonly AdderDeclaration _adderDeclaration = new();
@@ -187,8 +179,6 @@ public abstract class When_a_tevent_observer_calls_another_endpoint_while_its_en
          _failures.Add(await GetCallFailureAsync(() => Task.Run(() => navigator.Get(new AddTuery()))));
       }
 
-      ///<summary>The Caller can't tell that the stopped endpoint executed neither when it sends a call before it has noticed that the<br/>
-      /// endpoint closed the connection.</summary>
       [PCT] public void an_asynchronous_and_a_synchronous_tuery_fail_saying_that_they_were_not_executed_or_that_their_outcome_is_unknown()
       {
          _failures.Count.Must().Be(2);
@@ -222,7 +212,6 @@ public abstract class When_a_tevent_observer_calls_another_endpoint_while_its_en
          return new NumberResource { Value = tuery.Left + tuery.Right };
       });
 
-      ///<summary>How many tueries the endpoint's handler has run for.</summary>
       internal int HandledTueries => Volatile.Read(ref _handledTueries);
    }
 

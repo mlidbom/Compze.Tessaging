@@ -9,16 +9,12 @@ using TessageTable = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.Outb
 
 namespace Compze.Tessaging.MicrosoftSql._private;
 
-///<summary>The outbox's numbering, on SQL Server: the statements of a round, which gives the committed dispatching rows that have no<br/>
-/// sequence number theirs, in the order they were written.</summary>
 partial class MsSqlOutboxSqlLayer
 {
    //todo: The rounds rely on the tessage row's IDENTITY being allocated in increasing order across transactions, which SQL
    //   Server doesn't promise: its documentation promises unique values only. A rowversion column on the tessage's row, never
    //   updated, is documented to increase, and would make the order rest on a promise. MySQL's AUTO_INCREMENT, in InnoDB's
    //   interleaved mode, and PostgreSQL's identity, with a cache of 1, are documented to.
-   ///<remarks>UPDLOCK+HOLDLOCK serializes racing first numberings of the same receiver on the not-yet-existing row's range, as the<br/>
-   /// endpoint catalog's TryInsertEntryAsync does, and the row's update lock is held to the end of the transaction.</remarks>
    public async Task<long> LockDeliveryStreamCounterAsync(EndpointId receiverId, CancellationToken cancellationToken) =>
       (long)(await _connectionFactory.UseCommandAsync(
                 async command => await command.SetCommandText(
@@ -40,11 +36,6 @@ partial class MsSqlOutboxSqlLayer
                                               .AddParameter(CounterTable.EndpointId, receiverId.Value)
                                               .ExecuteCancellableScalarAsync(cancellationToken).caf(), cancellationToken).caf())!;
 
-   ///<remarks>A locking read, whether the database reads committed from snapshots or not: it waits for a row whose commit is in doubt,<br/>
-   /// such as one a stranding is changing. Cancellable while it waits, as the counter's lock is, so that it cannot block shutdown.<br/>
-   /// It reads the unnumbered rows through their index, and finds each one's tessage by a seek, as <see cref="GetUnnumberedTessagesUpToAsync"/><br/>
-   /// does, whatever the plan SQL Server compiled: one compiled while the tables were small scanned them whole, numbered rows included,<br/>
-   /// and waited for every row the delivery streams were marking as received.</remarks>
    public async Task<long> GetUnnumberedUpperBoundAsync(CancellationToken cancellationToken) =>
       Convert.ToInt64(await _connectionFactory.UseCommandAsync(
                          async command => await command.SetCommandText(
@@ -60,10 +51,6 @@ partial class MsSqlOutboxSqlLayer
                                                        .ExecuteCancellableScalarAsync(cancellationToken).caf(), cancellationToken).caf(),
                       System.Globalization.CultureInfo.InvariantCulture);
 
-   ///<remarks>Finds the tessages by a scan of the index of the unnumbered rows, and then, for each tessage found, seeks all of its rows. So a<br/>
-   /// round has all the rows of a tessage or none. The scan alone could return a tessage's row for one receiver and miss the one for<br/>
-   /// another: it waits at the row that it comes upon first, for the commit, and may have passed the place of the other by then. But a<br/>
-   /// tessage of which it returned a row has committed, and the seek comes after that. The hints force the order of the joins.</remarks>
    public async Task<IReadOnlyList<ITessagingSqlLayer.UnnumberedTessage>> GetUnnumberedTessagesUpToAsync(long bound, int maxCount, CancellationToken cancellationToken)
    {
       var raw = await _connectionFactory.ReadRowsAsync(
@@ -90,10 +77,6 @@ partial class MsSqlOutboxSqlLayer
       return [..raw.Select(row => new ITessagingSqlLayer.UnnumberedTessage(row.ReceiverId, row.TessageId, _typeIdInterner.GetTypeId(row.TypeId), row.Body))];
    }
 
-   ///<remarks>One statement whatever the count, with the numbers as a JSON array: SQL Server compiles a command's text before it runs it, and a<br/>
-   /// statement for each row made a text for each count, each compiled anew, a tenth of a second for a round of a hundred.<br/>
-   /// Each row is found by a seek, whatever the plan SQL Server compiled: one compiled while the table was small scanned it, and kept<br/>
-   /// scanning it for each row of the numbers as the table grew, 1.4 seconds for a round of 500 on threadripper.</remarks>
    public async Task NumberAsync(EndpointId receiverId, IReadOnlyList<(TessageId TessageId, long SequenceNumber)> numbers, long lastAssigned, CancellationToken cancellationToken) =>
       await _connectionFactory.UseCommandAsync(
          async command => await command.SetCommandText(

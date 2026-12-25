@@ -13,9 +13,6 @@ using Compze.Threading.Testing;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Engine;
 
-///<summary>The caller's token ends a wait for the engine's observers (<see cref="ILocalTessagingEngine.AwaitNoTessagesInFlightAsync"/>)<br/>
-/// without ending what the observers do: an observer goes on with the components of its scope, and a later wait waits for it.<br/>
-/// It forces a stop (<see cref="ILocalTessagingEngine.StopAsync"/>), which goes on: the engine has stopped once the observer has.</summary>
 public partial class Given_a_container_composing_a_LocalTessagingEngine
 {
    public abstract class with_an_observer_held_while_observing_the_first_of_its_tevents : Given_a_container_composing_a_LocalTessagingEngine
@@ -32,14 +29,12 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
                                        ScopedObserverResults.Enqueue(scope.Resolve<ObserverScopeComponent>().Describe(tevent));
                                     })));
 
-      ///<summary>Publishes the first tevent, and returns once the observer is held observing it.</summary>
       protected async Task PublishFirstTeventAndAwaitBlockedObserverAsync()
       {
          PublishInUnitOfWork(new MyNumberedTevent(1));
          await _observerGate.AwaitQueueLengthEqualToAsync(1);
       }
 
-      ///<summary>Cancels a wait the moment it has begun, and returns its status once it has ended, or <see cref="CancellationCheckTimeout"/> later.</summary>
       protected static async Task<TaskStatus> CancelWaitAndGetStatusAsync(Func<CancellationToken, Task> wait)
       {
          using var cancellation = new CancellationTokenSource();

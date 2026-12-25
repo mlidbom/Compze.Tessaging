@@ -16,11 +16,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.SerializedDataMigrations.Specifications;
 
-///<summary>The build of version 0 of an application of two endpoints that share a domain database, the clerk and the archive, stores<br/>
-/// something everywhere an endpoint stores a consumer's types: the archive's inbox holds a tommand and a tevent its build fails to handle;<br/>
-/// the clerk's outbox holds a tommand for the archive, which stopped; and the clerk's inbox holds a tevent it scheduled to publish a day<br/>
-/// later. Every receipt has the members that version 1 renamed under their names of version 0. Both endpoints stop, the migration<br/>
-/// program migrates the database, and the build of version 1 starts two days later.</summary>
 public class An_application_migrated_after_its_build_of_version_0_queued_and_scheduled_tessages : ApplicationDomainDatabase
 {
    static readonly Receipt ArchiveInboxTommandReceipt = new(Guid.NewGuid(), accepted: true, refusalReason: null);

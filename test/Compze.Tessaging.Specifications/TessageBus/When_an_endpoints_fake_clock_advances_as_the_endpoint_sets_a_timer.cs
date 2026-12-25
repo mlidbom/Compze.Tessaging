@@ -22,16 +22,12 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Specifications.TessageBus;
 
-///<summary>The clock of an endpoint is a <see cref="TimerRacingFakeTimeProvider"/>, which advances after the endpoint has read it and before the<br/>
-/// timer that the endpoint sets counts. What the endpoint waits for still comes when the clock reaches its time: a clock advanced by<br/>
-/// hand doesn't go on by itself, so what came late would never come.</summary>
 public class When_an_endpoints_fake_clock_advances_as_the_endpoint_sets_a_timer : UniversalTestBase
 {
    static readonly WaitTimeout HandlingTimeout = WaitTimeout.Seconds(30);
    static readonly DateTimeOffset Start = new(2031, 1, 1, 0, 0, 0, TimeSpan.Zero);
    static readonly TimeSpan OneTick = TimeSpan.FromTicks(1);
 
-   ///<summary>The endpoint's delay before the fourth handling attempt. It makes the second and the third at once.</summary>
    static readonly TimeSpan FirstTransactionalRetryDelay = TimeSpan.FromSeconds(1);
 
    static readonly TimeSpan SchedulingDelay = TimeSpan.FromSeconds(30);
@@ -177,7 +173,6 @@ public class When_an_endpoints_fake_clock_advances_as_the_endpoint_sets_a_timer 
       await AwaitTommandHandledAsync();
    }
 
-   ///<summary>Publishes a tevent scheduled <see cref="SchedulingDelay"/> from <see cref="Start"/>.</summary>
    async Task ScheduleTeventAsync() => await _endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(unitOfWork =>
       unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAtAsync(new NumberedExactlyOnceTevent(1), Start + SchedulingDelay));
 
@@ -195,8 +190,6 @@ public class When_an_endpoints_fake_clock_advances_as_the_endpoint_sets_a_timer 
 
    static async Task AwaitAsync(Task task) => await task.WaitAsync(HandlingTimeout.Value);
 
-   ///<summary>Awaits the handler, and then the end of its handling: the handling attempt still runs as the handler passes its gate, and would<br/>
-   /// exceed its timeout when the specification's disposal advances the clock by a day.</summary>
    async Task AwaitTommandHandledAsync()
    {
       await AwaitPassedAsync(_tommandHandled);
@@ -227,7 +220,6 @@ public class When_an_endpoints_fake_clock_advances_as_the_endpoint_sets_a_timer 
 
    sealed class IntentionalFailureException() : Exception("Intentional failure of a handling attempt.");
 
-   ///<summary>Retries a failed handling attempt once, <see cref="NonTransactionalRetryDelay"/> after it, and gives up on one that timed out.</summary>
    sealed class RetryAfterWait : IRetryPolicy<KeyedOutsideStep>
    {
       public ITommandRetryDecision Decide(KeyedOutsideStep tommand, IFailedTommandHandlingAttempt failedAttempt) =>

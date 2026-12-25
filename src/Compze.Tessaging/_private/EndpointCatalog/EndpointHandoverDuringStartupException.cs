@@ -2,8 +2,6 @@ using Compze.Tessaging.Endpoints;
 
 namespace Compze.Tessaging._private.EndpointCatalog;
 
-///<summary>Another process requested handover during startup after this process claimed the endpoint.<br/>
-/// <see cref="IEndpoint.Stopped"/> completes after handover. The interruption is distinct from caller cancellation.</summary>
 class EndpointHandoverDuringStartupException : Exception
 {
    internal EndpointHandoverDuringStartupException(EndpointConfiguration endpoint, OperationCanceledException interruption)

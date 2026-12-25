@@ -12,10 +12,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.IntegrationSpecifications.WithEveryThreadPoolThreadHeld;
 
-///<summary>The remotable typermedia navigator of an endpoint in this process, calling an endpoint that a process of its own hosts, after<br/>
-/// a first synchronous tuery (<see cref="Given_a_separate_process_hosting_a_typermedia_endpoint_discovered_through_a_shared_interprocess_registry.after_a_first_synchronous_tuery"/>):<br/>
-/// each synchronous call runs while every thread-pool thread of this process is held (<see cref="ExhaustedThreadPool"/>). It is<br/>
-/// sent and completed on the calling thread. The endpoint host process serves it on its own pool.</summary>
 [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
 public class The_remotable_typermedia_navigator_calling_another_process : Given_a_separate_process_hosting_a_typermedia_endpoint_discovered_through_a_shared_interprocess_registry.after_a_first_synchronous_tuery
 {
@@ -57,8 +53,6 @@ public class The_remotable_typermedia_navigator_calling_another_process : Given_
         .Must().Throw<RemoteCallCanceledException>()
         .Which.MayHaveExecuted.Must().BeTrue();
 
-   ///<summary>A dedicated thread cancels the caller's token: a timer, such as <see cref="CancellationTokenSource.CancelAfter(TimeSpan)"/>'s,<br/>
-   /// would run on the held pool, and never.</summary>
    void ScheduleCallerCancellationOnDedicatedThread(TimeSpan delay) =>
       new Thread(() =>
       {

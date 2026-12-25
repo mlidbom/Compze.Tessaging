@@ -6,9 +6,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.Specifications.TessageBus;
 
-///<summary>An exactly-once endpoint that partitions its handling order by key, and runs at-least-once tommands, as<br/>
-/// <see cref="PartitionedHandlingOrderFixture"/> describes it: the order of a key's tommands while they fail and wait for a retry<br/>
-/// and across endpoint restarts.</summary>
 public abstract class Given_an_endpoint_that_partitions_its_handling_order_by_key_and_runs_at_least_once_tommands : PartitionedHandlingOrderFixture
 {
    public class when_a_tommand_with_a_key_waits_to_be_retried : Given_an_endpoint_that_partitions_its_handling_order_by_key_and_runs_at_least_once_tommands

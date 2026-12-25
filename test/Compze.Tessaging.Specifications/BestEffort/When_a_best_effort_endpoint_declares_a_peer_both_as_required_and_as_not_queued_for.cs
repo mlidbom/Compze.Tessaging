@@ -12,7 +12,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.Specifications.BestEffort;
 
-///<summary>An exactly-once endpoint accepts such a peer, and holds its exactly-once tevents for it. A best-effort endpoint publishes none.</summary>
 public class When_a_best_effort_endpoint_declares_a_peer_both_as_required_and_as_not_queued_for : UniversalTestBase
 {
    static readonly EndpointId Peer = new(Guid.Parse("9e47d1b0-52c8-4f3a-8b96-e10c7a5d3f28"));

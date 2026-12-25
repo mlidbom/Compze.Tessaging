@@ -18,9 +18,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.IntegrationSpecifications.TypeMappings;
 
-///<summary>An endpoint routes a tevent it publishes by the subscriptions it can resolve, so it publishes a tevent to other<br/>
-/// endpoints only when it maps every type a subscription matching the tevent can be built from: the tevent's type-closure.<br/>
-/// A subscription it couldn't resolve would otherwise silently miss the tevent.</summary>
 public class Publishing_a_tevent_to_other_endpoints : UniversalTestBase
 {
 #pragma warning disable CA2213 // Disposed in DisposeAsyncInternal through the base lifecycle, which the analyzer cannot see

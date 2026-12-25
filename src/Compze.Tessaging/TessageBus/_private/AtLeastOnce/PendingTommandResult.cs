@@ -6,9 +6,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.TessageBus._private.AtLeastOnce;
 
-///<summary>The method's returned tessages, in order, for the completion transaction. A local participation handler
-/// can modify a tessage before its transaction rolls back. Preserve each original payload for a subsequent attempt
-/// of the same completion, using the endpoint's serializer.</summary>
 sealed class PendingTommandResult
 {
    readonly TessagingSerializer _serializer;

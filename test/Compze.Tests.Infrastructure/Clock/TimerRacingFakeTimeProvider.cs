@@ -3,22 +3,13 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace Compze.Tests.Infrastructure.Clock;
 
-///<summary>A <see cref="FakeTimeProvider"/> that advances just as a timer is set on it: what a specification that advances its clock<br/>
-/// on one thread, while the code under test sets a timer on another, meets only now and then.</summary>
 public sealed class TimerRacingFakeTimeProvider(DateTimeOffset start) : FakeTimeProvider(start)
 {
    readonly IMonitor _monitor = IMonitor.New();
    readonly List<Race> _races = [];
 
-   ///<summary>Advances the clock when a timer is next set to be due in <paramref name="dueTime"/>: after the code that sets it has read<br/>
-   /// the clock, and before the timer begins to count. The first of <paramref name="steps"/> is how far. Each later step advances the<br/>
-   /// clock in the same way when that same timer is set again.</summary>
-   ///<returns>A task that completes once the first step has been taken.</returns>
    public Task AdvanceBeforeTimerCounts(TimeSpan dueTime, params TimeSpan[] steps) => AddRace(new Race(dueTime, afterTimerCounts: false, steps));
 
-   ///<summary>Advances the clock by <paramref name="step"/> when a timer is next set to be due in <paramref name="dueTime"/>: once the timer<br/>
-   /// counts, and before the call that sets it returns. A timer that this makes due runs its callback on the thread that sets it.</summary>
-   ///<returns>A task that completes once the step has been taken.</returns>
    public Task AdvanceOnceTimerCounts(TimeSpan dueTime, TimeSpan step) => AddRace(new Race(dueTime, afterTimerCounts: true, [step]));
 
    Task AddRace(Race race)

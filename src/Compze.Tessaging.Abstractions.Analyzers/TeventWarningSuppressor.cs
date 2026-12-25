@@ -91,7 +91,6 @@ public sealed class TeventWarningSuppressor : DiagnosticSuppressor
       return false;
    }
 
-   /// <summary>The type whose declaration <paramref name="warning"/> is reported at, its name: null for a warning about anything else, such as a type parameter.</summary>
    static INamedTypeSymbol? FindDeclaredType(Diagnostic warning, SuppressionAnalysisContext context)
    {
       if(warning.Location.SourceTree is not {} tree) return null;

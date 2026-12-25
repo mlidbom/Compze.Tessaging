@@ -4,10 +4,6 @@ using Compze.Threading;
 
 namespace Compze.Tessaging._private.SystemBX.ThreadingBX;
 
-///<summary>A thread that an async method can continue on with <c>await ownThread.SwitchToThread()</c>, to block there without holding a thread-pool<br/>
-/// thread. The method goes on there until it awaits something that hasn't completed, after which <c>caf()</c> has it go on in the thread pool.</summary>
-///<remarks>The thread lives until <see cref="Dispose"/>, rather than only until the method leaves it: when a thread ends, Windows cancels the I/O that it<br/>
-/// began, such as a database command that the method awaits.</remarks>
 sealed class OwnThread : IDisposable
 {
    readonly IAwaitableMonitor _monitor = IAwaitableMonitor.New();
@@ -26,7 +22,6 @@ sealed class OwnThread : IDisposable
       while(AwaitNextContinuation() is {} continuation) continuation();
    }
 
-   ///<summary>Returns null once the thread is to end.</summary>
    Action? AwaitNextContinuation() => _monitor.UpdateWhen(() => _continuations.Count > 0 || _disposed, () => _continuations.TryDequeue(out var continuation) ? continuation : null);
 
    void Enqueue(Action continuation) => _monitor.Update(() =>
@@ -35,10 +30,8 @@ sealed class OwnThread : IDisposable
       _continuations.Enqueue(continuation);
    });
 
-   ///<summary>Awaited, continues on this thread: at once if it is the current one.</summary>
    internal SwitchAwaitable SwitchToThread() => new(this);
 
-   ///<summary>Ends the thread once it has run what it is running. No method can switch to it any more.</summary>
    public void Dispose() => _monitor.Update(() => { _disposed = true; });
 
    internal readonly struct SwitchAwaitable : ICriticalNotifyCompletion

@@ -41,16 +41,10 @@ public class ExactlyOnceEndpoint : Endpoint
    CancellationTokenSource? _handoverMonitoringCancellation;
    Task _handoverMonitor = Task.CompletedTask;
 
-   ///<summary>Cancels the work run when requested to hand over (<see cref="ExactlyOnceEndpointBuilder.OnHandoverRequested"/>): once no process<br/>
-   /// requests the endpoint any more, or once a stop under way is forced. Created with the watch for a request, and disposed once it has ended.</summary>
    CancellationTokenSource? _handoverCallbackCancellation;
 
-   ///<summary>What the work run when requested to hand over failed on, once it has run: null until then, and when it failed on nothing. The stop<br/>
-   /// that waits for the watch for a request, the handover's or one already under way, retains it without forcing itself.</summary>
    Exception? _handoverCallbackFailure;
 
-   ///<summary>True once the endpoint's stop has joined its writers, and so left its process lock to be released once its container is<br/>
-   /// disposed (<see cref="ReleaseProcessLockAsync"/>). A stop whose writers didn't join holds the lock until the process ends.</summary>
    bool _writersJoined;
 
    internal ExactlyOnceEndpoint(IDependencyInjectionContainer container,
@@ -71,18 +65,12 @@ public class ExactlyOnceEndpoint : Endpoint
 
    private protected override string DescribeProcessLock(IReadOnlyList<Exception> reportedFailures) => _processLock.DescribeHold(reportedFailures);
 
-   ///<summary>Registers the endpoint in the domain database's endpoint catalog and claims its process lock — see<br/>
-   /// <see cref="EndpointProcessLock"/>: an endpoint runs in exactly one process at a time, asserted here, before anything<br/>
-   /// else touches the database. An endpoint that hands over between processes then watches for another process requesting it.</summary>
    private protected override async Task ClaimProcessLockAsync(CancellationToken cancellationToken)
    {
       await _processLock.AcquireAsync(cancellationToken).caf();
       if(_processLock.IsProcessHandoverEnabled) StartHandoverMonitoring();
    }
 
-   ///<summary>Watches, on the thread pool, for another process requesting the endpoint, and starts the stop that hands the endpoint over to<br/>
-   /// it once one does: once the work run when requested to hand over has run, if the endpoint's start has completed. That work, whatever<br/>
-   /// it starts and leaves running, and the stop are inside no <see cref="System.Transactions.TransactionScope"/>.</summary>
    void StartHandoverMonitoring()
    {
       _handoverMonitoringCancellation = new CancellationTokenSource();
@@ -117,10 +105,6 @@ public class ExactlyOnceEndpoint : Endpoint
       }
    }
 
-   ///<summary>Runs the work declared with <see cref="ExactlyOnceEndpointBuilder.OnHandoverRequested"/>, in the order declared, each whatever<br/>
-   /// the work before it threw, with the token of <see cref="_handoverCallbackCancellation"/>, and returns what it failed on: null when<br/>
-   /// nothing. While the work runs, the endpoint polls whether a process still requests it, until the work has ended, or until<br/>
-   /// <paramref name="stopWatching"/> ends the polling, as a stop does.</summary>
    async Task<Exception?> RunHandoverRequestCallbacksAsync(CancellationToken stopWatching)
    {
       if(_handoverRequestCallbacks.Count == 0) return null;
@@ -157,9 +141,6 @@ public class ExactlyOnceEndpoint : Endpoint
       }
    }
 
-   ///<summary>Cancels the work run when requested to hand over, with <paramref name="callbackCancellation"/>, once no process requests the endpoint any<br/>
-   /// more: as when the process that requested it gave up waiting, so that the handover goes to no process, and the work only prevents the endpoint<br/>
-   /// from stopping. Ends without cancelling it once <paramref name="pollCancellation"/> is cancelled, as when the work has ended.</summary>
    async Task CancelCallbacksOnRequestEndAsync(CancellationTokenSource callbackCancellation, CancellationToken pollCancellation)
    {
       try
@@ -176,9 +157,6 @@ public class ExactlyOnceEndpoint : Endpoint
       await callbackCancellation.CancelAsync().caf();
    }
 
-   ///<summary>Ends the watch for a request, if the endpoint watches, and waits for it to end, with the work run when requested to hand over, if that<br/>
-   /// runs: <paramref name="stop"/> forcing itself cancels that work. Then gives <paramref name="stop"/> what the work failed on, which doesn't<br/>
-   /// force it. The watch that started a handover's stop has ended as it started it, its work too.</summary>
    private protected override async Task StopHandoverMonitoringAsync(LocalTessagingEngine.StopOperation stop)
    {
       if(_handoverMonitoringCancellation is not {} stopWatching) return;
@@ -197,15 +175,11 @@ public class ExactlyOnceEndpoint : Endpoint
       callbackCancellation.Dispose();
    }
 
-   ///<summary>Runs the work declared with <see cref="ExactlyOnceEndpointBuilder.OnClaimed"/>, in the order declared.</summary>
    private protected override async Task RunClaimCallbacksAsync(CancellationToken cancellationToken)
    {
       foreach(var work in _claimCallbacks) await work(ServiceLocator, cancellationToken).caf();
    }
 
-   ///<summary>Joins self-sent admissions and, when all writer joins succeeded, closes the tommand runner and leaves the process lock to be<br/>
-   /// released once the endpoint's container is disposed (<see cref="ReleaseProcessLockAsync"/>). See<br/>
-   /// <see cref="IInbox.CloseSelfSendAdmissionAsync"/>.</summary>
    private protected override async Task FinishProcessOwnershipAsync(bool writersJoined, Action<string> reportStopPhase)
    {
       reportStopPhase("joining the admissions of the tessages it sent itself");
@@ -217,9 +191,6 @@ public class ExactlyOnceEndpoint : Endpoint
       _writersJoined = true;
    }
 
-   ///<summary>Disposes the endpoint's container, which then releases the process lock, once the phases of a stop that hands the endpoint<br/>
-   /// over have joined its writers: what the container holds alone, such as a memory image state store's lock, is then free once another<br/>
-   /// process can claim the endpoint. The disposal's failure fails the stop.</summary>
    private protected override async Task HandOverAsync(Action<string> reportStopPhase)
    {
       if(!_writersJoined) return;
@@ -234,18 +205,12 @@ public class ExactlyOnceEndpoint : Endpoint
       await _processLock.ReleaseAsync().caf();
    }
 
-   ///<summary>The phase of the stop that waits for <paramref name="unitsOfWork"/>, units of work the application runs itself, each<br/>
-   /// described by what it sent the endpoint: with what the application should do about them.</summary>
    static string DescribePendingApplicationUnitsOfWork(IReadOnlyList<string> unitsOfWork) =>
       $"waiting for units of work that the application runs itself to end: {string.Join("; ", unitsOfWork)}. The endpoint's stop cancels and joins "
     + $"the units of work the endpoint runs, but not those the application runs itself, such as through {nameof(IIndependentLocalTypermediaNavigator)} "
     + $"or {nameof(IIndependentTommandSender)}: of those it waits for each that sent the endpoint a tessage, since it holds its process lock until "
     + "that tessage's row is written or rolled back. Stop that work, or wait for it to end, before stopping the endpoint";
 
-   ///<summary>The inbox opens, handling nothing yet, and the outbox's durable storage initializes, in the listening phase — before any<br/>
-   /// endpoint in the host starts sending, so the sending phase's connection delivery streams can load their recovery backlogs from it.<br/>
-   /// The start fails before the endpoint does anything with the tessages it still has to send, handle or publish, if the type of any of<br/>
-   /// them is gone from its code (<see cref="GoneTypesGuard"/>): the earlier version can then go on with them.</summary>
    private protected override async Task OpenInboxAndStartOutboxAsync(CancellationToken cancellationToken)
    {
       await _inbox.OpenAsync(cancellationToken).caf();
@@ -259,8 +224,6 @@ public class ExactlyOnceEndpoint : Endpoint
 
    private protected override Task StopOutboxAsync() => _outbox.StopAsync();
 
-   ///<summary>Waits for the inbox to finish handling every received tessage it can, and stops its handling, before the process<br/>
-   /// lock is released and the container is torn down — see <see cref="IInbox.DrainAndStopHandlingAsync"/>.</summary>
    private protected override async Task DrainInboxAsync(CancellationToken cancellationToken) => await _inbox.DrainAndStopHandlingAsync(cancellationToken).caf();
 
    private protected override CancellationTokenRegistration RegisterInboxStopOnCancellation(CancellationToken cancellationToken) => _inbox.StopHandlingWhenCancelled(cancellationToken);

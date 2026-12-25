@@ -9,9 +9,6 @@ using Compze.Tests.Infrastructure.Clock;
 
 namespace Compze.Tessaging.Specifications.Typermedia.UnavailableEndpoints;
 
-///<summary>The Caller discovers the Server through a relay, which holds a call, or the reply to it, while the Server stops. When the relay lets it<br/>
-/// go on, the Server has finished everything else, and waits only for its callers to close their connections.</summary>
-///<remarks>Until 2026-12-24 the Server closed its connections at that point, and the Caller couldn't know whether the call had been executed.</remarks>
 public abstract class When_a_call_or_its_reply_is_on_its_way_as_the_endpoint_finishes_its_stop : ReplacedServerSpecification
 {
    static readonly TimeSpan ClientCloseTimeout = TimeSpan.FromSeconds(5);
@@ -32,8 +29,6 @@ public abstract class When_a_call_or_its_reply_is_on_its_way_as_the_endpoint_fin
       _serverClock.Dispose();
    }
 
-   ///<summary>Starts <paramref name="call"/>, and has the Server stop while the relay holds the call, or the reply to it. Returns once the Server<br/>
-   /// waits only for its callers.</summary>
    async Task<HeldCall<TResult>> HoldWhileTheServerStopsAsync<TResult>(DeliveryRelay.At held, Func<IRemotableTypermediaNavigator, Task<TResult>> call)
    {
       var interruption = _relay.Interrupt(DeliveryRelay.Exchange.Other, held);

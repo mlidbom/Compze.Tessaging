@@ -4,9 +4,6 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace Compze.Tests.Infrastructure.Clock;
 
-///<summary>A <see cref="FakeTimeProvider"/> that follows real time between advances by a specification.<br/>
-/// A specification can trigger a timeout immediately while handover request polling continues.</summary>
-///<remarks>It follows real time every 10 milliseconds, on a thread of the pool, which runs what timers come due then.</remarks>
 public sealed class RunningFakeTimeProvider : FakeTimeProvider, IDisposable
 {
    readonly PeriodicTimer _ticks = new(TimeSpan.FromMilliseconds(10));
@@ -15,9 +12,6 @@ public sealed class RunningFakeTimeProvider : FakeTimeProvider, IDisposable
 
    public RunningFakeTimeProvider() : base(DateTimeOffset.UtcNow) => _ = Task.Run(FollowRealTimeUntilDisposedAsync);
 
-   ///<summary>Completes once a timer due <paramref name="dueTime"/> after it is created is created on the clock, after this call: such as the<br/>
-   /// timer of a <see cref="Task.Delay(TimeSpan, TimeProvider)"/> of that time. A specification that awaits it, then advances the clock<br/>
-   /// <paramref name="dueTime"/>, brings that timer's end on at once.</summary>
    public Task AwaitTimerCreationAsync(TimeSpan dueTime) => _monitor.Locked(() =>
    {
       var created = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -25,9 +19,6 @@ public sealed class RunningFakeTimeProvider : FakeTimeProvider, IDisposable
       return created.Task;
    });
 
-   ///<summary>Advances the clock <paramref name="step"/> at a time, a tenth of a second of real time apart, until <paramref name="task"/> has<br/>
-   /// completed: for a wait on the clock whose beginning the specification can't see, which the first step after it began ends. Throws what<br/>
-   /// <paramref name="task"/> failed with, if it fails, and a <see cref="TimeoutException"/> if it hasn't completed within a minute of real time.</summary>
    public async Task AdvanceUntilCompletedAsync(Task task, TimeSpan step)
    {
       var realTime = Stopwatch.StartNew();
@@ -48,7 +39,6 @@ public sealed class RunningFakeTimeProvider : FakeTimeProvider, IDisposable
       return timer;
    }
 
-   ///<summary>Stops the clock following real time: it then moves only as it is advanced.</summary>
    public void Dispose() => _ticks.Dispose();
 
    async Task FollowRealTimeUntilDisposedAsync()
@@ -63,7 +53,6 @@ public sealed class RunningFakeTimeProvider : FakeTimeProvider, IDisposable
       }
    }
 
-   ///<summary>Takes the awaited timers due <paramref name="dueTime"/> after they are created out of those awaited. Called in the monitor.</summary>
    List<TaskCompletionSource> RemoveMatchingTimerWaiters(TimeSpan dueTime)
    {
       var matchingWaiters = _awaitedTimers.Where(it => it.DueTime == dueTime).Select(it => it.Created).ToList();

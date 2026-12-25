@@ -7,19 +7,6 @@ using Compze.TypeIdentifiers;
 
 namespace Compze.Tessaging._private.Transport.Advertisement;
 
-///<summary>An endpoint's advertisement (<see cref="EndpointInformation.HandledTessageTypes"/>) as this process's<br/>
-/// <see cref="ITypeMap"/> resolves it, sorted by how each kind is routed. A tevent subscription is a wrapper type that<br/>
-/// matches every tevent assignable to it. An exactly-once tommand, a typermedia tommand or a tuery has one handler, and<br/>
-/// matches only its own type.</summary>
-///<remarks>An advertisement lists every type its endpoint handles, its subscriptions to other endpoints' tevents included,<br/>
-/// so it names types this process need not map. Those are left out, and get no route. By construction, that loses nothing:<br/>
-/// <list type="bullet">
-/// <item>A single-handler type matches only itself. Whatever this process sends, it maps, as it needs the type's id to<br/>
-/// serialize it, and a mapping is one-to-one, so a type id it can't resolve names nothing it sends.</item>
-/// <item>A tevent subscription matches by assignability. Publishing a tevent asserts that this process maps the tevent's<br/>
-/// whole type-closure (<see cref="TeventTypeClosures"/>), which holds every type a subscription matching the tevent can be<br/>
-/// built from, so a subscription it can't resolve matches nothing it publishes.</item>
-/// </list></remarks>
 class ResolvedAdvertisement
 {
    readonly List<Type> _teventSubscriptions = [];
@@ -58,23 +45,16 @@ class ResolvedAdvertisement
       }
    }
 
-   ///<summary>The advertised tevent subscriptions this process maps: wrapper types, each matching every published wrapper assignable to it.</summary>
    internal IReadOnlyList<Type> TeventSubscriptions => _teventSubscriptions;
 
-   ///<summary>The advertised durable TessageBus tommand types this process maps.</summary>
    internal IReadOnlySet<Type> DurableTommands => _durableTommands;
 
-   ///<summary>The advertised typermedia tommand types this process maps.</summary>
    internal IReadOnlySet<Type> TypermediaTommands => _typermediaTommands;
 
-   ///<summary>The advertised tuery types this process maps.</summary>
    internal IReadOnlySet<Type> Tueries => _tueries;
 
-   ///<summary>Whether any advertised tevent subscription matches tevents published in a wrapper of <paramref name="publishedWrapperType"/>.</summary>
    internal bool HasMatchingTeventSubscription(Type publishedWrapperType) => _teventSubscriptions.Any(subscription => subscription.IsAssignableFrom(publishedWrapperType));
 
-   ///<summary>Whether the advertisement handles the single-handler type <paramref name="tessageType"/>: an exactly-once tommand,<br/>
-   /// a typermedia tommand or a tuery, matched exactly.</summary>
    internal bool HasTommandOrTueryHandler(Type tessageType) =>
       _durableTommands.Contains(tessageType) || _typermediaTommands.Contains(tessageType) || _tueries.Contains(tessageType);
 }

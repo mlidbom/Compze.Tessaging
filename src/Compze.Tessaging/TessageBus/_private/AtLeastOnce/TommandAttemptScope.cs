@@ -3,7 +3,6 @@ using Compze.Tessaging.TessageBus.AtLeastOnce;
 
 namespace Compze.Tessaging.TessageBus._private.AtLeastOnce;
 
-///<summary>Supplies the current handling attempt to both method parameters and constructor-injected dependencies of its scope.</summary>
 sealed class TommandAttemptScope
 {
    ITommandHandlingAttempt? _attempt;

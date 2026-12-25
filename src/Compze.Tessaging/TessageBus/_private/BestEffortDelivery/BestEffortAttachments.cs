@@ -8,8 +8,6 @@ using Compze.Tessaging._private.SystemBX.ThreadingBX;
 
 namespace Compze.Tessaging.TessageBus._private.BestEffortDelivery;
 
-///<summary>The installed best-effort delivery attachments of this publisher instance. The attachment number lets a
-/// committed publish detect subscriptions installed since it selected its queues.</summary>
 sealed class BestEffortAttachments(EndpointInstance instance, SubscriptionNotificationHandlers handlers, ITypeMap typeMap, SubscriptionNotificationRetry retry)
 {
    readonly EndpointInstance _instance = instance;

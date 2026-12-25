@@ -19,9 +19,6 @@ using Compze.Tessaging.IntegrationSpecifications.Hosting;
 
 namespace Compze.Tessaging.IntegrationSpecifications.TypeMappings;
 
-///<summary>An external client application connects to an endpoint whose advertisement names types the client doesn't map,<br/>
-/// such as the endpoint's own internal tuery. The client gives those no route, and navigates the endpoint's typermedia that<br/>
-/// it does map.</summary>
 public class Given_a_client_connected_to_an_endpoint_advertising_types_the_client_does_not_map : UniversalTestBase
 {
    readonly IEndpointHost _host;

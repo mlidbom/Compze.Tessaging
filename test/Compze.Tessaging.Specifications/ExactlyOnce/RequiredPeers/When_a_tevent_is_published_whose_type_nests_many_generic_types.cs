@@ -8,7 +8,6 @@ namespace Compze.Tessaging.Specifications.ExactlyOnce.RequiredPeers;
 
 using Luggage = Dictionary<string, Dictionary<string, Dictionary<string, Dictionary<string, Dictionary<string, Dictionary<string, List<Library.Book>[]>>>>>>;
 
-///<summary>The Shop publishes the arrival of a guest with luggage, a tevent whose type names more than twenty types.</summary>
 public class When_a_tevent_is_published_whose_type_nests_many_generic_types : RequiredPeerSpecification
 {
    static GuestArrivedWith<Luggage> ArrivalWithLuggage(string name) => new() { Name = name, Luggage = [] };

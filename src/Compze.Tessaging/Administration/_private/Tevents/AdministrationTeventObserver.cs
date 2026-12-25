@@ -2,8 +2,6 @@ using Compze.DependencyInjection.Abstractions;
 
 namespace Compze.Tessaging.Administration._private.Tevents;
 
-///<summary>One observer of administration tevents, as <see cref="IAdministrationTeventObservationRegistrar.ForTevent{TAdministrationTevent}"/><br/>
-/// declared it: which tevents it observes, and the call that observes one.</summary>
 class AdministrationTeventObserver
 {
    readonly Func<IAdministrationTevent, bool> _observes;

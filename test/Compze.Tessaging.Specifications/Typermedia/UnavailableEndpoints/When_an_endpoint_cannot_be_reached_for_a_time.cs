@@ -8,7 +8,6 @@ using Xunit;
 
 namespace Compze.Tessaging.Specifications.Typermedia.UnavailableEndpoints;
 
-///<summary>The Caller's connection to the Server is lost, and the Server can't be reached until later. The Caller's call waits meanwhile, and then succeeds.</summary>
 [Collection(nameof(SpecificationsRecordingTheLog))]
 public class When_an_endpoint_cannot_be_reached_for_a_time : ReplacedServerSpecification
 {
@@ -20,7 +19,6 @@ public class When_an_endpoint_cannot_be_reached_for_a_time : ReplacedServerSpeci
       return _relay.Address;
    }
 
-   ///<summary>A program with a client can be a command, whose user is told nothing of a connection that was lost and made again.</summary>
    [PCTForEachCaller] public async Task an_endpoint_logs_it_and_a_client_logs_nothing_of_it_above_debug_level()
    {
       using var log = new RecordedLog();

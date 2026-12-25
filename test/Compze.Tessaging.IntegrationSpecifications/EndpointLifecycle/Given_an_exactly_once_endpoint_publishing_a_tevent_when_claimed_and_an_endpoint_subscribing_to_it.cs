@@ -21,19 +21,14 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.IntegrationSpecifications.EndpointLifecycle;
 
-///<summary>Two exactly-once endpoints discover each other. The publisher emits a <see cref="PublishedWhenClaimed"/><br/>
-/// on each startup through <see cref="ExactlyOnceEndpointBuilder.OnClaimed"/>. Both endpoints retain their<br/>
-/// identities and domain databases across restarts.</summary>
 public abstract class Given_an_exactly_once_endpoint_publishing_a_tevent_when_claimed_and_an_endpoint_subscribing_to_it : UniversalTestBase
 {
    IDependencyInjectionContainer _root = null!;
    TestingEndpointHost _host = null!;
    int _publisherStartCount;
 
-   ///<summary>The start of the publisher that each tevent the subscriber handled names, in the order it handled them.</summary>
    protected ConcurrentQueue<int> ObservedPublisherStarts { get; } = new();
 
-   ///<summary>The gate the subscriber's handler passes through, as it handles each tevent.</summary>
    protected IThreadGate SubscriberHandlingGate { get; } = IThreadGate.NewOpen(WaitTimeout.Seconds(30), "the subscriber's handling of the tevents published when claimed");
 
    protected override async Task InitializeAsyncInternal()
@@ -52,7 +47,6 @@ public abstract class Given_an_exactly_once_endpoint_publishing_a_tevent_when_cl
       await _root.DisposeAsync();
    }
 
-   ///<summary>Starts a new host with both endpoints: the publisher's work when claimed publishes the tevent of its next start.</summary>
    protected async Task StartHostAsync()
    {
       _host = MatrixEndpointHost.Create(_root);
@@ -61,7 +55,6 @@ public abstract class Given_an_exactly_once_endpoint_publishing_a_tevent_when_cl
       await _host.StartAsync();
    }
 
-   ///<summary>Disposes the host after the first observation. Disposal waits until no tessages remain in flight.</summary>
    protected async Task AwaitSubscriberHandlingAndDisposeHostAsync()
    {
       await SubscriberHandlingGate.AwaitAsync(it => it.Passed >= 1);
@@ -120,16 +113,13 @@ public abstract class Given_an_exactly_once_endpoint_publishing_a_tevent_when_cl
    }
 }
 
-///<summary>A start of the publisher, which the tevent names by its number.</summary>
 public interface IPublisherStartTevent : IExactlyOnceTevent
 {
    int Start { get; }
 
-   ///<summary>The publisher's endpoint was claimed in the start: its work when claimed published this.</summary>
    interface Claimed : IPublisherStartTevent;
 }
 
-///<inheritdoc cref="IPublisherStartTevent.Claimed"/>
 public class PublishedWhenClaimed(int start) : IPublisherStartTevent.Claimed
 {
    public TessageId Id { get; private set; } = TessageId.New();

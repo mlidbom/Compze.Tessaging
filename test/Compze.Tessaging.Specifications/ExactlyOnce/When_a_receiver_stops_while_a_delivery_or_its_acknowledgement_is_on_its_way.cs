@@ -12,9 +12,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce;
 
-///<summary>A relay between the Sender and a receiver holds the delivery of an exactly-once tevent, or its acknowledgement, while the receiver stops.<br/>
-/// The relay lets it go on when the receiver has finished everything else, and waits only for its callers to close their connections. Then the<br/>
-/// receiver's next process starts, and the Sender publishes another tevent.</summary>
 public abstract class When_a_receiver_stops_while_a_delivery_or_its_acknowledgement_is_on_its_way : RedeployedReceiverSpecification
 {
    static readonly TimeSpan ClientCloseTimeout = TimeSpan.FromSeconds(5);

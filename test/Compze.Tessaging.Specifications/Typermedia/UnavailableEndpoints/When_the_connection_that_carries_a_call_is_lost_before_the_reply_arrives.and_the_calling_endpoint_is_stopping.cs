@@ -8,7 +8,6 @@ namespace Compze.Tessaging.Specifications.Typermedia.UnavailableEndpoints;
 
 public abstract partial class When_the_connection_that_carries_a_call_is_lost_before_the_reply_arrives
 {
-   ///<summary>The Server's process lives on, so it would execute a tuery that is asked again.</summary>
    public class and_the_calling_endpoint_is_stopping : When_the_connection_that_carries_a_call_is_lost_before_the_reply_arrives
    {
       [PCT] public async Task a_tuery_from_a_handler_that_the_stop_waits_for_is_not_asked_again_and_its_outcome_is_unknown()

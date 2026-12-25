@@ -44,8 +44,6 @@ partial class MySqlInboxSqlLayer
       }, CancellationToken.None)).caf();
    }
 
-   ///<summary>Locks the pair's row before the set insert. The insert and the advance use the same locked mark and the same<br/>
-   /// condition. The command returns that mark and both row counts for verification before commit.</summary>
    string AdmissionSql(int count)
    {
       var rows = Enumerable.Range(0, count).Select(index => $"SELECT @Id_{index} AS id, @Type_{index} AS type_id, @Position_{index} AS sequence_number, @Body_{index} AS body");

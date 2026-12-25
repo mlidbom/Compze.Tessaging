@@ -8,8 +8,6 @@ using Compze.Threading;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce;
 
-///<summary>A stop drains its inbox until its token is cancelled: the active handling attempt goes on until then, and is cancelled<br/>
-/// then, through the token passed to its handler, and the stop returns. The Receiver's next process handles the tommand.</summary>
 public class Given_an_exactly_once_tommand_being_handled_when_its_receivers_stop_token_is_cancelled_during_the_drain() : ExactlyOnceSenderAndReceiverSpecification(RetryPolicy.GiveUpAfter(TimeSpan.Zero))
 {
    static readonly WaitTimeout HandlingTimeout = WaitTimeout.Seconds(30);

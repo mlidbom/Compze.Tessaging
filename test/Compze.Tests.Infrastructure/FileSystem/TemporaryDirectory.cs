@@ -2,28 +2,16 @@ using System.Diagnostics;
 
 namespace Compze.Tests.Infrastructure.FileSystem;
 
-///<summary>A directory of its own, in the <see cref="TestProcessDirectory"/>, for the files of one specification, or of one specification's<br/>
-/// factory of interprocess objects. Disposing it deletes it, with everything in it, and fails, naming who holds it, on a file still held.</summary>
-///<remarks>A specification that stores its files in a directory shared with other tests leaves behind what it doesn't delete itself, and<br/>
-/// some of it can't be deleted file by file: deleting an interprocess object leaves its <c>{file}.signal</c>, by design, for whoever<br/>
-/// deletes the object's folder. The test process deletes its <see cref="TestProcessDirectory"/> as it exits, but deleting each directory<br/>
-/// as its specification ends keeps a long run's files few, and identifies which specification left a file open.</remarks>
-///<remarks>A file another process still holds, as one that has just exited can for a moment, is waited out a while; one still held after<br/>
-/// that is named in the exception, with the processes that hold it.</remarks>
 public sealed class TemporaryDirectory : IDisposable
 {
    static readonly TimeSpan FileReleaseTimeout = TimeSpan.FromSeconds(10);
 
-   ///<summary>Makes a new directory, in the <see cref="TestProcessDirectory"/>, that no other <see cref="TemporaryDirectory"/> uses.</summary>
    public TemporaryDirectory() => Directory = TestProcessDirectory.GetOrCreateSubdirectory("TemporaryDirectories").CreateSubdirectory(Guid.NewGuid().ToString("N"));
 
    public DirectoryInfo Directory { get; }
 
-   ///<summary>The file <paramref name="name"/> in this directory, which may not exist yet.</summary>
    public FileInfo File(string name) => new(Path.Combine(Directory.FullName, name));
 
-   ///<summary>Deletes the directory, with everything in it, once whatever still holds one of its files lets go: see the remarks on<br/>
-   /// <see cref="TemporaryDirectory"/>.</summary>
    public void Dispose()
    {
       var waiting = Stopwatch.StartNew();

@@ -10,13 +10,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Typermedia._private;
 
-///<summary>Executes remote tueries in isolated scopes, at-most-once tommands in fresh units of work, and non-transactional tommands in<br/>
-/// isolated scopes, as tueries. An at-most-once tommand's handler is run again only when the endpoint's domain database chose its unit<br/>
-/// of work as a deadlock victim, and its result is prepared before the unit of work commits. A non-transactional tommand's handler is<br/>
-/// never run again.</summary>
-///<remarks>Each execution has an asynchronous form, for a request that arrived over the wire or through the asynchronous loopback,<br/>
-/// and a synchronous one, for a synchronous call to a type this endpoint serves itself: it runs the handler on the calling thread,<br/>
-/// and so only a handler registered in its synchronous form, which <see cref="TypermediaLoopback"/> makes sure of first.</remarks>
 class TypermediaHandlerExecutor
 {
    readonly TessageHandlerMap _handlerMap;
@@ -122,7 +115,6 @@ class TypermediaHandlerExecutor
       }, _ => "", call).caf();
    }
 
-   ///<summary>The synchronous form of <see cref="ExecuteNonTransactionalHandlerAsync{TResult}"/>.</summary>
    string ExecuteNonTransactionalHandler<TResult>(Func<IScopeResolver, TResult> handler, Func<TResult, string> prepareResult, RemoteCallLifetime call) =>
       _scopeFactory.ExecuteInIsolatedScope(scope =>
       {
@@ -130,9 +122,6 @@ class TypermediaHandlerExecutor
          return prepareResult(RunHandler(() => handler(scope), call.Token));
       });
 
-   ///<summary>Runs the handler of a non-transactional tommand once, in a fresh scope with no transaction, as a tuery's: whatever it<br/>
-   /// throws reaches the caller, and it is never run again, since what it did before it threw stays done. Its result is prepared<br/>
-   /// once it has returned.</summary>
    async Task<string> ExecuteNonTransactionalHandlerAsync<TResult>(Func<IScopeResolver, Task<TResult>> handler, Func<TResult, string> prepareResult, RemoteCallLifetime call) =>
       await _scopeFactory.ExecuteInIsolatedScopeAsync(async scope =>
       {
@@ -142,7 +131,6 @@ class TypermediaHandlerExecutor
 
    const int MaxHandlingAttempts = 5;
 
-   ///<summary>The synchronous form of <see cref="ExecuteInNewUnitOfWorkWithDeadlockRetryAsync{TResult}"/>, which says how it retries.</summary>
    string ExecuteInNewUnitOfWorkWithDeadlockRetry<TResult>(Func<IUnitOfWorkResolver, TResult> handler, Func<TResult, string> prepareResult, RemoteCallLifetime call)
    {
       var remainingAttempts = MaxHandlingAttempts;
@@ -166,14 +154,6 @@ class TypermediaHandlerExecutor
       }
    }
 
-   ///<summary>Runs <paramref name="handler"/> as its own unit of work, and when the endpoint's domain database chooses that unit of work<br/>
-   /// as a deadlock victim, runs it again in a new one, up to <see cref="MaxHandlingAttempts"/> times in all. Any other failure ends it at once.</summary>
-   ///<remarks>A handler is run again only after a deadlock: whatever it did outside its transaction, such as an email sent, happens<br/>
-   /// again with each run, which a recurring handler bug would repeat for nothing.</remarks>
-   ///<remarks>A failure after the handler has returned is never retried: preparing the reply must not repeat application work,<br/>
-   /// and a commit that the database made can still fail at the caller, such as when the connection drops before the<br/>
-   /// acknowledgment arrives. Running the handler again then would commit its effects a second time, and a tommand's<br/>
-   /// transactional effects commit at most once for each post.</remarks>
    async Task<string> ExecuteInNewUnitOfWorkWithDeadlockRetryAsync<TResult>(Func<IUnitOfWorkResolver, Task<TResult>> handler, Func<TResult, string> prepareResult, RemoteCallLifetime call)
    {
       var remainingAttempts = MaxHandlingAttempts;
@@ -197,8 +177,6 @@ class TypermediaHandlerExecutor
       }
    }
 
-   ///<summary>Whether the handler's failure <paramref name="exception"/> can be retried: while the call goes on, its unit of work was a<br/>
-   /// deadlock's victim, and an attempt is left, which this counts down.</summary>
    static bool CanRetryHandler(TypermediaHandlerFailureException exception, RemoteCallLifetime call, ref int remainingAttempts) =>
       !call.Token.IsCancellationRequested && exception.IsRetryable && --remainingAttempts > 0;
 
@@ -224,7 +202,6 @@ class TypermediaHandlerExecutor
    }
 #pragma warning restore CA1031
 
-   ///<summary>Whether the endpoint's domain database, when it has one, says <paramref name="failure"/> is a deadlock victim's.</summary>
    bool IsDeadlockVictim(Exception failure) => _domainDatabaseFailures.Any(it => it.IsDeadlockVictim(failure));
 
    public static void RegisterWith(IComponentRegistrar registrar) =>

@@ -11,10 +11,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.IntegrationSpecifications.ProcessHandover;
 
-///<summary>An exactly-once endpoint whose instances work on one <see cref="SharedVocab"/>. Its claim callback<br/>
-/// reads the vocab before the endpoint listens, and can send itself deferred <see cref="AppendMeaningTommand"/>s.<br/>
-/// Each handling attempt passes through a gate and can fail on demand. A separate gate controls container<br/>
-/// disposal. An optional handover request callback runs before shutdown.</summary>
 sealed class VocabEndpoint : ExactlyOnceEndpointDeclaration<VocabEndpoint>, IEndpointIdentity
 {
    readonly SharedVocab _vocab;
@@ -43,7 +39,6 @@ sealed class VocabEndpoint : ExactlyOnceEndpointDeclaration<VocabEndpoint>, IEnd
    public static string Name => nameof(VocabEndpoint);
    public static EndpointId Id { get; } = new(Guid.Parse("4285779B-ADBE-4748-9E4F-AF2EE389D768"));
 
-   ///<summary>The vocab's meaning as the claim callback read it: null until the endpoint is claimed.</summary>
    internal string? MeaningReadWhenClaimed { get; private set; }
 
    protected override void RegisterComponents(IComponentRegistrar registrar) =>
@@ -76,8 +71,6 @@ sealed class VocabEndpoint : ExactlyOnceEndpointDeclaration<VocabEndpoint>, IEnd
       });
    }
 
-   ///<summary>Sends the endpoint whose resolver is <paramref name="resolver"/> an <see cref="AppendMeaningTommand"/> of each of <paramref name="numbers"/>,<br/>
-   /// in that order, in one unit of work.</summary>
    internal static Task SendAppendTommandsToSelfAsync(IRootResolver resolver, IReadOnlyList<int> numbers) =>
       resolver.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(async unitOfWork =>
       {
@@ -86,8 +79,6 @@ sealed class VocabEndpoint : ExactlyOnceEndpointDeclaration<VocabEndpoint>, IEnd
       });
 }
 
-///<summary>A component of an endpoint's container whose disposal waits to pass through <paramref name="gate"/>: a specification holds the<br/>
-/// container's disposal by closing the gate.</summary>
 sealed class GatedDisposable(IThreadGate gate) : IDisposable
 {
    readonly IThreadGate _gate = gate;
@@ -95,16 +86,13 @@ sealed class GatedDisposable(IThreadGate gate) : IDisposable
    public void Dispose() => _gate.AwaitPassThrough();
 }
 
-///<summary>Appends <see cref="Number"/> to the vocab's meaning. The inbox handles deferred tommands in send order.</summary>
 sealed class AppendMeaningTommand(int number) : Remotable.ExactlyOnce.Tommand
 {
    public int Number { get; } = number;
 }
 
-///<summary>Requests the vocab's meaning from <see cref="VocabEndpoint"/>.</summary>
 sealed class VocabMeaningTuery : Remotable.NonTransactional.Tueries.Tuery<VocabMeaningResource>;
 
-///<summary>The result of <see cref="VocabMeaningTuery"/>.</summary>
 sealed class VocabMeaningResource(string meaning)
 {
    public string Meaning { get; private set; } = meaning;

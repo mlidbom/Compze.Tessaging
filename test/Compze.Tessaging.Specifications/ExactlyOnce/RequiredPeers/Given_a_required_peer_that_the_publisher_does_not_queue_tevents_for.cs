@@ -6,8 +6,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce.RequiredPeers;
 
-///<summary>The Shop requires Billing, and declares that it queues no tevents for it. That is about best-effort tevents alone. The Shop publishes<br/>
-/// number 1, which is an exactly-once tevent, and count 1, a best-effort one, before it has ever met Billing.</summary>
 public class Given_a_required_peer_that_the_publisher_does_not_queue_tevents_for : RequiredPeerSpecification
 {
    protected override void DeclareShop(ExactlyOnceEndpointBuilder shop) => shop.DoNotQueueTeventsFor(Billing.Id);
@@ -53,8 +51,6 @@ public class Given_a_required_peer_that_the_publisher_does_not_queue_tevents_for
       }
    }
 
-   ///<summary>The other Shops here declare that they require Billing first: <c>EndpointDeclaration.RequiredPeers</c> comes before what the<br/>
-   /// specification adds.</summary>
    public class declared_in_the_other_order : RequiredPeerSpecification
    {
       protected override void DeclareShop(ExactlyOnceEndpointBuilder shop) => shop.DoNotQueueTeventsFor(Billing.Id).RequirePeers(Billing.Id);

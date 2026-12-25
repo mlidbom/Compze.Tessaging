@@ -23,12 +23,6 @@ public sealed class HandlerUnavailableException : TessageNotExecutedException
 {
    HandlerUnavailableException(string message, Exception? cause) : base(message, cause) {}
 
-   ///<param name="tessageType">The type of the tessage that couldn't be sent.</param>
-   ///<param name="handlers">The endpoints that are known to handle it.</param>
-   ///<param name="waitEndReason">Why the sender doesn't wait any longer.</param>
-   ///<param name="reason">Why the last process couldn't take a call, if that is known.</param>
-   ///<param name="failedConnections">The registered addresses where no process can be reached: the next process may be at one of them.</param>
-   ///<param name="registryFailure">Why the registry can't be read, if it can't.</param>
    internal static HandlerUnavailableException Create(Type tessageType, IReadOnlyList<EndpointId> handlers, HandlerWaitEndReason waitEndReason, Exception? reason,
                                                       IReadOnlyDictionary<EndpointAddress, Exception> failedConnections, Exception? registryFailure) => new(
       $"The typermedia type {tessageType.GetFullNameCompilable()} is handled by endpoint {string.Join(", ", handlers)}, which is known but currently unavailable. {waitEndReason.Description}"

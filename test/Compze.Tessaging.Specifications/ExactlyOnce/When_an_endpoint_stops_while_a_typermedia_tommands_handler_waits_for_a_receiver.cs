@@ -21,8 +21,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce;
 
-///<summary>The handler of a typermedia tommand that a client posts sends an <see cref="UnhandledTommand"/>, which no endpoint handles, so the send<br/>
-/// waits for a receiver to be discovered, for an hour. The stop of the handler's endpoint waits for the handler.</summary>
 public class When_an_endpoint_stops_while_a_typermedia_tommands_handler_waits_for_a_receiver : UniversalTestBase
 {
    static readonly TimeSpan WaitTimeout = TimeSpan.FromSeconds(30);
@@ -56,7 +54,6 @@ public class When_an_endpoint_stops_while_a_typermedia_tommands_handler_waits_fo
       public static string Name => "WaitingWorker";
       public static EndpointId Id { get; } = new(Guid.Parse("6a83f0d2-59c7-4e1b-a4d6-3c70b9e8f215"));
 
-      ///<summary>Completes when a handler sends its tommand.</summary>
       internal TaskCompletionSource SendStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
       protected override TimeSpan? HandlerAvailabilityTimeout => TimeSpan.FromHours(1);

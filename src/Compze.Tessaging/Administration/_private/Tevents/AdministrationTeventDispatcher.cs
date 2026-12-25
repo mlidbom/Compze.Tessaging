@@ -8,13 +8,6 @@ using Compze.Tessaging.TessageBus._private.Inbox;
 
 namespace Compze.Tessaging.Administration._private.Tevents;
 
-///<summary>Hands the administration tevents an endpoint publishes about itself to its observers in its own process (see<br/>
-/// <see cref="IAdministrationTeventObservationRegistrar"/>), without ever slowing what publishes them.</summary>
-///<remarks>Publishing enqueues a factory in a bounded <see cref="DroppingDispatchQueue{TItem}"/> without blocking.<br/>
-/// Its pump formats the exception and creates the typed tevent before dispatching it to a bounded queue per observer.<br/>
-/// A slow observer can fill only its own queue. Drops in either queue trigger <see cref="IAdministrationTeventsDropped"/>.<br/>
-/// The endpoint waits for inbox handling attempts to finish before draining the queues, while the container<br/>
-/// can still supply observer scopes.</remarks>
 sealed partial class AdministrationTeventDispatcher
 {
    readonly InboxClock _clock;
@@ -43,26 +36,17 @@ sealed partial class AdministrationTeventDispatcher
                                                                           backgroundExceptionReporter, taskRunner);
    }
 
-   ///<summary>Publishes that a handling attempt for <paramref name="tessage"/> failed with <paramref name="failure"/>: <see cref="ITessageHandlingAttemptFailed"/>.</summary>
    internal void PublishTessageHandlingAttemptFailed(FailingTessage tessage, Exception failure) =>
       Publish(_clock.UtcNowToStore, () => TessageHandlingAttemptFailed.Create(_endpointId, tessage, failure));
 
-   ///<summary>Publishes that <paramref name="tessage"/> was marked failed at <paramref name="markedFailedUtc"/>, its last handling attempt having<br/>
-   /// failed with <paramref name="lastFailure"/>: <see cref="ITessageMarkedFailed"/>.</summary>
    internal void PublishTessageMarkedFailed(FailingTessage tessage, DateTime markedFailedUtc, Exception lastFailure) =>
       Publish(markedFailedUtc, () => TessageMarkedFailed.Create(_endpointId, tessage, markedFailedUtc, lastFailure));
 
-   ///<summary>Publishes the terminal failure a retry policy has just decided from the recorded failure.</summary>
    internal void PublishTessageMarkedFailed(FailingTessage tessage, DateTime markedFailedUtc, HandlingFailure lastFailure) =>
       Publish(markedFailedUtc, () => TessageMarkedFailed.Create(_endpointId, tessage, markedFailedUtc, lastFailure));
 
-   ///<summary>Whether anything observes the endpoint's administration tevents: when nothing does, nothing is worth reading to<br/>
-   /// publish one.</summary>
    internal bool HasObservers => _observerQueues.Count > 0;
 
-   ///<summary>Publishes again that <paramref name="tessage"/> was marked failed at <paramref name="markedFailedUtc"/>, its last handling attempt<br/>
-   /// having failed with <paramref name="lastFailure"/>, as the record holds them: <see cref="ITessageMarkedFailed"/>. Waits for room<br/>
-   /// in the publishing queue rather than drop it, so call it off every path that must not wait.</summary>
    internal async Task RepublishTessageMarkedFailedAsync(FailingTessage tessage, DateTime markedFailedUtc, HandlingFailure lastFailure, CancellationToken cancellationToken)
    {
       if(!HasObservers || _hasStopped) return;
@@ -94,10 +78,6 @@ sealed partial class AdministrationTeventDispatcher
          observerQueue.TryEnqueue(teventsDropped, readFromUtc);
    }
 
-   ///<summary>Stops the dispatch and drains its queues: no tevent published from now on is dispatched, and every one published<br/>
-   /// before has reached its observers once this returns. The endpoint bounds its stop attempt while this join continues. Called by<br/>
-   /// the endpoint's stop, once its inbox has drained and stopped republishing, while its container still serves the observers<br/>
-   /// their scopes.</summary>
    internal async Task StopAsync()
    {
       _hasStopped = true;

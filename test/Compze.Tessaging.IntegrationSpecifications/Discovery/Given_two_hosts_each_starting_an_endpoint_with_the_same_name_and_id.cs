@@ -18,12 +18,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Discovery;
 
-///<summary>An endpoint runs in exactly one process at a time, enforced by the endpoint catalog's process lock in the domain<br/>
-/// database: the lock is exclusivity a live holder holds — never a time-bounded lease — so while an instance runs, a second<br/>
-/// instance claiming the same endpoint is rejected immediately and loudly at startup, naming the endpoint and the holder<br/>
-/// (<see cref="EndpointAlreadyRunningInAnotherProcessException"/>), under any load: no pause or slowdown can make the<br/>
-/// holder look dead. The endpoints share one domain database because the testing host keys the database by the<br/>
-/// <see cref="EndpointId"/>. The first host has started the endpoint.</summary>
 public abstract class Given_two_hosts_each_starting_an_endpoint_with_the_same_name_and_id : UniversalTestBase
 {
    readonly IDependencyInjectionContainer _rootContainer;
@@ -60,8 +54,6 @@ public abstract class Given_two_hosts_each_starting_an_endpoint_with_the_same_na
       await _rootContainer.DisposeAsync();
    }
 
-   ///<summary>The second host starts the endpoint, which the first host runs. The host reports its endpoints' start failures as one<br/>
-   /// <see cref="AggregateException"/>, since several endpoints can fail one start phase: its one inner exception is the rejection.</summary>
    public class when_the_second_host_starts : Given_two_hosts_each_starting_an_endpoint_with_the_same_name_and_id
    {
       readonly TestingEndpointHost _secondHost;
@@ -86,7 +78,6 @@ public abstract class Given_two_hosts_each_starting_an_endpoint_with_the_same_na
          await base.DisposeAsyncInternal();
       }
 
-      ///<summary>The domain database the endpoints share, and its server, as a connection to it names them.</summary>
       string DomainDatabase => _rootContainer.RootResolver.Resolve<IDbPool>().GetDatabase(ContestedEndpointDeclaration.Id.ToString()).GetDatabaseDescription();
 
       [PCT] public void its_start_fails_with_an_EndpointAlreadyRunningInAnotherProcessException() =>
@@ -104,8 +95,6 @@ public abstract class Given_two_hosts_each_starting_an_endpoint_with_the_same_na
 
       [PCT] public void the_running_endpoint_runs_on() => _runningEndpoint.IsRunning.Must().BeTrue();
 
-      ///<summary>The second host, whose endpoint never took anything, is then disposed. The running endpoint's own clean disposal in teardown,<br/>
-      /// with no exception of a lost lock, is the proof that the lock stayed with its live holder.</summary>
       public class and_the_second_host_is_then_disposed : when_the_second_host_starts
       {
          protected override async Task InitializeAsyncInternal()

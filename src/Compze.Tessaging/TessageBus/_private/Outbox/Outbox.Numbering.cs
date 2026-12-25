@@ -10,19 +10,10 @@ namespace Compze.Tessaging.TessageBus._private.Outbox;
 
 partial class Outbox
 {
-   ///<summary>Assigns sequence numbers to committed rows in write order and passes each live delivery stream the tessages<br/>
-   /// for its receiver. Committing a batch or starting a stream requests a numbering round.</summary>
-   ///<remarks>Units of work write unnumbered rows so concurrent publishers to the same receiver can commit independently.<br/>
-   /// A unit of work that commits before another writes its rows precedes it in every stream. Shared tessages have the<br/>
-   /// same relative order at all receivers. See <see cref="ITessageStorage.NumberCommittedTessagesAsync"/>.<br/>
-   /// Rounds run serially on a dedicated thread. Storage failures are fatal to the endpoint. After a restart, the first<br/>
-   /// stream to start requests a round for any remaining rows.</remarks>
    internal sealed class Numbering : IDisposable
    {
       //todo: A specification planned with the rounds is missing: that a numbering reads only after it holds the numbering row's
       //   lock, which a read from an earlier snapshot broke on PostgreSQL in a prototype.
-      ///<summary>Maximum rows per round. When committed rows remain, another round is scheduled immediately.<br/>
-      /// Well below SQL Server's lock escalation threshold of 5,000 locks on a table, so a round doesn't take the table.</summary>
       const int MaxRowsPerRound = 500;
 
       readonly ITessageStorage _storage;
@@ -35,7 +26,6 @@ partial class Outbox
 
       sealed class Rounds
       {
-         ///<summary>A pending round counts as work in flight from the first request until completion.</summary>
          internal bool IsRoundPending;
          internal bool IsStopped;
          internal readonly Dictionary<EndpointId, TessagingConnection.ExactlyOnceDeliveryStream> Streams = [];
@@ -48,18 +38,14 @@ partial class Outbox
          _taskRunner = taskRunner;
       }
 
-      ///<summary>Starts the numbering thread, including any round requested before startup.</summary>
       internal void Start()
       {
          State.Assert(_loop == null);
          _loop = _taskRunner.RunOnNamedThreadAsync("OutboxNumbering", Loop);
       }
 
-      ///<summary>Requests numbering for newly committed rows. After shutdown the rows await the next startup.</summary>
       internal void OnCommitted() => RequestRound();
 
-      ///<summary>Registers <paramref name="stream"/> for subsequent batches for <paramref name="receiverId"/> and requests<br/>
-      /// numbering for any unnumbered rows from previous processes.</summary>
       internal void Register(EndpointId receiverId, TessagingConnection.ExactlyOnceDeliveryStream stream)
       {
          _rounds.Locked(it => it.Streams[receiverId] = stream);
@@ -137,7 +123,6 @@ partial class Outbox
          }
       }
 
-      ///<summary>Waits for the current round to finish. Pending work resumes on the next startup.</summary>
       internal async Task StopAsync()
       {
          await _stopping.CancelAsync().caf();

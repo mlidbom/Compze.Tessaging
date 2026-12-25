@@ -7,7 +7,6 @@ using Compze.Tests.Infrastructure.FileSystem;
 
 namespace Compze.Tessaging.IntegrationSpecifications.SameMachine;
 
-///<summary>Rejects invalid registry file names. Substituting characters could map two distinct registries to one file.</summary>
 public class When_opening_an_interprocess_endpoint_registry : UniversalTestBase
 {
    readonly TemporaryDirectory _directory = new();

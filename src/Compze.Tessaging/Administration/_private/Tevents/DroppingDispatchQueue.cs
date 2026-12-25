@@ -7,11 +7,6 @@ using Compze.Threading.ResourceAccess;
 
 namespace Compze.Tessaging.Administration._private.Tevents;
 
-///<summary>Dispatches items in order. When full, <see cref="TryEnqueue"/> drops the item and<br/>
-/// <see cref="EnqueueWhenCapacityAvailableAsync"/> waits for capacity.</summary>
-/// <remarks>The queue and its drop notifications share a lock. The pump reports all drops since the<br/>
-/// previous notification before dispatching another item or stopping. It runs without the caller's<br/>
-/// execution context or ambient transaction. Exceptions go to <see cref="IBackgroundExceptionReporter"/>.</remarks>
 sealed class DroppingDispatchQueue<TItem>
 {
    readonly string _pumpTaskName;
@@ -32,7 +27,6 @@ sealed class DroppingDispatchQueue<TItem>
       _taskRunner = taskRunner;
    }
 
-   ///<summary>Queues <paramref name="item"/>, in constant time. False when the queue was full, and the item dropped.</summary>
    internal bool TryEnqueue(TItem item, DateTime readFromUtc)
    {
       var outcome = _state.Update(it => it.TryEnqueue(item, readFromUtc, _capacity));
@@ -40,16 +34,12 @@ sealed class DroppingDispatchQueue<TItem>
       return outcome != EnqueueOutcome.Dropped;
    }
 
-   ///<summary>Queues <paramref name="item"/> once the queue has room for it, dropping nothing: for a caller that may wait, off<br/>
-   /// every path that must not.</summary>
    internal async Task EnqueueWhenCapacityAvailableAsync(TItem item, DateTime readFromUtc, CancellationToken cancellationToken)
    {
       var outcome = await _state.UpdateWhenAsync(it => it.HasRoom(_capacity), it => it.Enqueue(item, readFromUtc), cancellationToken).caf();
       if(outcome == EnqueueOutcome.QueuedWithPumpStartRequired) StartPumpWithoutExecutionContext();
    }
 
-   ///<summary>Waits until the queue is empty, every drop reported, and the pump stopped; throws if that takes longer than<br/>
-   /// <paramref name="timeout"/>, as when a call the pump made hangs.</summary>
    internal async Task AwaitDrainedAsync(WaitTimeout timeout) => await _state.AwaitAsync(it => !it.IsPumping, timeout: timeout).caf();
 
    void StartPumpWithoutExecutionContext() => _ = ExecutionContext.RunWithFlowSuppressedAsync(() => _taskRunner.RunAsync(_pumpTaskName, PumpUntilEmptyAsync));
@@ -84,7 +74,6 @@ sealed class DroppingDispatchQueue<TItem>
       readonly Queue<(TItem Item, DateTime ReadFromUtc)> _pending = new();
       DateTime? _readFromUtc;
 
-      ///<summary>True while the queue holds an item or an unreported drop, or the pump's last call hasn't returned.</summary>
       internal bool IsPumping { get; private set; }
 
       internal bool HasRoom(int capacity) => _pending.Count < capacity;
@@ -106,7 +95,6 @@ sealed class DroppingDispatchQueue<TItem>
          return EnqueueOutcome.QueuedWithPumpStartRequired;
       }
 
-      ///<summary>Returns the next drop notification or dispatch. Stops the pump and returns null if neither is pending.</summary>
       internal Func<Task>? TakeNext(Func<TItem, DateTime, Task> dispatch, Func<DateTime, Task> onItemsDropped)
       {
          if(_readFromUtc is {} readFromUtc)

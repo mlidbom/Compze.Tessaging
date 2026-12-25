@@ -20,11 +20,6 @@ using Compze.TypeIdentifiers;
 
 namespace Compze.Tessaging.InternalSpecifications;
 
-///<summary>A tessage's failing duration, how long its handling has been failing, is recorded with each failed handling attempt and carries<br/>
-/// across restarts: an endpoint's next process goes on from it rather than giving the tessage its whole time to retry<br/>
-/// again. So a tessage whose handling had failed for all of them when the endpoint's previous process stopped is marked failed<br/>
-/// at its first failed handling attempt in the next one. The previous process is scripted through the inbox sql layer: the tessage is<br/>
-/// admitted, and a failed handling attempt is recorded with a failing duration of the endpoint's whole time to retry.</summary>
 public class Given_a_domain_database_storing_an_inbox_tessage_retried_until_its_retry_policy_gave_up : UniversalTestBase
 {
    static readonly EndpointId PreviousSenderId = new(Guid.Parse("5E1C7A93-2B64-4F08-9D35-C1A7B48E260F"));

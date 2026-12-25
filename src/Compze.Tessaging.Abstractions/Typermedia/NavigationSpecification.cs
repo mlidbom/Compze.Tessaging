@@ -22,10 +22,8 @@ public abstract class NavigationSpecification
    ///<summary>A navigation that starts by posting <paramref name="typermediaTommand"/>, whose result the next step builds on.</summary>
    public static NavigationSpecification<TResult> Post<TResult>(IRemotableTypermediaTommand<TResult> typermediaTommand) where TResult : class => new StartTommand<TResult>(typermediaTommand);
 
-   ///<summary>Walks the steps synchronously, on the calling thread, <paramref name="navigation"/> making each step's call.</summary>
    internal abstract void Navigate(IOngoingNavigation navigation);
 
-   ///<summary>Walks the steps, <paramref name="navigation"/> making each step's call.</summary>
    internal abstract Task NavigateAsync(IOngoingNavigation navigation);
 
    class StartTuery<TResult> : NavigationSpecification<TResult> where TResult : class
@@ -69,11 +67,8 @@ public abstract class NavigationSpecification
 /// which needs only this package. Its clients navigate them as they are or extend them with more steps.</remarks>
 public abstract class NavigationSpecification<TResult>
 {
-   ///<summary>Walks the steps synchronously, on the calling thread, <paramref name="navigation"/> making each step's call, and<br/>
-   /// returns the last step's result.</summary>
    internal abstract TResult Navigate(IOngoingNavigation navigation);
 
-   ///<summary>Walks the steps, <paramref name="navigation"/> making each step's call, and returns the last step's result.</summary>
    internal abstract Task<TResult> NavigateAsync(IOngoingNavigation navigation);
 
    ///<summary>Adds a step that takes what the navigation is after from the result of the step before, with no call.</summary>

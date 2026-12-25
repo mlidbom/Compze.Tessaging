@@ -8,9 +8,6 @@ namespace Compze.Tessaging.Tests.Infrastructure.Given_a_backend_endpoint_with_a_
 
 public abstract partial class EndpointHostTestBase
 {
-   ///<summary>The Backend endpoint: a gated handler of every tessage kind, so specs<br/>
-   /// script timing through the fixture's thread gates. Identity fixed, not generated: an endpoint retains its identity — and<br/>
-   /// thereby its pooled database — across host rebuilds, which is what lets specs script an endpoint's restart.</summary>
    protected class BackendEndpointDeclaration : ExactlyOnceEndpointDeclaration<BackendEndpointDeclaration>, IEndpointIdentity
    {
       public static string Name => "Backend";

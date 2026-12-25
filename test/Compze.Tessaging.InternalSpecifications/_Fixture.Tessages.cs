@@ -15,13 +15,10 @@ public class TueryResult
 
 public class DisconnectedPeerTuery : Remotable.NonTransactional.Tueries.Tuery<TueryResult>;
 
-///<summary>A number a specification publishes best-effort, which records which publish it was, so a specification can assert<br/>
-/// exactly which of a series of publishes reached a subscriber — and, just as importantly, which did not.</summary>
 public interface INumberTevent : IRemotableTevent
 {
    int SequenceNumber { get; }
 
-   ///<summary>The specification published the number.</summary>
    interface Published : INumberTevent;
 }
 
@@ -30,21 +27,15 @@ public class SequencedBestEffortTevent : INumberTevent.Published
    public int SequenceNumber { get; set; }
 }
 
-///<summary>An at-least-once tommand whose handler is nontransactional: an endpoint that handles one holds a tommand runner lock while it runs.</summary>
 public sealed class NonTransactionalTommand : IAtLeastOnceTommand
 {
    public TessageId Id { get; } = TessageId.New();
 }
 
-///<summary>An exactly-once tommand that a specification sends one after another, its receiver's handler recording the order it<br/>
-/// handles them in.</summary>
 public class OrderedTommand : Remotable.ExactlyOnce.Tommand;
 
-///<summary>An exactly-once tevent that a specification publishes one after another, its receiver's handler and observer recording<br/>
-/// the order they get them in.</summary>
 public interface IOrderedTevent : IExactlyOnceTevent
 {
-   ///<summary>The specification published it.</summary>
    interface Published : IOrderedTevent;
 }
 
@@ -53,7 +44,6 @@ public class OrderedTevent : IOrderedTevent.Published
    public TessageId Id { get; set; } = TessageId.New();
 }
 
-///<summary>An exactly-once tommand whose text a specification chooses, to give its body the size the specification needs.</summary>
 public class TextTommand : Remotable.ExactlyOnce.Tommand
 {
    public string Text { get; set; } = "";
@@ -62,7 +52,6 @@ public class TextTommand : Remotable.ExactlyOnce.Tommand
 #pragma warning disable CA1812 // Instantiated via reflection through the [assembly: AssemblyTypeMapper(typeof(...))] attribute.
 class AssemblyTypeMapper : IAssemblyTypeMapper
 {
-   ///<summary>The id of a type that was merged into <see cref="OrderedTevent"/>.</summary>
    internal const string RetiredOrderedTeventId = "b0d97c36-5e21-4f8a-9a4d-16e3f7c2058b";
 
    public void Map(IAssemblyTypeMappingRegistrar map)
@@ -87,7 +76,6 @@ static class TessagingInternalSpecificationTypeMappings
 {
    extension(IComponentRegistrar @this)
    {
-      ///<summary>Requires the type identity of this internal-specification assembly — its test message types.</summary>
       public IComponentRegistrar RequireTessagingInternalSpecificationTypeMappings()
          => @this.RequireMappedTypesFromAssemblyContaining<AssemblyTypeMapper>();
    }

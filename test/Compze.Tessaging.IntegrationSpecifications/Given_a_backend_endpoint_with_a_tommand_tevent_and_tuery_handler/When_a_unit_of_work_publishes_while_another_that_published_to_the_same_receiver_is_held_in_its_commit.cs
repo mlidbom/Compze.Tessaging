@@ -10,8 +10,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler;
 
-///<summary>A first unit of work publishes an exactly-once tevent and is held in its commit, by a participant of its own that waits<br/>
-/// as it prepares: its rows are written, and it has yet to commit. A second unit of work publishes a tevent to the same receiver.</summary>
 public class When_a_unit_of_work_publishes_while_another_that_published_to_the_same_receiver_is_held_in_its_commit : EndpointHostTestBase
 {
    static readonly TimeSpan CommitTimeout = TimeSpan.FromSeconds(15);

@@ -73,7 +73,6 @@ public class EndpointHost : IEndpointHost
    public BestEffortEndpoint RegisterEndpoint(IBestEffortEndpointDeclaration declaration, IEndpointEnvironment environment) =>
       RegisterEndpoint(containerBuilder => declaration.Build(containerBuilder, GetBuildEnvironment(environment)));
 
-   ///<summary>The host can decorate <paramref name="registeredEnvironment"/> before building an endpoint.</summary>
    internal virtual IEndpointEnvironment GetBuildEnvironment(IEndpointEnvironment registeredEnvironment) => registeredEnvironment;
 
    bool _isStarted;
@@ -106,10 +105,6 @@ public class EndpointHost : IEndpointHost
       _fatalStopMonitor = Task.RunOutsideTransactionScopeAsync(() => StopRemainingEndpointsOnFailureAsync(startedEndpoints));
    }
 
-   ///<summary>Unwinds a start that failed or was cancelled, so that it leaves no endpoint running: stops each endpoint whose own start<br/>
-   /// completed, gracefully unless <paramref name="cancellationToken"/> is cancelled. Each of the other endpoints left nothing of itself<br/>
-   /// running as its start ended (<see cref="IEndpoint.StartAsync"/>). Returns what ended the start, for the start to throw: the failures of the<br/>
-   /// endpoints' <paramref name="starts"/> and of the stops, or, when the start was cancelled and none failed, the cancellation.</summary>
    async Task<Exception> RollBackStartupAsync(EndpointOperationBatch starts, CancellationToken cancellationToken)
    {
       var wasCancelled = cancellationToken.IsCancellationRequested;
@@ -127,8 +122,6 @@ public class EndpointHost : IEndpointHost
       }
    }
 
-   ///<summary>Requests a stop of the other endpoints on the first failure. A fatal failure with work still running<br/>
-   /// faults the host immediately. The watcher continues through the remaining endpoints' stop outcomes.</summary>
    async Task StopRemainingEndpointsOnFailureAsync(IReadOnlyList<Endpoint> endpoints)
    {
       var pending = endpoints.ToDictionary(endpoint => endpoint.Stopped);
@@ -218,7 +211,6 @@ public class EndpointHost : IEndpointHost
       await ReleaseHostResourcesAsync().caf();
    }
 
-   ///<summary>Releases what the host owns once every endpoint's disposal has ended, including those that timed out.</summary>
    internal virtual Task ReleaseHostResourcesAsync() => Task.CompletedTask;
 
    public async ValueTask DisposeAsync() => await DisposeAsync(true).WithAggregateExceptionsAsync().caf();

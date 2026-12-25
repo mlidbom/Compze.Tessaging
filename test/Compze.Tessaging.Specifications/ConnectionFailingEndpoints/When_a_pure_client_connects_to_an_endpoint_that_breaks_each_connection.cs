@@ -13,10 +13,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.Specifications.ConnectionFailingEndpoints;
 
-///<summary>A pure client (<see cref="TypermediaClient"/>) that waits for no endpoint calls one whose registry lists an <see cref="IConnectionFailingEndpoint"/> that<br/>
-/// breaks each connection (<see cref="ConnectionFailure.ImmediateDisconnect"/>), on the current test's transport: it sees<br/>
-/// what it sees when an endpoint's process ends as the client connects.</summary>
-///<remarks>The registry's clock stands still, so the client tries to connect only once.</remarks>
 public abstract class When_a_pure_client_connects_to_an_endpoint_that_breaks_each_connection : UniversalTestBase
 {
    static readonly TimeSpan CallTimeout = TimeSpan.FromSeconds(30);
@@ -26,10 +22,8 @@ public abstract class When_a_pure_client_connects_to_an_endpoint_that_breaks_eac
    private protected IConnectionFailingEndpoint Endpoint { get; private set; } = null!;
    Exception? _connectionFailure;
 
-   ///<summary>What the endpoint does as each client connects, before it breaks the connection.</summary>
    private protected abstract void OnClientConnected();
 
-   ///<summary>Whatever the specification observes as the call fails, before it asserts on it.</summary>
    private protected virtual void OnConnectionFailed() {}
 
    protected override async Task InitializeAsyncInternal()
@@ -53,8 +47,6 @@ public abstract class When_a_pure_client_connects_to_an_endpoint_that_breaks_eac
 
    public class whose_onClientConnected_takes_a_while : When_a_pure_client_connects_to_an_endpoint_that_breaks_each_connection
    {
-      ///<summary>Long enough that, were a connection broken while its <c>onClientConnected</c> still ran, the call would<br/>
-      /// fail before it returned.</summary>
       static readonly TimeSpan CallbackDuration = TimeSpan.FromMilliseconds(100);
 
       int _callbacksStarted;

@@ -11,17 +11,12 @@ namespace Compze.Tessaging.Engine._private;
 
 sealed partial class TeventObservationDispatcher
 {
-   ///<summary>One unit of work's tevents in publication order. Each matching observer queue gets a pending<br/>
-   /// position during preparation or when a dynamic observer registers while the commit is pending.</summary>
    sealed class UnitOfWorkBatch : CommitOrderedPublications
    {
       readonly TeventObservationDispatcher _dispatcher;
       readonly List<IPublisherTevent<ITevent>> _tevents;
       readonly List<ObserverDispatchQueue.UnitOfWorkPosition> _positions = [];
-      ///<summary>The transaction of the unit of work: a clone of its own, since the ambient one can be a <see cref="DependentTransaction"/>, which<br/>
-      /// its owner can dispose before the unit of work commits.</summary>
       readonly Transaction _transaction;
-      ///<summary>What failed after the commit of a transaction that the caller began, for the commit to throw to the caller.</summary>
       StateAssertionFailedException? _failureForCommitToThrow;
       bool _isPrepared;
 
@@ -35,8 +30,6 @@ sealed partial class TeventObservationDispatcher
 
       internal UnitOfWorkId UnitOfWork { get; }
 
-      ///<summary>Adds <paramref name="tevent"/>, published in the unit of work after those before it. Called within the dispatcher's<br/>
-      /// lock of its uncommitted units of work, as <see cref="EnqueuePendingPublications"/> reads them.</summary>
       internal void Add(IPublisherTevent<ITevent> tevent)
       {
          State.Assert(!_isPrepared, $"The {tevent.Tevent.GetType().FullName} was published in a unit of work that had prepared to commit: its tevents already had queue positions, so this one could be observed only out of order. Publish before the unit of work commits.");
@@ -57,8 +50,6 @@ sealed partial class TeventObservationDispatcher
          _transaction.TransactionCompleted += (_, _) => ThrowFailureToCommitCaller();
       }
 
-      ///<summary>Enqueues pending observations in matching <paramref name="queues"/> while the dispatcher holds<br/>
-      /// the lock on uncommitted units of work. This also covers new queues created during commit.</summary>
       internal void EnqueuePendingObservations(IEnumerable<ObserverDispatchQueue> queues)
       {
          foreach(var queue in queues)
@@ -91,8 +82,6 @@ sealed partial class TeventObservationDispatcher
          }
       }
 
-      ///<summary>Throws <see cref="_failureForCommitToThrow"/>, if any, out of the caller's commit, the only place to throw it when the caller<br/>
-      /// began the transaction itself, as no unit of work's runner can then throw it.</summary>
       void ThrowFailureToCommitCaller()
       {
          if(_failureForCommitToThrow is {} failure) ExceptionDispatchInfo.Throw(failure);
@@ -108,7 +97,6 @@ sealed partial class TeventObservationDispatcher
          finally { RemoveBatch(); }
       }
 
-      ///<summary>Ends commit tracking and returns the positions to commit or withdraw. New queues can no longer join.</summary>
       IReadOnlyList<ObserverDispatchQueue.UnitOfWorkPosition> CompleteCommitAndGetPositions() =>
          _dispatcher._uncommittedUnitsOfWork.Update(it =>
          {

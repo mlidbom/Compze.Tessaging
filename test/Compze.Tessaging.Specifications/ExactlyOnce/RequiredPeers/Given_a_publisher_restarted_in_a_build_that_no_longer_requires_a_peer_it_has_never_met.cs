@@ -6,8 +6,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce.RequiredPeers;
 
-///<summary>The Shop requires Billing, and publishes number 1, an arrival and number 2. Its next build requires nobody, and publishes number 3. Then<br/>
-/// it discovers Billing, which subscribes to numbers, and publishes number 4.</summary>
 public class Given_a_publisher_restarted_in_a_build_that_no_longer_requires_a_peer_it_has_never_met : RequiredPeerSpecification
 {
    protected override async Task InitializeAsyncInternal()

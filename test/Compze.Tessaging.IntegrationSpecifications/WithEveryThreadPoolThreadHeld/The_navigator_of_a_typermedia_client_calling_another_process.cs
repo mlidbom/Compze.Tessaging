@@ -16,10 +16,6 @@ using Xunit;
 
 namespace Compze.Tessaging.IntegrationSpecifications.WithEveryThreadPoolThreadHeld;
 
-///<summary>The navigator of a pure client (<see cref="TypermediaClient"/>) calling an endpoint that a process of its own hosts, which it finds through the shared registry<br/>
-/// that the endpoint announced itself in. The client is built and makes its first synchronous call while the thread pool of this process is exhausted<br/>
-/// (<see cref="ExhaustedThreadPool"/>). So finding the endpoint, opening the first connection to it and receiving the response all go without the pool. The endpoint<br/>
-/// host process serves the call on its own pool.</summary>
 [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
 public class The_navigator_of_a_typermedia_client_calling_another_process : Given_a_separate_process_hosting_a_typermedia_endpoint_discovered_through_a_shared_interprocess_registry
 {

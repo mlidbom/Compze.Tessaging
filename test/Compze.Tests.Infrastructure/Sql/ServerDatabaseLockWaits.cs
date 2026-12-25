@@ -7,16 +7,12 @@ using Npgsql;
 
 namespace Compze.Tests.Infrastructure.Sql;
 
-///<summary>The sessions on a database that its server shows waiting for a lock: lets a specification act once the code it specifies<br/>
-/// waits for a lock in the database, such as the lock of a taggregate another unit of work holds, whatever kind of lock the code takes.</summary>
 public static class ServerDatabaseLockWaits
 {
    static readonly TimeSpan PollingInterval = TimeSpan.FromMilliseconds(20);
 
    extension(IReservedDatabase @this)
    {
-      ///<summary>Returns once the database server shows at least <paramref name="sessions"/> sessions on the database waiting for a lock.<br/>
-      /// Throws a <see cref="TimeoutException"/>, saying how many it last showed, if it hasn't within <paramref name="timeout"/>.</summary>
       public async Task AwaitLockWaitersAsync(int sessions, TimeSpan timeout)
       {
          await using var control = await @this.OpenIndependentSessionAsync().ConfigureAwait(false);
@@ -36,8 +32,6 @@ public static class ServerDatabaseLockWaits
       }
    }
 
-   ///<remarks>MySQL lists a wait once for each lock that blocks it, the requests queued ahead of it included, so it counts the waiting<br/>
-   /// transactions.</remarks>
    static string GetLockWaiterCountSql(DbConnection control) => control switch
    {
       SqlConnection => "SELECT COUNT(*) FROM sys.dm_exec_requests WHERE database_id = DB_ID() AND wait_type LIKE 'LCK[_]M[_]%'",

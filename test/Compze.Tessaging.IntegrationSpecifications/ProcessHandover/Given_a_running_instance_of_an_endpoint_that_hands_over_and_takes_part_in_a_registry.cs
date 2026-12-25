@@ -15,9 +15,6 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace Compze.Tessaging.IntegrationSpecifications.ProcessHandover;
 
-///<summary>An instance of an exactly-once endpoint that hands over between processes runs,<br/>
-/// taking part in a registry of the specification's own. A second instance of the endpoint, which hands over and takes part in the registry<br/>
-/// too, is built.</summary>
 public abstract class Given_a_running_instance_of_an_endpoint_that_hands_over_and_takes_part_in_a_registry : UniversalTestBase
 {
    readonly IDependencyInjectionContainer _root;
@@ -40,7 +37,6 @@ public abstract class Given_a_running_instance_of_an_endpoint_that_hands_over_an
 
    protected override async Task InitializeAsyncInternal() => await First.Endpoint.StartAsync();
 
-   ///<summary>A client's lookup of the endpoint in the registry, begun now.</summary>
    private protected Task<EndpointAddress?> LookupEndpointAsync() => _registry.Registry.GetAddressAsync(VocabEndpoint.Id);
 
    protected override async Task DisposeAsyncInternal()
@@ -67,8 +63,6 @@ public abstract class Given_a_running_instance_of_an_endpoint_that_hands_over_an
       }
    }
 
-   ///<summary>The second starts, requesting handover from the first, and is held in its work when claimed: once the first has handed itself<br/>
-   /// over, and before the second listens. A client then begins to look the endpoint up, and the second is let go on.</summary>
    public class when_the_second_starts_and_a_client_looks_the_endpoint_up_while_the_second_is_held_in_its_work_when_claimed : Given_a_running_instance_of_an_endpoint_that_hands_over_and_takes_part_in_a_registry
    {
       bool _lookupCompletedDuringClaim;

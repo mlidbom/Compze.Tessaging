@@ -37,7 +37,6 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
    readonly IAwaitableThreadShared<Participation> _participation = IAwaitableThreadShared.New(new Participation());
    readonly CancellationTokenSource _disposing = new();
    readonly Task _participating;
-   ///<summary>Reports the first connection failure and changes in the failure until the connection recovers.</summary>
    readonly IDeduplicatingFailureReporter _connectionFailures;
 
    ///<summary>Opens the registry named <paramref name="registryName"/> on the <see cref="EndpointRegistryServer"/> that<br/>
@@ -90,8 +89,6 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
       _disposing.Dispose();
    }
 
-   ///<summary>Converses with the server, on the registry's thread, until the registry is disposed: connects, converses over the<br/>
-   /// connection until it ends, and connects again after a pause, for as long as it lives.</summary>
    void ParticipateUntilDisposed()
    {
       while(!_disposing.IsCancellationRequested)
@@ -125,8 +122,6 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
       }
    }
 
-   ///<summary>Connects to the server and converses with it until the connection ends, or this registry is disposed.<br/>
-   /// The membership is what the server reports for as long as the conversation lasts, and nothing after it.</summary>
    void RunConnection()
    {
       using var connection = new RegistryConnection(ConnectToServer());
@@ -155,8 +150,6 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
          versionSent = SendNextAnnouncementVersion(versionSent, connection, connectionEnds);
    }
 
-   ///<summary>Waits until what this process announces is of another version than <paramref name="versionSent"/>, sends it,<br/>
-   /// and returns the version it sent. Sends at once when nothing was sent before.</summary>
    long SendNextAnnouncementVersion(long? versionSent, RegistryConnection connection, CancellationToken connectionEnds)
    {
       var (announcements, version) = _participation.ReadWhen(it => it.AnnouncementsVersion != versionSent,
@@ -175,14 +168,12 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
       }
    }
 
-   ///<summary>Reports <paramref name="failure"/> unless disposal is closing the connection.</summary>
    void ReportConnectionFailure(Exception failure)
    {
       if(_disposing.IsCancellationRequested) return;
       _connectionFailures.Report(failure);
    }
 
-   ///<summary>Describes a connection failure for the registry log.</summary>
    static string DescribeConnectionFailure(Exception failure) => failure switch
    {
       SocketException => $"no connection could be made: {failure.Message}",
@@ -197,18 +188,14 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
       this.Log().Info($"The registry '{_registryName}' is connected to its registry server at {_serverAddress}.");
    }
 
-   ///<summary>This process's participation in the registry: what it announces there, and the registry's membership as the<br/>
-   /// server last reported it.</summary>
    sealed class Participation
    {
       readonly Dictionary<EndpointId, EndpointAddress> _announcedAddressByEndpoint = new();
 
-      ///<summary>Changes whenever what is announced does: what the sending of announcements compares with the version it sent last.</summary>
       internal long AnnouncementsVersion { get; private set; }
 
       internal IReadOnlyList<EndpointAnnouncement> Announcements => [.._announcedAddressByEndpoint.Select(it => new EndpointAnnouncement(it.Key, it.Value))];
 
-      ///<summary>The addresses announced in the registry by every process the server is connected to. Empty while it is not known.</summary>
       internal HashSet<EndpointAddress> Membership { get; private set; } = [];
 
       internal void Announce(EndpointId endpointId, EndpointAddress address)

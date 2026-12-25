@@ -2,9 +2,6 @@ using System.Net.Sockets;
 
 namespace Compze.Tessaging.InternalSpecifications.FramedConnections;
 
-///<summary>The server's end of a TCP connection, whose reads or writes a specification has fail at a moment that only a race finds<br/>
-/// with a <see cref="NetworkStream"/> alone. What a double doesn't override goes to the <see cref="NetworkStream"/>.</summary>
-///<remarks>The server reads and writes asynchronously, so the blocking reads and writes are not supported.</remarks>
 abstract class TcpConnectionDouble : Stream
 {
    protected NetworkStream Connection { get; }

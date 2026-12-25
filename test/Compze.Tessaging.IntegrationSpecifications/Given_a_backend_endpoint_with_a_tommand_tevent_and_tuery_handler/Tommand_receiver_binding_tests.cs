@@ -9,11 +9,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler;
 
-///<summary>A tommand binds to its one specific receiver at send time — the live handler when one is connected, otherwise the<br/>
-/// sole known peer whose advertisement handles the type — so a handler being down never makes the send explode, while<br/>
-/// every tessage between a sender and a receiver rides that pair's single ordered, receiver-deduped delivery stream: the<br/>
-/// exactly-once in-order guarantee holds by construction (see <c>src/Compze.Tessaging/dev_docs/peers.md</c>, which also records<br/>
-/// why routing at delivery time was evaluated and abandoned).</summary>
 [LongRunning]
 public class Tommand_receiver_binding_tests : EndpointHostTestBase
 {

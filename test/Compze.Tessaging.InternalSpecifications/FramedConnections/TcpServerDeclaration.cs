@@ -10,8 +10,6 @@ using Compze.Tessaging._private.Transport.Tcp;
 
 namespace Compze.Tessaging.InternalSpecifications.FramedConnections;
 
-///<summary>The endpoint of a <see cref="HostedTcpEndpoint{TConnection}"/>: it serves over TCP, through a<br/>
-/// <see cref="ConnectionReplacingListener"/>.</summary>
 sealed class TcpServerDeclaration(Func<Stream, Stream> replaceConnection, TimeProvider clock) : BestEffortEndpointDeclaration<TcpServerDeclaration>, IEndpointIdentity
 {
    readonly Func<Stream, Stream> _replaceConnection = replaceConnection;

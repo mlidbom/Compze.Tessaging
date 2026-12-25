@@ -18,8 +18,6 @@ public static class PublisherTevent
                                                    .Invoke(tevent);
    }
 
-   ///<summary>The tevent in its wrapped form: an already-wrapped tevent passes through as it stands; anything else is wrapped by <see cref="WrapTevent{TTevent}"/>.<br/>
-   /// Every tevent is wrapped before routing - a boundary that receives a tevent that may or may not already be wrapped normalizes here.</summary>
    internal static IPublisherTevent<ITevent> WrapIfNeeded(ITevent tevent) => tevent as IPublisherTevent<ITevent> ?? WrapTevent(tevent);
 
    ///<summary>The wrapper type every wrapping of <paramref name="teventType"/> is assignable to: <see cref="IPublisherTevent{TTevent}"/> closed over it.<br/>

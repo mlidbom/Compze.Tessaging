@@ -8,8 +8,6 @@ using Npgsql;
 
 namespace Compze.Tests.Infrastructure.Sql;
 
-///<summary>Holds the next matching endpoint command on a real lock in its database. The database server confirms
-/// that the command is waiting. Disposing the blocker closes the session holding the lock.</summary>
 public sealed partial class ServerDatabaseCommandBlocker : IAsyncDisposable, IObserver<DiagnosticListener>, IObserver<KeyValuePair<string, object?>>
 {
    readonly ServerLock _lock;
@@ -26,8 +24,6 @@ public sealed partial class ServerDatabaseCommandBlocker : IAsyncDisposable, IOb
       _afterMatchedSql = afterMatchedSql;
    }
 
-   ///<summary>Holds the first command on <paramref name="database"/> whose assigned SQL text <paramref name="matches"/>. With
-   /// <paramref name="afterMatchedSql"/>, the server executes that SQL before waiting. Statements appended later follow the wait.</summary>
    public static async Task<ServerDatabaseCommandBlocker> HoldAsync(IReservedDatabase database, Func<string, bool> matches, bool afterMatchedSql = false)
    {
       ServerLock serverLock = database switch
@@ -52,7 +48,6 @@ public sealed partial class ServerDatabaseCommandBlocker : IAsyncDisposable, IOb
       }
    }
 
-   ///<summary>The executing command, once the server confirms it is waiting on this fixture's lock.</summary>
    public Task<DbCommand> AwaitBlockedAsync(TimeSpan timeout) => AwaitLockWaitAsync(blocked: true, timeout);
    public Task AwaitNoLongerBlockedAsync(TimeSpan timeout) => AwaitLockWaitAsync(blocked: false, timeout);
 
@@ -68,7 +63,6 @@ public sealed partial class ServerDatabaseCommandBlocker : IAsyncDisposable, IOb
       return waiter.Command;
    }
 
-   ///<summary>Ends only the database session blocked on this fixture's lock, to exercise connection loss under a live endpoint.</summary>
    public async Task DisconnectBlockedSessionAsync() => await _lock.DisconnectAsync((await _waiter.Task.ConfigureAwait(false)).SessionId).ConfigureAwait(false);
 
    static async Task<object?> ScalarAsync(DbConnection connection, string sql)

@@ -14,10 +14,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.PerformanceSpecifications.ExactlyOnce;
 
-///<summary>Two exactly-once endpoints in a host of their own, with databases of their own: a Sender, with no handlers, and a<br/>
-/// Receiver, which handles the <see cref="ThroughputTommand"/>s and <see cref="IThroughputTevent.Published"/>s the Sender<br/>
-/// transmits, and does nothing else. Several of them at once share nothing but the machine and the database server. Their<br/>
-/// databases commit as production's do when the test's timings are asserted: <see cref="PerformanceTestDatabases.CommitDurability"/>.</summary>
 class SenderAndReceiver : IAsyncDisposable
 {
    readonly TestingEndpointHost _host;
@@ -25,10 +21,8 @@ class SenderAndReceiver : IAsyncDisposable
    readonly IIndependentTommandSender _tommandSender;
    readonly IScopeFactory _senderScopeFactory;
 
-   ///<summary>Passed through once by each tessage the Receiver handles.</summary>
    readonly IThreadGate _handled = IThreadGate.NewOpen(WaitTimeout.Seconds(30), "Handled by the Receiver");
 
-   ///<param name="receiverHandlingOrder">The <see cref="HandlingOrder"/> the Receiver's handlers are registered with.</param>
    internal SenderAndReceiver(HandlingOrder receiverHandlingOrder)
    {
       _host = MatrixEndpointHost.Create(durability: PerformanceTestDatabases.CommitDurability);
@@ -39,16 +33,12 @@ class SenderAndReceiver : IAsyncDisposable
       _senderScopeFactory = sender.ServiceLocator.Resolve<IScopeFactory>();
    }
 
-   ///<summary>Starts the Sender and the Receiver, and completes after mutual discovery so the Receiver is known<br/>
-   /// when the Sender transmits its first tessage.</summary>
    internal async Task StartAsync()
    {
       await _host.StartAsync();
       await _host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
    }
 
-   ///<summary>Has the Sender transmit <paramref name="tessages"/> of <paramref name="kind"/>, each in a unit of work of its own,<br/>
-   /// <paramref name="concurrentUnitsOfWork"/> at a time, and completes once the Receiver has handled them all.</summary>
    internal async Task TransmitAndAwaitHandlingAsync(TessageKind kind, int tessages, int concurrentUnitsOfWork)
    {
       Contract.Argument.Assert(tessages % concurrentUnitsOfWork == 0, $"{tessages} tessages don't divide evenly among {concurrentUnitsOfWork} units of work at once");
@@ -62,9 +52,6 @@ class SenderAndReceiver : IAsyncDisposable
       }
    }
 
-   ///<summary>Has the Sender publish <paramref name="tevents"/> in one unit of work: a backlog, all waiting for the delivery stream at<br/>
-   /// once, as they wait when a receiver comes back. Returns once the unit of work has committed, with the Receiver's handling of<br/>
-   /// them all, which completes once it has handled the last.</summary>
    internal Task PublishBacklogInSingleUnitOfWork(int tevents)
    {
       var handledBefore = _handled.Passed;
@@ -93,13 +80,10 @@ class SenderAndReceiver : IAsyncDisposable
 
    public async ValueTask DisposeAsync() => await _host.DisposeAsync();
 
-   ///<summary>Which kind of exactly-once tessage a Sender transmits.</summary>
    internal enum TessageKind
    {
-      ///<summary>A <see cref="ThroughputTevent"/>, published.</summary>
       Tevent,
 
-      ///<summary>A <see cref="ThroughputTommand"/>, sent.</summary>
       Tommand
    }
 

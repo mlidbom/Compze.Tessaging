@@ -92,8 +92,6 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
       }
    }
 
-   ///<summary>The sessions in the database that hold a process lock: the server shows them as the application Compze's process locks name, and<br/>
-   /// PostgreSQL's process locks are advisory locks.</summary>
    const string ProcessLockHolders = """
       SELECT DISTINCT a.pid
       FROM pg_stat_activity a

@@ -19,9 +19,6 @@ using Compze.Tests.Infrastructure.SystemBX;
 
 namespace Compze.Tessaging.IntegrationSpecifications.EndpointLifecycle;
 
-///<summary>An endpoint whose stop fails retracting its address, because the <see cref="InterprocessEndpointRegistry"/> it<br/>
-/// announced its address to was disposed meanwhile. Disposal throws what the stop failed on only when disposal stopped the<br/>
-/// endpoint, and every failure it encounters after it, so that no later failure hides the stop's.</summary>
 public class Given_an_endpoint_whose_stop_fails_retracting_its_address : UniversalTestBase
 {
    private protected InvalidOperationException? ComponentDisposalFailure;
@@ -41,7 +38,6 @@ public class Given_an_endpoint_whose_stop_fails_retracting_its_address : Univers
       if(ObserverFailure != null) await FailingEndpoint.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new MySpecialGreetingRequestedTevent());
    }
 
-   ///<summary>What the endpoint's <see cref="IEndpoint.Stopped"/> task faulted with, once the endpoint has stopped.</summary>
    private protected async Task<Exception> GetStopFailureAsync() =>
       (await InvokingAsync(() => FailingEndpoint!.Stopped).Must().ThrowAsync<ObjectDisposedException>()).Which;
 
@@ -111,9 +107,6 @@ public class Given_an_endpoint_whose_stop_fails_retracting_its_address : Univers
       }
    }
 
-   ///<summary>An endpoint whose container holds a <see cref="DisposalFailingComponent"/> when there is a<br/>
-   /// <paramref name="componentDisposalFailure"/>, and whose tevent observer fails with <paramref name="observerFailure"/> when<br/>
-   /// there is one.</summary>
    sealed class Failing(Exception? componentDisposalFailure, Exception? observerFailure) : BestEffortEndpointDeclaration<Failing>, IEndpointIdentity
    {
       public static string Name => nameof(Failing);

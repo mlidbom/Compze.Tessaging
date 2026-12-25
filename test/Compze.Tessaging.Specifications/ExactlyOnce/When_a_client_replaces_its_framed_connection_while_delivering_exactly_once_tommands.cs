@@ -9,13 +9,6 @@ using Compze.TypeIdentifiers;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce;
 
-///<summary>A sender delivers its exactly-once tommands to a receiver one at a time, in the order of their sequence numbers,<br/>
-/// and sends a tommand again until the receiver has acknowledged it. When its connection fails it opens another, with a<br/>
-/// higher connection number, which the receiver serves in place of the first. Whatever the receiver had read from the<br/>
-/// first connection by then, it handles each tommand once, in order.</summary>
-///<remarks>The sender is played by hand, on the wire of the framed-connection transports, and holds the connection it<br/>
-/// replaces open: over TCP a receiver can go on holding a connection whose client has closed it, whenever the close<br/>
-/// could not reach the receiver's machine.</remarks>
 public abstract class When_a_client_replaces_its_framed_connection_while_delivering_exactly_once_tommands() : ExactlyOnceSenderAndReceiverSpecification(receiversRetryPolicy: null)
 {
    static readonly WaitTimeout HandlingTimeout = WaitTimeout.Seconds(30);
@@ -31,11 +24,8 @@ public abstract class When_a_client_replaces_its_framed_connection_while_deliver
 
    protected CancellationToken TestTimeout => _timeout.Token;
 
-   ///<summary>What the client has said of the first tommand on the connection it then replaces.</summary>
    private protected abstract Task RespondToFirstTommandOnOriginalConnectionAsync(TestClientConnection connection);
 
-   ///<summary>The whole request frame of the first tommand, sent as exchange 1 of a connection: the first of its sender's<br/>
-   /// delivery stream.</summary>
    protected ReadOnlyMemory<byte> FirstTommandFrame => _frames.Batch(1, 1, 0, _firstTommand);
 
    protected override async Task InitializeAsyncInternal()

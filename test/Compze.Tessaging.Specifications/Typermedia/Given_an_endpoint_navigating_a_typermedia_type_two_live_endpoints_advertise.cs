@@ -16,10 +16,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.Specifications.Typermedia;
 
-///<summary>The ambiguous half of waiting sends, on the endpoint's own navigation path: several live endpoints advertising one<br/>
-/// typermedia type is a diagnosable condition the send waits out — a rolling replacement resolves it the moment the retiring<br/>
-/// endpoint retracts — and only the timeout triggers <see cref="MultipleHandlersForTypermediaTypeException"/>, naming the<br/>
-/// endpoints, never a silent pick.</summary>
 public class Given_an_endpoint_navigating_a_typermedia_type_two_live_endpoints_advertise : UniversalTestBase
 {
    readonly TestingEndpointHost _host;
@@ -44,8 +40,6 @@ public class Given_an_endpoint_navigating_a_typermedia_type_two_live_endpoints_a
       protected override TimeSpan? HandlerAvailabilityTimeout => TimeSpan.FromMilliseconds(100);
    }
 
-   ///<summary>What the two advertising endpoints share — everything but identity: the declaration of one handler for the<br/>
-   /// contested tuery type, responding under the identity's own name.</summary>
    abstract class HandlerEndpointDeclaration<TIdentity> : BestEffortEndpointDeclaration<TIdentity> where TIdentity : IEndpointIdentity
    {
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();

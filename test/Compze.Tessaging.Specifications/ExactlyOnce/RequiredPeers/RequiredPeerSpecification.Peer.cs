@@ -19,24 +19,18 @@ namespace Compze.Tessaging.Specifications.ExactlyOnce.RequiredPeers;
 
 public abstract partial class RequiredPeerSpecification
 {
-   ///<summary>The tevents that a build of a peer subscribes to.</summary>
    [Flags]
    public enum Subscriptions
    {
-      ///<summary><see cref="INumberTevent.Published"/>.</summary>
       Numbers = 1,
 
-      ///<summary><see cref="IGuestTevent.Arrived"/>.</summary>
       Arrivals = 2,
 
-      ///<summary><see cref="IGuestTevent.Left"/>.</summary>
       Departures = 4,
 
-      ///<summary><see cref="ICountTevent.Published"/>, a best-effort tevent.</summary>
       Counts = 8
    }
 
-   ///<summary>An endpoint that the Shop may require, across its restarts.</summary>
    protected sealed class Peer
    {
       readonly Type _tueryOnlyItServes;
@@ -57,7 +51,6 @@ public abstract partial class RequiredPeerSpecification
       internal EndpointId Id { get; }
       internal Subscriptions Subscriptions { get; private set; }
 
-      ///<summary>Stops the peer, if it runs, and starts a build of it with <paramref name="subscriptions"/>.</summary>
       internal async Task StartAsync(Subscriptions subscriptions)
       {
          await StopAsync();
@@ -74,11 +67,8 @@ public abstract partial class RequiredPeerSpecification
 
       internal ControlledEndpointDiscovery.Peer AsDiscovered() => new(_endpoint._assert().NotNull(), _tueryOnlyItServes);
 
-      ///<summary>The next <paramref name="count"/> exactly-once tessages it handles, in the order it handles them: <c>number 1</c>, <c>Ada arrived</c>,<br/>
-      /// <c>Ada left</c> or, by Billing, <c>tommand 1</c>.</summary>
       internal Task<IReadOnlyList<string>> NextHandledAsync(int count) => NextAsync(_handled, count);
 
-      ///<summary>The next <paramref name="count"/> best-effort tevents it handles, in the order it handles them: <c>count 1</c>.</summary>
       internal Task<IReadOnlyList<string>> NextHandledBestEffortAsync(int count) => NextAsync(_handledBestEffort, count);
 
       static async Task<IReadOnlyList<string>> NextAsync(Channel<string> channel, int count)
@@ -113,7 +103,6 @@ public abstract partial class RequiredPeerSpecification
          if(_peer.Subscriptions.HasFlag(Subscriptions.Departures)) handle.ForTevent((IGuestTevent.Left it, IUnitOfWorkResolver _) => _peer.RecordOnCommit($"{it.Name} left"));
       }
    }
-   ///<summary>The one peer that handles <see cref="NumberedExactlyOnceTommand"/>, in each of its builds: a tommand has one handler.</summary>
    sealed class BillingDeclaration(Peer peer) : PeerDeclaration<BillingDeclaration>(peer), IEndpointIdentity
    {
       public static string Name => "Billing";

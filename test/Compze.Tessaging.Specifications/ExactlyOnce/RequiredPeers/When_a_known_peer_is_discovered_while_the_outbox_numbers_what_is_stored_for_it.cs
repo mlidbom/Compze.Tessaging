@@ -8,8 +8,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce.RequiredPeers;
 
-///<summary>The Shop knows Billing from before its last start, and number 1 waits for it. The Shop publishes number 2, and the outbox's numbering<br/>
-/// round gives it its place in the delivery stream to Billing. Before the round commits, the Shop discovers Billing.</summary>
 public abstract class When_a_known_peer_is_discovered_while_the_outbox_numbers_what_is_stored_for_it : RequiredPeerSpecification
 {
    static readonly TimeSpan BlockedTimeout = TimeSpan.FromSeconds(30);
@@ -29,11 +27,9 @@ public abstract class When_a_known_peer_is_discovered_while_the_outbox_numbers_w
       await Billing.StartAsync(Subscriptions.Numbers | Subscriptions.Arrivals);
    }
 
-   ///<summary>Holds the next numbering round once it has read what it numbers, and looked up whom it is for, until the blocker is disposed.</summary>
    Task<ServerDatabaseCommandBlocker> HoldNextNumberingRoundAsync() =>
       ServerDatabaseCommandBlocker.HoldAsync(ShopsDatabase, sql => sql.Contains("SET LastAssignedSequenceNumber = @LastAssigned", StringComparison.Ordinal));
 
-   ///<summary>Nothing is held for Billing, so nothing keeps its delivery stream from starting, and from loading what waits, while the round runs.</summary>
    public class in_an_endpoint_that_requires_nobody : When_a_known_peer_is_discovered_while_the_outbox_numbers_what_is_stored_for_it
    {
       protected override IReadOnlyList<Peer> RequiredPeers => [];
@@ -55,8 +51,6 @@ public abstract class When_a_known_peer_is_discovered_while_the_outbox_numbers_w
       }
    }
 
-   ///<summary>The unit of work also publishes an arrival, which Billing's earlier build didn't subscribe to. So it is held, and what decides<br/>
-   /// on it waits for the round.</summary>
    public class in_an_endpoint_that_requires_the_peer_and_holds_a_tevent_for_it : When_a_known_peer_is_discovered_while_the_outbox_numbers_what_is_stored_for_it
    {
       protected override IReadOnlyList<Peer> RequiredPeers => [Billing];

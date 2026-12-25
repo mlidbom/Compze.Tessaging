@@ -17,10 +17,6 @@ using Compze.Threading.Testing;
 
 namespace Compze.Tessaging.IntegrationSpecifications.ProcessHandover;
 
-///<summary>An instance of an exactly-once endpoint that hands over between processes runs,<br/>
-/// and has given the vocab the meaning "to eat". It takes part in a registry of the specification's own, through which a peer, a<br/>
-/// best-effort endpoint (<see cref="VocabReader"/>), discovers it, and can request the vocab's meaning (<see cref="VocabMeaningTuery"/>).<br/>
-/// A second instance of the endpoint, which hands over too and takes part in no registry, is built.</summary>
 public abstract class Given_a_running_instance_of_an_endpoint_that_hands_over_and_a_peer_that_requests_its_vocabs_meaning : UniversalTestBase
 {
    readonly IDependencyInjectionContainer _root;
@@ -49,7 +45,6 @@ public abstract class Given_a_running_instance_of_an_endpoint_that_hands_over_an
       await _peer.AwaitReadinessAsync(ReadinessTypes.From(typeof(VocabMeaningTuery)));
    }
 
-   ///<summary>Requests the vocab's meaning from the peer with a ten-second deadline.</summary>
    private protected async Task<string> GetVocabMeaningFromPeerAsync() =>
       (await _peer.ServiceLocator.Resolve<IRemotableTypermediaNavigator>().GetAsync(new VocabMeaningTuery(), deadline: RemoteCallDeadline.Seconds(10))).Meaning;
 
@@ -62,8 +57,6 @@ public abstract class Given_a_running_instance_of_an_endpoint_that_hands_over_an
       _registry.Dispose();
    }
 
-   ///<summary>The first's handover request callback waits at a gate, held closed until the peer has requested the vocab's meaning.<br/>
-   /// The second instance then starts, and requests handover from the first.</summary>
    public class when_the_second_starts_and_the_peer_requests_the_meaning_from_the_first_while_the_firsts_handover_request_callback_is_held : Given_a_running_instance_of_an_endpoint_that_hands_over_and_a_peer_that_requests_its_vocabs_meaning
    {
       readonly IThreadGate _firstHandoverGate = IThreadGate.NewClosed(WaitTimeout.Seconds(30), "the first's handover request callback");

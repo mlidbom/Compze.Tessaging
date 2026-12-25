@@ -11,8 +11,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.IntegrationSpecifications.ProcessHandover;
 
-///<summary>Building an exactly-once endpoint whose declaration says it hands over between processes, waiting the time each specification gives,<br/>
-/// or registers a handover request callback.</summary>
 public class Declaring_that_an_endpoint_hands_over_between_processes : UniversalTestBase
 {
    readonly IDependencyInjectionContainer _root;

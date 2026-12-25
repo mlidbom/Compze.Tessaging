@@ -15,10 +15,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.Specifications.Typermedia;
 
-///<summary>The synchronous <c>Get</c> and <c>Post</c> of <see cref="IRemotableTypermediaNavigator"/>, of a type the endpoint serves itself,<br/>
-/// run the handler on the calling thread, and so only a handler registered in its synchronous form: waiting for an asynchronous one<br/>
-/// needs a free thread-pool thread, and stalls while the pool is busy. On encountering a handler registered in its asynchronous form, they fail at<br/>
-/// once, before the handler runs, saying to call <c>GetAsync</c> or <c>PostAsync</c>.</summary>
 public class Given_an_endpoint_navigating_typermedia_it_serves_itself_through_handlers_registered_in_their_asynchronous_forms : UniversalTestBase
 {
    readonly TestingEndpointHost _host;

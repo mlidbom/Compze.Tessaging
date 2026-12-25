@@ -1,8 +1,5 @@
 namespace Compze.Tessaging.Endpoints._private;
 
-///<summary>What the start of an endpoint (<see cref="IEndpoint.StartAsync"/>) throws when the endpoint stops on a fatal failure of its own<br/>
-/// machinery while the start runs, once the endpoint has stopped: its inner exception is what <see cref="IEndpoint.Stopped"/> faults with.<br/>
-/// Not a cancellation, which the start's caller would read as its own: nothing the caller did ended the start.</summary>
 class FatalEndpointStartupException : Exception
 {
    internal FatalEndpointStartupException(EndpointConfiguration endpoint, Exception fatalFailure)

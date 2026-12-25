@@ -9,8 +9,6 @@ using Compze.Tessaging.TessageBus._internal.AtLeastOnce;
 
 namespace Compze.Tessaging.TessageBus._private.AtLeastOnce;
 
-///<summary>Commits the short transitions before and after outside work. Each transition checks the generation and
-/// original unhandled inbox row while holding both database locks. The delegate never inherits these locks.</summary>
 sealed class TommandExecutionJournal(ITessagingSqlLayer.IInboxSqlLayer sql, TommandRunnerOwnership ownership, IScopeFactory scopes, TessagingSerializer serializer)
 {
    readonly ITessagingSqlLayer.IInboxSqlLayer _sql = sql;
@@ -68,9 +66,6 @@ sealed class TommandExecutionJournal(ITessagingSqlLayer.IInboxSqlLayer sql, Tomm
       });
    }
 
-   ///<summary>A locking read settles an uncertain commit. If the operation rolled back, its live caller still owns
-   /// the failure, decision or result, so retries that same write once. A repeated rollback faults the endpoint with
-   /// the original row recoverable. A repeated lost reply is settled too.</summary>
    async Task TransitionAsync(TessageId id, AttemptState expected, AttemptState? next, Func<IUnitOfWorkResolver, Task> work)
    {
       for(var attempt = 1; ; attempt++)

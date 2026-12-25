@@ -23,14 +23,10 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.IntegrationSpecifications.ProductionSchemaCreation;
 
-///<summary>A Sender has sent parcels 2 and 3, by tevent and by tommand, to a Receiver that is down. Its domain database is left with the tables that<br/>
-/// Compze 0.111.0-alpha creates, which don't include those that the tevents held for required peers are stored in. Then both are started<br/>
-/// again, the Sender in a build that requires a peer that doesn't exist, and the Sender sends parcel 4 by tevent.</summary>
 public class Given_an_exactly_once_endpoint_restarted_on_a_domain_database_with_the_tables_of_0_111_0_alpha : UniversalTestBase
 {
    static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
 
-   ///<summary>Holds the DbPool, so that the host started again reserves each endpoint the database it had.</summary>
    readonly IDependencyInjectionContainer _rootContainer = TestEnv.DIContainer.CreateTestingContainerBuilder()
                                                                    ._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded(TestDatabaseSchemas.CreatedByUsers))
                                                                    .Build();

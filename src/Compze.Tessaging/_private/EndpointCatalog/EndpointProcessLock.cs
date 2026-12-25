@@ -18,8 +18,6 @@ namespace Compze.Tessaging._private.EndpointCatalog;
 
 static class EndpointProcessLockRegistrar
 {
-   ///<summary>A non-null <paramref name="handoverTimeout"/> enables process handover.<br/>
-   /// The endpoint requests the lock from its holder and monitors requests after taking the lock.</summary>
    internal static IComponentRegistrar EndpointProcessLock(this IComponentRegistrar @this, WaitTimeout? handoverTimeout) =>
       @this.Register(Singleton.For<EndpointProcessLock>()
                               .CreatedBy((ITessagingSqlLayer.IEndpointCatalogSqlLayer catalog,
@@ -29,16 +27,8 @@ static class EndpointProcessLockRegistrar
                                             => new EndpointProcessLock(catalog, endpoint, fatalFailures, clock, handoverTimeout)));
 }
 
-///<summary>Enforces exclusive ownership of an endpoint across processes. The catalog pairs its<br/>
-/// <see cref="EndpointId"/> with its registered endpoint name in the domain database.</summary>
-/// <remarks>A dedicated database session holds the lock. A pause cannot expire it. Losing the session<br/>
-/// releases it. Catalog operations suppress ambient transactions so a claim never waits for a business commit.<br/>
-/// With <see cref="ExactlyOnceEndpointBuilder.EnableProcessHandover"/>, a successor holds a request lock<br/>
-/// while waiting for the current process to release the endpoint. Otherwise a competing claim fails<br/>
-/// immediately with <see cref="EndpointAlreadyRunningInAnotherProcessException"/>.</remarks>
 class EndpointProcessLock
 {
-   ///<summary>Interval between polls for a handover request. Each poll runs one statement without taking the lock.</summary>
    static readonly TimeSpan HandoverRequestPollInterval = TimeSpan.FromMilliseconds(500);
 
    readonly ITessagingSqlLayer.IEndpointCatalogSqlLayer _catalog;
@@ -71,20 +61,14 @@ class EndpointProcessLock
       _handoverTimeout = handoverTimeout;
    }
 
-   ///<summary>Enables both requesting a handover and responding to another process's request.</summary>
    internal bool IsProcessHandoverEnabled => _handoverTimeout != null;
 
-   ///<summary>How long a successor waits for the current process to release the endpoint.</summary>
    internal TimeSpan HandoverTimeout => _handoverTimeout._assert().NotNull().Value;
 
-   ///<summary>The name of the process lock in the domain database of the endpoint named <paramref name="endpointName"/>.</summary>
    internal static string GetLockName(string endpointName) => $"Compze.Tessaging.Endpoint:{endpointName}";
 
    string LockName => GetLockName(_endpoint.Name);
 
-   ///<summary>Claims the endpoint, requesting a handover if enabled. Throws<br/>
-   /// <see cref="EndpointAlreadyRunningInAnotherProcessException"/> if another process still holds the lock.</summary>
-   ///<param name="cancellationToken">Cancels a claim that waits for a handover, which then holds nothing.</param>
    public async Task AcquireAsync(CancellationToken cancellationToken) =>
       await TransactionScopeBX.ExecuteAsync(async () =>
       {
@@ -96,8 +80,6 @@ class EndpointProcessLock
          else await TakeLockAsync().caf();
       }, TransactionScopeOption.Suppress).caf();
 
-   ///<summary>Takes the lock at once, or throws <see cref="EndpointAlreadyRunningInAnotherProcessException"/>, naming the domain database the<br/>
-   /// lock is in and the live process that holds it.</summary>
    async Task TakeLockAsync()
    {
       if(await _catalog.TryTakeProcessLockAsync(LockName, Purpose, ReportLockLoss).caf() is not {} hold)
@@ -109,8 +91,6 @@ class EndpointProcessLock
       TrackLockHandle(hold);
    }
 
-   ///<summary>Waits up to <paramref name="timeout"/> to claim the endpoint. A timeout distinguishes<br/>
-   /// an unanswered request from another requester holding the request lock for the entire wait.</summary>
    async Task TakeLockWithHandoverAsync(WaitTimeout timeout, CancellationToken cancellationToken)
    {
       var take = await _catalog.TryTakeProcessLockWithHandoverAsync(LockName, Purpose, timeout, ReportLockLoss, cancellationToken).caf();
@@ -135,17 +115,14 @@ class EndpointProcessLock
       static string InSeconds(TimeSpan time) => string.Create(CultureInfo.InvariantCulture, $"{time.TotalSeconds:0.#} seconds");
    }
 
-   ///<summary>Holds <paramref name="hold"/> until explicit release, even if the endpoint is collected.</summary>
    void TrackLockHandle(IAsyncDisposable hold)
    {
       _hold = hold;
       ProcessLockHandles.TryAdd(hold, 0);
    }
 
-   ///<summary>Identifies the domain database and server so an operator can locate the lock.</summary>
    async Task<string> GetDatabaseDescriptionAsync() => $"in the domain database {await _catalog.GetDatabaseDescriptionAsync().caf()}";
 
-   ///<summary>Identifies the lock holder or explains why its record may be missing.</summary>
    async Task<string> GetHolderDescriptionAsync() =>
       await _catalog.FindProcessLockHolderAsync(LockName).caf()
    ?? "by a process that hasn't recorded itself as its holder: either it took the lock this instant, or its record is gone, "
@@ -153,18 +130,12 @@ class EndpointProcessLock
 
    string Purpose => $"running the endpoint {_endpoint.Name}";
 
-   ///<summary>Returns the requester when another process requests a handover.<br/>
-   /// Failed polls delay discovery of a request. Losing the process lock itself stops the endpoint.</summary>
    internal async Task<string> AwaitHandoverRequestAsync(CancellationToken stopWatching) =>
       (await PollUntilAsync(condition: requester => requester != null, stopWatching).caf())._assert().NotNull();
 
-   ///<summary>Waits until no process requests handover. The requester may have timed out, crashed<br/>
-   /// or canceled startup. A failed poll cannot establish that the request ended.</summary>
    internal async Task AwaitHandoverRequestEndAsync(CancellationToken cancellationToken) =>
       await PollUntilAsync(condition: requester => requester == null, cancellationToken).caf();
 
-   ///<summary>Polls at <see cref="HandoverRequestPollInterval"/> until a successful result satisfies<br/>
-   /// <paramref name="condition"/>. Returns the requester or null if no request is active.</summary>
    async Task<string?> PollUntilAsync(Func<string?, bool> condition, CancellationToken cancellationToken)
    {
       var pollFailures = CreatePollFailureReporter();
@@ -176,7 +147,6 @@ class EndpointProcessLock
       }
    }
 
-   ///<summary>Polls for a requester and reports failures to <paramref name="pollFailures"/>.</summary>
    async Task<HandoverRequestPollResult> PollForHandoverRequestAsync(IDeduplicatingFailureReporter pollFailures, CancellationToken cancellationToken)
    {
       try
@@ -196,7 +166,6 @@ class EndpointProcessLock
       }
    }
 
-   ///<summary>Distinguishes a failed poll from a successful poll that found no handover request.</summary>
    sealed class HandoverRequestPollResult
    {
       internal static readonly HandoverRequestPollResult Failure = new(succeeded: false, requester: null);
@@ -209,14 +178,11 @@ class EndpointProcessLock
          Requester = requester;
       }
 
-      ///<summary>Whether the poll established the current request state.</summary>
       internal bool Succeeded { get; }
 
-      ///<summary>The requesting process, or null if no request was found or the poll failed.</summary>
       internal string? Requester { get; }
    }
 
-   ///<summary>Reports the first failed poll, each change of failure, and the first subsequent success.</summary>
    IDeduplicatingFailureReporter CreatePollFailureReporter() =>
       IDeduplicatingFailureReporter.New(
          onFailure: failure => this.Log().Error(failure, $"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) failed to poll for another process requesting it. It polls again every {HandoverRequestPollInterval}, and the log reports again only a failure that differs, and the first successful poll."),

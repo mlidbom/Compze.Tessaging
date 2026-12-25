@@ -37,8 +37,6 @@ partial class PgSqlInboxSqlLayer
       }).caf();
    }
 
-   ///<summary>The insert reads the advance's RETURNING row. Without it nothing may be inserted. The ordered select gives<br/>
-   /// recovery the new suffix in stream order.</summary>
    string AdmissionSql() =>
       $"""
        WITH previous AS (

@@ -9,7 +9,6 @@ using Compze.TypeIdentifiers;
 
 namespace Compze.Tessaging.Specifications.Administration.GoneTypes;
 
-///<summary>The Sender schedules a tevent of each of two types, and is then started without the type of the first.</summary>
 public class Given_a_sender_restarted_without_the_type_of_a_tevent_it_has_scheduled : RestartedSenderSpecification
 {
    RejectedStart _rejectedStart = null!;
@@ -23,7 +22,6 @@ public class Given_a_sender_restarted_without_the_type_of_a_tevent_it_has_schedu
       _rejectedStart = await StartRejectedAsync(AvailableTypes.Tapi);
    }
 
-   ///<summary>What a specification does before the Sender is started without the type.</summary>
    protected virtual void ActBeforeRejectedStart() {}
 
    [PCT] public void the_failure_names_the_type_with_how_many_tevents_of_it_are_scheduled() =>
@@ -57,7 +55,6 @@ public class Given_a_sender_restarted_without_the_type_of_a_tevent_it_has_schedu
       [PCT] public async Task the_sender_publishes_the_tevent_of_the_other_type_once_it_is_due() => (await Receiver.NextHandledAsync(1)).Must().SequenceEqual(["Ada"]);
    }
 
-   ///<summary>Compze up to 0.104.0-alpha stored no name of a scheduled tevent's type.</summary>
    public class when_the_database_has_no_name_of_the_type : Given_a_sender_restarted_without_the_type_of_a_tevent_it_has_scheduled
    {
       string _typeId = null!;

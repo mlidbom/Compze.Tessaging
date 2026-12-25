@@ -14,12 +14,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Specifications.BestEffort.Handover;
 
-///<summary>A subscriber, and any number of instances of one publisher endpoint: each instance a publisher endpoint of its own,<br/>
-/// under the publisher's one endpoint id, as when the publisher restarts or hands over to a new process. Each instance<br/>
-/// discovers the subscriber through a separate registry. Publisher instances never discover each other.<br/>
-/// Each specification controls when discovery runs and whether it uses a relay.</summary>
-///<remarks>What the subscriber does is recorded, in order, in <see cref="Happenings"/>: <c>"start notice"</c> when its start-notice<br/>
-/// handler for the publisher runs, and <c>"N began"</c> and <c>"N handled"</c> around its handling of the tevent numbered N.</remarks>
 sealed class HandoverTopology : IAsyncDisposable
 {
    internal const string StartNotice = "start notice";
@@ -46,11 +40,6 @@ sealed class HandoverTopology : IAsyncDisposable
       return topology;
    }
 
-   ///<summary>A new instance of the publisher, started, which has not discovered the subscriber yet. It is newer than every instance<br/>
-   /// started before it, as a peer orders them: created in a later millisecond.</summary>
-   ///<remarks>A peer orders two instances by the millisecond each was created in, and two created in one millisecond by the<br/>
-   /// rest of their ids, which are random (Compze.Tessaging's <c>EndpointInstance.IsNewerThan</c>). Two instances started one<br/>
-   /// after the other can be created in one millisecond, and the later one would then be the older one half the time.</remarks>
    internal async Task<PublisherInstance> StartPublisherInstanceAsync()
    {
       await WaitForNextInstanceTimestampAsync();
@@ -69,8 +58,6 @@ sealed class HandoverTopology : IAsyncDisposable
          await Task.Delay(TimeSpan.FromMilliseconds(1));
    }
 
-   ///<summary>Has the subscriber's handler of the tevent numbered <paramref name="number"/> wait, once it began, until<br/>
-   /// <see cref="ResumeTeventHandling"/>.</summary>
    internal void PauseTeventHandling(int number) => _heldHandlings[number] = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
    internal void ResumeTeventHandling(int number) => _heldHandlings[number].SetResult();
 
@@ -81,7 +68,6 @@ sealed class HandoverTopology : IAsyncDisposable
       foreach(var instance in _publisherInstances) await instance.DisposeAsync();
    }
 
-   ///<summary>One instance of the publisher.</summary>
    internal sealed class PublisherInstance : IAsyncDisposable
    {
       readonly HandoverTopology _topology;
@@ -95,8 +81,6 @@ sealed class HandoverTopology : IAsyncDisposable
          Endpoint = new PublisherDeclaration().Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), new DiscoveryEnvironment(_discovery));
       }
 
-      ///<summary>Has this instance discover the subscriber, at <paramref name="via"/> when given, such as a relay's address, and<br/>
-      /// waits until it has installed its route to the subscriber.</summary>
       internal Task DiscoverSubscriberAsync(EndpointAddress? via = null) =>
          _discovery.DiscoverAsync(Endpoint, new ControlledEndpointDiscovery.Peer(_topology.Subscriber, typeof(AddTuery), via));
 

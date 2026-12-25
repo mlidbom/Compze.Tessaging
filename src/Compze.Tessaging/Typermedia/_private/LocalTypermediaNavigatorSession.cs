@@ -71,7 +71,6 @@ class LocalTypermediaNavigatorSession : ILocalTypermediaNavigatorSession
       return await _executor.ExecuteTueryHandlerAsync(tuery, _scopeResolver, cancellationToken).caf();
    }
 
-   ///<summary>Asserts the call is valid, and runs no handler for a caller whose <paramref name="cancellationToken"/> is already cancelled.</summary>
    void AssertExecutionAllowed(ITessage tessage, CancellationToken cancellationToken)
    {
       _contextGuard.EnsureAccessValid();

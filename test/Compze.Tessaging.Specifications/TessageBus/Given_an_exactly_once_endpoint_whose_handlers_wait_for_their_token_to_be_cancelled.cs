@@ -19,9 +19,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Specifications.TessageBus;
 
-///<summary>The token a caller gives a send or a publish reaches the handlers that run in the caller's execution: cancelling it<br/>
-/// cancels them, and the send or publish fails with an <see cref="OperationCanceledException"/>. It also ends the wait for a<br/>
-/// receiver to bind a tommand to.</summary>
 public abstract class Given_an_exactly_once_endpoint_whose_handlers_wait_for_their_token_to_be_cancelled : UniversalTestBase
 {
    static readonly WaitTimeout HandlingTimeout = WaitTimeout.Seconds(30);
@@ -37,7 +34,6 @@ public abstract class Given_an_exactly_once_endpoint_whose_handlers_wait_for_the
       _endpoint = _host.RegisterEndpoint(new TestEndpoint(this));
    }
 
-   ///<summary>The tessage types whose handlers gave up when their cancellation token was cancelled.</summary>
    protected IReadOnlyList<string> CancelledHandlerTessageTypes => [.. _cancelledHandlers];
 
    protected IIndependentTommandSender IndependentTommandSender => _endpoint.ServiceLocator.Resolve<IIndependentTommandSender>();
@@ -46,9 +42,6 @@ public abstract class Given_an_exactly_once_endpoint_whose_handlers_wait_for_the
    protected async Task ExecuteInUnitOfWorkAsync(Func<IUnitOfWorkResolver, Task> work) =>
       await _endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(work);
 
-   ///<summary>Runs <paramref name="sendOrPublish"/> with a token, cancels the token once a handler has begun waiting for its<br/>
-   /// cancellation, and returns the <see cref="OperationCanceledException"/> the send or publish then threw: null when it threw<br/>
-   /// none.</summary>
    protected async Task<OperationCanceledException?> CaptureExceptionOnHandlerCancellationAsync(Func<CancellationToken, Task> sendOrPublish)
    {
       using var token = new CancellationTokenSource();

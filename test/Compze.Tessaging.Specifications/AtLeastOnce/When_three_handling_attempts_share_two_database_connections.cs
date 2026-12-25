@@ -17,8 +17,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Specifications.AtLeastOnce;
 
-///<summary>Two handling attempts finish their outside work while a third holds one connection in a local handler of its result.<br/>
-/// Both must be able to commit on the remaining connection.</summary>
 public class When_three_handling_attempts_share_two_database_connections : UniversalTestBase
 {
    const int HeldInCompletion = 3;

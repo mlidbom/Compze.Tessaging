@@ -13,7 +13,6 @@ using Compze.Tessaging.TessageBus._internal.AtLeastOnce;
 
 namespace Compze.Tessaging.TessageBus._private.AtLeastOnce;
 
-///<summary>Owns the endpoint's nontransactional tommand executions and the generation that fences their journal writes.</summary>
 sealed class NonTransactionalTommandRunner
 {
    readonly TommandRunnerOwnership _ownership;
@@ -65,8 +64,6 @@ sealed class NonTransactionalTommandRunner
       return tommand;
    }
 
-   ///<summary>Reads the tommand from <paramref name="input"/> or returns the deserialization exception. Retrying with<br/>
-   /// the same body and endpoint types cannot resolve a deserialization failure.</summary>
    bool TryReadTommand(TransportTessage.Incoming input, [NotNullWhen(true)] out IAtLeastOnceTommand? tommand, [NotNullWhen(false)] out Exception? deserializationException)
    {
       try

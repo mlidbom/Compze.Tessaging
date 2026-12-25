@@ -5,22 +5,13 @@ using Inbox = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.InboxTessag
 
 namespace Compze.Tessaging._internal.SqlLayer;
 
-///<summary>How every engine's SQL layer stores and reads back what it stores of an endpoint's at-least-once tommands, in the columns<br/>
-/// that store it: the same columns, and the same reading, on every engine.</summary>
 static class StoredTommandExecution
 {
-   ///<summary>The columns a read of <see cref="EndpointTableSet.TommandRunnerOwnership"/> selects, in the order<br/>
-   /// <see cref="ReadRunnerOwnership"/> reads them.</summary>
    internal const string RunnerOwnershipColumns = $"{Runner.StoreId}, {Runner.LockDomainId}, {Runner.Generation}, {Runner.Location}, {Runner.MachineId}";
 
-   ///<summary>The columns of a tommand's inbox row that store its <see cref="AttemptState"/>, in the order <see cref="ReadAttempt"/> reads<br/>
-   /// them. Five of them are the inbox's own, which every tessage's failed handling writes: the count of failures, the failing duration and<br/>
-   /// the last exception.</summary>
    internal const string AttemptColumns = $"{Inbox.AttemptNumber}, {Inbox.AttemptGeneration}, {Inbox.AttemptPhase}, {Inbox.ExceptionCount}, {Inbox.FailingDurationMilliseconds}, " +
                                           $"{Inbox.RetryDueUtc}, {Inbox.LastFailureUtc}, {Inbox.LastFailureWasTimeout}, {Inbox.ExceptionType}, {Inbox.ExceptionMessage}, {Inbox.ExceptionStackTrace}";
 
-   ///<summary>The assignments of an <c>UPDATE</c> of a tommand's inbox row that store its <see cref="AttemptState"/>, each from the<br/>
-   /// parameter named as its column.</summary>
    internal const string AttemptAssignments = $"{Inbox.AttemptNumber} = @{Inbox.AttemptNumber}, {Inbox.AttemptGeneration} = @{Inbox.AttemptGeneration}, " +
                                               $"{Inbox.AttemptPhase} = @{Inbox.AttemptPhase}, {Inbox.ExceptionCount} = @{Inbox.ExceptionCount}, " +
                                               $"{Inbox.FailingDurationMilliseconds} = @{Inbox.FailingDurationMilliseconds}, {Inbox.RetryDueUtc} = @{Inbox.RetryDueUtc}, " +
@@ -35,7 +26,6 @@ static class StoredTommandExecution
           location: StringOrNull(reader, 3),
           machineId: StringOrNull(reader, 4));
 
-   ///<summary>The tommand's attempt state, from the <see cref="AttemptColumns"/> of its inbox row: null before its first attempt began.</summary>
    internal static AttemptState? ReadAttempt(DbDataReader reader) =>
       reader.IsDBNull(0)
          ? null

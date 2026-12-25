@@ -18,9 +18,6 @@ namespace Compze.Tessaging.TessageBus._private.BestEffortDelivery;
 
 static class BestEffortTeventDeliveryRegistrar
 {
-   ///<summary><paramref name="requiredPeers"/> and <paramref name="unqueuedPeers"/> are captured by reference and read when<br/>
-   /// the container builds — after the composition's <c>RequirePeers</c>/<c>DoNotQueueTeventsFor</c> declarations, which the<br/>
-   /// distributed Tessaging feature collects into them.</summary>
    public static IComponentRegistrar BestEffortTeventDelivery(this IComponentRegistrar registrar, IReadOnlyList<EndpointId> requiredPeers, IReadOnlyList<EndpointId> unqueuedPeers, BestEffortSubscriptionDeclarations subscriptions)
       => registrar.Register(Singleton.For<SubscriptionNotificationRetry>().CreatedBy((TimeProvider clock) => new SubscriptionNotificationRetry(clock)))
                   .Register(Singleton.For<SubscriptionNotificationHandlers>()
@@ -37,9 +34,6 @@ static class BestEffortTeventDeliveryRegistrar
                   .Register(BestEffortTeventDeliveryLeg.RegisterWith);
 }
 
-///<summary>Queues best-effort tevents for known subscribers, including disconnected peers. Each <see cref="UnitOfWorkBatch"/><br/>
-/// enqueues during prepare. A live connection drains its <see cref="BestEffortTeventQueues.PeerQueue"/> in commit order<br/>
-/// once the unit of work commits. See <c>src/Compze.Tessaging/dev_docs/tevent-delivery-model.md</c>.</summary>
 partial class BestEffortTeventDeliveryLeg : IBestEffortTeventDeliveryLeg
 {
    internal static void RegisterWith(IComponentRegistrar registrar)
@@ -55,7 +49,6 @@ partial class BestEffortTeventDeliveryLeg : IBestEffortTeventDeliveryLeg
    readonly ITypeMap _typeMap;
    readonly TessagingSerializer _serializer;
 
-   ///<summary>What each unit of work that has yet to complete publishes, by its transaction's local identifier.</summary>
    readonly IThreadShared<Dictionary<string, UnitOfWorkBatch>> _batchesByTransactionId = IThreadShared.New(new Dictionary<string, UnitOfWorkBatch>());
 
    BestEffortTeventDeliveryLeg(IPeerRegistry peerRegistry, BestEffortTeventQueues queues, ITessagesInFlightTracker tessagesInFlightTracker, ITypeMap typeMap, TessagingSerializer serializer, BestEffortAttachments attachments)
@@ -115,7 +108,6 @@ partial class BestEffortTeventDeliveryLeg : IBestEffortTeventDeliveryLeg
    TransportTessage.Outgoing SerializeForDelivery(IPublisherTevent<IRemotableTevent> wrappedTevent) =>
       TransportTessage.Outgoing.Create(wrappedTevent, TessageId.New(), _typeMap, _serializer);
 
-   ///<summary>Appends <paramref name="publication"/> to the batch for <paramref name="transaction"/>.</summary>
    void AddToUnitOfWorkBatch(Transaction transaction, Publication publication)
    {
       var newBatch = _batchesByTransactionId.Locked(UnitOfWorkBatch? (batches) =>

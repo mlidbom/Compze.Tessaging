@@ -5,16 +5,10 @@ using Compze.SystemBX;
 
 namespace Compze.Tessaging.Tests.CodePolicies.Infrastructure;
 
-///<summary>What a method's compiled body calls, read from its IL, and where in the source that body was written: for the policies that<br/>
-/// judge what code calls. Only the compiled code shows that reliably: a call written in a comment or a string is no call, and the<br/>
-/// compiler moves the body of a lambda, a local function or an async method into members it generates.</summary>
 static class MethodBaseBX
 {
    extension(MethodBase @this)
    {
-      ///<summary>Every method and constructor this method's body calls, creates an object with, or takes a delegate to: the operands of<br/>
-      /// its <c>call</c>, <c>callvirt</c>, <c>newobj</c>, <c>ldftn</c>, <c>ldvirtftn</c> and <c>jmp</c> instructions. None for a method<br/>
-      /// without a body, such as an abstract one.</summary>
       public IEnumerable<MethodBase> GetCalledMethods()
       {
          var il = @this.GetMethodBody()?.GetILAsByteArray() ?? [];
@@ -29,12 +23,6 @@ static class MethodBaseBX
          }
       }
 
-      ///<summary>The type and member whose source this method's body was written in, as <c>Namespace.Type.Member</c>: for a lambda, a<br/>
-      /// local function or, compiled without runtime async, an async method, the member that holds it in the source.</summary>
-      ///<remarks>The compiler names each member and type it generates for such code after the member written in the source, in angle<br/>
-      /// brackets, such as <c>&lt;Dispose&gt;b__3_0</c>, a lambda in <c>Dispose</c>, which it puts in a nested type such as <c>&lt;&gt;c</c>,<br/>
-      /// and <c>&lt;DisposeAsync&gt;d__4</c>, the state machine of <c>DisposeAsync</c>. A leading angle bracket identifies generated code<br/>
-      /// even for an async lambda's state machine, which lacks <see cref="CompilerGeneratedAttribute"/>.</remarks>
       public string GetSourceMemberFullName()
       {
          var compilerGeneratedNames = new List<string>();
@@ -51,8 +39,6 @@ static class MethodBaseBX
          return $"{sourceType.FullName}.{sourceMember}";
       }
 
-      ///<summary>The method as a reader writes it: its type, its name and its parameters' types, such as<br/>
-      /// <c>Task&lt;Int32&gt;.ConfigureAwait(Boolean)</c>.</summary>
       public string ReadableSignature() =>
          $"{GetReadableTypeName(@this.DeclaringType!)}.{@this.Name}({string.Join(", ", @this.GetParameters().Select(parameter => GetReadableTypeName(parameter.ParameterType)))})";
 
@@ -66,13 +52,8 @@ static class MethodBaseBX
    static string GetReadableTypeName(Type type) =>
       type.IsGenericType ? $"{type.Name.Split('`')[0]}<{string.Join(", ", type.GetGenericArguments().Select(GetReadableTypeName))}>" : type.Name;
 
-   ///<summary>The name between the angle brackets that begin a compiler-generated name: <c>Dispose</c> for <c>&lt;Dispose&gt;b__3_0</c>, and<br/>
-   /// for <c>&lt;&lt;Dispose&gt;b__3_0&gt;d</c>, the state machine of an async lambda. Empty for a type such as <c>&lt;&gt;c</c>, which holds<br/>
-   /// the lambdas of every member of its type.</summary>
    static string GetSourceMemberName(string compilerGeneratedName) => compilerGeneratedName.TrimStart('<').Split('>')[0];
 
-   ///<summary>Decodes the instructions of a method body's IL, as ECMA-335 partition III lays them out: an opcode of one byte, or of two<br/>
-   /// whose first is <c>0xFE</c>, followed by an operand whose size the opcode's <see cref="OperandType"/> gives.</summary>
    static class IL
    {
       const byte TwoByteOpCodePrefix = 0xFE;

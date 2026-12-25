@@ -22,9 +22,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.IntegrationSpecifications.EndpointLifecycle.FatalFailures;
 
-///<summary>An endpoint of a host stops on a fatal failure: the host stops its other endpoints, and its<br/>
-/// <see cref="IEndpointHost.Stopped"/> faults with the failure. The fatal failure is a tevent arriving from a publisher in a<br/>
-/// host of its own, of a type the endpoint doesn't map.</summary>
 public class When_an_endpoint_of_a_host_stops_on_a_fatal_failure : UniversalTestBase
 {
    static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(30);

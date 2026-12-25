@@ -8,7 +8,6 @@ using Compze.Tessaging.Specifications.BestEffort;
 
 namespace Compze.Tessaging.Specifications.Typermedia.UnavailableEndpoints;
 
-///<summary>The Caller's registry lists one process of the Server at two addresses. The Caller is connected at the first.</summary>
 public class When_an_endpoint_is_listed_at_two_addresses : ReplacedServerSpecification
 {
    DeliveryRelay _first = null!;

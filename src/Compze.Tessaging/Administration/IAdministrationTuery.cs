@@ -7,6 +7,5 @@ namespace Compze.Tessaging.Administration;
 /// takes one, and only Compze implements it.</summary>
 public interface IAdministrationTuery<TResult> where TResult : class
 {
-   ///<summary>What the administered endpoint returns for the tuery.</summary>
    internal Task<TResult> ExecuteAsync(EndpointUnderAdministration endpoint, CancellationToken cancellationToken);
 }

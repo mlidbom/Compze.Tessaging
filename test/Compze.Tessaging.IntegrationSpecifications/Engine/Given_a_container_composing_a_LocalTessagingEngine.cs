@@ -26,10 +26,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Engine;
 
-///<summary>The LocalTessagingEngine composed into a plain container — no endpoint, no host, no transport: the tessage-conversing<br/>
-/// heart of one container, declared in one composition block, wiring no remote delivery legs — so every published tevent is<br/>
-/// delivered to this process's handlers only, synchronously, within the publisher's transaction, and strictly-local typermedia<br/>
-/// executes on the calling thread in the caller's session (the typermedia contexts live in the Typermedia partial).</summary>
 public partial class Given_a_container_composing_a_LocalTessagingEngine : UniversalTestBase
 {
    IDependencyInjectionContainer? _container;
@@ -43,12 +39,8 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
       }
    }
 
-   ///<summary>Each nested context composes its own container: the engine's declaration block is the one and only way handlers get<br/>
-   /// into the engine, so a context's handlers are declared at composition — never registered afterward.</summary>
    protected void ComposeContainerWithEngine(Action<ILocalTessagingEngineBuilder> engine) => ComposeContainerWithEngine(_ => {}, engine);
 
-   ///<summary>The form for contexts whose handlers resolve components: <paramref name="components"/> registers them in the same<br/>
-   /// container the engine composes into.</summary>
    protected void ComposeContainerWithEngine(Action<IComponentRegistrar> components, Action<ILocalTessagingEngineBuilder> engine)
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
@@ -59,21 +51,18 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
 
    bool _containerDisposedByContext;
 
-   ///<summary>Disposes the container synchronously, for a context that specifies its disposal: the context's own disposal then leaves it be.</summary>
    protected void DisposeContainerSynchronously()
    {
       _containerDisposedByContext = true;
       Container.Dispose();
    }
 
-   ///<summary>Disposes the container asynchronously, for a context that specifies its disposal: the context's own disposal then leaves it be.</summary>
    protected async Task DisposeContainerAsync()
    {
       _containerDisposedByContext = true;
       await Container.DisposeAsync();
    }
 
-   ///<summary>Stops the engine, then disposes the container, as an application does, unless the context disposed it.</summary>
    protected override async Task DisposeAsyncInternal()
    {
       if(_container != null && !_containerDisposedByContext) await _container.StopEngineAndDisposeAsync();
@@ -188,8 +177,6 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
       readonly MySpecialGreetingRequestedTevent _publishedTevent = new();
       bool _observedInlineDuringPublication;
 
-      ///<summary>True on the publishing thread for exactly as long as it publishes. Comparing thread ids instead would mistake the<br/>
-      /// thread pool reusing the publishing thread, once it is done publishing, for the observer running on it.</summary>
       [ThreadStatic] static bool _isPublishingOnCurrentThread;
 
       public after_publishing_a_tevent_that_an_observer_observes()
@@ -350,8 +337,6 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
          _observationsAtSecondWaitCompletion.Must().SequenceEqual([1, 2, 3, 4, 5, 6]);
    }
 
-   ///<summary>The observers' work is done once the engine has stopped, so a synchronous disposal waits for nothing and disposes every<br/>
-   /// component on the thread that disposes the container.</summary>
    public class after_stopping_the_engine_while_an_async_observer_still_has_published_tevents_to_observe_and_then_disposing_the_container_synchronously : Given_a_container_composing_a_LocalTessagingEngine
    {
       readonly DisposalThreadRecorder _preEngineComponent;

@@ -4,13 +4,6 @@ using Compze.Tessaging.Endpoints.Discovery;
 
 namespace Compze.Tests.AcrossMachines.Lab;
 
-///<summary>The across-machines lab's program: what runs on each side when Compze's endpoints are tried across machines.<br/>
-/// In one machine it hosts the lab endpoint over TCP (<c>serve</c>, <see cref="LabEndpoint"/>); in another it holds a<br/>
-/// <see cref="Conversation"/> with that endpoint and reports what each tuery experienced: as a pure client given<br/>
-/// the endpoint's address (<c>converse</c>), or as an endpoint that finds it through a registry across machines<br/>
-/// (<c>converse-through-registry</c>).<br/>
-/// The C-VM-* commands of DevScripts run the serving side in the lab machine, a Hyper-V virtual machine, whose guest has<br/>
-/// the .NET runtime and no ASP.NET Core runtime: that this program runs there shows the TCP transport needs none.</summary>
 public static class Program
 {
    const string Usage = """

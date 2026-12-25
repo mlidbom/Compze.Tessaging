@@ -7,7 +7,6 @@ using Compze.Tessaging._internal.TessagesInFlight;
 
 namespace Compze.Tessaging._private.TessagesInFlight;
 
-///<summary>The wait for a handling failure timed out. Reports unobserved failures and pending retries.</summary>
 class AwaitHandlingFailureTimeoutException(ConditionWaitTimeoutException innerException, Type awaitedTessageType, WaitTimeout timeout,
                                            IReadOnlyList<TessagesInFlightTracker.HandlingFailure> unobservedHandlingFailures,
                                            IReadOnlyList<TessagesInFlightTracker.InFlightTessage> tessagesInFlight)

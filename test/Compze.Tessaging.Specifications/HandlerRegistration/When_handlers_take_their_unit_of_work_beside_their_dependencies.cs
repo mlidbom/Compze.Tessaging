@@ -16,8 +16,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Specifications.HandlerRegistration;
 
-///<summary>A handler that runs in a unit of work can take its <see cref="IUnitOfWorkResolver"/> beside the components it depends on, at any<br/>
-/// position among them, and receives the unit of work it runs in.</summary>
 public class When_handlers_take_their_unit_of_work_beside_their_dependencies : UniversalTestBase
 {
    readonly ConcurrentQueue<(Type Tessage, bool IsHandlersOwn)> _receivedUnitsOfWork = new();

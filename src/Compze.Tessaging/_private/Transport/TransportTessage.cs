@@ -20,19 +20,12 @@ static class TransportTessage
       IExactlyOnceTevent? _wrappedTevent;
       internal readonly TransportTessageType TessageTypeEnum;
 
-      ///<summary>The tessage's coordinates in its pair's delivery stream — what inbox admission is decided on. Carried by every<br/>
-      /// exactly-once tessage arriving over the wire; null on the tiers that have no delivery stream, and on a tessage the<br/>
-      /// inbox recovery scan reloads from its own rows, which was admitted before the crash and faces no admission check again.</summary>
       internal readonly DeliveryStreamPosition? DeliveryStreamPosition;
 
       ITessage? _tessage;
 
-      ///<summary>The validated application tessage, unwrapped for an exactly-once tevent, if it has been deserialized (<see cref="GetOrDeserializeTessage"/>): null until then,<br/>
-      /// and for good when its body can't be deserialized.</summary>
       internal ITessage? DeserializedApplicationTessage => _wrappedTevent ?? _tessage;
 
-      ///<summary>The actual type inside a publisher wrapper when handling read it successfully. Without one the inbox can<br/>
-      /// still use the type the wrapper declares, even when the body itself could not be read.</summary>
       internal TypeId? WrappedTeventTypeId => _wrappedTevent is {} tevent && _typeMap.TryGetId(tevent.GetType(), out var id) ? id : null;
 
       internal ITessage GetOrDeserializeTessage()
@@ -47,12 +40,8 @@ static class TransportTessage
          return _tessage;
       }
 
-      ///<summary>Returns the failure from <see cref="GetOrDeserializeTessage"/> or null if the tessage is cached successfully.</summary>
       internal Exception? DeserializeAndCacheOrReturnFailure() => ReadOrReturnFailure(() => GetOrDeserializeTessage());
 
-      ///<summary>Returns the application tessage, unwrapping exactly-once tevents. Reuses an existing cached value<br/>
-      /// without caching a new one. The ordering partitioner can inspect a tessage long before handling starts.<br/>
-      /// Returns false if deserialization fails.</summary>
       internal bool TryReadApplicationTessageWithoutCaching([NotNullWhen(true)] out ITessage? applicationTessage)
       {
          var read = DeserializedApplicationTessage;
@@ -63,7 +52,6 @@ static class TransportTessage
 
       static ITessage GetApplicationTessage(ITessage deserialized) => deserialized is IPublisherTevent<IExactlyOnceTevent> wrapper ? wrapper.Tevent : deserialized;
 
-      ///<summary>Returns a deserialization failure or null on success. A handling retry cannot fix an unreadable body.</summary>
       static Exception? ReadOrReturnFailure(Action read)
       {
          try
@@ -103,7 +91,6 @@ static class TransportTessage
       }
    }
 
-   ///<summary>A tessage as the wire carries it: its id, its type and its serialized body.</summary>
    public class Outgoing
    {
       internal readonly TessageId TessageId;
@@ -112,9 +99,6 @@ static class TransportTessage
       internal readonly string Body;
       internal readonly TransportTessageType TessageTypeEnum;
 
-      ///<summary>The tessage's sequence number in the sender-receiver pair's delivery stream, assigned by the outbox's numbering<br/>
-      /// once the unit of work that saved it has committed (see <see cref="DeliveryStreamPosition"/>): the exactly-once send queue's ordering key, and what the wire envelope<br/>
-      /// carries to the receiver's inbox. Null on the best-effort tier, which has no delivery stream sequence.</summary>
       internal readonly long? DeliveryStreamSequenceNumber;
 
       internal static Outgoing Create(ITessage tessage, TessageId dedupId, ITypeMap typeMap, TessagingSerializer serializer)

@@ -8,9 +8,6 @@ using Compze.Threading;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce;
 
-///<summary>A stop whose token is cancelled lets go at once: it doesn't drain the inbox, and the active handling attempt is cancelled<br/>
-/// through the token passed to its handler. The tommand is left unhandled, not marked failed, though the Receiver's retry<br/>
-/// policy gives up at the first failed handling attempt: a handling attempt cancelled by the stop doesn't count. The Receiver's next process handles it.</summary>
 public class Given_an_exactly_once_tommand_being_handled_when_its_receiver_stops_with_a_cancelled_token() : ExactlyOnceSenderAndReceiverSpecification(RetryPolicy.GiveUpAfter(TimeSpan.Zero))
 {
    static readonly WaitTimeout HandlingTimeout = WaitTimeout.Seconds(30);

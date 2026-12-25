@@ -16,13 +16,8 @@ using Compze.TypeIdentifiers.DependencyInjection;
 
 namespace Compze.Tessaging.InternalSpecifications;
 
-///<summary>What a held tevent's type could be matched by when it was published decides whether the tevent may be deleted, in builds whose types may<br/>
-/// have changed since. The closure here is that of an <see cref="OrderedTevent"/>.</summary>
-///<remarks>An internal specification of what the outbox stores. What it decides is specified through the public API, by<br/>
-/// <c>RequiredPeers.Given_a_publisher_restarted_in_a_build_whose_tevent_type_has_lost_an_interface</c>.</remarks>
 public class The_type_closure_stored_with_a_held_tevent : UniversalTestBase
 {
-   ///<summary>The id of a type that no build of this assembly has.</summary>
    const string GoneTypeId = "4be0a6d2-91f7-4c38-ae15-70d3c8b29f64, 0";
 
    readonly IDependencyInjectionContainer _container;
@@ -44,7 +39,6 @@ public class The_type_closure_stored_with_a_held_tevent : UniversalTestBase
 
    string IdOf<T>() => _typeMap.GetId(typeof(T)).CanonicalString;
 
-   ///<summary>The id of a subscription to the type with the id <paramref name="teventTypeId"/>.</summary>
    string SubscriptionTo(string teventTypeId) => IdOf<IPublisherTevent<OrderedTevent>>().Replace(IdOf<OrderedTevent>(), teventTypeId, StringComparison.Ordinal);
 
    bool CouldBeMatchedBy(params IReadOnlyList<string> advertisedTypeIds) => _closure.CouldBeMatchedByAnyOf(advertisedTypeIds, _typeMap);
@@ -58,7 +52,6 @@ public class The_type_closure_stored_with_a_held_tevent : UniversalTestBase
    [PCT] public void could_be_matched_by_a_subscription_to_the_id_that_the_tevents_class_had_before_another_was_merged_into_it() => CouldBeMatchedBy(SubscriptionTo($"{AssemblyTypeMapper.RetiredOrderedTeventId}, 0")).Must().BeTrue();
    [PCT] public void has_the_same_id_when_it_is_read_back_in_another_order() => new TeventTypeClosure(_closure.TypeIds.Order(StringComparer.Ordinal).Reverse()).Id.Must().Be(_closure.Id);
 
-   ///<summary>A build with another algorithm would store each closure again, and stop at those stored before.</summary>
    [PCT] public void has_an_id_that_no_build_may_change() => new TeventTypeClosure(["a, 0", $"b[[{GoneTypeId}]], 0"]).Id.Must().Be(Guid.Parse("2050930c-8b2b-f789-3563-6e9c286c48ef"));
 
    public class by_a_build_that_mapped_one_more_interface_of_the_tevent : The_type_closure_stored_with_a_held_tevent

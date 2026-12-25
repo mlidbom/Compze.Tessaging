@@ -17,8 +17,6 @@ using Compze.Underscore;
 
 namespace Compze.Tessaging.Specifications.AtLeastOnce;
 
-///<summary>The first handling attempt fails and the retry policy gives up immediately.<br/>
-/// <see cref="TommandExecutionPolicy{TTommand}.OnGivingUp"/> captures the <see cref="IGivingUpContext"/> it receives.</summary>
 public class When_an_endpoint_whose_container_registers_a_FakeTimeProvider_gives_up_on_a_tommand : UniversalTestBase
 {
    const string HandlingFailureMessage = "The outside step failed.";

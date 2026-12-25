@@ -29,7 +29,5 @@ public interface ITueryHandlerRegistrar
    /// as <see cref="ILocalTypermediaNavigatorSession.Execute{TTuery,TResult}"/>, runs only a handler registered in a synchronous form.</summary>
    ITueryHandlerRegistrar ForTuery<TTuery, TResult>(Func<TTuery, IScopeResolver, TResult> handler) where TTuery : ITuery<TResult> where TResult : class;
 
-   ///<summary>Registers <paramref name="handler"/>, as every form that takes the handler's dependencies as parameters does:<br/>
-   /// <see cref="ITueryHandlerRegistrarMI"/>.</summary>
    internal ITueryHandlerRegistrar Register<TTuery, TResult>(TessageHandlerWithResult<TTuery, IScopeResolver, TResult> handler) where TTuery : ITuery<TResult> where TResult : class;
 }

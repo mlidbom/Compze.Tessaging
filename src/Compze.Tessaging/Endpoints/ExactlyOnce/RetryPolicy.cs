@@ -38,19 +38,12 @@ public sealed class RetryPolicy : IRetryPolicy<IAtLeastOnceTommand>
    /// on a tessage, and nothing behind it is handled until it is.</summary>
    public static RetryPolicy RetryForever { get; } = new(maxRetryDuration: null);
 
-   ///<summary>What an endpoint that declares nothing gets: giving up after 5 minutes of retrying, which outlasts a database<br/>
-   /// failover or a short network outage, and blocks the tessages behind a tessage that keeps failing for no longer than that.</summary>
    internal static RetryPolicy Default { get; } = GiveUpAfter(TimeSpan.FromMinutes(5));
 
    internal bool HasReachedRetryLimit(TimeSpan failingDuration) => _maxRetryDuration is {} allowed && failingDuration >= allowed;
 
-   ///<summary>Whether the policy gives up at once on a tessage whose failure no attempt can fix, such as a body the endpoint can't<br/>
-   /// deserialize: every policy but <see cref="RetryForever"/>, which retries it, so that a deployment that can read it<br/>
-   /// handles it.</summary>
    internal bool GivesUpOnPermanentFailure => _maxRetryDuration != null;
 
-   ///<summary>How long a tessage whose handling has failed for <paramref name="failingDuration"/> may go on failing before its<br/>
-   /// retries run out; null for <see cref="RetryForever"/>.</summary>
    internal TimeSpan? GetRemainingRetryDuration(TimeSpan failingDuration) => _maxRetryDuration - failingDuration;
 
    ITommandRetryDecision IRetryPolicy<IAtLeastOnceTommand>.Decide(IAtLeastOnceTommand tommand, IFailedTommandHandlingAttempt failedAttempt)

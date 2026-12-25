@@ -18,8 +18,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.Specifications.HandlerRegistration;
 
-///<summary>A container with a LocalTessagingEngine and no endpoint is built by the application, so the engine has no build of its own<br/>
-/// to fail. A handler whose parameters the container can't supply fails the engine's first use instead, whichever handler that would run.</summary>
 public class Given_a_container_without_an_endpoint_that_cannot_supply_what_a_handler_depends_on : UniversalTestBase
 {
    const int TueryResult = 42;
@@ -33,8 +31,6 @@ public class Given_a_container_without_an_endpoint_that_cannot_supply_what_a_han
       return builder.Build();
    }
 
-   ///<summary>The message of the <see cref="InvalidOperationException"/> that <paramref name="useTheEngine"/> fails with. Autofac wraps what a<br/>
-   /// component's creation throws in exceptions of its own.</summary>
    static string GetFailureMessage(Action useTheEngine)
    {
       var failure = Invoking(useTheEngine).Must().Throw<Exception>().Which;

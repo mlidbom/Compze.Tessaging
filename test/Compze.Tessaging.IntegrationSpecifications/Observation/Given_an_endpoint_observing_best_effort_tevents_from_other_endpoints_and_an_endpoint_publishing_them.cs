@@ -18,10 +18,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Observation;
 
-///<summary>What an endpoint's dynamic observers observe from other endpoints is subscribed to where it is composed, with<br/>
-/// <see cref="EndpointBuilder.SubscribeForDynamicObservers{TTevent}"/>: the observing endpoint declares nothing else, and its peer<br/>
-/// routes the subscribed tevents to it from the start. So a dynamic observer created right before a publish on the other<br/>
-/// endpoint observes it, with no round trip between.</summary>
 public class Given_an_endpoint_observing_best_effort_tevents_from_other_endpoints_and_an_endpoint_publishing_them : UniversalTestBase
 {
 #pragma warning disable CA2213 // Disposed in DisposeAsyncInternal through the base lifecycle, which the analyzer cannot see
@@ -45,8 +41,6 @@ public class Given_an_endpoint_observing_best_effort_tevents_from_other_endpoint
 
    protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync();
 
-   ///<summary>A dynamic observer on the observing endpoint, which records the sequence number of each tevent it observes<br/>
-   /// and passes through <paramref name="gate"/>.</summary>
    IDisposable ObserveAtSubscriber(ConcurrentQueue<int> observedSequenceNumbers, IThreadGate gate) =>
       _observingEndpoint.ServiceLocator.Resolve<IDynamicTeventObservers>().ObserveTevents(observe => observe.ForTevent((IMyPriceTevent.Quoted tevent) =>
       {

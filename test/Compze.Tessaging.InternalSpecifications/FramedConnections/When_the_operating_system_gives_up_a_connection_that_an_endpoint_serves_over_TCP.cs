@@ -8,10 +8,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.InternalSpecifications.FramedConnections;
 
-///<summary>The operating system ends a connection that an endpoint serves over TCP: the client is gone, its machine vanished, or the<br/>
-/// network to it broke. A read then fails with one of several errors, as the reason and the system would have it. Each ends that<br/>
-/// connection and nothing else: the endpoint goes on serving others.</summary>
-///<remarks>Each error is tried on an endpoint of its own, and each fact names the errors for which it doesn't hold.</remarks>
 public class When_the_operating_system_gives_up_a_connection_that_an_endpoint_serves_over_TCP : UniversalTestBase
 {
    static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(15);
@@ -44,7 +40,6 @@ public class When_the_operating_system_gives_up_a_connection_that_an_endpoint_se
       if(endpoint.FatalFailures.Reported.Count != 0) _errorsReportedAsFatal.Add(error);
    }
 
-   ///<summary>Whether <paramref name="exchange"/> got its response. An endpoint that stops ends it with a failure, or never takes its connection.</summary>
    static async Task<bool> IsServedAsync(Task<TransportResponse?> exchange)
    {
       try { return await exchange.WaitAsync(TestTimeout) is { Outcome: TransportOutcome.Success }; }

@@ -14,8 +14,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.SerializedDataMigrations.Specifications.TestInfrastructure;
 
-///<summary>The application's clerk: an exactly-once endpoint, the same in every build, which sends the archive the receipts to file. Its<br/>
-/// container's clock is the one it is given.</summary>
 sealed class Clerk(TimeProvider clock) : ExactlyOnceEndpointDeclaration<Clerk>, IEndpointIdentity
 {
    readonly TimeProvider _clock = clock;
@@ -26,9 +24,6 @@ sealed class Clerk(TimeProvider clock) : ExactlyOnceEndpointDeclaration<Clerk>, 
    protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.Registrar.Register(Singleton.For<TimeProvider>().Instance(_clock));
 }
 
-///<summary>The application's archive: an exactly-once endpoint that files the receipts of the <see cref="FileReceipt"/>s it is sent and of<br/>
-/// the <see cref="IReceiptTevent"/>s published. Its build of version 0 fails every handling attempt and retries indefinitely, in no order, so that every<br/>
-/// tessage it is sent waits in its inbox. Its build of version 1 files each receipt.</summary>
 sealed class Archive(int version) : ExactlyOnceEndpointDeclaration<Archive>, IEndpointIdentity
 {
    readonly int _version = version;
@@ -40,18 +35,14 @@ sealed class Archive(int version) : ExactlyOnceEndpointDeclaration<Archive>, IEn
 
    protected override RetryPolicy RetryPolicy => RetryPolicy.RetryForever;
 
-   ///<summary>The next receipt the build of version 1 files.</summary>
    internal Task<Receipt> ReadNextFiledReceiptAsync() => _filed.Reader.ReadAsync().AsTask().WaitAsync(MigrationTestApplication.HandlingTimeout);
 
-   ///<summary>Waits until the build of version 0 has recorded a failed handling attempt for each type in <paramref name="tessageTypes"/>: once it has, each of<br/>
-   /// them waits in the archive's inbox.</summary>
    internal async Task AwaitFailedHandlingAttemptsAsync(params Type[] tessageTypes)
    {
       var remainingTessageTypes = tessageTypes.ToHashSet();
       while(remainingTessageTypes.Count > 0) remainingTessageTypes.Remove((await ReadNextFailedTessageAsync()).GetType());
    }
 
-   ///<summary>The next tessage the build of version 0 fails to handle.</summary>
    internal Task<object> ReadNextFailedTessageAsync() => _failedHandlingAttempts.Reader.ReadAsync().AsTask().WaitAsync(MigrationTestApplication.HandlingTimeout);
 
    protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle)
@@ -75,8 +66,6 @@ sealed class Archive(int version) : ExactlyOnceEndpointDeclaration<Archive>, IEn
    }
 }
 
-///<summary>The environment of the application's endpoints: the current test's transport, discovery through <paramref name="registry"/>, and<br/>
-/// the domain database the application's containers share, with the SQL layer of the inbox and the outbox.</summary>
 sealed class ApplicationEnvironment(InterprocessEndpointRegistry registry) : IEndpointEnvironment
 {
    readonly InterprocessEndpointRegistry _registry = registry;
@@ -93,6 +82,5 @@ sealed class ApplicationEnvironment(InterprocessEndpointRegistry registry) : IEn
 
 static class MigrationTestApplication
 {
-   ///<summary>How long a specification waits for an endpoint to do what it is waiting for.</summary>
    internal static readonly TimeSpan HandlingTimeout = TimeSpan.FromSeconds(30);
 }

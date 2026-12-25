@@ -19,13 +19,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Specifications.TessageBus;
 
-///<summary>An exactly-once endpoint whose handlers' registrations choose a transaction timeout of a second, or choose none, and<br/>
-/// another exactly-once endpoint that sends and publishes to it. The first handling attempt of each tessage's handling waits, inside its<br/>
-/// transaction, until the transaction has ended or ten seconds have passed: longer than a second, and shorter than the default<br/>
-/// timeout. Every later handling attempt waits for nothing.</summary>
-///<remarks>The first handling attempt waits for its transaction's end, not for a fixed time, because .NET times a transaction out late under<br/>
-/// load: it counts a timeout in ticks of a 512-millisecond timer whose callbacks run on the thread pool, so a timeout of a<br/>
-/// second can come after a first handling attempt of two seconds has committed.</remarks>
 public abstract class Given_an_exactly_once_endpoint_whose_handlers_choose_a_transaction_timeout : UniversalTestBase
 {
    static readonly WaitTimeout HandlingTimeout = WaitTimeout.Seconds(30);
@@ -42,7 +35,6 @@ public abstract class Given_an_exactly_once_endpoint_whose_handlers_choose_a_tra
       _otherEndpoint = _host.RegisterEndpoint(new OtherEndpoint());
    }
 
-   ///<summary>Passed through once by each tessage handled, as its handling's unit of work commits.</summary>
    IThreadGate HandledGate { get; } = IThreadGate.NewOpen(HandlingTimeout, nameof(HandledGate));
 
    protected int GetHandlingAttemptCount(string tessageName) => _handlingAttempts.Count(it => it == tessageName);

@@ -11,10 +11,6 @@ using Outcome = Compze.Tessaging.TessageBus._private.AtLeastOnce.NonTransactiona
 
 namespace Compze.Tessaging.TessageBus._private.AtLeastOnce;
 
-///<summary>Records a failed handling attempt for a tommand the endpoint cannot deserialize. Marks it failed with an<br/>
-/// empty result unless the registration retries indefinitely (<see cref="NonTransactionalTommandRegistration.GivesUpOnPermanentFailure"/>).<br/>
-/// In that case the inbox retries with increasing delays so a later deployment can read it. Both the retry policy and<br/>
-/// <see cref="TommandExecutionPolicy{TTommand}.OnGivingUp"/> require a deserialized tommand and cannot be invoked.</summary>
 sealed class NonTransactionalTommandDeserializationFailure
 {
    readonly NonTransactionalTommandRunner _runner;
@@ -33,8 +29,6 @@ sealed class NonTransactionalTommandDeserializationFailure
       _deserializationException = deserializationException;
    }
 
-   ///<summary>Resolves <paramref name="claimed"/>, either a new handling attempt or a failed one whose retry decision<br/>
-   /// was still pending at restart.</summary>
    internal async Task<Outcome> SettleAsync(AttemptState claimed, CancellationToken stopping)
    {
       var failed = claimed.Phase == Phase.AwaitingPolicy ? claimed : await RecordFailedHandlingAttemptAsync(claimed).caf();

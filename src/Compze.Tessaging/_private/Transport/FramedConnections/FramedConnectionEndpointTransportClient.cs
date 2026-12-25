@@ -4,12 +4,6 @@ using Compze.Threading;
 
 namespace Compze.Tessaging._private.Transport.FramedConnections;
 
-///<summary>A framed-connection transport's implementation of <see cref="IEndpointTransportClient"/>: multiplexes exchanges<br/>
-/// to each peer address over a shared duplex connection, opened through the transport's <see cref="IConnectionOpener"/>.<br/>
-/// Synchronous and asynchronous senders share that connection (<see cref="ClientConnection"/>).<br/>
-/// A new connection retains this client's identity so work still executing on the retired connection counts towards<br/>
-/// the same receiver window, and has a higher number than every connection before it, so that the receiver serves it<br/>
-/// in place of the one it replaces.</summary>
 class FramedConnectionEndpointTransportClient : IEndpointTransportClient, IAsyncDisposable
 {
    readonly IConnectionOpener _opener;
@@ -54,8 +48,6 @@ class FramedConnectionEndpointTransportClient : IEndpointTransportClient, IAsync
 
    ClientConnection GetConnection(EndpointAddress address) => _monitor.Locked(() => GetOrCreateConnection(address));
 
-   ///<summary>A new connection to <paramref name="address"/> for a request that <paramref name="connection"/> certainly never<br/>
-   /// wrote, or null when a new one could not work where <paramref name="connection"/> ended.</summary>
    ClientConnection? FindReplacementConnection(ClientConnection connection, EndpointAddress address, CancellationToken cancellationToken)
    {
       if(!connection.CanReconnect) return null;
@@ -63,8 +55,6 @@ class FramedConnectionEndpointTransportClient : IEndpointTransportClient, IAsync
       return _monitor.Locked(() => GetOrCreateConnection(address, connection));
    }
 
-   ///<summary>The result <paramref name="response"/> carries, or, when there is none because <paramref name="connection"/> never<br/>
-   /// wrote the request, the failure before sending.</summary>
    static string GetResult(TransportResponse? response, ClientConnection connection, TransportRequest request, EndpointAddress address, CancellationToken cancellationToken)
    {
       if(response != null) return response.GetResult(request, address.ToString());

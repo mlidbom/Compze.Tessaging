@@ -7,7 +7,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce;
 
-///<summary>The Worker's handler of a <see cref="DeferredStep"/> sends tommands 2 and 3 while the Worker stops.</summary>
 public abstract class When_a_transactional_handler_sends_tommands_while_its_endpoint_stops : SendDuringStopSpecification
 {
    async Task StopWorkerDuringStepAsync()
@@ -47,7 +46,6 @@ public abstract class When_a_transactional_handler_sends_tommands_while_its_endp
       }
    }
 
-   ///<summary>The Worker discovered the Receiver before its latest start, and the Receiver has not run since.</summary>
    public class to_a_known_receiver_that_is_down_after_the_endpoint_sent_it_tommand_1 : When_a_transactional_handler_sends_tommands_while_its_endpoint_stops
    {
       protected override async Task InitializeAsyncInternal()
@@ -75,7 +73,6 @@ public abstract class When_a_transactional_handler_sends_tommands_while_its_endp
       }
    }
 
-   ///<summary>The Worker stops since a new instance of it requests the endpoint, as a new process does, and hands itself over to it.</summary>
    public class to_a_connected_receiver_and_a_new_process_takes_the_endpoint_over_and_sends_tommand_4 : When_a_transactional_handler_sends_tommands_while_its_endpoint_stops
    {
       protected override async Task InitializeAsyncInternal()
@@ -94,7 +91,6 @@ public abstract class When_a_transactional_handler_sends_tommands_while_its_endp
       [PCT] public void the_handler_has_run_once() => StepHandlingAttemptCount.Must().Be(1);
    }
 
-   ///<summary>The Worker discovered the Receiver before its latest start, and is connected to the SecondReceiver as it stops.</summary>
    public class and_knows_two_receivers_one_of_them_connected : When_a_transactional_handler_sends_tommands_while_its_endpoint_stops
    {
       protected override async Task InitializeAsyncInternal()
@@ -119,7 +115,6 @@ public abstract class When_a_transactional_handler_sends_tommands_while_its_endp
       }
    }
 
-   ///<summary>The Worker discovered each receiver before its latest start, and neither has run since.</summary>
    public class and_knows_two_receivers_neither_of_them_connected : When_a_transactional_handler_sends_tommands_while_its_endpoint_stops
    {
       protected override async Task InitializeAsyncInternal()

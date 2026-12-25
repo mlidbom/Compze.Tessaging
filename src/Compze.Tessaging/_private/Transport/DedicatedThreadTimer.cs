@@ -4,23 +4,12 @@ using Compze.Threading;
 
 namespace Compze.Tessaging._private.Transport;
 
-///<summary>Runs callbacks when their time comes on a thread of its own, never on the thread pool. A synchronous remote call's<br/>
-/// deadline and a blocking connection attempt's timeout run on it.</summary>
-///<remarks>Why it exists: .NET's own timers, <see cref="Timer"/>, <see cref="Task.Delay(TimeSpan)"/> and<br/>
-/// <see cref="CancellationTokenSource.CancelAfter(TimeSpan)"/>, run their callbacks on the thread pool. While every pool thread<br/>
-/// is busy, as when synchronous callers block them all, those callbacks run late, or not until the pool frees up, and a<br/>
-/// deadline meant to end a synchronous call's wait would not end it.</remarks>
-///<remarks>One thread serves the whole process, and sleeps until the earliest callback falls due. A callback must be short and<br/>
-/// must not block, since it blocks every other callback while it runs. One that throws is logged as an error, and the<br/>
-/// others run on.</remarks>
 sealed class DedicatedThreadTimer
 {
    static readonly DedicatedThreadTimer Shared = new();
 
-   ///<summary>Long enough for any deadline. A longer one is clamped to it, which prevents overflow in the due time calculation.</summary>
    static readonly TimeSpan LongestDelay = TimeSpan.FromDays(365);
 
-   ///<summary>The longest the thread waits at a time: a single wait can't be as long as <see cref="LongestDelay"/>.</summary>
    static readonly TimeSpan LongestWait = TimeSpan.FromHours(1);
 
    readonly IAwaitableMonitor _monitor = IAwaitableMonitor.New();
@@ -31,9 +20,6 @@ sealed class DedicatedThreadTimer
 
    DedicatedThreadTimer() {}
 
-   ///<summary>Runs <paramref name="callback"/> on the timer's thread once <paramref name="delay"/> has passed, unless the returned<br/>
-   /// scheduled callback is disposed first. Disposing it while the callback runs waits for the callback to finish, so that once it is<br/>
-   /// disposed, the callback neither runs nor is running. Disposing it from within the callback waits for nothing.</summary>
    internal static IDisposable Schedule(TimeSpan delay, Action callback) => Shared.Add(delay, callback);
 
    ScheduledCallback Add(TimeSpan delay, Action callback) => _monitor.Update(() =>
@@ -68,8 +54,6 @@ sealed class DedicatedThreadTimer
       }
    }
 
-   ///<summary>Waits until the earliest scheduled callback falls due, then takes it, and marks it as running. Null when the wait ended<br/>
-   /// for another reason: a new callback became the earliest, the earliest was disposed, or the longest wait passed.</summary>
    ScheduledCallback? WaitForNextDueCallback()
    {
       var earliest = _monitor.Read(() => _waiting.Min);
@@ -87,10 +71,8 @@ sealed class DedicatedThreadTimer
    void Cancel(ScheduledCallback scheduledCallback) =>
       _monitor.UpdateWhen(() => _running != scheduledCallback || Thread.CurrentThread == _thread, () => { _waiting.Remove(scheduledCallback); });
 
-   ///<summary>One callback, waiting for its time on the timer.</summary>
    sealed class ScheduledCallback(DedicatedThreadTimer timer, long dueTimestamp, long sequenceNumber, Action callback) : IDisposable
    {
-      ///<summary>Earliest first, and of two that fall due at the same time, the one scheduled first.</summary>
       internal static readonly IComparer<ScheduledCallback> DueTimeComparer =
          Comparer<ScheduledCallback>.Create((left, right) => left._dueTimestamp != right._dueTimestamp
                                                          ? left._dueTimestamp.CompareTo(right._dueTimestamp)

@@ -3,45 +3,31 @@ using Compze.Tessaging.TessageBus.AtLeastOnce;
 
 namespace Compze.Tessaging.TessageBus._internal.AtLeastOnce;
 
-///<summary>Recovery state for an admitted at-least-once tommand. Each handling attempt starts before the handler runs<br/>
-/// outside the database. A recorded failure awaits a retry decision, and a delayed retry has a committed UTC<br/>
-/// deadline. The inbox row stores this state from the first handling attempt onward.</summary>
 sealed class AttemptState(int number, Guid generation, Phase phase, int failedHandlingAttempts, TimeSpan failingDuration,
                           DateTime? retryDueUtc = null, DateTime? lastFailureUtc = null, bool lastFailureWasTimeout = false,
                           string? exceptionType = null, string? message = null, string? stackTrace = null)
 {
-   ///<summary>The current attempt's number: 1 for the first.</summary>
    internal int Number { get; } = number;
 
-   ///<summary>The tommand runner generation that started the current attempt.</summary>
    internal Guid Generation { get; } = generation;
 
    internal Phase Phase { get; } = phase;
    internal int FailedHandlingAttempts { get; } = failedHandlingAttempts;
 
-   ///<summary>How long the tommand's handling has been failing, as its retry policy counts it: the attempts that failed and the waits<br/>
-   /// before their retries.</summary>
    internal TimeSpan FailingDuration { get; } = failingDuration;
 
-   ///<summary>When the next attempt may start: only in <see cref="Phase.Retry"/>.</summary>
    internal DateTime? RetryDueUtc { get; } = retryDueUtc;
 
-   ///<summary>When the last failed attempt failed, if one has.</summary>
    internal DateTime? LastFailureUtc { get; } = lastFailureUtc;
 
    internal bool LastFailureWasTimeout { get; } = lastFailureWasTimeout;
 
-   ///<summary>The full name of the type of the exception the last failed attempt failed with.</summary>
    internal string? ExceptionType { get; } = exceptionType;
 
-   ///<summary>The message of the exception the last failed attempt failed with.</summary>
    internal string? Message { get; } = message;
 
-   ///<summary>The stack trace of the exception the last failed attempt failed with.</summary>
    internal string? StackTrace { get; } = stackTrace;
 
-   ///<summary>Starts the next handling attempt in <paramref name="generation"/>. Retains the previous failure until<br/>
-   /// another handling attempt fails.</summary>
    internal static AttemptState Start(Guid generation, AttemptState? previous) =>
       previous == null
          ? new(1, generation, Phase.Started, 0, TimeSpan.Zero)
@@ -58,7 +44,6 @@ sealed class AttemptState(int number, Guid generation, Phase phase, int failedHa
    internal AttemptState RetryAfter(TimeSpan delay) =>
       new(Number, Generation, Phase.Retry, FailedHandlingAttempts, FailingDuration, LastFailureUtc!.Value + delay, LastFailureUtc, LastFailureWasTimeout, ExceptionType, Message, StackTrace);
 
-   ///<summary>Each attempt has one transition into each phase. A repeated write can recognize that exact transition after losing its acknowledgement.</summary>
    internal bool IsSameTransitionAs(AttemptState? other) =>
       other != null && Generation == other.Generation && Number == other.Number && Phase == other.Phase;
 

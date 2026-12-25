@@ -16,8 +16,6 @@ static class GoneTypesGuardRegistrar
    public static IComponentRegistrar GoneTypesGuard(this IComponentRegistrar registrar) => registrar.Register(GoneTypes.GoneTypesGuard.RegisterWith);
 }
 
-///<summary>Rejects the start of an exactly-once endpoint that still has tessages to send, handle or publish whose types are gone from its code.<br/>
-/// It would start without them, and stop itself once it came to one of those tessages, perhaps weeks later.</summary>
 sealed class GoneTypesGuard
 {
    internal static void RegisterWith(IComponentRegistrar registrar) => registrar.Register(
@@ -46,10 +44,6 @@ sealed class GoneTypesGuard
       _configuration = configuration;
    }
 
-   ///<summary>Throws a <see cref="PendingTessageTypesGoneException"/> if the type of any tessage that the endpoint still has to send, handle or<br/>
-   /// publish is gone from its code. Called once the endpoint has opened its inbox, which creates the tables of the outbox too.</summary>
-   ///<param name="unhandled">The tessages the inbox has yet to handle, the scheduled tevents among them.</param>
-   ///<param name="cancellationToken">Cancels the reading of the database.</param>
    internal async Task AssertNoPendingTessageTypeIsGoneAsync(IReadOnlyList<ITessagingSqlLayer.UnhandledTessage> unhandled, CancellationToken cancellationToken)
    {
       IReadOnlyList<PendingTessageTypesGoneException.Section> sections = [await DescribeTessagesToSendAsync(cancellationToken).caf(), DescribeTessagesToHandle(unhandled), DescribeTeventsToPublish(unhandled)];

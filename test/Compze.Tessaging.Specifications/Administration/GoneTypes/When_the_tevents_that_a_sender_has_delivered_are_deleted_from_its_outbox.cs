@@ -6,9 +6,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.Specifications.Administration.GoneTypes;
 
-///<summary>The Sender's receivers have received all it has published. An outbox still stores the last tevent that each receiver received, since the<br/>
-/// next one declares it as its predecessor. Someone deletes it, as the error of a migration of a domain database's serialized data suggests for<br/>
-/// tessages that are delivered and whose type is no longer mapped. The Sender is then started without the type, and publishes more.</summary>
 public class When_the_tevents_that_a_sender_has_delivered_are_deleted_from_its_outbox : RestartedSenderSpecification
 {
    protected override async Task InitializeAsyncInternal()
@@ -25,7 +22,6 @@ public class When_the_tevents_that_a_sender_has_delivered_are_deleted_from_its_o
       await PublishAsync(Guest("Ada"), Guest("Grace"));
    }
 
-   ///<summary>The Sender's tables are the first set in its database: it is the endpoint built first there.</summary>
    void EmptyTheOutbox()
    {
       using var connection = Database.OpenConnection();

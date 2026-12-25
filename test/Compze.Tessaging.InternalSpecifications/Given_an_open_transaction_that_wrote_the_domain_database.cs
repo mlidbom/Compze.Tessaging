@@ -21,11 +21,6 @@ using Compze.TypeIdentifiers;
 
 namespace Compze.Tessaging.InternalSpecifications;
 
-///<summary>Recording a peer's advertisement is what satisfies a handler's waiting send: a handling transaction can sit inside<br/>
-/// its open unit of work awaiting exactly the peer knowledge the recording provides, so the recording must complete while such<br/>
-/// a transaction is open: its reads run unenlisted, and its save commits in a transaction of its own. This specification pins<br/>
-/// that: the recording is awaited <em>inside</em> an open transaction that wrote the domain database, so were the recording ever<br/>
-/// to queue behind that transaction, it would deadlock here until the timeout fails the specification.</summary>
 public class Given_an_open_transaction_that_wrote_the_domain_database : UniversalTestBase
 {
    static readonly EndpointId UndiscoveredPeerId = new(Guid.Parse("CEA2F22C-1E90-438D-9318-5A46774ABF9A"));

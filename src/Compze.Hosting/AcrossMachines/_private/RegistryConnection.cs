@@ -8,25 +8,12 @@ using Compze.Tessaging.Endpoints.Discovery;
 
 namespace Compze.Hosting.AcrossMachines._private;
 
-///<summary>The connection between a <see cref="NetworkEndpointRegistry"/> and its <see cref="EndpointRegistryServer"/>, as<br/>
-/// either end uses it: what the two send each other over one TCP connection.</summary>
-///<remarks>The conversation: the registry names the registry it participates in, once, and from then on sends what it<br/>
-/// announces there, whenever that changes. The server sends the registry's membership, whenever that changes. Each is sent<br/>
-/// as a whole set, never as a change to one, so neither end depends on what the other was sent before: a registry that<br/>
-/// connects again sends what it announces now, and is sent the membership as it is now.</remarks>
-///<remarks>What is sent is a sequence of fields: an int32 is little-endian, a string is its UTF-8 byte length as an int32<br/>
-/// and the bytes, and an endpoint's id is the 16 bytes of its Guid. A set of announcements is their count and then each<br/>
-/// one's endpoint id and address. Each thing sent reaches the connection as one write (<see cref="OutboundBuffer"/>): on a<br/>
-/// socket every write is a send of its own.</remarks>
-///<remarks>The server serves its participants asynchronously, as servers here do. A <see cref="NetworkEndpointRegistry"/> converses<br/>
-/// with blocking calls, on threads of its own, so that it needs no thread-pool thread: the synchronous members are its.</remarks>
 sealed class RegistryConnection : IAsyncDisposable, IDisposable
 {
    const int GuidByteCount = 16;
 
    readonly Stream _stream;
 
-   ///<summary>The connection over <paramref name="stream"/>, which it owns from here on.</summary>
    internal RegistryConnection(Stream stream) => _stream = stream;
 
    internal void SendRegistryName(string registryName) => new OutboundBuffer().String(registryName).WriteTo(_stream);
@@ -38,8 +25,6 @@ sealed class RegistryConnection : IAsyncDisposable, IDisposable
 
    internal void SendAnnouncements(IReadOnlyCollection<EndpointAnnouncement> announcements) => OutboundBuffer.FromAnnouncements(announcements).WriteTo(_stream);
 
-   ///<summary>Receives the next set of announcements. Throws an <see cref="EndOfStreamException"/>, which is an<br/>
-   /// <see cref="IOException"/>, when the other end closed the connection.</summary>
    internal async Task<IReadOnlyList<EndpointAnnouncement>> ReceiveAnnouncementsAsync(CancellationToken cancellationToken)
    {
       var announcements = new List<EndpointAnnouncement>();
@@ -50,7 +35,6 @@ sealed class RegistryConnection : IAsyncDisposable, IDisposable
       return announcements;
    }
 
-   ///<summary>Receives the next set of announcements, as <see cref="ReceiveAnnouncementsAsync"/> does, with blocking reads.</summary>
    internal IReadOnlyList<EndpointAnnouncement> ReceiveAnnouncements()
    {
       var announcements = new List<EndpointAnnouncement>();
@@ -61,11 +45,6 @@ sealed class RegistryConnection : IAsyncDisposable, IDisposable
       return announcements;
    }
 
-   ///<summary>Runs the two directions of the conversation, each with a token that is cancelled once the other has ended,<br/>
-   /// and returns when both have. A direction goes on until it fails or its token is cancelled. So the task ends in a failure of<br/>
-   /// either, if one failed otherwise than by the connection ending, and else in an <see cref="IOException"/> when the connection<br/>
-   /// ended. When <paramref name="cancellationToken"/> was cancelled it ends in an <see cref="OperationCanceledException"/>, or<br/>
-   /// returns.</summary>
    internal static async Task RunDuplexAsync(Func<CancellationToken, Task> sending, Func<CancellationToken, Task> receiving, CancellationToken cancellationToken)
    {
       using var duplexCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -80,12 +59,6 @@ sealed class RegistryConnection : IAsyncDisposable, IDisposable
       await bothDirections.caf(); //Throws what a direction failed with rather than the cancellation that then ended the other one.
    }
 
-   ///<summary>Runs the two directions of the conversation as <see cref="RunDuplexAsync"/> does, with blocking<br/>
-   /// calls: <paramref name="sending"/> on a thread of its own, and <paramref name="receiving"/> on the calling thread. Once one has<br/>
-   /// ended, the other's token is cancelled and the connection closed, which ends a blocking read or write under way. Returns<br/>
-   /// when both have ended, throwing what ended the first one: an <see cref="IOException"/> when the connection ended. When<br/>
-   /// <paramref name="cancellationToken"/> was cancelled it throws an <see cref="OperationCanceledException"/>, whatever the<br/>
-   /// closing made the directions throw.</summary>
    internal void RunDuplex(Action<CancellationToken> sending, Action<CancellationToken> receiving, CancellationToken cancellationToken)
    {
       using var duplexCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -145,13 +118,10 @@ sealed class RegistryConnection : IAsyncDisposable, IDisposable
       return bytes;
    }
 
-   ///<summary>Fields being put together for sending: they are collected in memory, in the order they are added, and<br/>
-   /// <see cref="WriteToAsync"/> then writes them all to the connection in one write.</summary>
    sealed class OutboundBuffer
    {
       readonly ArrayBufferWriter<byte> _fields = new();
 
-      ///<summary>A set of announcements: their count, and then each one's endpoint id and address.</summary>
       internal static OutboundBuffer FromAnnouncements(IReadOnlyCollection<EndpointAnnouncement> announcements)
       {
          var fields = new OutboundBuffer().Int32(announcements.Count);

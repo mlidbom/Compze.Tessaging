@@ -15,7 +15,6 @@ using Compze.Tests.Infrastructure.Matrix;
 
 namespace Compze.Tessaging.Specifications.BestEffort;
 
-///<summary>Two independently discovering endpoints. Each baseline callback reads the publisher through its public tuery.</summary>
 sealed class BaselineTopology : IAsyncDisposable
 {
    internal static EndpointId PublisherId => Publisher.Id;
@@ -69,8 +68,6 @@ sealed class BaselineTopology : IAsyncDisposable
       await Receiving.StartAsync();
    }
 
-   ///<summary>Stops the subscriber while something that the specification holds keeps the publisher's connection from ending: advances the subscriber's clock past the<br/>
-   /// time that a stopping endpoint gives its callers to close their connections.</summary>
    internal Task StopSubscriberWithoutWaitingForThePublisherAsync() => _subscriberClock.AdvanceUntilCompletedAsync(Receiving.StopAsync(), TimeSpan.FromSeconds(5));
 
    internal async Task StartAsync()

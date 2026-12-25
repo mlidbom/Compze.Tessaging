@@ -8,10 +8,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler;
 
-///<summary>Observation — the transaction-ignoring subscription kind (see <c>src/Compze.Tessaging/dev_docs/tevent-delivery-model.md</c>):<br/>
-/// a handler registered through <c>ObserveTevents</c> observes committed facts only — queued for it when the publishing unit of<br/>
-/// work commits locally, or on arrival remotely (an arriving tevent was committed by its publisher) — dispatched off-thread in<br/>
-/// per-observer FIFO order, outside any transaction.</summary>
 public class Tevent_observation_tests : EndpointHostTestBase
 {
    [PCT] public async Task Observer_on_the_publishing_endpoint_fires_when_a_tevent_is_published_locally()

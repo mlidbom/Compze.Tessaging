@@ -74,11 +74,6 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
          await connection.Stream.WriteAsync(FramedConnectionWire.EncodeTueryFrame(id, typeId, nameof(GreetingTuery), JsonSerializer.Serialize(new GreetingTuery { Name = name })), token);
    }
 
-   ///<summary>Has <paramref name="peer"/> accept the client's connection, and answer the client's question which endpoint it is: one that handles <see cref="RegisterGreeterTommand"/>.</summary>
-   ///<param name="peer">The endpoint's process.</param>
-   ///<param name="window">How many requests it accepts at once.</param>
-   ///<param name="token">Ends the waiting for the client.</param>
-   ///<param name="instance">Which process of the endpoint it is. Null for <see cref="_peersInstance"/>.</param>
    async Task AcceptConnectionAndAnswerDiscoveryAsync(TestServerPeer peer, ushort window, CancellationToken token, Guid? instance = null)
    {
       await peer.AcceptExchangesAsync(window, token);
@@ -88,7 +83,6 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
    readonly EndpointId _peersId = EndpointId.New();
    readonly Guid _peersInstance = Guid.CreateVersion7();
 
-   ///<summary>Has <paramref name="peer"/> answer <paramref name="question"/>, which endpoint it is, each time as the same process, unless <paramref name="instance"/> is another.</summary>
    async Task AnswerDiscoveryAsync(TestServerPeer peer, ulong question, CancellationToken token, Guid? instance = null)
    {
       var handledType = _endpoint.ServiceLocator.Resolve<ITypeMap>().GetId(typeof(RegisterGreeterTommand)).CanonicalString;

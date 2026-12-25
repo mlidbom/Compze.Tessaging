@@ -19,10 +19,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Observation;
 
-///<summary><see cref="IDynamicTeventObservers"/> in an endpoint's composition: resolved from the endpoint's container, it creates<br/>
-/// dynamic observers as it does in a plain container's, of the tevent types the endpoint subscribed to for them with<br/>
-/// <see cref="EndpointBuilder.SubscribeForDynamicObservers{TTevent}"/>, and rejects an observer of any other type, even of<br/>
-/// tevents the endpoint itself publishes.</summary>
 public class Given_an_exactly_once_endpoint_with_a_dynamic_observer : UniversalTestBase
 {
 #pragma warning disable CA2213 // Disposed in DisposeAsyncInternal through the base lifecycle, which the analyzer cannot see

@@ -11,9 +11,6 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce;
 
-///<summary>The Sender publishes a tevent that a receiver subscribes to, while the receiver is down. When the receiver is back, its first answers to discovery lack what it handles, as<br/>
-/// those of a process with a bug would. Then it answers correctly.</summary>
-///<remarks>Were the missing part taken for "handles nothing", the Sender would strand the tevent, and never deliver it.</remarks>
 public class When_a_receivers_answer_to_discovery_lacks_what_the_receiver_handles : RedeployedReceiverSpecification
 {
    const int TeventNumber = 1;

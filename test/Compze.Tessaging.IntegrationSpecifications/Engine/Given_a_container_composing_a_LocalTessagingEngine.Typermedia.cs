@@ -11,8 +11,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Engine;
 
-///<summary>The typermedia face of the engine (see the main partial): strictly-local tueries and tommands declared in the same<br/>
-/// composition block execute synchronously, on the calling thread, in the caller's session — a tommand within the caller's transaction.</summary>
 public partial class Given_a_container_composing_a_LocalTessagingEngine
 {
    public class with_a_declared_strictly_local_tuery_handler_and_tommand_handler : Given_a_container_composing_a_LocalTessagingEngine

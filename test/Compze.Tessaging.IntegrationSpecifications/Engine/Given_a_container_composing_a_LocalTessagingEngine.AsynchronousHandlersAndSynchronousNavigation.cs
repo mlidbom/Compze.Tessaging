@@ -10,10 +10,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Engine;
 
-///<summary>The synchronous <c>Execute</c> of the local navigators, <see cref="ILocalTypermediaNavigatorSession"/> and<br/>
-/// <see cref="IIndependentLocalTypermediaNavigator"/>, runs only handlers registered in their synchronous form: waiting for an<br/>
-/// asynchronous one needs a free thread-pool thread, and stalls while the pool is busy. On encountering a handler registered in its asynchronous<br/>
-/// form, it fails at once, before the handler runs, saying to call <c>ExecuteAsync</c>.</summary>
 public partial class Given_a_container_composing_a_LocalTessagingEngine
 {
    public class with_strictly_local_tuery_and_tommand_handlers_registered_in_their_asynchronous_forms : Given_a_container_composing_a_LocalTessagingEngine

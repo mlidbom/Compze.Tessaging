@@ -9,9 +9,6 @@ using Compze.Tessaging.TessageBus._internal.AtLeastOnce;
 
 namespace Compze.Tessaging.TessageBus._private.AtLeastOnce;
 
-///<summary>The right to run outside work for this endpoint and store. The machine-local lock covers the whole
-/// lifetime of every delegate. The durable generation fences database transitions, including after a lost
-/// database session. A generation closed after joining the delegates can be replaced on any machine.</summary>
 sealed class TommandRunnerOwnership(ITessagingSqlLayer.IInboxSqlLayer storage, EndpointId endpointId, TommandRunnerLockDomain lockDomain)
 {
    readonly ITessagingSqlLayer.IInboxSqlLayer _storage = storage;
@@ -71,15 +68,12 @@ sealed class TommandRunnerOwnership(ITessagingSqlLayer.IInboxSqlLayer storage, E
       }
    }
 
-   ///<summary>Journal steps share the runner row until commit. A takeover or close must wait for them all.<br/>
-   /// Only <see cref="OpenAsync"/> and <see cref="CloseAfterJoiningAsync"/> may write the row.</summary>
    internal async Task AssertCurrentInTransactionAsync(CancellationToken cancellationToken)
    {
       var owner = await ReadLockedAsync(forUpdate: false, cancellationToken).caf();
       State.Assert(owner?.Generation == _generation, $"This process no longer owns endpoint {_endpointId}'s tommand runner generation {_generation}.");
    }
 
-   ///<summary>Closes the generation, then releases the runner lock.</summary>
    internal async Task CloseAfterJoiningAsync()
    {
       if(_runnerLock is not {} runnerLock) return;

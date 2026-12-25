@@ -16,10 +16,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.Specifications.Typermedia;
 
-///<summary>A typermedia tessage executes on exactly one handler, so several live endpoints advertising the same type is a<br/>
-/// diagnosable send-time condition — <see cref="MultipleHandlersForTypermediaTypeException"/> naming the endpoints — never a<br/>
-/// route-table rebuild failure and never a silent pick. The second specification pins the never-a-rebuild-failure half: routes<br/>
-/// registered by the same rebuild that saw the duplicate must work.</summary>
 public class Given_two_endpoints_advertising_the_same_typermedia_tuery_type : UniversalTestBase
 {
    readonly TestingEndpointHost _host;

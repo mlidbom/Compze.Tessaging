@@ -9,12 +9,8 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Specifications.TessageBus;
 
-///<summary>The steps sent with the synchronous <see cref="IUnitOfWorkTommandSender.Send"/>: the endpoint's inbox admits each in its<br/>
-/// sender's unit of work, with synchronous commands, and handles it in one of its own once the sender has committed, as it does a<br/>
-/// step sent with <see cref="IUnitOfWorkTommandSender.SendAsync"/>.</summary>
 public abstract partial class Given_an_exactly_once_endpoint_with_a_deferred_tommand_handler
 {
-   ///<summary>Sends <paramref name="stepNumbers"/>' steps synchronously, in order, in one unit of work, which then commits.</summary>
    protected void SendSynchronouslyInUnitOfWork(params int[] stepNumbers) =>
       _endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
       {
@@ -23,7 +19,6 @@ public abstract partial class Given_an_exactly_once_endpoint_with_a_deferred_tom
             SendSynchronously(new DeferredStep(stepNumber), unitOfWork);
       });
 
-   ///<summary>Sends step <paramref name="stepNumber"/> synchronously in a unit of work that then throws, so that it rolls back.</summary>
    protected void SendSynchronouslyInRolledBackUnitOfWork(int stepNumber)
    {
       try

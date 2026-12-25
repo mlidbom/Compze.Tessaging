@@ -6,8 +6,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce.RequiredPeers;
 
-///<summary>The Shop requires Billing, which it has never met, and publishes number 1, an arrival and number 2. It discovers Billing, which subscribes<br/>
-/// to numbers, and its database rolls back the transaction that decides which tevents to deliver, as a deadlock victim.</summary>
 public class When_the_database_picks_what_decides_on_the_tevents_held_for_a_peer_as_a_deadlock_victim : RequiredPeerSpecification
 {
    protected override async Task InitializeAsyncInternal()

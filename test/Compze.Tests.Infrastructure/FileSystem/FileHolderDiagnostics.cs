@@ -4,11 +4,8 @@ using Microsoft.Win32.SafeHandles;
 
 namespace Compze.Tests.Infrastructure.FileSystem;
 
-///<summary>Identifies processes holding files open on Windows. The diagnostics distinguish files held by<br/>
-/// this process, its children and unrelated programs.</summary>
 static partial class FileHolderDiagnostics
 {
-   ///<summary>Each file still in <paramref name="directory"/>, with the processes that hold it open.</summary>
    internal static string DescribeDirectoryFileHolders(DirectoryInfo directory) =>
       string.Join(Environment.NewLine, directory.EnumerateFiles("*", SearchOption.AllDirectories)
                                                 .Select(file => $"{file.FullName} is held by: {DescribeFileHolders(file)}"));
@@ -43,8 +40,6 @@ static partial class FileHolderDiagnostics
       }
    }
 
-   ///<summary>The processes that hold <paramref name="file"/> open: NtQueryInformationFile's FileProcessIdsUsingFileInformation, which the<br/>
-   /// Restart Manager is built on. Opening the file only to read its attributes is compatible with all share modes.</summary>
    static IReadOnlyList<int> GetFileHolderProcessIds(FileInfo file)
    {
       using var handle = CreateFile(file.FullName, FileReadAttributes, FileShare.ReadWrite | FileShare.Delete, IntPtr.Zero, FileMode.Open, FileFlagBackupSemantics, IntPtr.Zero);

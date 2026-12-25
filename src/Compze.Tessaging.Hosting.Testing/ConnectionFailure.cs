@@ -15,10 +15,5 @@ public abstract class ConnectionFailure
    /// was done.</summary>
    public static ConnectionFailure ImmediateDisconnect { get; } = new ImmediateDisconnectFailure();
 
-   ///<summary>Fails <paramref name="connection"/>, which a client just opened, and completes when done with it. The endpoint<br/>
-   /// then closes the connection, if this hasn't.</summary>
-   ///<param name="connection">The connection, as the transport accepted it.</param>
-   ///<param name="endpointStopping">Cancelled as the endpoint is disposed: a way that holds a connection open releases it<br/>
-   /// then.</param>
    internal abstract Task FailAsync(Stream connection, CancellationToken endpointStopping);
 }

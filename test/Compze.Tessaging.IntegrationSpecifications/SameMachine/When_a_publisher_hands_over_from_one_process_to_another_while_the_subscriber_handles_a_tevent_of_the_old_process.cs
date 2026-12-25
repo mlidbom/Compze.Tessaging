@@ -24,9 +24,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.IntegrationSpecifications.SameMachine;
 
-///<summary>A publisher endpoint runs in an endpoint host process, and its subscriber here. The old process publishes tevent 1,<br/>
-/// which the subscriber's handler holds, when a new process of the same publisher starts, discovers the subscriber and publishes<br/>
-/// tevent 2. The two processes never discover each other. Then the handler of 1 is let finish.</summary>
 public class When_a_publisher_hands_over_from_one_process_to_another_while_the_subscriber_handles_a_tevent_of_the_old_process : UniversalTestBase
 {
    const string StartNotice = "start notice";
@@ -86,8 +83,6 @@ public class When_a_publisher_hands_over_from_one_process_to_another_while_the_s
    [PCT] public void the_start_notice_handler_runs_for_the_new_process_only_after_the_old_processs_tevent_is_handled() =>
       _happenings.SoFar.Must().Satisfy(it => it.IndexOf(Handled(1)) < it.LastIndexOf(StartNotice));
 
-   ///<summary>The current test's transport and serializers, plus participation in the shared interprocess registry, which the<br/>
-   /// endpoint host processes discover the subscriber through.</summary>
    sealed class SharedRegistryEnvironment(InterprocessEndpointRegistry registry) : IEndpointEnvironment
    {
       readonly InterprocessEndpointRegistry _registry = registry;
@@ -101,8 +96,6 @@ public class When_a_publisher_hands_over_from_one_process_to_another_while_the_s
       public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) {}
    }
 
-   ///<summary>The subscriber: it records each start of delivery from the publisher, and each tevent it handles, holding the<br/>
-   /// handling of tevent 1 until the specification lets it finish.</summary>
    sealed class SubscriberDeclaration(When_a_publisher_hands_over_from_one_process_to_another_while_the_subscriber_handles_a_tevent_of_the_old_process specification)
       : BestEffortEndpointDeclaration<SpecificationProcessEndpointIdentity>
    {

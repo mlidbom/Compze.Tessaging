@@ -16,9 +16,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.IntegrationSpecifications.EndpointLifecycle;
 
-///<summary>Stopping an endpoint (<see cref="IEndpoint.StopAsync"/>) is the mirror of starting it, and a step of its own<br/>
-/// before disposal: a stopped endpoint serves nothing, while its container keeps serving, and it holds its process lock, until<br/>
-/// the endpoint is disposed — so a caller whose components are bound to one thread stops first, then disposes from that thread.</summary>
 public class Given_a_started_exactly_once_endpoint : UniversalTestBase
 {
    readonly IDependencyInjectionContainer _rootContainer;
@@ -48,7 +45,6 @@ public class Given_a_started_exactly_once_endpoint : UniversalTestBase
       }
    }
 
-   ///<summary>A component of the endpoint's container that records the thread its disposal runs on.</summary>
    sealed class DisposalThreadRecorder : IDisposable
    {
       public int? DisposingThreadId { get; private set; }
@@ -156,9 +152,6 @@ public class Given_a_started_exactly_once_endpoint : UniversalTestBase
          [PCT] public void that_endpoint_runs_because_the_disposal_released_the_process_lock() => _otherHostEndpoint.IsRunning.Must().BeTrue();
       }
 
-      ///<summary>The scenario stopping exists for: a UI thread blocking on the disposal of an endpoint whose container holds<br/>
-      /// components bound to it. The container disposes the component it created last first, so the recorder - resolved after<br/>
-      /// the stop, created last - shows which thread the container's disposal began on.</summary>
       public class and_is_then_disposed_by_a_thread_blocking_on_the_disposal_after_resolving_a_disposable_component : after_it_stops
       {
          DisposalThreadRecorder _recorder = null!;

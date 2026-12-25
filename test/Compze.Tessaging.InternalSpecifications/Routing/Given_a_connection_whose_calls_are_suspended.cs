@@ -9,8 +9,6 @@ using Compze.xUnitBDD;
 
 namespace Compze.Tessaging.InternalSpecifications.Routing;
 
-///<summary>A call couldn't reach an endpoint's process, after discovery had asked its fifth question. An internal specification because a consumer can't have a question<br/>
-/// asked before the call fails and answered after it: whether the answer resumes the calls then shows only in one more call that fails and is sent again.</summary>
 public class Given_a_connection_whose_calls_are_suspended
 {
    const long LastQuestion = 5;

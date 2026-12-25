@@ -30,16 +30,9 @@ public class KnownPeer
       _resolvedAdvertisement = new ResolvedAdvertisement(id, handledTessageTypes, typeMap);
    }
 
-   ///<summary>Whether this peer's last-known advertisement subscribes to <paramref name="wrappedTevent"/> — the same<br/>
-   /// advertised-wrapper-type assignability test the router's routes apply.</summary>
    internal bool SubscribesTo(IPublisherTevent<IRemotableTevent> wrappedTevent) => SubscribesToTeventsOf(wrappedTevent.GetType());
 
-   ///<summary>The type-level form of <see cref="SubscribesTo"/>, for tevents at rest — an outbox row carries the published<br/>
-   /// wrapper's type, not an instance — asking the same question: does any advertised subscription match this wrapper type?</summary>
    internal bool SubscribesToTeventsOf(Type publishedWrapperType) => _resolvedAdvertisement.HasMatchingTeventSubscription(publishedWrapperType);
 
-   ///<summary>Whether this peer's last-known advertisement handles the remotable single-handler type<br/>
-   /// <paramref name="tessageType"/> — an exactly-once tommand, a typermedia tommand, or a tuery — the same exact-type match<br/>
-   /// the router's routes apply to these kinds. (Tevent subscriptions are a different question: <see cref="SubscribesTo"/>.)</summary>
    internal bool Handles(Type tessageType) => _resolvedAdvertisement.HasTommandOrTueryHandler(tessageType);
 }

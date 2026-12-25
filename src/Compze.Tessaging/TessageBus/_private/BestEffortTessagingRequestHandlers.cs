@@ -13,19 +13,12 @@ namespace Compze.Tessaging.TessageBus._private;
 
 static class BestEffortTessagingRequestHandlersRegistrar
 {
-   ///<summary>Registers the best-effort tier's request handling (<see cref="BestEffortTessagingRequestHandlers"/>), contributed to the<br/>
-   /// endpoint's one transport server — the protocol registration supplies the server itself.</summary>
    public static IComponentRegistrar BestEffortTessagingRequestHandlers(this IComponentRegistrar registrar)
       => registrar.Register(BestEffortTeventDirectDispatcher.RegisterWith)
                   .Register(DeliveringPublisherInstances.RegisterWith)
                   .Register(_private.BestEffortTessagingRequestHandlers.RegisterWith);
 }
 
-///<summary>The best-effort tier's contribution to the endpoint's transport server, served identically over named pipes and TCP:<br/>
-/// dispatches an arriving best-effort tevent directly to the endpoint's handlers (<see cref="BestEffortTeventDirectDispatcher"/> —<br/>
-/// no inbox, no dedup, no retry), in its turn among the tevents of its publisher's instances (<see cref="DeliveringPublisherInstances"/>). The exactly-once request kinds are the exactly-once pipeline's own contribution<br/>
-/// (<see cref="ExactlyOnceTessagingRequestHandlers"/>): on an endpoint that wires no inbox they have no handler, so an arriving<br/>
-/// exactly-once tessage fails loud and stays undelivered on the sender — never silently downgraded.</summary>
 class BestEffortTessagingRequestHandlers : ITransportRequestHandlerContribution
 {
    public static void RegisterWith(IComponentRegistrar registrar) =>

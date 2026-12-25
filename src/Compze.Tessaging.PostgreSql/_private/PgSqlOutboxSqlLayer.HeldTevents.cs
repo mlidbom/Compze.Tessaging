@@ -13,7 +13,6 @@ using TessageTable = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.Outb
 
 namespace Compze.Tessaging.PostgreSql._private;
 
-///<summary>The tevents the outbox holds for required peers, on PostgreSQL.</summary>
 partial class PgSqlOutboxSqlLayer
 {
    NpgsqlCommand ConfigureHeldTeventInsertCommand(NpgsqlCommand command, TessageId tessageId, ITessagingSqlLayer.HeldDeliveries heldFor)

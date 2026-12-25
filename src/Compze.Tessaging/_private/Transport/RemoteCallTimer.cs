@@ -3,9 +3,6 @@ using Compze.Threading;
 
 namespace Compze.Tessaging._private.Transport;
 
-///<summary>Ends a call when the clock of its <see cref="RemoteCallBudget"/> reaches its deadline. Disposal waits for an expiry in progress,<br/>
-/// so a callback cannot cancel a lifetime that has already disposed its token source. System time preserves the thread-pool<br/>
-/// independence of <see cref="DedicatedThreadTimer"/>.</summary>
 sealed class RemoteCallTimer : IDisposable
 {
    readonly IMonitor _monitor = IMonitor.New();

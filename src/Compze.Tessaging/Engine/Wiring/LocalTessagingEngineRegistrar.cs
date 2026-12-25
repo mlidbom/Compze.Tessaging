@@ -48,8 +48,6 @@ public static class LocalTessagingEngineRegistrar
                   .IndependentLocalTypermediaNavigator();
    }
 
-   ///<summary>The application builds the container, so the engine has no build of its own in which to check that the container can supply<br/>
-   /// what the handlers take. Creating the handler map checks it instead: every use of the engine needs the map first.</summary>
    static TessageHandlerMap BuildCheckedHandlerMap(TessageHandlerRegistrations registrations, ITypeMap typeMap, IDependencyInjectionContainer container)
    {
       var handlerMap = registrations.BuildHandlerMap(typeMap);

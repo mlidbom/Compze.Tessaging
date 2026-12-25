@@ -4,7 +4,6 @@ using Compze.Tessaging._internal.SqlLayer;
 
 namespace Compze.Tessaging.Administration._private;
 
-///<summary>The inbox administration of a best-effort endpoint, which has no inbox: nothing in it is marked failed.</summary>
 class NoInboxAdministration : IInboxAdministration
 {
    internal static void RegisterWith(IComponentRegistrar registrar) =>

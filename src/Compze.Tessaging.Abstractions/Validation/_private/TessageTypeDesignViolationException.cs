@@ -2,7 +2,6 @@ namespace Compze.Tessaging.Validation._private;
 
 internal class TessageTypeDesignViolationException(string violation) : Exception(violation + TypeDesignRationale)
 {
-   ///<summary>The violation alone, without <see cref="TypeDesignRationale"/> — for callers aggregating several violations into one report.</summary>
    public string Violation { get; } = violation;
 
    const string TypeDesignRationale = """

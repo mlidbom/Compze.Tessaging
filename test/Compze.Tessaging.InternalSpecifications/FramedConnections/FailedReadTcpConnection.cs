@@ -2,8 +2,6 @@ using System.Net.Sockets;
 
 namespace Compze.Tessaging.InternalSpecifications.FramedConnections;
 
-///<summary>The server's end of a TCP connection whose reads fail, at once, with a <see cref="SocketError"/> that a specification chose, as<br/>
-/// when the operating system ends the connection with that error.</summary>
 sealed class FailedReadTcpConnection : TcpConnectionDouble
 {
    readonly SocketError _error;
@@ -11,7 +9,6 @@ sealed class FailedReadTcpConnection : TcpConnectionDouble
 
    internal FailedReadTcpConnection(NetworkStream connection, SocketError error) : base(connection) => _error = error;
 
-   ///<summary>Completes once the server has closed the connection.</summary>
    internal Task Closed => _closed.Task;
 
    public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)

@@ -68,8 +68,6 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
              .AddParameter(TessageTable.TypeId, internedTypeId)
              .AddMediumTextParameter(TessageTable.SerializedTessage, tessageWithReceivers.SerializedTessage);
 
-   ///<summary>One insert of a dispatching row for each receiver, with no sequence number: the receiver's delivery stream numbers it<br/>
-   /// once it is committed. The number of rows varies with the receivers, but seldom enough for preparing the statement to pay.</summary>
    NpgsqlCommand ConfigureDispatchInsertCommand(NpgsqlCommand command, ITessagingSqlLayer.OutboxTessageWithReceivers tessageWithReceivers)
    {
       var rows = tessageWithReceivers.ReceiverEndpointIds.Select((_, index) => $"(@{DispatchingTable.TessageId}, @{DispatchingTable.EndpointId}_{index}, @{DispatchingTable.IsReceived})");
@@ -145,8 +143,6 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
          reader => new TessageId(reader.GetGuid(0)),
          cancellationToken).caf();
 
-   ///<summary>The pair's floor, as <see cref="ITessagingSqlLayer.IOutboxSqlLayer.GetDeletableReceivedTessageIdsAsync"/> says:<br/>
-   /// its last received sequence number below its first unreceived one that isn't stranded. Null when nothing below that one is received.</summary>
    string StreamFloorQuery =>
       $"""
        SELECT MAX(received.{DispatchingTable.DeliveryStreamSequenceNumber})
@@ -168,8 +164,6 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
    public Task DeleteUndeliveredTessagesAsync(EndpointId receiverId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken) =>
       DeleteTessagesAsync(receiverId, tessageIds, $"{DispatchingTable.IsReceived} = false", cancellationToken);
 
-   ///<summary>Deletes those of the dispatching rows of <paramref name="tessageIds"/> to <paramref name="receiverId"/> that meet <paramref name="condition"/>,<br/>
-   /// and each of the tessages that then has no dispatching row.</summary>
    async Task DeleteTessagesAsync(EndpointId receiverId, IReadOnlyList<TessageId> tessageIds, string condition, CancellationToken cancellationToken)
    {
       if(tessageIds.Count == 0) return;

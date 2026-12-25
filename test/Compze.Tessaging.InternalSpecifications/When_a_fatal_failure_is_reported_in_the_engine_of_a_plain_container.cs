@@ -13,9 +13,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.InternalSpecifications;
 
-///<summary>A failure in the engine's own machinery that it can't go on from, such as the queue of an observer failing outside the<br/>
-/// observer's call, is reported to <see cref="FatalFailures"/>. Nothing a consumer does can cause one, so only a specification of<br/>
-/// internals can report one. The engine of a plain container stops on it, as an endpoint does.</summary>
 public class When_a_fatal_failure_is_reported_in_the_engine_of_a_plain_container : UniversalTestBase
 {
    static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(15);

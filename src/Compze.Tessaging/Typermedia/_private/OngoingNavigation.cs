@@ -4,9 +4,6 @@ using Compze.Tessaging.Typermedia._internal;
 
 namespace Compze.Tessaging.Typermedia._private;
 
-///<summary>One navigation of a <see cref="NavigationSpecification"/> or a <see cref="NavigationSpecification{TResult}"/> on an<br/>
-/// <see cref="IRemotableTypermediaNavigator"/>: each step a call on the navigator, with the navigation's cancellation token and<br/>
-/// deadline.</summary>
 #pragma warning disable CA1068 // The caller's token precedes the optional deadline, as on every navigation entry point.
 sealed class OngoingNavigation : IOngoingNavigation
 {
@@ -14,8 +11,6 @@ sealed class OngoingNavigation : IOngoingNavigation
    readonly CancellationToken _cancellationToken;
    readonly RemoteCallBudget _budget;
 
-   ///<summary>A navigation on <paramref name="navigator"/>. Without a <paramref name="deadline"/>, the whole navigation, every<br/>
-   /// step included, gets five minutes from now on the navigator's clock.</summary>
    internal OngoingNavigation(IRemotableTypermediaNavigator navigator, CancellationToken cancellationToken, RemoteCallDeadline? deadline)
    {
       _navigator = navigator;

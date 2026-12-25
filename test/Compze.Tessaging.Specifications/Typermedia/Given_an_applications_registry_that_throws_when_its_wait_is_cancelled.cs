@@ -13,8 +13,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.Specifications.Typermedia;
 
-///<summary>An application's own <see cref="IEndpointRegistry"/> throws when the token of <see cref="IEndpointRegistry.AwaitPossibleMembershipChange"/> is cancelled, where<br/>
-/// those that Compze has return. The token is cancelled each time that a process has answered which endpoint it is.</summary>
 public class Given_an_applications_registry_that_throws_when_its_wait_is_cancelled : UniversalTestBase
 {
    static readonly TimeSpan CallTimeout = TimeSpan.FromSeconds(30);

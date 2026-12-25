@@ -6,8 +6,6 @@ namespace Compze.Tessaging._private.HandlerAvailability;
 
 partial class HandlerAvailability
 {
-   ///<summary>Binds a tommand to one receiver at send time. Each router update evaluates <see cref="IsSettled"/> again, until<br/>
-   /// binding succeeds, the endpoint's stop is requested, or the handler-availability timeout expires.</summary>
    sealed class ReceiverBinding
    {
       readonly HandlerAvailability _availability;
@@ -22,15 +20,12 @@ partial class HandlerAvailability
          _tommandType = tommandType;
       }
 
-      ///<summary>Whether the wait has ended: the tommand is bound, or the endpoint is stopping, and so waits for no other receiver to be<br/>
-      /// discovered or connect.</summary>
       internal bool IsSettled()
       {
          _isEndpointStopping = _availability._router.IsStopRequested;
          return TryBind() || _isEndpointStopping;
       }
 
-      ///<summary>Prefers the connected handler, otherwise binds to the sole known handler.</summary>
       bool TryBind()
       {
          var liveConnection = _availability._router.FindLiveHandlerConnection(_tommandType);
@@ -46,8 +41,6 @@ partial class HandlerAvailability
          return true;
       }
 
-      ///<summary>Returns the id of the receiver the tommand is bound to, once the wait for <see cref="IsSettled"/> has ended, or throws an<br/>
-      /// exception that says why it could not be bound.</summary>
       internal EndpointId GetReceiverIdOrThrow()
       {
          if(_receiverId != null) return _receiverId;

@@ -15,8 +15,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.Specifications.Typermedia;
 
-///<summary>Specifies how a <see cref="NavigationSpecification"/> composes navigation steps: each step receives the previous
-/// step's result, and the whole chain executes against whichever navigator it is run on.</summary>
 public class NavigationSpecification_specification : UniversalTestBase
 {
    readonly TestingEndpointHost _host;
@@ -31,8 +29,6 @@ public class NavigationSpecification_specification : UniversalTestBase
       _host.RegisterEndpoint(new ServingEndpointDeclaration(this));
    }
 
-   ///<summary>Runs the chains. It declares no handlers of its own: a navigation goes to whichever connected endpoint advertises
-   /// the type, so the specification's steps only mean what they say when the responding endpoint is genuinely somewhere else.</summary>
    class NavigatingEndpointDeclaration : BestEffortEndpointDeclaration<NavigatingEndpointDeclaration>, IEndpointIdentity
    {
       public static string Name => "NavigationSpecificationNavigating";
@@ -41,8 +37,6 @@ public class NavigationSpecification_specification : UniversalTestBase
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
    }
 
-   ///<summary>Handles the tueries the chains navigate and records the tommands posted to it — the far side of every
-   /// navigation here, reached the way any navigation reaches its handler.</summary>
    class ServingEndpointDeclaration : BestEffortEndpointDeclaration<ServingEndpointDeclaration>, IEndpointIdentity
    {
       public static string Name => "NavigationSpecificationServing";

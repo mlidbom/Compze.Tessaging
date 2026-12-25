@@ -6,8 +6,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce.RequiredPeers;
 
-///<summary>Billing, which subscribes to numbers, receives number 1. Then it's down, and the Shop, which requires it, restarts and publishes an<br/>
-/// arrival, number 2 and a departure, sends it tommand 3, and publishes another arrival.</summary>
 public class Given_a_required_peer_that_returns_after_the_publisher_restarted : RequiredPeerSpecification
 {
    protected override async Task InitializeAsyncInternal()
@@ -47,7 +45,6 @@ public class Given_a_required_peer_that_returns_after_the_publisher_restarted : 
          ShopsDatabase.CountRowsByTableSuffix("OutboxHeldTevents").Must().Be(0L);
       }
 
-      ///<summary>From its discovery until the Shop restarts, what is stored for Billing is decided at publication.</summary>
       public class and_is_down_as_the_shop_publishes_and_then_returns_in_a_build_that_subscribes_to_departures_too : in_a_new_build_that_subscribes_to_arrivals_too
       {
          protected override async Task InitializeAsyncInternal()

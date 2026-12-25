@@ -9,16 +9,6 @@ using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.Typermedia._private;
 
-///<summary>Executes the remotable tueries and typermedia tommands that an endpoint serves itself, for its own<br/>
-/// remotable navigator, exactly as another endpoint would execute them, only without the wire: the tessage is serialized into a<br/>
-/// <see cref="TransportRequest"/>, dispatched through the endpoint's own <see cref="TransportRequestHandlerMap"/>, as its<br/>
-/// transport server dispatches a request that arrived over the wire, and the result is deserialized from the response.</summary>
-///<remarks>So a remotable API behaves the same wherever it is served: its caller gets copies of what the handler returned,<br/>
-/// a handler's exception reaches the caller as the <see cref="TessageHandlerFailedException"/> a remote caller gets, and<br/>
-/// a resource that can't be serialized fails here too, not first when the API moves to another endpoint.</remarks>
-///<remarks>A synchronous call runs the handler on the calling thread, and so runs only a handler registered in its synchronous form:<br/>
-/// waiting for an asynchronous one needs a free thread-pool thread, and stalls while the pool is busy. A caller that cancels it waits<br/>
-/// for the handler to return, or to give up on its token, where an asynchronous call stops waiting at once.</remarks>
 class TypermediaLoopback
 {
    public static void RegisterWith(IComponentRegistrar registrar)
@@ -66,7 +56,6 @@ class TypermediaLoopback
       Execute(TransportRequestKind.TypermediaVoidTommand, tommand, call);
    }
 
-   ///<summary>Executes <paramref name="tessage"/> on the calling thread, as <see cref="ExecuteAsync"/> does on the thread pool.</summary>
    string Execute(TransportRequestKind kind, ITypermediaTessage tessage, RemoteCallLifetime call)
    {
       var request = CreateRequest(kind, tessage, call);
@@ -117,8 +106,6 @@ class TypermediaLoopback
       }
    }
 
-   ///<summary>The request that carries <paramref name="tessage"/>, rejected before it is dispatched when <paramref name="call"/> has<br/>
-   /// already ended.</summary>
    TransportRequest CreateRequest(TransportRequestKind kind, ITypermediaTessage tessage, RemoteCallLifetime call)
    {
       var request = _requests.CreateRequest(kind, tessage, call.Budget);
@@ -126,8 +113,6 @@ class TypermediaLoopback
       return request;
    }
 
-   ///<summary>The result returned by <paramref name="response"/>, as a remote caller gets it: its reply encoded as the wire encodes it,<br/>
-   /// or the failure of a remote exchange.</summary>
    static string GetEncodedResult(TransportResponse response, TransportRequest request)
    {
       var encoded = response.Encode(reply =>

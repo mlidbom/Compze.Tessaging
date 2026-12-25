@@ -12,8 +12,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce;
 
-///<summary>The inbox deletes handled tessages. Outbox cleanup retains the last received tessage as the possible<br/>
-/// predecessor of the next delivery. The specification advances the clock past the interval between cleanup passes.</summary>
 public class When_the_receiver_has_handled_what_the_sender_sent() : ExactlyOnceSenderAndReceiverSpecification(RetryPolicy.GiveUpAfter(TimeSpan.Zero), new RunningFakeTimeProvider())
 {
    static readonly TimeSpan OutboxCleanupInterval = TimeSpan.FromSeconds(1);

@@ -7,9 +7,6 @@ using static Compze.Tessaging.Specifications.BestEffort.Handover.HandoverTopolog
 
 namespace Compze.Tessaging.Specifications.BestEffort.Handover;
 
-///<summary>The publisher handed over from the older instance to a newer one, which then stopped, closing its connection, while<br/>
-/// the older instance runs on and publishes again: tevent after tevent, until the subscriber handles one, which it does once<br/>
-/// it has seen the newer instance's connection end. Then the older instance publishes one more.</summary>
 public class When_the_newer_instance_of_a_publisher_stops_while_the_older_instance_runs_on : UniversalTestBase
 {
    const int MaxDroppedTeventsBeforeDisconnectDetection = 1_000;
@@ -43,8 +40,6 @@ public class When_the_newer_instance_of_a_publisher_stops_while_the_older_instan
       await _topology.Happenings.AwaitAsync(StartNotice, times: 3);
    }
 
-   ///<summary>Publishes from <paramref name="instance"/> until the subscriber handles a tevent. Waits for each reply<br/>
-   /// before publishing again because the subscriber responds only after handling or dropping the tevent.</summary>
    async Task<int> PublishUntilHandlingResumesAsync(PublisherInstance instance, int firstNumber)
    {
       for(var number = firstNumber; number < firstNumber + MaxDroppedTeventsBeforeDisconnectDetection; number++)

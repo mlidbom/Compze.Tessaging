@@ -48,7 +48,6 @@ public class TestingEndpointHost : EndpointHost
    readonly TestingEnvironmentWithoutEndpointRegistry _environmentWithoutRegistry;
    readonly TestingEnvironmentWithEndpointRegistry _environmentWithRegistry;
 
-   ///<summary>The directory of the host's private endpoint registry, which the host deletes as it is disposed.</summary>
    internal DirectoryInfo EndpointRegistryDirectory { get; }
 
    TestingEndpointHost(IDependencyInjectionContainer rootContainer, bool ownsRootContainer,
@@ -79,9 +78,6 @@ public class TestingEndpointHost : EndpointHost
    /// that one already declares the host's.</remarks>
    public IEndpointEnvironment EnvironmentWithoutEndpointRegistry => _environmentWithoutRegistry;
 
-   ///<summary>Stores the tommand runner locks of every endpoint this host builds in the folder of the tommand runner locks of tests,<br/>
-   /// whatever environment the endpoint is registered in, and however its domain database is bound: never in the folder of the<br/>
-   /// account running the tests, which the account's production endpoints use.</summary>
    internal override IEndpointEnvironment GetBuildEnvironment(IEndpointEnvironment registeredEnvironment) =>
       new TestTommandRunnerLockEnvironment(registeredEnvironment);
 
@@ -209,8 +205,6 @@ public class TestingEndpointHost : EndpointHost
       return (AggregateException)endpoint.Stopped.Exception!.InnerExceptions.Single();
    }
 
-   ///<summary>What each endpoint of this host that stopped on a fatal failure of its own, and whose stop no call of<br/>
-   /// <see cref="AwaitFatalStopAsync"/> awaited, stopped on.</summary>
    IReadOnlyList<Exception> GetUnobservedFatalStopExceptions() =>
       _observedFatalStops.Locked(awaited => Endpoints.OfType<Endpoint>()
                                                                      .Where(it => it.HasStoppedOnInternalFatalFailure && !awaited.Contains(it))

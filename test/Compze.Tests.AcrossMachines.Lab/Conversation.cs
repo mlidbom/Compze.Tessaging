@@ -4,9 +4,6 @@ using Compze.Tessaging.Typermedia;
 
 namespace Compze.Tests.AcrossMachines.Lab;
 
-///<summary>Sends rounds of <see cref="RemoteLabTuery"/> to <see cref="LabEndpoint"/> on another machine.<br/>
-/// Each line reports response time and machine or the failure and elapsed time. The caller supplies<br/>
-/// a direct connection or discovers the endpoint through the lab registry.</summary>
 sealed class Conversation
 {
    readonly IRemotableTypermediaNavigator _navigator;
@@ -19,7 +16,6 @@ sealed class Conversation
       _options = options;
    }
 
-   ///<summary>Runs successive rounds for the configured duration.</summary>
    public async Task RunAsync()
    {
       var elapsed = Stopwatch.StartNew();
@@ -48,7 +44,6 @@ sealed class Conversation
       }
    }
 
-   ///<summary>The failure and what caused it, innermost last, each as its type and the first line of its message.</summary>
    static string FormatFailureSummary(Exception failure)
    {
       var exceptionChain = new List<string>();

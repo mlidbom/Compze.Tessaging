@@ -14,10 +14,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.IntegrationSpecifications.WithEveryThreadPoolThreadHeld;
 
-///<summary>The local typermedia navigators, <see cref="ILocalTypermediaNavigatorSession"/> and <see cref="IIndependentLocalTypermediaNavigator"/>,<br/>
-/// of a container composing a LocalTessagingEngine: each synchronous tuery and tommand runs while every thread-pool thread is held<br/>
-/// (<see cref="ExhaustedThreadPool"/>). One that finishes needs no pool thread. One that waits for one stalls whenever the pool<br/>
-/// is busy, as it is under load.</summary>
 public class The_local_typermedia_navigators : Given_a_container_composing_a_LocalTessagingEngine
 {
    readonly List<string> _registeredGreeters = [];
@@ -63,9 +59,6 @@ public class The_local_typermedia_navigators : Given_a_container_composing_a_Loc
          RegisterGreeterAndGetCountViaIndependentNavigator().Must().Be(1);
    }
 
-   ///<summary>Each handler is registered in its asynchronous form, and awaits before it returns, as one that does asynchronous I/O does.<br/>
-   /// A synchronous call rejects it at once, before it runs, saying to call <c>ExecuteAsync</c>: waiting for it would need a pool<br/>
-   /// thread to run the code after its await.</summary>
    [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
    public class with_handlers_registered_in_their_asynchronous_forms : The_local_typermedia_navigators
    {

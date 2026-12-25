@@ -9,10 +9,6 @@ using Compze.xUnitBDD;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Hosting;
 
-///<summary>A process standing in for one that a test process of a consumer of Compze.Tessaging.Hosting.Testing starts, such as a process<br/>
-/// hosting an endpoint its tests converse with: it inherits the directory of the test process's files, through the variable<br/>
-/// <see cref="TestProcessDirectory.Variable"/>, makes a testing host, and ends with the host still open, as the test process may well end it.<br/>
-/// The runtime stores files of its own in its temp folder, such as its diagnostics sockets on Linux.</summary>
 public class When_a_process_a_test_process_started_makes_a_testing_host : UniversalTestBase
 {
    static readonly TimeSpan ProcessTimeout = TimeSpan.FromSeconds(60);

@@ -11,8 +11,6 @@ using Compze.Tests.Infrastructure.Matrix;
 
 namespace Compze.Tessaging.Specifications.Typermedia.UnavailableEndpoints;
 
-///<summary>The endpoint that the Caller calls. Each <see cref="ServerInstance"/> is one process's instance of it, which measures the time that<br/>
-/// remains for a call on <paramref name="clock"/>.</summary>
 sealed class ServerDeclaration(TimeProvider clock) : BestEffortEndpointDeclaration<ServerDeclaration>, IEndpointIdentity
 {
    readonly TimeProvider _clock = clock;
@@ -22,18 +20,14 @@ sealed class ServerDeclaration(TimeProvider clock) : BestEffortEndpointDeclarati
 
    readonly ConcurrentQueue<string> _executed = new();
 
-   ///<summary>The types of the tueries and tommands that this instance has executed, in order.</summary>
    internal IReadOnlyList<string> Executed => [.._executed];
 
-   ///<summary>Completes when the handler of <see cref="GreetingTuery"/>, which runs until <see cref="GreetingRelease"/>, has begun.</summary>
    internal TaskCompletionSource GreetingBegun { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
    internal TaskCompletionSource GreetingRelease { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
    int _greetingExecutions;
-   ///<summary>How many times the handler of <see cref="GreetingTuery"/> has begun. <see cref="Executed"/> doesn't contain it.</summary>
    internal int GreetingExecutions => Volatile.Read(ref _greetingExecutions);
 
-   ///<summary>What every handler whose execution <see cref="Executed"/> contains fails with, if anything.</summary>
    internal Exception? HandlerFailure { get; set; }
 
    protected override void RegisterComponents(IComponentRegistrar registrar)
@@ -42,7 +36,6 @@ sealed class ServerDeclaration(TimeProvider clock) : BestEffortEndpointDeclarati
       registrar.Register(Singleton.For<TimeProvider>().Instance(_clock));
    }
 
-   ///<summary>A <see cref="LateEndpointTuery"/> shows whether the instance is connected (<see cref="CallingClient"/>), so <see cref="Executed"/> doesn't contain it.</summary>
    protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
       .ForTuery((LateEndpointTuery _) => new TueryResult())
       .ForTuery((NumberTuery _) => Record(nameof(NumberTuery), new NumberResource { Value = 1 }))
@@ -66,7 +59,6 @@ sealed class ServerDeclaration(TimeProvider clock) : BestEffortEndpointDeclarati
    }
 }
 
-///<summary>Another endpoint that handles some of the types that the Server does, and one that the Server doesn't.</summary>
 sealed class OtherServerDeclaration : BestEffortEndpointDeclaration<OtherServerDeclaration>, IEndpointIdentity
 {
    public static string Name => "OtherServer";
@@ -91,7 +83,6 @@ sealed class OtherServerDeclaration : BestEffortEndpointDeclaration<OtherServerD
        });
 }
 
-///<summary>The Server as one process runs it. A new process runs a new instance, at an address of its own.</summary>
 sealed class ServerInstance : IAsyncDisposable
 {
    static readonly TimeSpan WaitTimeout = TimeSpan.FromSeconds(30);
@@ -120,8 +111,6 @@ sealed class ServerInstance : IAsyncDisposable
       return instance;
    }
 
-   ///<summary>Begins the instance's stop, which goes on until <see cref="CompleteStopAsync"/>, since it waits for a call that the instance has<br/>
-   /// already admitted. The instance rejects every other call from when this returns.</summary>
    internal async Task BeginStopAsync()
    {
       _admittedCall = ExternalCall.Start(Endpoint, navigator => navigator.GetAsync(new GreetingTuery { Name = "admitted before the stop" }));
@@ -144,7 +133,6 @@ sealed class ServerInstance : IAsyncDisposable
    }
 }
 
-///<summary>The endpoint that calls the Server, from outside its handlers or from its handler of <see cref="AddTuery"/>.</summary>
 sealed class CallerDeclaration(TimeProvider clock) : BestEffortEndpointDeclaration<CallerDeclaration>, IEndpointIdentity
 {
    public static string Name => "Caller";
@@ -152,11 +140,9 @@ sealed class CallerDeclaration(TimeProvider clock) : BestEffortEndpointDeclarati
 
    readonly TimeProvider _clock = clock;
 
-   ///<summary>Completes when the handler of <see cref="AddTuery"/>, which calls the Server once <see cref="ServerCallAllowed"/> has completed, has begun.</summary>
    internal TaskCompletionSource HandlerBegun { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
    internal TaskCompletionSource ServerCallAllowed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-   ///<summary>Completes when the handler's call to the Server has been sent, or waits.</summary>
    internal TaskCompletionSource ServerCallStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
    protected override TimeSpan? HandlerAvailabilityTimeout => Caller.HandlerTimeout;

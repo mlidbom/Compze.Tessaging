@@ -6,8 +6,6 @@ namespace Compze.Tessaging.Engine._private;
 
 sealed partial class TeventObservationDispatcher
 {
-   ///<summary>The dynamic observers one call to <see cref="TeventObservationDispatcher.ObserveTevents"/> created, which observe until<br/>
-   /// this ends them: <see cref="IDynamicTeventObservation"/>.</summary>
    sealed class DynamicObservation : IDynamicTeventObservation
    {
       readonly TeventObservationDispatcher _dispatcher;
@@ -30,8 +28,6 @@ sealed partial class TeventObservationDispatcher
          return AwaitFinalObserverCallsAsync(cancellationToken);
       }
 
-      ///<summary>Completes as the last of the observers' calls under way returns, on the thread that runs that call's end, or at<br/>
-      /// once when none is under way. Cancelling <paramref name="cancellationToken"/> cancels it.</summary>
       Task AwaitFinalObserverCallsAsync(CancellationToken cancellationToken)
       {
          if(_queues.Count == 0) return Task.CompletedTask;

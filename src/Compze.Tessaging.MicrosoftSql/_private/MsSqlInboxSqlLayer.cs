@@ -69,8 +69,6 @@ partial class MsSqlInboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlSq
       });
    }
 
-   ///<summary>The update that advances the endpoint's stream to itself by one, taking its admission row's lock to the end of the<br/>
-   /// sender's transaction.</summary>
    SqlCommand ConfigureSelfSendStreamAdvanceCommand(SqlCommand command, EndpointId endpointId) =>
       command.SetCommandText(
                  $"""

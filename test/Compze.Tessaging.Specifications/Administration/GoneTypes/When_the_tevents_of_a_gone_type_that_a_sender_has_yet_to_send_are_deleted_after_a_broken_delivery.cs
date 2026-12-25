@@ -21,9 +21,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Specifications.Administration.GoneTypes;
 
-///<summary>The connection breaks while the Sender delivers three tevents to the Receiver in one exchange, so the Sender doesn't know whether the<br/>
-/// Receiver has them. The Sender is then started without the type of the first and the last, and the SQL of that rejected start deletes them<br/>
-/// from its outbox. Once the Sender has started, it publishes two more.</summary>
 public abstract class When_the_tevents_of_a_gone_type_that_a_sender_has_yet_to_send_are_deleted_after_a_broken_delivery : UniversalTestBase
 {
    static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(30);
@@ -74,8 +71,6 @@ public abstract class When_the_tevents_of_a_gone_type_that_a_sender_has_yet_to_s
       broken.Drop();
    }
 
-   ///<summary>Publishes <paramref name="tevent"/>, and completes once the Receiver's reply that admits it is at the relay. The Receiver may handle<br/>
-   /// it before that, so a specification that interrupts the next reply waits for this one, or it interrupts this one.</summary>
    static async Task DeliverAsync(ExactlyOnceEndpoint sender, DeliveryRelay relay, ITevent tevent)
    {
       var admitted = relay.Interrupt(DeliveryRelay.Exchange.ExactlyOnceTessages, DeliveryRelay.At.Reply);
@@ -102,7 +97,6 @@ public abstract class When_the_tevents_of_a_gone_type_that_a_sender_has_yet_to_s
       _handledAfterTheDeletion = await HandledUntilAsync("Hedy", sender);
    }
 
-   ///<summary>What the Receiver handles, up to and including <paramref name="last"/>. Throws what <paramref name="sender"/> stopped on, if it stops first.</summary>
    async Task<IReadOnlyList<string>> HandledUntilAsync(string last, ExactlyOnceEndpoint sender)
    {
       var handled = new List<string>();
@@ -161,7 +155,6 @@ public abstract class When_the_tevents_of_a_gone_type_that_a_sender_has_yet_to_s
       [PCT] public void the_receiver_handles_the_tevent_that_was_left_and_what_the_sender_publishes_afterwards_once_and_in_order() => _handledAfterTheDeletion.Must().SequenceEqual(["Ada left", "Grace", "Hedy"]);
    }
 
-   ///<summary>The Receiver comes back no longer handling the type of the tevent between the two, so the Sender strands it.</summary>
    public class and_the_receiver_had_admitted_them_and_the_sender_then_strands_the_tevent_between_them()
       : When_the_tevents_of_a_gone_type_that_a_sender_has_yet_to_send_are_deleted_after_a_broken_delivery(DeliveryRelay.At.Reply, receiverStillHandlesDepartures: false)
    {

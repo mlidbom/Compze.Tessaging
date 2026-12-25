@@ -7,8 +7,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.Specifications.Administration.GoneTypes;
 
-///<summary>The Sender publishes a tevent in a publisher wrapper of an interface it implements, while its receivers are down. It is then started<br/>
-/// without the tevent's class, while it still has the interface, and so the wrapper's type: the type a tessage is sent under.</summary>
 public class When_a_sender_is_restarted_without_the_type_of_a_tevent_but_with_that_of_its_publisher_wrapper : RestartedSenderSpecification
 {
    protected override async Task InitializeAsyncInternal()

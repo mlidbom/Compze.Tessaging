@@ -6,9 +6,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce.RequiredPeers;
 
-///<summary>The Shop knows Billing, which subscribes to numbers and arrivals. While Billing is down, the Shop publishes number 1, 600 arrivals and<br/>
-/// number 2. Billing returns in a build that subscribes to numbers only. The Shop strands the arrivals, at most 500 in a statement, and its database<br/>
-/// rolls back the transaction at the second statement, as a deadlock victim.</summary>
 public class When_the_database_picks_the_stranding_of_what_a_peer_no_longer_subscribes_to_as_a_deadlock_victim : RequiredPeerSpecification
 {
    const int PublishedArrivals = 600;

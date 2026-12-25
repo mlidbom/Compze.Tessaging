@@ -15,9 +15,6 @@ namespace Compze.Tessaging.Specifications.Administration.GoneTypes;
 
 using BookArchive = Library.ArchiveTommand<Dictionary<string, Dictionary<string, Dictionary<string, Dictionary<string, Dictionary<string, List<Library.Book>[]>>>>>>;
 
-///<summary>A Receiver that a specification starts, stops and starts again on the same database, with the tessage types its code has at each<br/>
-/// start: a type it doesn't map is gone from its code. Its handlers fail until <see cref="HandlingSucceeds"/>, and it marks a<br/>
-/// tessage failed at its first failed handling attempt, unless the specification gives it another <see cref="RetryPolicy"/>.</summary>
 public abstract class RestartedReceiverSpecification : RestartedHostSpecification
 {
    static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
@@ -32,12 +29,10 @@ public abstract class RestartedReceiverSpecification : RestartedHostSpecificatio
    protected ExactlyOnceEndpoint Receiver => _receiver._assert().NotNull();
    protected IAdministrationNavigator Administration => Receiver.ServiceLocator.Resolve<ITessagingAdministration>().Navigator;
 
-   ///<summary>Whether the Receiver's handlers succeed, rather than throw.</summary>
    protected bool HandlingSucceeds { get; set; }
 
    protected virtual RetryPolicy ReceiversRetryPolicy => RetryPolicy.GiveUpAfter(TimeSpan.Zero);
 
-   ///<summary>Starts the Receiver with every type, beside a Sender that has discovered it.</summary>
    protected async Task StartWithSenderAsync()
    {
       var host = await BuildNextHostAsync();
@@ -47,10 +42,8 @@ public abstract class RestartedReceiverSpecification : RestartedHostSpecificatio
       await host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
    }
 
-   ///<summary>Stops the Receiver, if it runs, and starts it again with <paramref name="types"/>.</summary>
    protected Task RestartReceiverAsync(AvailableTypes types) => RestartReceiverAsync(types, RootContainer);
 
-   ///<summary>Stops the Receiver, if it runs, and starts it again with every type, mapped by <paramref name="typeMap"/>.</summary>
    protected async Task RestartReceiverAsync(ITypeMap typeMap)
    {
       var builder = RootContainer.CreateCloneContainerBuilder();
@@ -69,20 +62,16 @@ public abstract class RestartedReceiverSpecification : RestartedHostSpecificatio
    protected async Task SendAsync(IExactlyOnceTommand tommand) => await _sender!.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(tommand);
    protected async Task PublishAsync(ITevent tevent) => await _sender!.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(tevent);
 
-   ///<summary>Awaits the Receiver observing its next mark of a tessage that a handler has just failed, and declares the failure expected to the host.</summary>
    protected async Task<ITessageMarkedFailed> NextNewMarkAsync()
    {
       await Host.AwaitHandlingFailureAsync<ITessage>(Timeout);
       return await NextMarkAsync();
    }
 
-   ///<summary>The next mark the Receiver observes. Throws what the Receiver stopped on, if it stops instead.</summary>
    protected Task<ITessageMarkedFailed> NextMarkAsync() => NextAsync(_marks);
 
-   ///<summary>The next tessage the Receiver handles. Throws what the Receiver stopped on, if it stops instead.</summary>
    protected Task<TessageId> NextHandledAsync() => NextAsync(_handled);
 
-   ///<summary>The tessage of the Receiver's next failed handling attempt. Throws what the Receiver stopped on, if it stops instead.</summary>
    protected Task<TessageId> NextFailedHandlingAttemptAsync() => NextAsync(_failedHandlingAttempts);
 
    async Task<T> NextAsync<T>(Channel<T> channel)

@@ -13,13 +13,6 @@ namespace Compze.Tessaging.TessageBus._private.Inbox;
 
 partial class Inbox
 {
-   ///<summary>Registers consecutive tessages from one sender in a single transaction, then queues new admissions<br/>
-   /// for observation and handling. <see cref="SenderRegistrations"/> serializes this whole operation per sender.<br/>
-   /// If the sender reconnects between storage and enqueueing, a duplicate must wait until the original is queued.<br/>
-   /// Otherwise its acknowledgement could let the next tessage overtake the original.<br/>
-   /// Registration failure stops the endpoint (<see cref="TessageRegistrationFailedException"/>). Rejecting subsequent<br/>
-   /// requests before releasing the sender prevents redelivery from bypassing a stored but unqueued tessage.<br/>
-   /// Recovery queues stored tessages before the transport accepts new requests.</summary>
    sealed class IncomingTessageRegistration
    {
       readonly ITessageStorage _storage;
@@ -39,7 +32,6 @@ partial class Inbox
          _endpoint = endpoint;
       }
 
-      ///<summary>Registers <paramref name="tessages"/> in stream order and enqueues newly admitted tessages.</summary>
       internal Task RegisterAsync(IReadOnlyList<TransportTessage.Incoming> tessages) =>
          _senderRegistrations.RunExclusivelyForSenderAsync(GetSender(tessages), () => RegisterSenderBatchAsync(tessages));
 
@@ -93,8 +85,6 @@ partial class Inbox
          }
       }
 
-      ///<summary>The tevent to queue for the endpoint's observers, if <paramref name="tessage"/> is an exactly-once tevent any observe:<br/>
-      /// read in the transaction that saves it, so that a body that can't be read rolls the registration back.</summary>
       IPublisherTevent<ITevent>? CreateObserverTevent(TransportTessage.Incoming tessage) =>
          tessage.TessageTypeEnum == TransportTessageType.ExactlyOnceTevent && _observationDispatcher.HasMatchingObservers(tessage.TessageTypeId.Type)
             ? PublisherTevent.WrapIfNeeded((ITevent)tessage.GetOrDeserializeTessage())
@@ -122,7 +112,6 @@ partial class Inbox
          }
       }
 
-      ///<summary>Rejects subsequent arrivals, reports the fatal failure and returns <paramref name="failedRegistration"/> for the caller to throw.</summary>
       TessageRegistrationFailedException StopRegistering(TessageRegistrationFailedException failedRegistration)
       {
          Interlocked.CompareExchange(ref _failedRegistration, failedRegistration, null);
@@ -130,13 +119,10 @@ partial class Inbox
          return failedRegistration;
       }
 
-      ///<summary>Serializes registration per sender through storage and enqueueing. Different senders can proceed concurrently.</summary>
       sealed class SenderRegistrations
       {
-         ///<summary>Senders with registration in progress.</summary>
          readonly IAwaitableThreadShared<HashSet<EndpointId>> _activeSenders = IAwaitableThreadShared.New(new HashSet<EndpointId>());
 
-         ///<summary>Runs <paramref name="registration"/> exclusively for <paramref name="sender"/>, waiting without blocking a thread.</summary>
          internal async Task RunExclusivelyForSenderAsync(EndpointId sender, Func<Task> registration)
          {
             await _activeSenders.UpdateWhenAsync(it => !it.Contains(sender), it => { it.Add(sender); }).caf();

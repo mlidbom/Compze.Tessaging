@@ -3,7 +3,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tests.Infrastructure.Matrix;
 
-///<summary>The three dimensions of the PCT case executing on this async flow.</summary>
 public static class TestEnvPluggableComponents
 {
    extension(TestEnv)

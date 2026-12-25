@@ -12,8 +12,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.Specifications.Administration.GoneTypes;
 
-///<summary>The Receiver marks a tevent failed that was published in a wrapper of the tevent's interface, and one that was published in a<br/>
-/// wrapper of its own class. Both are <see cref="RegularArrived"/>s.</summary>
 public class Given_a_receiver_that_marked_failed_tevents_of_an_interface_and_a_class_of_different_assemblies : RestartedReceiverSpecification
 {
    readonly RegularArrived _inWrapperOfInterface = new() { Name = "Ada" };

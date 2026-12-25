@@ -8,9 +8,6 @@ using Compze.Threading;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce;
 
-///<summary>An exactly-once endpoint handles its exactly-once tessages one at a time, in the order they arrived. A tessage whose<br/>
-/// handling fails is retried, with a growing delay, for as long as the endpoint's <see cref="RetryPolicy"/> allow, and<br/>
-/// holds the tessages behind it until it is handled or marked failed.</summary>
 public abstract class Given_two_exactly_once_tommands_sent_in_order_whose_first_tommands_handler_fails : ExactlyOnceSenderAndReceiverSpecification
 {
    static readonly WaitTimeout HandlingTimeout = WaitTimeout.Seconds(30);
@@ -20,8 +17,6 @@ public abstract class Given_two_exactly_once_tommands_sent_in_order_whose_first_
    AggregateException? _hostDisposalException;
    string? _firstTommandFailureMessage;
 
-   ///<summary>When the first tommand was sent: before its handling began, and so before the endpoint began counting how long
-   /// its handling has failed.</summary>
    long _firstTommandSentAt;
 
    protected Given_two_exactly_once_tommands_sent_in_order_whose_first_tommands_handler_fails(RetryPolicy? receiversRetryPolicy, int failedHandlingAttemptCount, bool isFirstTommandHandled) : base(receiversRetryPolicy)
@@ -44,8 +39,6 @@ public abstract class Given_two_exactly_once_tommands_sent_in_order_whose_first_
 
    protected AggregateException? HostDisposalException => _hostDisposalException;
 
-   ///<summary>The message of the failure the Receiver marked the first tommand failed with, once its retry policy gave up on it:<br/>
-   /// null when the first tommand is handled.</summary>
    protected string? FirstTommandFailureMessage => _firstTommandFailureMessage;
 
    protected TimeSpan FirstTommandSendToSecondHandlingDuration => Stopwatch.GetElapsedTime(_firstTommandSentAt, GetHandling(2).HandledAt);

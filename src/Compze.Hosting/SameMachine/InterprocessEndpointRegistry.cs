@@ -27,10 +27,6 @@ namespace Compze.Hosting.SameMachine;
 /// one another. Once they share the format again, exactly-once delivery resumes from their durable outbox and inbox positions.</remarks>
 public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICancellableEndpointRegistry, IHandoverAwareEndpointAddressAnnouncer, IDisposable
 {
-   ///<summary>The version of the discovery format, part of the registry's file name. v2 is the first whose lock is named by its file: a process<br/>
-   /// of an earlier version takes another lock over the same file, so it must not share it. v3 holds the handovers to a successor.</summary>
-   ///<remarks>The file's name also holds the <see cref="IInterprocessObject.FileFormatVersion"/> of the Compze.Threading.Interprocess that the<br/>
-   /// process runs on, which versions of other file formats reject: each file format has a registry of its own.</remarks>
    const string FormatVersion = "v3";
    const int MaxRegistryBytes = 64 * 1024;
    const string RegistryFilesFolderName = "InterprocessEndpointRegistry"; //Not nameof so that code refactoring does not break storage
@@ -96,7 +92,6 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
       }
    }
 
-   ///<summary>The address uris of every announced endpoint whose announcing process is still running — the registry's membership as readers see it.</summary>
    static HashSet<string> GetLiveAddressUris(RegistryState state) =>
       [..state.LiveAddresses.Select(address => address.Uri.AbsoluteUri)];
 
@@ -122,13 +117,6 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
    public void RetractEndpointAddress(EndpointId endpointId, EndpointAddress address, ProcessIdentity announcingProcess) =>
       _sharedState.Update(state => state.Retract(endpointId.Value, address, announcingProcess));
 
-   ///<summary>Retracts <paramref name="address"/>, which this process announced for the endpoint, as<br/>
-   /// <see cref="RetractEndpointAddress(EndpointId,EndpointAddress)"/> does, and marks the endpoint as handed over to a successor that<br/>
-   /// announces it within <paramref name="successorAnnouncementTimeout"/>: until then, <see cref="GetAddressAsync"/> waits for the successor.<br/>
-   /// The successor's announcement ends the mark. An address announced for the endpoint since stays, and no mark is made: the successor<br/>
-   /// is already listed.</summary>
-   ///<remarks>The mark outlives the process that made it, which usually exits once it has handed over: it ends when the successor<br/>
-   /// announces, or at its time, whichever comes first.</remarks>
    void IHandoverAwareEndpointAddressAnnouncer.RetractEndpointAddressForSuccessor(EndpointId endpointId, EndpointAddress address, TimeSpan successorAnnouncementTimeout)
    {
       var now = UtcNow;
@@ -164,25 +152,18 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
 
    public void Dispose() => _sharedState.Dispose();
 
-   ///<summary>What the registry's file holds: each endpoint's announced address, and each handover of an endpoint to a successor.</summary>
    class RegistryState
    {
       readonly List<Announcement> _announcements = [];
       readonly List<Handover> _handovers = [];
 
-      ///<summary>The addresses announced by processes that still run.</summary>
       internal IEnumerable<EndpointAddress> LiveAddresses => _announcements.Where(it => it.AnnouncingProcess.IsCurrentlyRunning).Select(it => it.Address);
 
-      ///<summary>The address the endpoint whose id is <paramref name="endpointId"/> is announced at by a process that still runs, if any.</summary>
       internal EndpointAddress? FindLiveAddress(Guid endpointId) =>
          _announcements.FirstOrDefault(it => it.EndpointId == endpointId && it.AnnouncingProcess.IsCurrentlyRunning)?.Address;
 
-      ///<summary>When the handover of the endpoint whose id is <paramref name="endpointId"/> to a successor ends at the latest, if one is<br/>
-      /// marked, whether or not that time has passed.</summary>
       internal DateTime? FindHandoverDeadline(Guid endpointId) => _handovers.FirstOrDefault(it => it.EndpointId == endpointId)?.SuccessorAnnouncesBy;
 
-      ///<summary>Announces the endpoint at <paramref name="address"/>, replacing its announcement and ending its handover, if any, and<br/>
-      /// prunes the announcements of processes that have exited and the handovers that ended by <paramref name="now"/>.</summary>
       internal void Announce(Guid endpointId, EndpointAddress address, ProcessIdentity announcingProcess, DateTime now)
       {
          _announcements.RemoveAll(it => it.EndpointId == endpointId || !it.AnnouncingProcess.IsCurrentlyRunning);
@@ -190,13 +171,9 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
          _announcements.Add(new Announcement(endpointId, address, announcingProcess));
       }
 
-      ///<summary>Retracts the endpoint's announcement at <paramref name="address"/> by <paramref name="announcingProcess"/>, if it is still the<br/>
-      /// endpoint's announcement, and returns whether it was.</summary>
       internal bool Retract(Guid endpointId, EndpointAddress address, ProcessIdentity announcingProcess) =>
          _announcements.RemoveAll(it => it.EndpointId == endpointId && it.Address == address && it.AnnouncingProcess == announcingProcess) > 0;
 
-      ///<summary>Retracts as <see cref="Retract"/> does, and, if it retracted the announcement, marks the endpoint as handed over to a successor<br/>
-      /// that announces it by <paramref name="successorAnnouncementDeadline"/>, pruning the handovers that ended by <paramref name="now"/>.</summary>
       internal void RetractForSuccessor(Guid endpointId, EndpointAddress address, ProcessIdentity announcingProcess, DateTime successorAnnouncementDeadline, DateTime now)
       {
          if(!Retract(endpointId, address, announcingProcess)) return;
@@ -211,7 +188,6 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
          internal ProcessIdentity AnnouncingProcess { get; } = announcingProcess;
       }
 
-      ///<summary>The handover of an endpoint to a successor, which announces the endpoint by <see cref="SuccessorAnnouncesBy"/> at the latest.</summary>
       class Handover(Guid endpointId, DateTime successorAnnouncesBy)
       {
          internal Guid EndpointId { get; } = endpointId;

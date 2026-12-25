@@ -15,17 +15,6 @@ namespace Compze.Tessaging.TessageBus._private.Outbox;
 // ReSharper disable once ClassCannotBeInstantiated rider is plain confused
 partial class Outbox
 {
-   ///<summary>Reconciles pending deliveries with each peer advertisement. If a peer drops a subscription or handler,<br/>
-   /// the outbox marks the affected undelivered tessages as stranded. They remain stored and visible until explicitly<br/>
-   /// resolved. A newly discovered peer cannot have pending deliveries because binding requires a known peer. Once the<br/>
-   /// advertisement is in effect, it resolves the tevents that the outbox holds for the peer.</summary>
-   ///<remarks><see cref="IPeerRegistry.RecordAdvertisementAsync"/> notifies observers before persisting the advertisement<br/>
-   /// and before the connection loads its recovery backlog. Recheck every replacement because a concurrent publication<br/>
-   /// using the previous advertisement can commit after reconciliation.<br/>
-   /// Restoring a subscription cannot resume delivery of stranded tessages. Later tessages may already have arrived,<br/>
-   /// so resuming would violate delivery order. Sending a stranded tessage again is an administrative act, designed to give it<br/>
-   /// a new sequence number at the end of its pair's stream: see "The later acts, in outline" in<br/>
-   /// <c>src/Compze.Tessaging/dev_docs/TODO/tessaging-administration-bus.md</c>.</remarks>
    internal class PeerLifecycleObserver : IPeerLifecycleObserver
    {
       readonly ITessageStorage _storage;

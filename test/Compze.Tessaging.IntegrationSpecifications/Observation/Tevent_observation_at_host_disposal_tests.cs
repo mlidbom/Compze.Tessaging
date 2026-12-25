@@ -20,9 +20,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Observation;
 
-///<summary>The testing host's disposal behavior for tevent observation: its wait for no tessages in flight covers the observation queues — a test<br/>
-/// cannot pass with observation work in flight, and a queued observation is dispatched, never discarded — and a throwing<br/>
-/// observer's failure, reported to the background-exception reporter when it ran, is rethrown when the host disposes.</summary>
 public class Tevent_observation_at_host_disposal_tests : UniversalTestBase
 {
 #pragma warning disable CA2213 // Disposed in DisposeAsyncInternal through the base lifecycle, which the analyzer cannot see

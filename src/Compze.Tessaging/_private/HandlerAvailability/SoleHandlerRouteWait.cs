@@ -3,7 +3,6 @@ using Compze.Tessaging.Typermedia.Client;
 
 namespace Compze.Tessaging._private.HandlerAvailability;
 
-///<summary>Waits for the one endpoint that handles the tessage's type.</summary>
 sealed class SoleHandlerRouteWait : TypermediaRouteWait
 {
    internal SoleHandlerRouteWait(Type tessageType, ITypermediaRouter router, HandlerAvailabilityTimeout timeout, TimeProvider clock, HandlerWaitEndReason stopReason)

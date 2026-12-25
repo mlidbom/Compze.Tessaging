@@ -19,9 +19,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Specifications.TessageBus;
 
-///<summary>An exactly-once endpoint whose handlers choose their <see cref="HandlingOrder"/>, and another exactly-once endpoint<br/>
-/// that sends and publishes to it. Each tessage is numbered in the order the specification sends or publishes it. The handling attempts of<br/>
-/// number 1's handling fail, or its handler waits, for as long as the specification says, until another tessage has been handled.</summary>
 public abstract class Given_an_exactly_once_endpoint_whose_handlers_choose_unordered_handling : UniversalTestBase
 {
    static readonly WaitTimeout HandlingTimeout = WaitTimeout.Seconds(30);
@@ -39,23 +36,16 @@ public abstract class Given_an_exactly_once_endpoint_whose_handlers_choose_unord
       _otherEndpoint = _host.RegisterEndpoint(new OtherEndpoint());
    }
 
-   ///<summary>Passed through once by each tessage handled.</summary>
    IThreadGate HandledGate { get; } = IThreadGate.NewOpen(HandlingTimeout, nameof(HandledGate));
 
-   ///<summary>Passed through by each handling attempt for number 1 that fails.</summary>
    IThreadGate FirstTessageFailureGate { get; } = IThreadGate.NewOpen(HandlingTimeout, nameof(FirstTessageFailureGate));
 
-   ///<summary>Passed through by number 1's handler as it begins to wait for another tessage to be handled.</summary>
    IThreadGate FirstHandlerWaitGate { get; } = IThreadGate.NewOpen(HandlingTimeout, nameof(FirstHandlerWaitGate));
 
-   ///<summary>For how long, from its first handling attempt, handling attempts for number 1 fail while no other tessage has been handled:<br/>
-   /// not at all by default.</summary>
    protected TimeSpan FirstTessageFailureDuration { get; set; } = TimeSpan.Zero;
 
-   ///<summary>How long number 1's handler waits for another tessage to be handled before it ends: not at all by default.</summary>
    protected WaitTimeout FirstHandlerWaitTimeout { get; set; } = WaitTimeout.Zero;
 
-   ///<summary>The numbers of the tessages handled, in the order their handlers ended.</summary>
    protected IReadOnlyList<int> HandledNumbers => [.. _handled];
 
    protected int FirstTessageHandlingAttempts => _firstHandlingAttempts;

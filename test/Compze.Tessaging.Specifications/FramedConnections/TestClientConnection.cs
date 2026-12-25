@@ -7,29 +7,21 @@ using Compze.Tessaging.Endpoints.Discovery;
 
 namespace Compze.Tessaging.Specifications.FramedConnections;
 
-///<summary>One connection of a client that a specification plays by hand, to an endpoint of the current test's<br/>
-/// framed-connection transport: a pipe or a TCP socket on which only what the specification writes is said.<br/>
-/// It stays open until the specification disposes it, whatever the client it plays would have done.</summary>
 sealed class TestClientConnection : IAsyncDisposable
 {
-   ///<summary>The connection itself, for a specification that writes or reads bytes of its own.</summary>
    internal Stream Stream { get; }
 
    TestClientConnection(Stream stream) => Stream = stream;
 
-   ///<summary>Opens a connection to the endpoint listening at <paramref name="address"/>, with nothing said on it yet.</summary>
    internal static async Task<TestClientConnection> OpenAsync(EndpointAddress address, CancellationToken token) =>
       new(FramedConnectionWire.UsesNamedPipes ? await ConnectPipeAsync(address, token) : await ConnectSocketAsync(address, token));
 
-   ///<summary>Sends the preface and connection number <paramref name="connectionNumber"/> of<br/>
-   /// <paramref name="clientInstance"/>. It does not wait for the endpoint's response.</summary>
    internal async Task IntroduceAsync(Guid clientInstance, ulong connectionNumber, CancellationToken token)
    {
       await Stream.WriteAsync(FramedConnectionWire.Preface, token);
       await Stream.WriteAsync(FramedConnectionWire.EncodeIntroduction(clientInstance, connectionNumber), token);
    }
 
-   ///<summary>Reads only the endpoint's preface.</summary>
    internal async Task<byte[]> ReadPrefaceAsync(CancellationToken token)
    {
       var preface = new byte[FramedConnectionWire.Preface.Length];
@@ -37,7 +29,6 @@ sealed class TestClientConnection : IAsyncDisposable
       return preface;
    }
 
-   ///<summary>Reads the endpoint's acceptance of the connection: its preface, and the window it offers.</summary>
    internal async Task ReadAcceptanceAsync(CancellationToken token)
    {
       var preface = FramedConnectionWire.Preface;
@@ -47,8 +38,6 @@ sealed class TestClientConnection : IAsyncDisposable
       BinaryPrimitives.ReadUInt16LittleEndian(acceptance.AsSpan(preface.Length)).Must().Be(FramedConnectionWire.Window);
    }
 
-   ///<summary><see cref="IntroduceAsync"/>, then <see cref="ReadAcceptanceAsync"/>: after it the endpoint reads requests<br/>
-   /// from this connection.</summary>
    internal async Task IntroduceAndAwaitAcceptanceAsync(Guid clientInstance, ulong connectionNumber, CancellationToken token)
    {
       await IntroduceAsync(clientInstance, connectionNumber, token);
@@ -58,14 +47,10 @@ sealed class TestClientConnection : IAsyncDisposable
    internal Task WriteFrameAsync(byte kind, byte code, ulong exchangeId, Action<BinaryWriter> extensionsAndPayload, CancellationToken token) =>
       FramedConnectionWire.WriteFrameAsync(Stream, kind, code, exchangeId, extensionsAndPayload, token);
 
-   ///<summary>Reads the endpoint's next frame, which must be its notice that it is stopping.</summary>
    internal Task ReadStopNoticeAsync(CancellationToken token) => FramedConnectionWire.ReadStopNoticeAsync(Stream, token);
 
-   ///<summary>Reads the endpoint's next response, and returns the id of the exchange it ends and the outcome it reports.</summary>
    internal Task<(ulong Id, byte Outcome)> ReadOutcomeAsync(CancellationToken token) => FramedConnectionWire.ReadOutcomeAsync(Stream, token);
 
-   ///<summary>Waits until the endpoint has closed the connection, and returns the number of bytes received<br/>
-   /// first, from where the specification stopped reading.</summary>
    internal async Task<int> CountBytesUntilDisconnectAsync(CancellationToken token)
    {
       var bytesRead = 0;

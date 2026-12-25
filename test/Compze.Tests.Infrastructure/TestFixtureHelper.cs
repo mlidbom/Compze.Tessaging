@@ -9,9 +9,6 @@ using Serilog.Exceptions;
 
 namespace Compze.Tests.Infrastructure;
 
-/// <summary>
-/// Common test fixture setup/teardown logic
-/// </summary>
 public static class TestFixtureHelper
 {
    internal static void SetupSerilog(ILogEventEnricher? testEnricher, ILogEventSink? testOutputSink = null)

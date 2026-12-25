@@ -15,9 +15,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Specifications.TessageBus;
 
-///<summary>A handler's registration may choose a transaction timeout longer than zero and no longer than<br/>
-/// <see cref="TransactionManager.MaximumTimeout"/>, which would otherwise silently shorten it: an endpoint declaring another fails<br/>
-/// to build.</summary>
 public abstract class Given_an_exactly_once_endpoint_declaring_a_handler_with_a_transaction_timeout_it_cannot_have : UniversalTestBase
 {
    readonly TestingEndpointHost _host = MatrixEndpointHost.Create();

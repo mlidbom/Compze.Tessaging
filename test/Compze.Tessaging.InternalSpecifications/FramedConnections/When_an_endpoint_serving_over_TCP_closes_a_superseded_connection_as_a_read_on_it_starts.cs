@@ -8,10 +8,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.InternalSpecifications.FramedConnections;
 
-///<summary>An endpoint closes a client instance's connection when the instance introduces a newer one, and over TCP that close<br/>
-/// can come just as the endpoint begins its next read on the older connection: <see cref="CloseOnReadTcpConnection"/><br/>
-/// makes it come then every time. The read fails because of the close, which ends the endpoint's serving of the older<br/>
-/// connection and nothing else: the endpoint serves the newer one, and goes on running.</summary>
 public class When_an_endpoint_serving_over_TCP_closes_a_superseded_connection_as_a_read_on_it_starts : UniversalTestBase
 {
    static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(15);

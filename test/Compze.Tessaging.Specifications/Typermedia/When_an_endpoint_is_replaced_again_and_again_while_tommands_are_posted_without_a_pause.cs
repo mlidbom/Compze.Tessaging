@@ -12,8 +12,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.Specifications.Typermedia;
 
-///<summary>Several callers post tommands over one connection, each the next one as soon as the last is answered, while the endpoint's process is stopped and<br/>
-/// replaced several times. So some are on their way at whatever moment of a stop.</summary>
 public class When_an_endpoint_is_replaced_again_and_again_while_tommands_are_posted_without_a_pause
 {
    const int Callers = 8;
@@ -58,7 +56,6 @@ public class When_an_endpoint_is_replaced_again_and_again_while_tommands_are_pos
       return process;
    }
 
-   ///<summary>One process of the endpoint, which records the number of each tommand it executes in <paramref name="executed"/>.</summary>
    sealed class Recorder(InterprocessEndpointRegistry registry, ConcurrentQueue<int> executed) : BestEffortEndpointDeclaration<Recorder>, IEndpointIdentity
    {
       readonly InterprocessEndpointRegistry _registry = registry;

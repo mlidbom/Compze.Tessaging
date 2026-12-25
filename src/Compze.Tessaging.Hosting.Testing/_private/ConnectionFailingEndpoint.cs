@@ -5,8 +5,6 @@ using Compze.Threading.Tasks;
 
 namespace Compze.Tessaging.Hosting.Testing._private;
 
-///<summary>The <see cref="IConnectionFailingEndpoint"/>: listens through a <see cref="StandaloneConnectionListener"/>,<br/>
-/// and fails each connection it accepts on a task of its own, so that the listener goes on accepting meanwhile.</summary>
 sealed class ConnectionFailingEndpoint : IConnectionFailingEndpoint
 {
    readonly StandaloneConnectionListener _listener;
@@ -38,7 +36,6 @@ sealed class ConnectionFailingEndpoint : IConnectionFailingEndpoint
       finally { await connection.DisposeAsync().caf(); }
    }
 
-   ///<summary>Throws what failed while it listened, the first time. A later disposal does nothing.</summary>
    public async ValueTask DisposeAsync()
    {
       if(_disposed) return;

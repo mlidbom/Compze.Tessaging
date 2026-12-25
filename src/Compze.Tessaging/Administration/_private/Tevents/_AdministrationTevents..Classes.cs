@@ -7,7 +7,6 @@ namespace Compze.Tessaging.Administration._private.Tevents;
 
 class TessageHandlingAttemptFailed : ITessageHandlingAttemptFailed
 {
-   ///<summary>Reports a failed handling attempt, typed by <see cref="FailingTessage.Tessage"/> if available.</summary>
    internal static ITessageHandlingAttemptFailed Create(EndpointId endpoint, FailingTessage tessage, Exception failure)
    {
       var untyped = new TessageHandlingAttemptFailed(endpoint, tessage, HandlingFailure.FromException(failure));
@@ -54,11 +53,9 @@ sealed class TessageHandlingAttemptFailed<TTessage> : TessageHandlingAttemptFail
 
 class TessageMarkedFailed : ITessageMarkedFailed
 {
-   ///<summary>Reports the terminal failure, typed by <see cref="FailingTessage.Tessage"/> if available.</summary>
    internal static ITessageMarkedFailed Create(EndpointId endpoint, FailingTessage tessage, DateTime markedFailedUtc, Exception lastFailure) =>
       Create(endpoint, tessage, markedFailedUtc, HandlingFailure.FromException(lastFailure));
 
-   ///<summary>The same, with the last failure as the record holds it.</summary>
    internal static ITessageMarkedFailed Create(EndpointId endpoint, FailingTessage tessage, DateTime markedFailedUtc, HandlingFailure lastFailure)
    {
       var untyped = new TessageMarkedFailed(endpoint, tessage, markedFailedUtc, lastFailure);
@@ -112,12 +109,8 @@ sealed class AdministrationTeventsDropped(EndpointId endpoint, DateTime earliest
    public DateTimeOffset EarliestDroppedAt { get; } = earliestDroppedUtc;
 }
 
-///<summary>Makes the typed form of an administration tevent about a tessage: one closed over the tessage's runtime type, so that<br/>
-/// through covariance it is the typed form for every type the tessage is, as Compze's wrapped tevents are.</summary>
 static class TypedAdministrationTeventFactory
 {
-   ///<summary>An instance of <paramref name="typedTeventDefinition"/>, a generic type whose one type parameter is the tessage's type,<br/>
-   /// closed over the runtime type of <paramref name="tessage"/>, made from <paramref name="untyped"/> and the tessage.</summary>
    internal static TTevent Create<TTevent>(Type typedTeventDefinition, TTevent untyped, ITessage tessage) where TTevent : IAdministrationTevent =>
       (TTevent)Activator.CreateInstance(typedTeventDefinition.MakeGenericType(tessage.GetType()),
                                         BindingFlags.Instance | BindingFlags.NonPublic,

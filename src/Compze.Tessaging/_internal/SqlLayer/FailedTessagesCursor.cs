@@ -3,7 +3,6 @@ using Tessage = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.InboxTess
 
 namespace Compze.Tessaging._internal.SqlLayer;
 
-///<summary>A place in the inbox's failed tessages, ordered by mark time and then by admission.</summary>
 sealed class FailedTessagesCursor
 {
    internal static FailedTessagesCursor First { get; } = new(null, 0);

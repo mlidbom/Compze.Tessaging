@@ -6,12 +6,6 @@ using Compze.Tessaging._private.Transport.FramedConnections;
 
 namespace Compze.Tessaging._private.Transport.Tcp;
 
-///<summary>The TCP transport's <see cref="IConnectionOpener"/>: connects a socket to the server listening at a<br/>
-/// <see cref="TcpAddress"/>, and sets the connection up as <see cref="TcpConnection"/> describes.</summary>
-///<remarks>Throws <see cref="NoServerAtAddressException"/> if the TCP connection is refused or the server<br/>
-/// fails to respond within <see cref="VanishedMachineDetection.ConnectionTimeout"/>.</remarks>
-///<remarks>The connect is a blocking one, so that nothing ever uses the socket asynchronously (see <see cref="IConnectionOpener"/>):<br/>
-/// <see cref="TcpConnection.Connect"/>.</remarks>
 sealed class TcpConnectionOpener : IConnectionOpener
 {
    public Stream OpenConnection(EndpointAddress address, CancellationToken cancellationToken) =>

@@ -4,7 +4,6 @@ using Compze.Tessaging._internal.SqlLayer;
 
 namespace Compze.Tessaging.Administration._private;
 
-///<summary>Reads one more row than the page holds to determine whether there is a continuation.</summary>
 abstract class FailedTessagesPageTuery<TPage>(FailedTessagesCursor cursor) : Remotable.NonTransactional.Tueries.Tuery<TPage>, IAdministrationTuery<TPage>, IAdministrationTessage where TPage : class
 {
    const int PageSize = 100;

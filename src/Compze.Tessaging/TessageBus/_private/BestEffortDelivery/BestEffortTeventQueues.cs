@@ -9,21 +9,8 @@ using Compze.Tessaging._private.Transport.Advertisement;
 
 namespace Compze.Tessaging.TessageBus._private.BestEffortDelivery;
 
-///<summary>The best-effort tier's in-memory counterpart of the outbox's storage: one ordered queue of outgoing tessages per<br/>
-/// peer (<see cref="PeerQueue"/>), owned here — never by a connection — so the queue survives connection churn. The<br/>
-/// <see cref="BestEffortTeventDeliveryLeg"/> enqueues into it on commit whether or not the peer is currently connected, and the<br/>
-/// connection's best-effort delivery stream drains the peer's queue while one is live: a known peer that is down accumulates its<br/>
-/// tessages in order and receives them on its return (see <c>src/Compze.Tessaging/dev_docs/peers.md</c>). Being memory, it<br/>
-/// promises nothing across a crash of this process — that is the exactly-once tier's job.</summary>
-///<remarks>Each required peer has a queue from startup. Until discovery it holds every published tevent. On first<br/>
-/// connection, <see cref="GetConnectedPeerQueue"/> filters committed tevents by subscription in publication order.<br/>
-/// A required peer that is also one not to queue for is only that here: an exactly-once endpoint requires it for the<br/>
-/// exactly-once tevents, which the outbox holds.</remarks>
 partial class BestEffortTeventQueues : IDisposable
 {
-   ///<summary>The bound on each peer's queue — generous: a lot of tevents, little memory on current hardware. A publish that<br/>
-   /// would exceed it fails loud (<see cref="BestEffortTeventQueueOverflowException"/>): backpressure loses nothing, while<br/>
-   /// silently shedding queued tevents does (see <c>src/Compze.Tessaging/dev_docs/peers.md</c>).</summary>
    internal const int MaximumQueuedTeventsPerPeer = 10_000;
 
    readonly ITypeMap _typeMap;
@@ -43,8 +30,6 @@ partial class BestEffortTeventQueues : IDisposable
          _queues.Add(peerId, new PeerQueue(peerId, awaitingFirstContact: false, disableOfflineQueueing: true));
    }
 
-   ///<summary>The queue holding what this endpoint owes <paramref name="peer"/> — created on first use and living until the<br/>
-   /// endpoint does: the peer's connections come and go around it.</summary>
    internal PeerQueue GetOrCreateQueue(EndpointId peer) => _monitor.Locked(() =>
    {
       if(!_queues.TryGetValue(peer, out var queue))
@@ -52,13 +37,9 @@ partial class BestEffortTeventQueues : IDisposable
       return queue;
    });
 
-   ///<summary>The required peers whose first advertisement has not arrived yet, but for those not to queue for — the peers every<br/>
-   /// best-effort tevent is held for.</summary>
    internal IReadOnlyList<EndpointId> PeersAwaitingFirstContact =>
       _monitor.Locked(() => (IReadOnlyList<EndpointId>)[.._queues.Values.Where(queue => queue.IsAwaitingFirstContact).Select(queue => queue.PeerId)]);
 
-   ///<summary>Returns the queue for the connected peer's delivery stream. On first discovery of a required peer,<br/>
-   /// filters committed tevents using the subscriptions in <paramref name="advertisement"/>.</summary>
    internal PeerQueue GetConnectedPeerQueue(EndpointInformation advertisement)
    {
       var queue = GetOrCreateQueue(advertisement.Id);

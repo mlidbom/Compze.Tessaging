@@ -5,11 +5,6 @@ using Compze.Threading;
 
 namespace Compze.Tessaging._private.Transport.Tcp;
 
-///<summary>Connects to the first address of a host that responds. The preferred address gets a head start, then the
-/// other address family gets a chance while the first connect is still pending (RFC 8305).</summary>
-///<remarks>Each handshake uses a blocking socket on a dedicated thread. On Unix, setting
-/// <see cref="Socket.Blocking"/> back to true after a non-blocking connect leaves the native handle non-blocking.
-/// A subsequent synchronous read could then wait for a thread-pool thread.</remarks>
 sealed class TcpHostConnector
 {
    static readonly WaitTimeout HeadStart = WaitTimeout.Milliseconds(250);
@@ -23,7 +18,6 @@ sealed class TcpHostConnector
       return connect.ConnectToFirstAvailableAddress(InterleaveAddressFamilies(addresses, host.Port), cancellationToken);
    }
 
-   ///<summary>The synchronous OS lookup runs on its own thread so the caller can stop waiting, even during resolution.</summary>
    IPAddress[] Resolve(DnsEndPoint host, CancellationToken cancellationToken)
    {
       IPAddress[]? resolved = null;
@@ -80,7 +74,6 @@ sealed class TcpHostConnector
       return ordered;
    }
 
-   ///<summary>Publishes the result, including a failure, under <see cref="_outcomes"/> so its synchronous waiter wakes.</summary>
    void StartOnDedicatedThread<T>(Func<T> operation, Action<T> succeeded, Action<ExceptionDispatchInfo> failed)
    {
       new Thread(() =>

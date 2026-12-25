@@ -20,8 +20,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.Specifications.Typermedia;
 
-///<summary>Two endpoints stop at once while an observer of each runs, as when a host stops them. Once neither discovers other endpoints any<br/>
-/// more, each observer sends a tuery that the other endpoint handles.</summary>
 public class When_two_endpoints_whose_tevent_observers_call_each_other_stop : UniversalTestBase
 {
    static readonly WaitTimeout TestTimeout = WaitTimeout.Seconds(30);
@@ -61,8 +59,6 @@ public class When_two_endpoints_whose_tevent_observers_call_each_other_stop : Un
 
    [PCT] public void neither_stop_waits_for_the_other_endpoint() => _stopDurationFromCalls.Must().BeLessThan(TimeSpan.FromSeconds(10));
 
-   ///<summary>Neither endpoint executes a call from another endpoint once its stop has begun. A caller can't tell that when the other endpoint<br/>
-   /// closes the connection just as the call is sent.</summary>
    [PCT] public void both_tueries_fail_saying_that_they_were_not_executed_or_that_their_outcome_is_unknown()
    {
       _callFailures.Count.Must().Be(2);
@@ -84,7 +80,6 @@ public class When_two_endpoints_whose_tevent_observers_call_each_other_stop : Un
       protected override TimeSpan? HandlerAvailabilityTimeout => TimeSpan.FromHours(1);
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
 
-      ///<summary>Calls the other endpoint at the first tevent. The endpoint observes the other one's too.</summary>
       protected override void ObserveTevents(ITeventObservationRegistrar observe) => observe.ForTevent(async (ICountTevent.Published _, IScopeResolver scope) =>
       {
          if(_hasCalled) return;

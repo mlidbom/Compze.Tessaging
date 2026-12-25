@@ -8,7 +8,6 @@ using Compze.Tessaging.Typermedia.Client;
 
 namespace Compze.Tessaging.Specifications.Typermedia.UnavailableEndpoints;
 
-///<summary>The Caller calls when it is connected to no endpoint that handles the call, or to two, so that no one endpoint is there to send it to.</summary>
 public abstract class When_no_connected_endpoint_or_several_handle_a_call : CallerSpecification
 {
    async Task<Task<NumberResource>> StartWaitingCallAsync(Func<IRemotableTypermediaNavigator, Task<NumberResource>> call)

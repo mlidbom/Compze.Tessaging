@@ -19,13 +19,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.InternalSpecifications;
 
-///<summary>A unit of work stores a tessage for two receivers, is rolled back, and is attempted again. When the second attempt has written the row<br/>
-/// for the second receiver in the order of the outbox's index, a numbering round reads the rows that have no number yet. The unit of work<br/>
-/// then writes the row for the first, and commits.</summary>
-///<remarks>On SQL Server the round's scan of the index waits at the row that it comes upon, for the commit. The rows that were rolled back have left<br/>
-/// their places in the index, and the scan has passed the place of the first by then. Without them SQL Server returns to it.<br/>
-/// A round that numbered the tessage for only one of its receivers could have the two get the tessages they share in opposite orders.</remarks>
-///<remarks>An internal specification, since nothing public can hold a unit of work between the two rows.</remarks>
 public class When_a_numbering_round_reads_the_rows_of_a_tessage_as_they_commit : UniversalTestBase
 {
    static readonly EndpointId FirstReceiver = new(Guid.Parse("00000000-0000-0000-0000-000000000001"));

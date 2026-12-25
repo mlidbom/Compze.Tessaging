@@ -14,15 +14,10 @@ using Compze.TypeIdentifiers.DependencyInjection;
 
 namespace Compze.Tests.AcrossMachines.Lab;
 
-///<summary>Hosts the lab's <see cref="EndpointRegistryServer"/>, joins <see cref="LabRegistry"/> and<br/>
-/// discovers the remote lab endpoint through its announcement.</summary>
 static class ConversingEndpoint
 {
    static readonly TimeSpan DiscoveryTimeout = TimeSpan.FromMinutes(5);
 
-   ///<summary>Starts the registry server at <paramref name="registryServerAddress"/>, an address of this machine that the<br/>
-   /// other machine can connect to, and the conversing endpoint on the same IP address. Waits until the lab endpoint is<br/>
-   /// found through the registry, then holds the <see cref="Conversation"/>.</summary>
    public static async Task RunConversationAsync(IPEndPoint registryServerAddress, ConversationOptions options)
    {
       await using var registryServer = EndpointRegistryServer.StartListeningAt(registryServerAddress);
@@ -48,8 +43,6 @@ static class ConversingEndpoint
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireMappedTypesFromAssemblyContaining<RemoteLabTuery>();
    }
 
-   ///<summary>The conversing endpoint's environment: the TCP transport listening on the address the registry server<br/>
-   /// listens on, Compze's serializer, and participation in the lab registry.</summary>
    class Environment : IEndpointEnvironment
    {
       readonly IPAddress _listenAddress;

@@ -5,8 +5,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce.RequiredPeers;
 
-///<summary>The Shop publishes numbers 1 and 2, with an arrival between them, before it discovers Shipping, which subscribes to numbers and<br/>
-/// arrivals. Then it publishes number 3. Billing, which subscribes to numbers, comes last.</summary>
 public abstract class Given_two_peers_that_the_publisher_has_never_met : RequiredPeerSpecification
 {
    protected abstract IReadOnlyList<Peer> RequiredPeers { get; }

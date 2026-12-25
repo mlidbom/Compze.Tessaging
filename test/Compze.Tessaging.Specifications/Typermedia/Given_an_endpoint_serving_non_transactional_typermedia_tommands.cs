@@ -17,9 +17,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.Specifications.Typermedia;
 
-///<summary>An endpoint serves <see cref="TessageTypes.INonTransactionalTypermediaTommand"/>s, whose handlers run outside any<br/>
-/// transaction or unit of work, as a tuery's do: each returns its result or reports its failure to the caller, and it<br/>
-/// runs once for each post. The handlers are domain methods that take their dependencies, and the call's token, as parameters.</summary>
 public class Given_an_endpoint_serving_non_transactional_typermedia_tommands : UniversalTestBase
 {
    const string HandlerFailureMessage = "4C1E9B27 the handler failed outside the database";
@@ -71,8 +68,6 @@ public class Given_an_endpoint_serving_non_transactional_typermedia_tommands : U
          _result = PostSynchronously(new ExternalActionTommand { Action = "run git" });
       }
 
-      ///<summary>Posts <paramref name="tommand"/> with the synchronous <see cref="IRemotableTypermediaNavigator.Post{TResult}"/> of the endpoint<br/>
-      /// that serves it, which runs the handler on the calling thread.</summary>
       ExternalActionResult PostSynchronously(ExternalActionTommand tommand) => ServingEndpointNavigator.Post(tommand);
 
       [PCT] public void the_caller_gets_the_handlers_result() => _result.Action.Must().Be("run git");
@@ -194,8 +189,6 @@ public class Given_an_endpoint_serving_non_transactional_typermedia_tommands : U
       static void Record(RecordExternalActionStartTommand tommand, OutsideWorld outsideWorld) => outsideWorld.Record(tommand.Action);
    }
 
-   ///<summary>What the handlers act on outside the database: it notes each action they take and each record they commit, with whether<br/>
-   /// a transaction was open as they did, and holds the handler that acts until its call's token is cancelled.</summary>
    internal sealed class OutsideWorld
    {
       readonly ConcurrentDictionary<string, bool> _transactionActiveByAction = new();

@@ -22,10 +22,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.IntegrationSpecifications.EndpointLifecycle.FatalFailures;
 
-///<summary>An endpoint stops on a fatal failure (<see cref="IEndpoint.Stopped"/>) while its start (<see cref="IEndpoint.StartAsync"/>)<br/>
-/// waits in initial discovery for a response from a nonresponding peer, with its address announced and its transport listening.<br/>
-/// The fatal failure is a tevent arriving from a publisher, of a type the endpoint doesn't map. Nothing the start's caller did ended<br/>
-/// the start.</summary>
 public class When_an_endpoint_stops_on_a_fatal_failure_while_its_start_waits_in_initial_discovery : UniversalTestBase
 {
    static readonly TimeSpan StartupTimeout = TimeSpan.FromSeconds(30);
@@ -78,8 +74,6 @@ public class When_an_endpoint_stops_on_a_fatal_failure_while_its_start_waits_in_
       _stopStatusAtStartupFailure = _subscriber.Stopped.Status;
    }
 
-   ///<summary>Publishes from the publisher a tevent of a type the subscriber doesn't map, until <paramref name="start"/>, the subscriber's,<br/>
-   /// has ended: a best-effort tevent published before the publisher has discovered the subscriber reaches no one.</summary>
    async Task PublishUntilStartupEndsAsync(Task start)
    {
       var publishingDeadline = DateTime.UtcNow + StartupTimeout;

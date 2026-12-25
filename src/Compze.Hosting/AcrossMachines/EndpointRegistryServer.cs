@@ -75,9 +75,6 @@ public sealed class EndpointRegistryServer : IAsyncDisposable
       }
    }
 
-   ///<summary>Accepts participants and serves them until the server stops, then stops serving them, and returns the outcome<br/>
-   /// <see cref="Stopped"/> reports: a task that completed, or that failed with every failure that ended accepting or serving<br/>
-   /// a participant.</summary>
    async Task<Task> ServeUntilStoppedAsync()
    {
       var participantTasks = new List<Task>();
@@ -93,7 +90,6 @@ public sealed class EndpointRegistryServer : IAsyncDisposable
       return serverTasks;
    }
 
-   ///<summary>Accepts connections, and has each one served as a participant, until the server stops or accepting fails.</summary>
    async Task AcceptParticipantsUntilStoppedAsync(List<Task> participantTasks)
    {
       while(true)

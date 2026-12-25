@@ -12,7 +12,6 @@ namespace Compze.Tessaging.Specifications.Administration.GoneTypes;
 
 partial class RestartedSenderSpecification
 {
-   ///<summary>An endpoint that receives from the Sender, across its restarts.</summary>
    protected sealed class ReceivingEndpoint
    {
       readonly Func<TestingEndpointHost, ReceivingEndpoint, ExactlyOnceEndpoint> _register;
@@ -27,13 +26,11 @@ partial class RestartedSenderSpecification
 
       internal EndpointId Id { get; }
 
-      ///<summary>Whether its code handles the tessages of this specification assembly, from its next start on.</summary>
       internal bool HandlesSpecificationTypes { get; set; } = true;
 
       internal void RegisterIn(TestingEndpointHost host) => _endpoint = _register(host, this);
       internal Task StopAsync() => _endpoint!.StopAsync();
 
-      ///<summary>The next <paramref name="count"/> tessages it handles, in the order it handles them.</summary>
       internal async Task<IReadOnlyList<string>> NextHandledAsync(int count)
       {
          using var timeout = new CancellationTokenSource(Timeout);

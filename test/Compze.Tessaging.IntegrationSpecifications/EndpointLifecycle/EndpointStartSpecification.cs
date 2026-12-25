@@ -11,10 +11,6 @@ using Compze.Tessaging.Tests.Infrastructure.Matrix;
 
 namespace Compze.Tessaging.IntegrationSpecifications.EndpointLifecycle;
 
-///<summary>What the specifications of how an exactly-once endpoint's start ends build on: an endpoint registry of their own,<br/>
-/// two declarations, <see cref="Discoverer"/> and <see cref="Announcer"/>, and one root container for every endpoint they<br/>
-/// build. The database pool lives in that container, so a successor with an endpoint's identity joins its domain database:<br/>
-/// the one its process lock is held in. The endpoints are disposed after the specification.</summary>
 public abstract class EndpointStartSpecification : UniversalTestBase
 {
    protected static readonly TimeSpan StartupTimeout = TimeSpan.FromSeconds(30);
@@ -30,8 +26,6 @@ public abstract class EndpointStartSpecification : UniversalTestBase
 
    protected IReadOnlyList<EndpointAddress> AnnouncedAddresses => [..Registry.ServerEndpointAddresses];
 
-   ///<summary>Another instance of <see cref="Registry"/>, opened as another process would open it: what is announced to it, <see cref="Registry"/><br/>
-   /// reads, and disposing it leaves <see cref="Registry"/> open. The caller disposes it, before the specification is disposed.</summary>
    protected InterprocessEndpointRegistry OpenRegistryInstance() => _registry.OpenAnotherInstance();
 
    protected override async Task DisposeAsyncInternal()
@@ -41,12 +35,8 @@ public abstract class EndpointStartSpecification : UniversalTestBase
       _registry.Dispose();
    }
 
-   ///<summary>A new endpoint from <see cref="Discoverer"/>'s declaration, which announces its address to the registry and<br/>
-   /// discovers its peers through it.</summary>
    protected ExactlyOnceEndpoint CreateDiscoverer() => CreateEndpoint(new Discoverer(), DiscovererEnvironment);
 
-   ///<summary>A new endpoint from <see cref="Announcer"/>'s declaration, which announces its address to the registry and<br/>
-   /// discovers no peers: nothing holds its start.</summary>
    protected ExactlyOnceEndpoint CreateAnnouncer() => CreateEndpoint(new Announcer(), AnnouncerEnvironment);
 
    protected ExactlyOnceEndpoint CreateEndpoint(IExactlyOnceEndpointDeclaration declaration, IEndpointEnvironment environment)
@@ -59,15 +49,12 @@ public abstract class EndpointStartSpecification : UniversalTestBase
    protected IEndpointEnvironment DiscovererEnvironment => new MatrixEndpointEnvironment(it => it.ParticipateIn(Registry));
    protected IEndpointEnvironment AnnouncerEnvironment => new MatrixEndpointEnvironment(it => it.AnnounceAddressTo(Registry));
 
-   ///<summary>The status of <paramref name="start"/> once it has ended, however it ended, or <see cref="StartupTimeout"/> later: it<br/>
-   /// shows a start still running as well as one that ended. What a failed start threw stays in <paramref name="start"/>.</summary>
    protected static async Task<TaskStatus> GetStartupStatusAsync(Task start)
    {
       await start.WaitAsync(StartupTimeout).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
       return start.Status;
    }
 
-   ///<summary>The current test's transport protocol, serializer and domain database, plus the endpoint's place in the topology.</summary>
    protected sealed class MatrixEndpointEnvironment : IEndpointEnvironment
    {
       readonly Action<EndpointBuilder> _configureTopology;

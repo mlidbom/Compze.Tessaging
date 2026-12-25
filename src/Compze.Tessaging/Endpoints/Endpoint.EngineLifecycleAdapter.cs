@@ -11,7 +11,6 @@ namespace Compze.Tessaging.Endpoints;
 
 public abstract partial class Endpoint
 {
-   ///<summary>Adapts the endpoint's startup, shutdown and process ownership to its engine's lifecycle.</summary>
    sealed class EngineLifecycleAdapter : IEndpointLifecycle
    {
       readonly Endpoint _endpoint;
@@ -44,18 +43,10 @@ public abstract partial class Endpoint
 
       public string DescribeRetainedResources(IReadOnlyList<Exception> fatalFailures) => _endpoint.DescribeProcessLock(fatalFailures);
 
-      ///<summary>Asserts that <paramref name="observer"/>, a dynamic observer, observes only tevents the endpoint subscribed to for its<br/>
-      /// dynamic observers with <see cref="EndpointBuilder.SubscribeForDynamicObservers{TTevent}"/>: of what no handler or composed<br/>
-      /// observer subscribes to, its peers send it only those.</summary>
       public void AssertDynamicObserverSubscriptionCovered(TeventObserverRegistration observer) =>
          State.Assert(_dynamicObserverSubscriptionTypes.Any(observer.IsSubscriptionCoveredBy),
                       $"{observer.SubscribedTeventType.FullName} isn't subscribed to for dynamic observers in this endpoint, so a dynamic observer of it is rejected, even if only this endpoint's own process publishes it. An endpoint requests the tevent types it subscribes to from its peers only when it starts, and the endpoint cannot determine whether any peer publishes this one: the observer would observe the tevents published in its own process and, silently, none of those other endpoints publish. Subscribe to it, or to a tevent type it is compatible with, where the endpoint is composed: endpoint.{nameof(EndpointBuilder.SubscribeForDynamicObservers)}<{observer.SubscribedTeventType.Name}>().");
 
-      ///<summary>Retracts the address, stops sending and listening, and drains what the endpoint accepted, then runs the engine's own<br/>
-      /// phases, then drains its loopback executions and settles process ownership: an exactly-once endpoint joins the writers that<br/>
-      /// remain, and leaves its process lock to be released once its container is disposed, so that the process that claims it next<br/>
-      /// finds free all the container held. A stop that hands the endpoint over to another process disposes it then<br/>
-      /// (<see cref="HandOverAsync"/>); after any other, the endpoint's disposal does.</summary>
       public async Task RunStopPhasesAsync(LocalTessagingEngine.StopOperation stop, Func<Action<IReadOnlyList<string>>, Task> runEngineStopPhasesAsync)
       {
          var endpoint = _endpoint;

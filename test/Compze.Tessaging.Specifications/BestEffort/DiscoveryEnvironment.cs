@@ -9,7 +9,6 @@ sealed class DiscoveryEnvironment : IEndpointEnvironment
 {
    readonly IEndpointRegistry? _registry;
 
-   ///<param name="discovery">Null for an endpoint that discovers no other.</param>
    internal DiscoveryEnvironment(ControlledEndpointDiscovery? discovery = null) => _registry = discovery?.Registry;
    internal DiscoveryEnvironment(IEndpointRegistry registry) => _registry = registry;
 

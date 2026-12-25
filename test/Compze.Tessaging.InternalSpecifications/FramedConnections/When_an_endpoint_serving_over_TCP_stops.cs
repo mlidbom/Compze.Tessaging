@@ -7,10 +7,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.InternalSpecifications.FramedConnections;
 
-///<summary>An endpoint that stops cancels its reads of the connections that it hasn't accepted, and once its clients have had their time to close<br/>
-/// those that it serves, whatever it still reads or writes. Over TCP on Windows, one that is cancelled just as it begins can fail as on a broken connection, rather than as cancelled:<br/>
-/// <see cref="AbortedOperationTcpConnection"/> makes it fail so every time. It fails because of the stop, which is a normal one all the<br/>
-/// same.</summary>
 public abstract class When_an_endpoint_serving_over_TCP_stops : UniversalTestBase
 {
    static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(15);

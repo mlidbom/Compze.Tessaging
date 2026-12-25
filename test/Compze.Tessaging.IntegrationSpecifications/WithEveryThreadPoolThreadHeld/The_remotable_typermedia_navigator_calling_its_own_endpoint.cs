@@ -19,14 +19,8 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.IntegrationSpecifications.WithEveryThreadPoolThreadHeld;
 
-///<summary>The remotable typermedia navigator, <see cref="IRemotableTypermediaNavigator"/>, of an endpoint calling the typermedia the<br/>
-/// endpoint serves itself, which it executes through its loopback: each synchronous <c>Get</c> and <c>Post</c> runs while every thread-pool<br/>
-/// thread is held (<see cref="ExhaustedThreadPool"/>). One that finishes needs no pool thread. One that waits for one stalls whenever<br/>
-/// the pool is busy, as it is under load.</summary>
 public abstract class The_remotable_typermedia_navigator_calling_its_own_endpoint : UniversalTestBase
 {
-   ///<summary>Far longer than the 10 seconds that <see cref="ExhaustedThreadPool"/> gives a call, so that a call that never<br/>
-   /// ends is late before the handler returns.</summary>
    static readonly TimeSpan CallCompletionTimeout = TimeSpan.FromSeconds(30);
 
    readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
@@ -80,8 +74,6 @@ public abstract class The_remotable_typermedia_navigator_calling_its_own_endpoin
          .ForTommand((LoopbackResultTommand _) => new LoopbackResult { Message = "the tommand's answer" })
          .ForTommand((LoopbackVoidTommand _) => Interlocked.Increment(ref _handledVoidTommandCount));
 
-      ///<summary>Waits on the call's token, as a handler that gives up when its call ends does, and needs no pool thread to be woken:<br/>
-      /// the loopback cancels it on a thread of its own.</summary>
       static LoopbackResult WaitForCallCancellation(IRemoteTypermediaCall call)
       {
          call.CancellationToken.WaitHandle.WaitOne(CallCompletionTimeout);
@@ -117,8 +109,6 @@ public abstract class The_remotable_typermedia_navigator_calling_its_own_endpoin
            .Must().Throw<RemoteCallCanceledException>()
            .Which.MayHaveExecuted.Must().BeTrue();
 
-      ///<summary>A dedicated thread cancels the caller's token: a timer, such as <see cref="CancellationTokenSource.CancelAfter(TimeSpan)"/>'s,<br/>
-      /// would run on the held pool, and never.</summary>
       void ScheduleCallerCancellationOnDedicatedThread(TimeSpan delay) =>
          new Thread(() =>
          {
@@ -127,8 +117,6 @@ public abstract class The_remotable_typermedia_navigator_calling_its_own_endpoin
          }) { IsBackground = true, Name = "The caller's cancel" }.Start();
    }
 
-   ///<summary>Each handler is registered in its asynchronous form, so each synchronous call rejects it at once, before it runs, saying<br/>
-   /// to call <c>GetAsync</c> or <c>PostAsync</c>.</summary>
    [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
    public class with_handlers_registered_in_their_asynchronous_forms : The_remotable_typermedia_navigator_calling_its_own_endpoint
    {

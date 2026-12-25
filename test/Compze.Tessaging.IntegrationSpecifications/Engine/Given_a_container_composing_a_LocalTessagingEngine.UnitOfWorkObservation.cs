@@ -8,8 +8,6 @@ using Compze.Tessaging.IntegrationSpecifications.InProcess;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Engine;
 
-///<summary>Observers of each committed unit of work's tevents as one list, declared with <c>ForTeventsPerUnitOfWork</c>: composed<br/>
-/// observers and dynamic observers.</summary>
 public partial class Given_a_container_composing_a_LocalTessagingEngine
 {
    public class with_a_composed_observer_of_numbered_tevents_per_unit_of_work : Given_a_container_composing_a_LocalTessagingEngine

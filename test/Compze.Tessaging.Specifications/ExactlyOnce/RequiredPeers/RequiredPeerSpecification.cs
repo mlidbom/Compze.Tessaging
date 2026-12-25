@@ -24,14 +24,10 @@ using GreetingTuery = Compze.Tests.AbstractionsOnlyTapi.GreetingTuery;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce.RequiredPeers;
 
-///<summary>A Shop that publishes exactly-once tevents, and two peers, <see cref="Billing"/> and <see cref="Shipping"/>, that it may require.<br/>
-/// The specification starts each of the three when it wants to, stops and starts them again on the databases they had, and decides when the<br/>
-/// Shop discovers a peer: at each start, the Shop has discovered none.</summary>
 public abstract partial class RequiredPeerSpecification : UniversalTestBase
 {
    static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
 
-   ///<summary>Holds the DbPool, so that an endpoint started again reserves the database it had.</summary>
    readonly IDependencyInjectionContainer _rootContainer = TestEnv.DIContainer.CreateTestingContainerBuilder()
                                                                   ._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded())
                                                                   .Build();
@@ -49,19 +45,15 @@ public abstract partial class RequiredPeerSpecification : UniversalTestBase
    protected Peer Billing { get; }
    protected Peer Shipping { get; }
 
-   ///<summary>What each build of the Shop declares beside what it requires.</summary>
    protected virtual void DeclareShop(ExactlyOnceEndpointBuilder shop) {}
 
    protected ExactlyOnceEndpoint Shop => _shop._assert().NotNull();
    protected IReservedDatabase ShopsDatabase => _rootContainer.RootResolver.Resolve<IDbPool>().GetDatabase(ShopDeclaration.Id.ToString());
 
-   ///<summary>Stops the Shop, if it runs, and starts a build of it that requires <paramref name="requiredPeers"/>.</summary>
    protected Task StartShopAsync(params IReadOnlyList<Peer> requiredPeers) => StartShopAsync(AvailableTypes.All, requiredPeers);
 
-   ///<summary>As <see cref="StartShopAsync(IReadOnlyList{Peer})"/>, of a build that has only <paramref name="types"/>.</summary>
    protected Task StartShopAsync(AvailableTypes types, params IReadOnlyList<Peer> requiredPeers) => StartShopAsync(types, _rootContainer.CreateCloneContainerBuilder(), requiredPeers);
 
-   ///<summary>As <see cref="StartShopAsync(IReadOnlyList{Peer})"/>, of a build that maps its types with <paramref name="typeMap"/>.</summary>
    protected Task StartShopAsync(ITypeMap typeMap, params IReadOnlyList<Peer> requiredPeers) =>
       StartShopAsync(AvailableTypes.All, _rootContainer.CreateCloneContainerBuilder()._mutate(it => it.Registrar.Register(Singleton.For<ITypeMap>().Instance(typeMap))), requiredPeers);
 
@@ -81,19 +73,14 @@ public abstract partial class RequiredPeerSpecification : UniversalTestBase
       _discovery = null;
    }
 
-   ///<summary>Has the Shop discover <paramref name="peers"/>, and lose any other that it had discovered. Completes once the Shop has connected<br/>
-   /// to each.</summary>
    protected Task DiscoverAsync(params Peer[] peers) => _discovery._assert().NotNull().DiscoverAsync(Shop, [..peers.Select(it => it.AsDiscovered())]);
 
-   ///<summary>Has the Shop come upon <paramref name="peer"/>, without awaiting what becomes of that.</summary>
    protected void Announce(Peer peer)
    {
       var discovered = peer.AsDiscovered();
       _discovery._assert().NotNull().Registry.AnnounceEndpointAddress(discovered.Id, discovered.Address);
    }
 
-   ///<summary>Has the Shop <paramref name="act"/> while its database fails the first command whose SQL text <paramref name="matches"/>, and awaits the<br/>
-   /// Shop stopping on that. What the database then stores is what it would store had the Shop's process crashed there.</summary>
    protected async Task StopOnDatabaseFailureAsync(Func<string, bool> matches, Func<Task> act)
    {
       using var failure = InjectedDatabaseCommandFailure.FailNextCommand(ShopsDatabase, matches);
@@ -103,13 +90,11 @@ public abstract partial class RequiredPeerSpecification : UniversalTestBase
       Shop.Stopped.IsFaulted.Must().BeTrue();
    }
 
-   ///<summary>Has the Shop publish <paramref name="tevents"/>, each in a unit of work of its own.</summary>
    protected async Task PublishAsync(params ITevent[] tevents)
    {
       foreach(var tevent in tevents) await Shop.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(tevent);
    }
 
-   ///<summary>Has the Shop publish <paramref name="tevents"/>, all in one unit of work.</summary>
    protected async Task PublishInOneUnitOfWorkAsync(params IReadOnlyList<ITevent> tevents) =>
       await Shop.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(async unitOfWork =>
       {
@@ -118,17 +103,12 @@ public abstract partial class RequiredPeerSpecification : UniversalTestBase
 
    protected async Task SendAsync(IExactlyOnceTommand tommand) => await Shop.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(tommand);
 
-   ///<summary>Awaits the Shop's outbox having given everything that is stored for <paramref name="peer"/> its number in the delivery stream to it. A held<br/>
-   /// tevent that is deleted before that takes no number, so a specification that names numbers awaits it first.</summary>
    protected Task AwaitNumberedAsync(Peer peer) => ShopsDatabase.PollAwaitAsync(it => it.ReadDeliveriesTo(peer.Id).All(delivery => char.IsAsciiDigit(delivery[0])));
 
-   ///<summary>Awaits the Shop's outbox being cleaned up until it stores <paramref name="expected"/> for <paramref name="peer"/>: see<br/>
-   /// <see cref="StoredDeliveries"/>.</summary>
    protected Task AwaitCleanupLeavingAsync(Peer peer, params IReadOnlyList<string> expected) => ShopsDatabase.AwaitCleanupLeavingAsync(peer.Id, _shopsClock, expected);
 
    protected static NumberedExactlyOnceTevent Number(int number) => new(number);
 
-   ///<summary>A best-effort tevent. The others here are exactly-once.</summary>
    protected static CountedPublication Count(int number) => new() { Number = number };
 
    protected static GuestArrived Arrival(string name) => new() { Name = name };

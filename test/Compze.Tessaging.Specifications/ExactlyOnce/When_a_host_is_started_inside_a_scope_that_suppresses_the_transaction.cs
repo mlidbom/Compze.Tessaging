@@ -21,10 +21,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce;
 
-///<summary>An application builds and starts a host inside a <see cref="TransactionScope"/> that suppresses the transaction, and ends the scope<br/>
-/// while the host's endpoints run on. No transaction is ambient in such a scope, so the start isn't rejected.</summary>
-///<remarks>.NET keeps a scope that has ended as the ambient one of what started inside it, if another scope inside it ends later: here,<br/>
-/// one of the application's own. Reading the ambient transaction then throws, which beginning a unit of work does.</remarks>
 public abstract class When_a_host_is_started_inside_a_scope_that_suppresses_the_transaction : UniversalTestBase
 {
    static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(30);
@@ -143,7 +139,6 @@ public abstract class When_a_host_is_started_inside_a_scope_that_suppresses_the_
          return Task.CompletedTask;
       });
 
-      ///<summary>A failure to handle what a nontransactional handler returned is fatal to the endpoint.</summary>
       protected override void RegisterNonTransactionalAtLeastOnceTommandHandlers(INonTransactionalAtLeastOnceTommandHandlerRegistrar handle) => handle
          .ForTommand(_ => new TommandHandlerResult(new NumberedExactlyOnceTevent(1)), new TommandExecutionPolicy<OutsideStep>
           {

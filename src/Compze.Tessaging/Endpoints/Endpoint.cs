@@ -64,8 +64,6 @@ public abstract partial class Endpoint : IEndpoint
 #pragma warning disable CA2213 // The endpoint never requests AvailableWaitHandle, so the semaphore owns no OS handle. Disposing it would break concurrent and later starts and stops.
    readonly SemaphoreSlim _lifecycleGate = new(1, 1);
 #pragma warning restore CA2213
-   ///<summary>Completes after the stopping phases have ended, including when <see cref="Stopped"/> already reported<br/>
-   /// a fatal failure. Its final exception also carries any failure from subsequent cleanup.</summary>
    internal Task StoppingFinished => _engine.StoppingFinished;
    internal bool HasReportedFatalFailureBeforeStopCompletion => _engine.HasReportedFatalFailureBeforeStopCompletion;
    TaskCompletionSource? _disposal;
@@ -75,8 +73,6 @@ public abstract partial class Endpoint : IEndpoint
    bool _isListening;
    bool _isSending;
    bool _startCompleted;
-   ///<summary>Orders the start's completion against a handover that another process's request begins: see<br/>
-   /// <see cref="CompleteStartupUnlessHandingOver"/> and <see cref="TryHandOverDuringStartup"/>.</summary>
    readonly IMonitor _startupCompletionLock = IMonitor.New();
 
    private protected Endpoint(IDependencyInjectionContainer container,
@@ -99,10 +95,8 @@ public abstract partial class Endpoint : IEndpoint
       _engine.AttachEndpointLifecycle(new EngineLifecycleAdapter(this));
    }
 
-   ///<summary>The endpoint's stable identity: addresses are per-instance and change across restarts; the <see cref="EndpointId"/> never does.</summary>
    internal EndpointId Id => _configuration.Id;
 
-   ///<summary>The name the endpoint's declaration gives it, which its log lines and failures name it by.</summary>
    internal string Name => _configuration.Name;
 
    public IRootResolver ServiceLocator { get; }
@@ -164,20 +158,14 @@ public abstract partial class Endpoint : IEndpoint
       State.Assert(false, $"Endpoint '{_configuration.Name}' ({Id}) has stopped, and a stopped endpoint never starts again: build a new endpoint from its declaration instead.");
    }
 
-   ///<summary>True when a start has claimed the endpoint - an exactly-once endpoint's process lock - and has not completed,<br/>
-   /// while no stop has been requested: nothing but that start then unwinds what it acquired.</summary>
    bool IsStartupResponsibleForCleanup => _isListening && !_startCompleted && !_engine.HasStopStarted;
 
-   ///<summary>What <see cref="Stopped"/> faults with, once the stop that a fatal failure of the endpoint began has ended: it faults<br/>
-   /// whenever a fatal failure stopped the endpoint. A fatal stop is forced, so it faults within its final join, five seconds, at most.</summary>
    async Task<Exception> GetFatalStopExceptionAsync()
    {
       await Stopped.caf(ConfigureAwaitOptions.SuppressThrowing);
       return Stopped.Exception._assert().NotNull().InnerException._assert().NotNull();
    }
 
-   ///<summary>Stops the endpoint whose start failed with <paramref name="failure"/>, gracefully unless<br/>
-   /// <paramref name="cancellationToken"/> is cancelled. When the stop fails too, throws both failures.</summary>
    async Task StopAfterFailedStartAsync(Exception failure, CancellationToken cancellationToken)
    {
       try
@@ -190,9 +178,6 @@ public abstract partial class Endpoint : IEndpoint
       }
    }
 
-   ///<summary>Runs the start's phases in order, holding the lifecycle gate, and returns null once they have all run. When a stop<br/>
-   /// was requested before this start could begin, runs none and returns that stop's attempt instead.</summary>
-   ///<param name="cancellationToken">The starting caller's token. A stop requested meanwhile interrupts the phases too.</param>
    async Task<Task?> RunStartupUnlessStoppingAsync(CancellationToken cancellationToken)
    {
       await _lifecycleGate.WaitAsync(cancellationToken).caf();
@@ -211,10 +196,6 @@ public abstract partial class Endpoint : IEndpoint
       finally { _lifecycleGate.Release(); }
    }
 
-   ///<summary>Completes the start, unless another process's request began a handover while it ran (<see cref="TryHandOverDuringStartup"/>):<br/>
-   /// then throws the <see cref="OperationCanceledException"/> of a start the handover interrupted. So once a start has completed, the<br/>
-   /// endpoint runs its work when requested to hand over before any handover, and the application never begins work through an endpoint that a<br/>
-   /// handover then stops without that work.</summary>
    void CompleteStartupUnlessHandingOver() => _startupCompletionLock.Locked(() =>
    {
       if(_engine.HasHandoverStarted) throw new OperationCanceledException($"The start of endpoint '{_configuration.Name}' ({Id}) was interrupted as it completed: another process requested the endpoint.");
@@ -287,9 +268,6 @@ public abstract partial class Endpoint : IEndpoint
       return Task.CompletedTask;
    }
 
-   ///<summary>Stops the listening phase alone — the router stops and the transport server stops accepting — while the address<br/>
-   /// stays announced, so to its peers the endpoint is down. For a specification observing delivery waiting out a peer's<br/>
-   /// downtime; an application stops the whole endpoint with <see cref="StopAsync"/>.</summary>
    internal async Task StopListeningAsync()
    {
       if(!_isListening) return;
@@ -313,51 +291,22 @@ public abstract partial class Endpoint : IEndpoint
       await _handlerAvailability.AwaitHandlersAsync(readinessTypes, timeout, cancellationToken).caf();
    }
 
-   ///<summary>The exactly-once tier registers the endpoint in the domain database's endpoint catalog and claims its process<br/>
-   /// lock — the first act of starting to listen, before anything else touches the database. The best-effort endpoint has no<br/>
-   /// database, so the base does nothing.</summary>
-   ///<param name="cancellationToken">The start's: it cancels a claim that waits for another process to hand the endpoint over.</param>
    private protected virtual Task ClaimProcessLockAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
-   ///<summary>Runs claim callbacks after loading known peers and initializing storage, before the inbox starts handling<br/>
-   /// and the endpoint starts listening. Best-effort endpoints have no claim callbacks.</summary>
    private protected virtual Task RunClaimCallbacksAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
-   ///<summary>The exactly-once tier's inbox starts handling, once the work run when the endpoint is claimed has run. The best-effort<br/>
-   /// endpoint has no inbox, so the base does nothing.</summary>
    private protected virtual void StartHandling() {}
 
-   ///<summary>The exactly-once tier stops watching for another process requesting the endpoint, as a stop's first act once the endpoint's<br/>
-   /// start has left it, and waits for the work it runs when requested to hand over, if that runs, to end: <paramref name="stop"/> forcing<br/>
-   /// itself cancels that work, and retains what it failed on. The best-effort endpoint has no process lock to request, so the base does nothing.</summary>
    private protected virtual Task StopHandoverMonitoringAsync(LocalTessagingEngine.StopOperation stop) => Task.CompletedTask;
 
-   ///<summary>The exactly-once tier settles its process ownership as the last act of stopping — after the observation drain: it<br/>
-   /// joins the writers that remain, reporting each step to <paramref name="reportStopPhase"/>, and, if <paramref name="writersJoined"/><br/>
-   /// and they join, leaves its process lock to be released once its container is disposed (<see cref="ReleaseProcessLockAsync"/>).<br/>
-   /// The best-effort endpoint has no database, so the base does nothing.</summary>
    private protected virtual Task FinishProcessOwnershipAsync(bool writersJoined, Action<string> reportStopPhase) => Task.CompletedTask;
 
-   ///<summary>The exactly-once tier hands the endpoint over, once the phases of a stop that hands it over have ended: it disposes the<br/>
-   /// endpoint's container, which releases its process lock last, unless those phases retained the lock. The best-effort endpoint has no<br/>
-   /// process lock to hand over, so the base does nothing.</summary>
    private protected virtual Task HandOverAsync(Action<string> reportStopPhase) => Task.CompletedTask;
 
-   ///<summary>The exactly-once tier releases its process lock, once the endpoint's container is disposed, reporting to <paramref name="reportStep"/>,<br/>
-   /// unless its stop retained the lock, as when the writers it joins didn't join. Nothing in this process then writes to its domain<br/>
-   /// database, nor holds what the container held, such as a memory image state store's tables, so the process that claims the<br/>
-   /// endpoint next finds all of it free. The best-effort endpoint has no process lock, so the base does nothing.</summary>
    private protected virtual Task ReleaseProcessLockAsync(Action<string> reportStep) => Task.CompletedTask;
 
-   ///<summary>Starts the stop that hands the endpoint over to the process that requested it, unless a stop has begun: the process that<br/>
-   /// requested it then gets the endpoint once that stop has ended and the endpoint is disposed, as after any stop. Doesn't wait for the stop:<br/>
-   /// <see cref="Stopped"/> reports it.</summary>
    private protected void StartHandoverStop() => _ = StopForHandoverAsync();
 
-   ///<summary>Starts the stop that hands the endpoint over (<see cref="StartHandoverStop"/>) at once, if the endpoint's start hasn't<br/>
-   /// completed, and returns true: a request during the start interrupts it, and the start throws, saying so, before the application could<br/>
-   /// begin any work through the endpoint. Returns false once the start has completed: the application may then run work through the<br/>
-   /// endpoint, which the work the endpoint runs when requested to hand over stops before the stop begins.</summary>
    private protected bool TryHandOverDuringStartup() => _startupCompletionLock.Locked(() =>
    {
       if(_startCompleted) return false;
@@ -368,20 +317,12 @@ public abstract partial class Endpoint : IEndpoint
    async Task StopForHandoverAsync() =>
       await _engine.StartOrJoinStopAsync(LocalTessagingEngine.StopTrigger.Handover, CancellationToken.None).caf(ConfigureAwaitOptions.SuppressThrowing);
 
-   ///<summary>An exactly-once endpoint opens its inbox and starts its outbox during <see cref="StartListeningAsync"/>.</summary>
    private protected virtual Task OpenInboxAndStartOutboxAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
-   ///<summary>Joins the outbox's workers even if opening the inbox failed or the start ended before <see cref="StartSendingAsync"/>.</summary>
    private protected virtual Task StopOutboxAsync() => Task.CompletedTask;
 
-   ///<summary>Drains the exactly-once inbox before teardown: waits for every already-received tessage to finish handling so the<br/>
-   /// endpoint tears down with empty queues, then stops its handling. A tessage waiting to be retried, and those behind it,<br/>
-   /// are left for the recovery scan at the next start. The best-effort endpoint has no inbox, so the base does nothing.</summary>
-   ///<param name="cancellationToken">The stop's token: it ends the wait, cancelling the handling attempts still running.</param>
    private protected virtual Task DrainInboxAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
-   ///<summary>Stops the exactly-once inbox's handling the moment the stop's token is cancelled, in whichever phase the stop then<br/>
-   /// is. The best-effort endpoint has no inbox, so the base registers nothing.</summary>
    private protected virtual CancellationTokenRegistration RegisterInboxStopOnCancellation(CancellationToken cancellationToken) => default;
 
    public async Task StopAsync(CancellationToken cancellationToken = default)
@@ -398,12 +339,8 @@ public abstract partial class Endpoint : IEndpoint
       await _engine.StartOrJoinStopAsync(LocalTessagingEngine.StopTrigger.ExplicitStop, cancellationToken).caf();
    }
 
-   ///<summary>On address retraction, notifies registries that support handover to expect a successor<br/>
-   /// within <paramref name="successorAnnouncementTimeout"/>. Has no effect after retraction.</summary>
    private protected void ExpectSuccessor(TimeSpan successorAnnouncementTimeout) => _addressAnnouncement.ExpectSuccessor(successorAnnouncementTimeout);
 
-   ///<summary>True once the endpoint has stopped on a fatal failure of its own machinery, which started its stop: no call reports<br/>
-   /// what it stopped on, only <see cref="Stopped"/> does.</summary>
    internal bool HasStoppedOnInternalFatalFailure => _engine.HasStoppedOnInternalFatalFailure;
 
    private protected virtual string DescribeProcessLock(IReadOnlyList<Exception> reportedFailures) => "This endpoint has no process lock.";
@@ -412,12 +349,8 @@ public abstract partial class Endpoint : IEndpoint
    /// the thread pool once the stop finishes. A later call awaits that release and throws what it failed on.</summary>
    public ValueTask DisposeAsync() => new(DisposeWithinStopTimeoutAsync(null));
 
-   ///<summary>The release once requested. Null if disposal was rejected in a unit of work the stop must wait for.<br/>
-   /// An ordinary disposal reports its own failures. Only a release after a timeout reports them to later callers.</summary>
    internal Task? Disposal => Volatile.Read(ref _disposal)?.Task;
 
-   ///<summary>The first disposal, by the owner or its host. The host needs the bounded attempt even when the owner<br/>
-   /// already requested disposal. On timeout it awaits the release separately, before disposing its own resources.</summary>
    internal async Task DisposeWithinStopTimeoutAsync(Action<Task>? onTimeout)
    {
       if(!StoppingFinished.IsCompleted)
@@ -475,11 +408,6 @@ public abstract partial class Endpoint : IEndpoint
       ThrowDisposalFailures(releasing, timedOutAttempt);
    }
 
-   ///<summary>Disposes the endpoint's container, then releases its process lock (<see cref="ReleaseProcessLockAsync"/>), reporting to<br/>
-   /// <paramref name="reportStep"/>, unless that has begun: the endpoint's disposal does, once it has stopped, and so does the stop of a<br/>
-   /// handover. The lock is released even when the container's disposal fails: the stop that left it to be released has joined the<br/>
-   /// endpoint's writers. A later call waits for the first to end, the release included, and throws nothing of what it failed on, which<br/>
-   /// the first call throws.</summary>
    private protected async Task DisposeContainerOnceAsync(Action<string> reportStep)
    {
       if(Interlocked.Exchange(ref _containerDisposalStarted, 1) != 0)
@@ -511,10 +439,6 @@ public abstract partial class Endpoint : IEndpoint
          throw new ObjectDisposedException(_configuration.Name, $"Endpoint '{_configuration.Name}' ({Id}) has been disposed.");
    }
 
-   ///<summary>Throws every failure the endpoint's disposal encountered that no other call reports, so that none hides another: what its<br/>
-   /// stop failed on (<see cref="LocalTessagingEngine.GetUnreportedStopFailures"/>), then the failure releasing its resources,<br/>
-   /// <paramref name="releasing"/>'s, then the failures only disposal surfaces (<see cref="FindUnreportedFailures"/>). One failure<br/>
-   /// is thrown as it is.</summary>
    void ThrowDisposalFailures(Task releasing, Task? timedOutAttempt)
    {
       var failures = new FailureGatherer();
@@ -526,9 +450,6 @@ public abstract partial class Endpoint : IEndpoint
       static IEnumerable<Exception> GetFailures(Task task) => task.IsCanceled ? [new TaskCanceledException(task)] : task.Exception?.InnerExceptions ?? [];
    }
 
-   ///<summary>The failures that <see cref="StoppingFinished"/> does not carry: the background failures of the application's own<br/>
-   /// code (<see cref="IBackgroundExceptionReporter"/>), and the fatal failures reported after the endpoint stopped. Null when there<br/>
-   /// are none.</summary>
    AggregateException? FindUnreportedFailures()
    {
       var failures = _engine.UnreportedFatalFailures

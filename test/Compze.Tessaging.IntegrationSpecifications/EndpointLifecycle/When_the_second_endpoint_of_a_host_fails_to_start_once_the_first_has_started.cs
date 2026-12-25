@@ -13,11 +13,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.IntegrationSpecifications.EndpointLifecycle;
 
-///<summary>A host (<see cref="IEndpointHost"/>) starts two exactly-once endpoints: the first, an <see cref="EndpointStartSpecification.Announcer"/>, announces<br/>
-/// its address to an instance of its own of the specification's registry; the second's work when claimed<br/>
-/// (<see cref="ExactlyOnceEndpointBuilder.OnClaimed"/>) waits for the first to run, then throws an <see cref="IOException"/>. The host's start<br/>
-/// stops the first, so that it leaves no endpoint running, then throws an <see cref="AggregateException"/> of the second's failure to start,<br/>
-/// followed by any failure to stop the first.</summary>
 public abstract class When_the_second_endpoint_of_a_host_fails_to_start_once_the_first_has_started : EndpointStartSpecification
 {
    private protected readonly IEndpointHost Host;
@@ -46,7 +41,6 @@ public abstract class When_the_second_endpoint_of_a_host_fails_to_start_once_the
       await base.DisposeAsyncInternal();
    }
 
-   ///<summary>The second's work when claimed: waits for the first to run, then does what <see cref="OnBeforeSecondEndpointFailure"/> does, then throws.</summary>
    async Task FailAfterFirstEndpointStartsAsync()
    {
       await First.PollAwaitAsync(it => it.IsRunning);
@@ -56,7 +50,6 @@ public abstract class When_the_second_endpoint_of_a_host_fails_to_start_once_the
       throw new IOException(SecondEndpoint.Failure);
    }
 
-   ///<summary>What happens once the first runs, before the second's work when claimed throws.</summary>
    private protected virtual void OnBeforeSecondEndpointFailure() {}
 
    private protected void DisposeFirstRegistry()
@@ -89,7 +82,6 @@ public abstract class When_the_second_endpoint_of_a_host_fails_to_start_once_the
          AnnouncedAddresses.Must().Satisfy(it => !it.Contains(FirstEndpointAddress));
    }
 
-   ///<summary>The first's stop fails retracting its address, as in <see cref="Given_a_host_whose_endpoints_stop_fails_retracting_its_address"/>.</summary>
    public class and_the_registry_the_first_announced_its_address_to_is_disposed_before_the_second_throws : When_the_second_endpoint_of_a_host_fails_to_start_once_the_first_has_started
    {
       Exception _retractionFailure = null!;

@@ -16,11 +16,6 @@ static class IndependentLocalTypermediaNavigatorRegistrar
       => registrar.Register(_private.IndependentLocalTypermediaNavigator.RegisterWith);
 }
 
-///<summary>The <see cref="IIndependentLocalTypermediaNavigator"/>: runs each tommand as its own unit of work<br/>
-/// (<c>ExecuteUnitOfWork</c>) and each tuery in its own fresh transactionless scope (<c>ExecuteInIsolatedScope</c>), delegating<br/>
-/// the execution itself to the <see cref="ILocalTypermediaNavigatorSession"/> of the context it begins — after asserting<br/>
-/// that the caller stands outside any ambient transaction, so an independent execution can never silently join a caller's<br/>
-/// unit of work, and, for a tommand, that the engine's <see cref="UnitOfWorkAdmission"/> would admit its unit of work.</summary>
 [UsedImplicitly] class IndependentLocalTypermediaNavigator : IIndependentLocalTypermediaNavigator
 {
    public static void RegisterWith(IComponentRegistrar registrar)
@@ -94,9 +89,6 @@ static class IndependentLocalTypermediaNavigatorRegistrar
       }).caf();
    }
 
-   ///<summary>Throws when the caller has cancelled <paramref name="cancellationToken"/> by the time a tommand's handler has<br/>
-   /// returned, so that the unit of work this navigator was about to commit rolls back: a caller that has cancelled never has<br/>
-   /// a handler's effects committed for it, even by a handler that ignored the token.</summary>
    static void RollBackIfCancelled(CancellationToken cancellationToken) => cancellationToken.ThrowIfCancellationRequested();
 
    static void AssertNoAmbientTransaction() =>

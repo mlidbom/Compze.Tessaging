@@ -15,13 +15,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.Specifications.ProtocolVersions;
 
-///<summary>A pure client (<see cref="TypermediaClient"/>), which speaks the transport protocol's current version, finds in its registry<br/>
-/// an endpoint that speaks the next: a version that no Compze speaks yet, so the endpoint is simulated<br/>
-/// (<see cref="SimulatedNextVersionEndpoint"/>).</summary>
-///<remarks>It is what happens when the two were deployed with Compze packages of different versions. No exchange between<br/>
-/// them can work, so a call that waits for no endpoint is to fail as soon as the client detects the mismatch, and to say what to do about it: in its message, to<br/>
-/// whoever deploys the two, and in <see cref="NoHandlerForTypermediaTypeException.FailedConnections"/>, to code that launches the endpoint and can replace it.</remarks>
-///<remarks>The registry's clock stands still, so the client tries to connect only once.</remarks>
 public class When_a_pure_client_connects_to_an_endpoint_that_speaks_a_later_version_of_the_transport_protocol : UniversalTestBase
 {
    static readonly TimeSpan CallTimeout = TimeSpan.FromSeconds(15);

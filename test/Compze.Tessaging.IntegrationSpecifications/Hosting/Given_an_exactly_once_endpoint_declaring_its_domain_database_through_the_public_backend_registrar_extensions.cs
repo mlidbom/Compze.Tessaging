@@ -27,13 +27,6 @@ using System.Diagnostics;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Hosting;
 
-///<summary>
-/// The consumer-proof for the domain-database registrar extensions: an exactly-once endpoint whose environment declares its persistence
-/// exactly the way a consumer declares it — the current backend's public registrar extension (<c>MsSqlDomainDatabase(...)</c>,
-/// <c>MySqlDomainDatabase(...)</c>, <c>PgSqlDomainDatabase(...)</c>, which the test database pool backs) followed by Tessaging's sql layer, never the testing hosts' backend switch. The
-/// endpoint then converses with itself, proving the whole durable vertical — schema creation included — stands on the
-/// extension-declared pool.
-///</summary>
 public class Given_an_exactly_once_endpoint_declaring_its_domain_database_through_the_public_backend_registrar_extensions : UniversalTestBase
 {
    readonly IDependencyInjectionContainer _root;
@@ -64,9 +57,6 @@ public class Given_an_exactly_once_endpoint_declaring_its_domain_database_throug
       return builder;
    }
 
-   ///<summary>The environment whose database binding is this specification's point: the domain database declared exactly the<br/>
-   /// way a consumer declares it — the current backend's public registrar extension followed by Tessaging's sql layer, never the<br/>
-   /// testing hosts' backend switch — plus the current test's transport.</summary>
    class PublicBackendRegistrarEnvironment : IEndpointEnvironment
    {
       public void Configure(EndpointBuilder endpointBuilder) =>

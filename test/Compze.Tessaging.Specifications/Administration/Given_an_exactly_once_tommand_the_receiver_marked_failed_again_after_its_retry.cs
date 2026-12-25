@@ -10,8 +10,6 @@ using Compze.Threading;
 
 namespace Compze.Tessaging.Specifications.Administration;
 
-///<summary>The first two handling attempts fail. The receiver marks the tommand failed each time.<br/>
-/// The retry follows observation of the first mark. The host is disposed with no tessages in flight.</summary>
 public class Given_an_exactly_once_tommand_the_receiver_marked_failed_again_after_its_retry : ExactlyOnceSenderAndReceiverSpecification
 {
    static readonly WaitTimeout ObservationTimeout = WaitTimeout.Seconds(30);
