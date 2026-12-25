@@ -75,7 +75,7 @@ public abstract class When_an_endpoint_that_is_stopping_rejects_a_call : Replace
          var next = await StartServerInstanceAsync();
          _relay.Destination = next.Endpoint.Address!;
          //The Caller asks again who listens at the address. That ends its connection through the relay to the stopping process.
-         _relay.Interrupt(DeliveryRelay.Exchange.Advertisement, DeliveryRelay.At.Request).Drop();
+         _relay.Interrupt(DeliveryRelay.Exchange.Advertisement, DeliveryRelay.ExchangePhase.Request).Drop();
          await ReconcileUntilCompletedAsync(outcome);
 
          next.Executed.Must().SequenceEqual([nameof(NumberTuery)]);

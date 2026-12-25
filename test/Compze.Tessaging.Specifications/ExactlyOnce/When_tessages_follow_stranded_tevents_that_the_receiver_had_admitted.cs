@@ -58,7 +58,7 @@ public class When_tessages_follow_stranded_tevents_that_the_receiver_had_admitte
       var first = await originalReceiver.AwaitNextCommitAsync();
       await SenderDatabase.AwaitDeliveriesRemainingAfterCleanupAsync(ReceiverId, _senderClock, "1 received");
 
-      var lostReply = _relay.Interrupt(DeliveryRelay.Exchange.ExactlyOnceTessages, DeliveryRelay.At.Reply);
+      var lostReply = _relay.Interrupt(DeliveryRelay.Exchange.ExactlyOnceTessages, DeliveryRelay.ExchangePhase.Reply);
       await senderEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(async unitOfWork =>
       {
          await unitOfWork.Resolve<IUnitOfWorkTommandSender>().SendAsync(new NumberedExactlyOnceTommand(2));

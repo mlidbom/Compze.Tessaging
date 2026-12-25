@@ -15,7 +15,7 @@ public class When_an_endpoint_answers_discovery_only_once_it_is_registered_no_mo
       var server = await StartServerInstanceAsync();
       var relay = await DeliveryRelay.StartAsync(server.Endpoint.Address!);
       Disposables.Add(relay);
-      var answer = relay.Interrupt(DeliveryRelay.Exchange.Advertisement, DeliveryRelay.At.Reply);
+      var answer = relay.Interrupt(DeliveryRelay.Exchange.Advertisement, DeliveryRelay.ExchangePhase.Reply);
       Discovery.Registry.AnnounceEndpointAddress(ServerDeclaration.Id, relay.Address);
       await ReconcileUntilCompletedAsync(answer.Arrived);
 

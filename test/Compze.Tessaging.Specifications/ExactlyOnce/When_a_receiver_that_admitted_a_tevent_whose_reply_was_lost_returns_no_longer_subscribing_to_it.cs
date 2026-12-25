@@ -39,7 +39,7 @@ public class When_a_receiver_that_admitted_a_tevent_whose_reply_was_lost_returns
          await using var senderEndpoint = new Sender().Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment(discovery));
          await senderEndpoint.StartAsync();
          await discovery.DiscoverAsync(senderEndpoint, new ControlledEndpointDiscovery.Peer(receiverEndpoint, typeof(AddTuery), relay.Address));
-         var lostReply = relay.Interrupt(DeliveryRelay.Exchange.ExactlyOnceTessages, DeliveryRelay.At.Reply);
+         var lostReply = relay.Interrupt(DeliveryRelay.Exchange.ExactlyOnceTessages, DeliveryRelay.ExchangePhase.Reply);
          await senderEndpoint.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(_tevent);
          await lostReply.Arrived;
          _handledBeforeRedeployment = await originalReceiver.AwaitNextCommitAsync();

@@ -25,30 +25,30 @@ public class When_a_publisher_hands_over_to_a_new_instance_while_the_subscriber_
       await _topology.OccurrenceRecorder.AwaitAsync(StartNotice);
       _topology.PauseTeventHandling(1);
       await oldInstance.PublishAsync(1);
-      await _topology.OccurrenceRecorder.AwaitAsync(Began(1));
+      await _topology.OccurrenceRecorder.AwaitAsync(FormatHandlingStarted(1));
 
       var newInstance = await _topology.StartPublisherInstanceAsync();
-      var newInstanceTevent = _newInstanceRelay.Interrupt(Exchange.BestEffortTevent, At.Request);
+      var newInstanceTevent = _newInstanceRelay.Interrupt(Exchange.BestEffortTevent, ExchangePhase.Request);
       await newInstance.DiscoverSubscriberAsync(_newInstanceRelay.Address);
       await newInstance.PublishAsync(2);
       await newInstanceTevent.Arrived;
       newInstanceTevent.Forward();
-      await _topology.OccurrenceRecorder.WaitForPossibleOccurrenceAsync(Began(2), NewInstanceOvertakingTimeout);
+      await _topology.OccurrenceRecorder.WaitForPossibleOccurrenceAsync(FormatHandlingStarted(2), NewInstanceOvertakingTimeout);
       _topology.ResumeTeventHandling(1);
-      await _topology.OccurrenceRecorder.AwaitAsync(Handled(2));
+      await _topology.OccurrenceRecorder.AwaitAsync(FormatHandled(2));
       await _topology.OccurrenceRecorder.AwaitAsync(StartNotice, times: 2);
 
       //The reply to tevent 1 can still be in transit after its handler completes. The old instance waits for that
       //reply before sending tevent 3, so we can identify the reply to tevent 3 by intercepting it after the request.
-      var oldInstanceTevent = _oldInstanceRelay.Interrupt(Exchange.BestEffortTevent, At.Request);
+      var oldInstanceTevent = _oldInstanceRelay.Interrupt(Exchange.BestEffortTevent, ExchangePhase.Request);
       await oldInstance.PublishAsync(3);
       await oldInstanceTevent.Arrived;
-      var oldInstanceTeventReply = _oldInstanceRelay.Interrupt(Exchange.BestEffortTevent, At.Reply);
+      var oldInstanceTeventReply = _oldInstanceRelay.Interrupt(Exchange.BestEffortTevent, ExchangePhase.Reply);
       oldInstanceTevent.Forward();
       await oldInstanceTeventReply.Arrived;
       oldInstanceTeventReply.Forward();
       await newInstance.PublishAsync(4);
-      await _topology.OccurrenceRecorder.AwaitAsync(Handled(4));
+      await _topology.OccurrenceRecorder.AwaitAsync(FormatHandled(4));
    }
 
    protected override async Task DisposeAsyncInternal()
@@ -59,11 +59,11 @@ public class When_a_publisher_hands_over_to_a_new_instance_while_the_subscriber_
    }
 
    [PCT] public void the_subscriber_finishes_handling_the_old_instances_tevent_before_it_starts_the_new_instances_tevent() =>
-      _topology.OccurrenceRecorder.Occurrences.Must().Satisfy(it => it.IndexOf(Handled(1)) < it.IndexOf(Began(2)));
+      _topology.OccurrenceRecorder.Occurrences.Must().Satisfy(it => it.IndexOf(FormatHandled(1)) < it.IndexOf(FormatHandlingStarted(2)));
 
    [PCT] public void the_start_notice_handler_runs_for_the_new_instance_only_after_the_old_instances_tevent_is_handled() =>
-      _topology.OccurrenceRecorder.Occurrences.Must().Satisfy(it => it.IndexOf(Handled(1)) < it.LastIndexOf(StartNotice));
+      _topology.OccurrenceRecorder.Occurrences.Must().Satisfy(it => it.IndexOf(FormatHandled(1)) < it.LastIndexOf(StartNotice));
 
    [PCT] public void a_tevent_the_old_instance_publishes_after_the_handover_is_never_handled() =>
-      _topology.OccurrenceRecorder.Occurrences.Must().Satisfy(it => !it.Contains(Began(3)));
+      _topology.OccurrenceRecorder.Occurrences.Must().Satisfy(it => !it.Contains(FormatHandlingStarted(3)));
 }

@@ -15,7 +15,7 @@ public abstract partial class When_the_connection_that_carries_a_call_is_lost_be
       return _relay.Address;
    }
 
-   DeliveryRelay.Interruption HoldNextReply() => _relay.Interrupt(DeliveryRelay.Exchange.Other, DeliveryRelay.At.Reply);
+   DeliveryRelay.Interruption HoldNextReply() => _relay.Interrupt(DeliveryRelay.Exchange.Other, DeliveryRelay.ExchangePhase.Reply);
 
    async Task<CallAwaitingReply<TResult>> StartUntilReplyIsHeldAsync<TResult>(Func<IRemotableTypermediaNavigator, Task<TResult>> call)
    {

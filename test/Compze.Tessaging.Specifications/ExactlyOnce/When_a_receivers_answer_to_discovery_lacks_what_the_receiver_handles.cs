@@ -35,11 +35,11 @@ public class When_a_receivers_answer_to_discovery_lacks_what_the_receiver_handle
       var returned = new SubscribedReceiver();
       await using var receiverEndpoint = await StartReceiverAsync(returned);
       await using var relay = await DeliveryRelay.StartAsync(receiverEndpoint.Address!);
-      relay.PartMissingFromAnswers = "HandledTessageTypes";
+      relay.OmittedAdvertisementPart = "HandledTessageTypes";
       discovery.Registry.AnnounceEndpointAddress(ReceiverId, relay.Address);
-      await discovery.ReconcileUntilAsync(() => relay.DiscoveryQuestions >= 3); //So the Sender has used the first two answers.
+      await discovery.ReconcileUntilAsync(() => relay.DiscoveryQueryCount >= 3); //So the Sender has used the first two answers.
 
-      relay.PartMissingFromAnswers = null;
+      relay.OmittedAdvertisementPart = null;
       var handled = returned.AwaitNextCommitAsync();
       await discovery.ReconcileUntilCompletedAsync(handled);
       _handled = await handled;

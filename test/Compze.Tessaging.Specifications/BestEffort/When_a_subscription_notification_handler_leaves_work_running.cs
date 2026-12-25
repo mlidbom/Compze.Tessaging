@@ -18,11 +18,11 @@ namespace Compze.Tessaging.Specifications.BestEffort;
 public class When_a_subscription_notification_handler_leaves_work_running : UniversalTestBase
 {
    static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(30);
-   const string BuildersAsyncLocalValue = "set by what builds the endpoint";
-   static readonly AsyncLocal<string?> BuildersAsyncLocal = new();
+   const string EndpointRegistrationAsyncLocalValue = "set by what builds the endpoint";
+   static readonly AsyncLocal<string?> EndpointRegistrationAsyncLocal = new();
 
    readonly TaskCompletionSource _firstUnitOfWorkStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
-   readonly TaskCompletionSource _firstUnitOfWorkCanEnd = new(TaskCreationOptions.RunContinuationsAsynchronously);
+   readonly TaskCompletionSource _firstUnitOfWorkRelease = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly TestingEndpointHost _host;
    readonly BestEffortEndpoint _subscriber;
    Task _work = Task.CompletedTask;
@@ -33,9 +33,9 @@ public class When_a_subscription_notification_handler_leaves_work_running : Univ
    {
       _host = MatrixEndpointHost.Create();
       _host.RegisterEndpoint(new PublisherDeclaration());
-      BuildersAsyncLocal.Value = BuildersAsyncLocalValue;
+      EndpointRegistrationAsyncLocal.Value = EndpointRegistrationAsyncLocalValue;
       _subscriber = _host.RegisterEndpoint(new SubscriberDeclaration(this));
-      BuildersAsyncLocal.Value = null;
+      EndpointRegistrationAsyncLocal.Value = null;
    }
 
    protected override async Task InitializeAsyncInternal()
@@ -46,13 +46,13 @@ public class When_a_subscription_notification_handler_leaves_work_running : Univ
 
    protected override async Task DisposeAsyncInternal()
    {
-      _firstUnitOfWorkCanEnd.TrySetResult();
+      _firstUnitOfWorkRelease.TrySetResult();
       await _host.DisposeAsync();
    }
 
    [PCT] public void the_handler_runs_outside_any_transaction() => _transactionInHandler.Must().BeNull();
 
-   [PCT] public void the_handler_sees_the_async_local_values_of_what_built_the_endpoint() => _asyncLocalInHandler.Must().Be(BuildersAsyncLocalValue);
+   [PCT] public void the_handler_sees_the_async_local_values_of_what_built_the_endpoint() => _asyncLocalInHandler.Must().Be(EndpointRegistrationAsyncLocalValue);
 
    public class and_the_endpoint_stops_while_the_work_runs_a_unit_of_work : When_a_subscription_notification_handler_leaves_work_running
    {
@@ -60,7 +60,7 @@ public class When_a_subscription_notification_handler_leaves_work_running : Univ
       {
          await base.InitializeAsyncInternal();
          await _subscriber.StopAsync();
-         _firstUnitOfWorkCanEnd.SetResult();
+         _firstUnitOfWorkRelease.SetResult();
       }
 
       [PCT] public async Task the_work_can_run_another_unit_of_work_before_the_endpoint_is_disposed() => await _work.WaitAsync(TestTimeout);
@@ -68,7 +68,7 @@ public class When_a_subscription_notification_handler_leaves_work_running : Univ
 
    Task HandleDeliveryStarted()
    {
-      _asyncLocalInHandler = BuildersAsyncLocal.Value;
+      _asyncLocalInHandler = EndpointRegistrationAsyncLocal.Value;
       _transactionInHandler = Transaction.Current;
       _work = RunWorkAsync();
       return Task.CompletedTask;
@@ -80,7 +80,7 @@ public class When_a_subscription_notification_handler_leaves_work_running : Univ
       await unitsOfWork.ExecuteUnitOfWorkAsync(async _ =>
       {
          _firstUnitOfWorkStarted.TrySetResult();
-         await _firstUnitOfWorkCanEnd.Task;
+         await _firstUnitOfWorkRelease.Task;
       });
       await unitsOfWork.ExecuteUnitOfWorkAsync(_ => Task.CompletedTask);
    }

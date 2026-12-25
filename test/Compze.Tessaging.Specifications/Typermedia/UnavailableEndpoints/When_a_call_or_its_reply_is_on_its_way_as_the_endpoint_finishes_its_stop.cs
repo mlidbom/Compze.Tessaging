@@ -29,7 +29,7 @@ public abstract class When_a_call_or_its_reply_is_on_its_way_as_the_endpoint_fin
       _serverClock.Dispose();
    }
 
-   async Task<HeldCall<TResult>> HoldWhileTheServerStopsAsync<TResult>(DeliveryRelay.At held, Func<IRemotableTypermediaNavigator, Task<TResult>> call)
+   async Task<HeldCall<TResult>> HoldWhileTheServerStopsAsync<TResult>(DeliveryRelay.ExchangePhase held, Func<IRemotableTypermediaNavigator, Task<TResult>> call)
    {
       var interruption = _relay.Interrupt(DeliveryRelay.Exchange.Other, held);
       var outcome = call(Navigator);
@@ -52,7 +52,7 @@ public abstract class When_a_call_or_its_reply_is_on_its_way_as_the_endpoint_fin
    {
       async Task AssertExecutedOnceByTheNextProcessAsync<TResult>(string tessageType, Func<IRemotableTypermediaNavigator, Task<TResult>> call)
       {
-         var held = await HoldWhileTheServerStopsAsync(DeliveryRelay.At.Request, call);
+         var held = await HoldWhileTheServerStopsAsync(DeliveryRelay.ExchangePhase.Request, call);
          held.Interruption.Forward();
          await held.ServersStop.WaitAsync(WaitTimeout);
          AssertStillWaiting(held.Outcome);
@@ -81,7 +81,7 @@ public abstract class When_a_call_or_its_reply_is_on_its_way_as_the_endpoint_fin
    {
       [PCTForEachCaller] public async Task the_caller_gets_the_result_of_a_tommand_that_was_executed_once()
       {
-         var held = await HoldWhileTheServerStopsAsync(DeliveryRelay.At.Reply, navigator => navigator.PostAsync(RecordNumberTommand.Create(42)));
+         var held = await HoldWhileTheServerStopsAsync(DeliveryRelay.ExchangePhase.Reply, navigator => navigator.PostAsync(RecordNumberTommand.Create(42)));
          held.Interruption.Forward();
 
          (await held.Outcome.WaitAsync(WaitTimeout)).Value.Must().Be(42);
@@ -94,7 +94,7 @@ public abstract class When_a_call_or_its_reply_is_on_its_way_as_the_endpoint_fin
    {
       [PCTForEachCaller] public async Task the_server_stops_and_the_caller_of_a_tommand_is_told_that_its_outcome_is_unknown()
       {
-         var held = await HoldWhileTheServerStopsAsync(DeliveryRelay.At.Request, navigator => navigator.PostAsync(RecordNumberTommand.Create(1)));
+         var held = await HoldWhileTheServerStopsAsync(DeliveryRelay.ExchangePhase.Request, navigator => navigator.PostAsync(RecordNumberTommand.Create(1)));
          _serverClock.Advance(ClientCloseTimeout);
          await held.ServersStop.WaitAsync(WaitTimeout);
 

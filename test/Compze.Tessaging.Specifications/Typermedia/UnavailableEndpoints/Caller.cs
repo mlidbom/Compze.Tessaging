@@ -24,7 +24,7 @@ abstract class Caller : IAsyncDisposable
 
    internal abstract Task AwaitDiscoveredAsync(ControlledEndpointDiscovery.Peer peer, CancellationToken cancellationToken);
 
-   internal abstract Task AwaitRetiredAsync(Type tuery, CancellationToken cancellationToken);
+   internal abstract Task AwaitRouteRetiredAsync(Type tuery, CancellationToken cancellationToken);
 
    internal abstract Task StopAsync();
    public abstract ValueTask DisposeAsync();
@@ -45,7 +45,7 @@ sealed class CallingEndpoint : Caller
    internal override Task StartAsync() => Endpoint.StartAsync();
    internal override Task AwaitFirstDiscoveryAsync() => Task.CompletedTask; //It's part of the start.
    internal override Task AwaitDiscoveredAsync(ControlledEndpointDiscovery.Peer peer, CancellationToken cancellationToken) => Endpoint.AwaitReadinessAsync(ReadinessTypes.From(peer.Tuery), cancellationToken);
-   internal override Task AwaitRetiredAsync(Type tuery, CancellationToken cancellationToken) => ControlledEndpointDiscovery.AwaitRetiredRouteAsync(Endpoint, tuery, cancellationToken);
+   internal override Task AwaitRouteRetiredAsync(Type tuery, CancellationToken cancellationToken) => ControlledEndpointDiscovery.AwaitRouteRetiredAsync(Endpoint, tuery, cancellationToken);
    internal override Task StopAsync() => Endpoint.StopAsync();
    public override ValueTask DisposeAsync() => Endpoint.DisposeAsync();
 }
@@ -79,7 +79,7 @@ sealed class CallingClient : Caller
    Task<TueryResult> CallAsync(bool isServer, CancellationToken cancellationToken) =>
       isServer ? Navigator.GetAsync(new LateEndpointTuery(), cancellationToken) : Navigator.GetAsync(new SecondEndpointOnlyTuery(), cancellationToken);
 
-   internal override async Task AwaitRetiredAsync(Type tuery, CancellationToken cancellationToken)
+   internal override async Task AwaitRouteRetiredAsync(Type tuery, CancellationToken cancellationToken)
    {
       _discovered.Clear();
       while(await IsAnsweredAsync(isServer: tuery != typeof(SecondEndpointOnlyTuery), cancellationToken)) {}

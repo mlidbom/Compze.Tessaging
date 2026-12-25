@@ -57,8 +57,8 @@ public class When_a_receiver_is_listed_at_two_addresses : RedeployedReceiverSpec
    {
       for(var number = 1; number <= 5; number++)
       {
-         var previousQueryCount = Relays.Sum(it => it.DiscoveryQuestions);
-         await _discovery.ReconcileUntilAsync(() => Relays.Sum(it => it.DiscoveryQuestions) > previousQueryCount);
+         var previousQueryCount = Relays.Sum(it => it.DiscoveryQueryCount);
+         await _discovery.ReconcileUntilAsync(() => Relays.Sum(it => it.DiscoveryQueryCount) > previousQueryCount);
          await PublishAsync(number);
          (await _receiver.AwaitNextCommitAsync()).Must().Be(number);
       }

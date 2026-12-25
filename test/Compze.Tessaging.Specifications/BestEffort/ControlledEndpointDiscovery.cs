@@ -40,19 +40,19 @@ sealed class ControlledEndpointDiscovery : IDisposable
       }
    }
 
-   internal sealed class Peer(Endpoint endpoint, Type tuery, EndpointAddress? via = null)
+   internal sealed class Peer(Endpoint endpoint, Type tuery, EndpointAddress? relayAddress = null)
    {
       internal EndpointId Id { get; } = endpoint.ServiceLocator.Resolve<EndpointConfiguration>().Id;
-      internal EndpointAddress Address { get; } = via ?? endpoint.Address!;
+      internal EndpointAddress Address { get; } = relayAddress ?? endpoint.Address!;
       internal Type Tuery { get; } = tuery;
    }
 
    internal Task DiscoverAsync(IEndpoint observer, params Peer[] peers) =>
       DiscoverAsync((peer, cancellationToken) => observer.AwaitReadinessAsync(ReadinessTypes.From(peer.Tuery), cancellationToken),
-                    (tuery, cancellationToken) => AwaitRetiredRouteAsync(observer, tuery, cancellationToken),
+                    (tuery, cancellationToken) => AwaitRouteRetiredAsync(observer, tuery, cancellationToken),
                     peers);
 
-   internal async Task DiscoverAsync(Func<Peer, CancellationToken, Task> awaitDiscovered, Func<Type, CancellationToken, Task> awaitRetired, params Peer[] peers)
+   internal async Task DiscoverAsync(Func<Peer, CancellationToken, Task> awaitDiscovered, Func<Type, CancellationToken, Task> awaitRouteRetired, params Peer[] peers)
    {
       var removed = _advertised.Where(old => peers.All(it => it.Id != old.Id)).ToList();
       foreach(var peer in removed) Registry.RetractEndpointAddress(peer.Id, peer.Address);
@@ -62,12 +62,12 @@ sealed class ControlledEndpointDiscovery : IDisposable
       using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
       foreach(var peer in removed)
          if(peers.All(it => it.Tuery != peer.Tuery))
-            await awaitRetired(peer.Tuery, timeout.Token);
+            await awaitRouteRetired(peer.Tuery, timeout.Token);
       foreach(var peer in peers)
          await awaitDiscovered(peer, timeout.Token);
    }
 
-   internal static async Task AwaitRetiredRouteAsync(IEndpoint observer, Type tuery, CancellationToken cancellationToken)
+   internal static async Task AwaitRouteRetiredAsync(IEndpoint observer, Type tuery, CancellationToken cancellationToken)
    {
       while(await HasRouteAsync(observer, tuery, cancellationToken)) await Task.Yield();
    }

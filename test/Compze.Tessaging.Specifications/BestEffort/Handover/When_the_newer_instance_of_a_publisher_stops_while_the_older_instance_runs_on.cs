@@ -13,7 +13,7 @@ public class When_the_newer_instance_of_a_publisher_stops_while_the_older_instan
 
    HandoverTopology _topology = null!;
    DeliveryRelay _olderInstanceRelay = null!;
-   int _firstTeventAfterDeliveryResumes;
+   int _firstTeventNumberAfterResumption;
 
    protected override async Task InitializeAsyncInternal()
    {
@@ -24,19 +24,19 @@ public class When_the_newer_instance_of_a_publisher_stops_while_the_older_instan
       await _topology.OccurrenceRecorder.AwaitAsync(StartNotice);
       _topology.PauseTeventHandling(1);
       await olderInstance.PublishAsync(1);
-      await _topology.OccurrenceRecorder.AwaitAsync(Began(1));
+      await _topology.OccurrenceRecorder.AwaitAsync(FormatHandlingStarted(1));
 
       var newerInstance = await _topology.StartPublisherInstanceAsync();
       await newerInstance.DiscoverSubscriberAsync();
       await newerInstance.PublishAsync(2);
       _topology.ResumeTeventHandling(1);
-      await _topology.OccurrenceRecorder.AwaitAsync(Handled(2));
+      await _topology.OccurrenceRecorder.AwaitAsync(FormatHandled(2));
       await _topology.OccurrenceRecorder.AwaitAsync(StartNotice, times: 2);
       await newerInstance.DisposeAsync();
 
-      _firstTeventAfterDeliveryResumes = await PublishUntilHandlingResumesAsync(olderInstance, firstNumber: 3);
-      await olderInstance.PublishAsync(_firstTeventAfterDeliveryResumes + 1);
-      await _topology.OccurrenceRecorder.AwaitAsync(Handled(_firstTeventAfterDeliveryResumes + 1));
+      _firstTeventNumberAfterResumption = await PublishUntilHandlingResumesAsync(olderInstance, firstNumber: 3);
+      await olderInstance.PublishAsync(_firstTeventNumberAfterResumption + 1);
+      await _topology.OccurrenceRecorder.AwaitAsync(FormatHandled(_firstTeventNumberAfterResumption + 1));
       await _topology.OccurrenceRecorder.AwaitAsync(StartNotice, times: 3);
    }
 
@@ -44,11 +44,11 @@ public class When_the_newer_instance_of_a_publisher_stops_while_the_older_instan
    {
       for(var number = firstNumber; number < firstNumber + MaxDroppedTeventsBeforeDisconnectDetection; number++)
       {
-         var subscriberReply = _olderInstanceRelay.Interrupt(Exchange.BestEffortTevent, At.Reply);
+         var subscriberReply = _olderInstanceRelay.Interrupt(Exchange.BestEffortTevent, ExchangePhase.Reply);
          await instance.PublishAsync(number);
          await subscriberReply.Arrived;
          subscriberReply.Forward();
-         if(_topology.OccurrenceRecorder.Occurrences.Contains(Handled(number))) return number;
+         if(_topology.OccurrenceRecorder.Occurrences.Contains(FormatHandled(number))) return number;
       }
       throw new TimeoutException($"The subscriber dropped {MaxDroppedTeventsBeforeDisconnectDetection} tevents of the older instance in a row. What happened: {string.Join(", ", _topology.OccurrenceRecorder.Occurrences)}");
    }
@@ -60,7 +60,7 @@ public class When_the_newer_instance_of_a_publisher_stops_while_the_older_instan
    }
 
    [PCT] public void the_subscriber_handles_the_older_instances_tevents_again() =>
-      _topology.OccurrenceRecorder.Occurrences.Must().Satisfy(it => it.Contains(Handled(_firstTeventAfterDeliveryResumes)) && it.Contains(Handled(_firstTeventAfterDeliveryResumes + 1)));
+      _topology.OccurrenceRecorder.Occurrences.Must().Satisfy(it => it.Contains(FormatHandled(_firstTeventNumberAfterResumption)) && it.Contains(FormatHandled(_firstTeventNumberAfterResumption + 1)));
 
    [PCT] public void the_start_notice_handler_runs_again_though_the_older_instance_sends_no_new_start_notice() =>
       _topology.OccurrenceRecorder.Occurrences.Must().Satisfy(it => it.Count(occurrence => occurrence == StartNotice) == 3);

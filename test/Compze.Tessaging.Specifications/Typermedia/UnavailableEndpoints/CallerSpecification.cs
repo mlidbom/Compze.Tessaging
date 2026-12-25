@@ -60,7 +60,7 @@ public abstract class CallerSpecification : UniversalTestBase
       return endpoint;
    }
 
-   private protected Task DiscoverAsync(params ControlledEndpointDiscovery.Peer[] peers) => ReconcileUntilCompletedAsync(Discovery.DiscoverAsync(Caller.AwaitDiscoveredAsync, Caller.AwaitRetiredAsync, peers));
+   private protected Task DiscoverAsync(params ControlledEndpointDiscovery.Peer[] peers) => ReconcileUntilCompletedAsync(Discovery.DiscoverAsync(Caller.AwaitDiscoveredAsync, Caller.AwaitRouteRetiredAsync, peers));
 
    private protected Task ReconcileUntilCompletedAsync(Task task) => Discovery.ReconcileUntilCompletedAsync(task);
    private protected Task ReconcileUntilAsync(Func<bool> condition) => Discovery.ReconcileUntilAsync(condition);

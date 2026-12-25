@@ -22,7 +22,7 @@ public class When_a_publisher_hands_over_to_a_new_instance_after_the_old_instanc
       await oldInstance.DiscoverSubscriberAsync();
       await _topology.OccurrenceRecorder.AwaitAsync(StartNotice);
       await oldInstance.PublishAsync(1);
-      await _topology.OccurrenceRecorder.AwaitAsync(Handled(1));
+      await _topology.OccurrenceRecorder.AwaitAsync(FormatHandled(1));
       await oldInstance.DisposeAsync();
 
       var newInstance = await _topology.StartPublisherInstanceAsync();
@@ -31,7 +31,7 @@ public class When_a_publisher_hands_over_to_a_new_instance_after_the_old_instanc
       await _topology.OccurrenceRecorder.AwaitAsync(StartNotice, times: 2);
       _newInstanceStartNoticeDelay = discoveryStopwatch.Elapsed;
       await newInstance.PublishAsync(2);
-      await _topology.OccurrenceRecorder.AwaitAsync(Handled(2));
+      await _topology.OccurrenceRecorder.AwaitAsync(FormatHandled(2));
    }
 
    protected override async Task DisposeAsyncInternal() => await _topology.DisposeAsync();
@@ -40,5 +40,5 @@ public class When_a_publisher_hands_over_to_a_new_instance_after_the_old_instanc
       _newInstanceStartNoticeDelay.Must().BeLessThan(MaxStartNoticeDelayAfterDisconnect);
 
    [PCT] public void the_subscriber_handles_the_old_instances_tevent_and_then_the_new_instances() =>
-      _topology.OccurrenceRecorder.Occurrences.Must().Satisfy(it => it.IndexOf(Handled(1)) < it.IndexOf(Began(2)));
+      _topology.OccurrenceRecorder.Occurrences.Must().Satisfy(it => it.IndexOf(FormatHandled(1)) < it.IndexOf(FormatHandlingStarted(2)));
 }

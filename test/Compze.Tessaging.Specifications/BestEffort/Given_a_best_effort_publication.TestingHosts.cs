@@ -23,19 +23,19 @@ public partial class Given_a_best_effort_publication
    [PCT] public async Task the_publishers_testing_host_has_no_tessages_in_flight_and_disposes_after_delivery_to_a_production_host()
    {
       using var discovery = new ControlledEndpointDiscovery();
-      await using var receiving = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), new DiscoveryEnvironment());
+      await using var subscriberHost = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), new DiscoveryEnvironment());
       var subscriber = new OrdinarySubscriber();
-      var receiver = receiving.RegisterEndpoint(subscriber);
-      await receiving.StartAsync();
+      var receiver = subscriberHost.RegisterEndpoint(subscriber);
+      await subscriberHost.StartAsync();
 
       await using var relay = await DeliveryRelay.StartAsync(receiver.Address!);
-      await using var sending = MatrixEndpointHost.Create();
-      var sender = await StartPublisherAsync(sending, discovery, new ControlledEndpointDiscovery.Peer(receiver, typeof(AddTuery), relay.Address));
+      await using var publisherHost = MatrixEndpointHost.Create();
+      var sender = await StartPublisherAsync(publisherHost, discovery, new ControlledEndpointDiscovery.Peer(receiver, typeof(AddTuery), relay.Address));
       var publisher = sender.ServiceLocator.Resolve<IIndependentTeventPublisher>();
-      var acknowledgement = relay.Interrupt(Exchange.BestEffortTevent, At.Reply);
+      var acknowledgement = relay.Interrupt(Exchange.BestEffortTevent, ExchangePhase.Reply);
       await publisher.PublishAsync(new CountedPublication { Number = 1 });
       await acknowledgement.Arrived;
-      var wait = sending.AwaitNoTessagesInFlightAsync();
+      var wait = publisherHost.AwaitNoTessagesInFlightAsync();
       try { wait.IsCompleted.Must().BeFalse(); }
       finally { acknowledgement.Forward(); }
       await wait;
@@ -51,22 +51,22 @@ public partial class Given_a_best_effort_publication
    static async Task PublishBetweenTestingHostsAsync(bool retireConnectionWhileHandling)
    {
       using var discovery = new ControlledEndpointDiscovery();
-      await using var receiving = MatrixEndpointHost.Create();
+      await using var subscriberHost = MatrixEndpointHost.Create();
       var subscriber = new HeldSubscriber();
-      var receiver = receiving.RegisterEndpoint(subscriber);
-      await receiving.StartAsync();
+      var receiver = subscriberHost.RegisterEndpoint(subscriber);
+      await subscriberHost.StartAsync();
 
-      await using var sending = MatrixEndpointHost.Create();
-      var sender = await StartPublisherAsync(sending, discovery, new ControlledEndpointDiscovery.Peer(receiver, typeof(AddTuery)));
+      await using var publisherHost = MatrixEndpointHost.Create();
+      var sender = await StartPublisherAsync(publisherHost, discovery, new ControlledEndpointDiscovery.Peer(receiver, typeof(AddTuery)));
       await sender.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new CountedPublication());
       if(retireConnectionWhileHandling)
       {
          await subscriber.AwaitHandlingStartedAsync();
          await discovery.DiscoverAsync(sender);
-         await sending.AwaitNoTessagesInFlightAsync();
+         await publisherHost.AwaitNoTessagesInFlightAsync();
       }
-      await subscriber.AssertHostWaitsForHandlingAsync(receiving);
-      await sending.AwaitNoTessagesInFlightAsync();
+      await subscriber.AssertHostWaitsForHandlingAsync(subscriberHost);
+      await publisherHost.AwaitNoTessagesInFlightAsync();
    }
 
    [PCT] public async Task a_testing_host_waits_for_its_own_subscriber_to_handle_the_tevent()

@@ -26,33 +26,33 @@ public class When_a_baseline_read_overlaps_exactly_once_delivery
       await using var root = builder.Build();
       var original = new OriginalReceiver();
       var replacement = new OtherReceiver();
-      await using var receiving = original.Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment());
-      await using var competing = replacement.Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment());
-      await receiving.StartAsync();
-      await competing.StartAsync();
-      await using var relay = await DeliveryRelay.StartAsync(receiving.Address!);
+      await using var originalEndpoint = original.Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment());
+      await using var replacementEndpoint = replacement.Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment());
+      await originalEndpoint.StartAsync();
+      await replacementEndpoint.StartAsync();
+      await using var relay = await DeliveryRelay.StartAsync(originalEndpoint.Address!);
 
       using(var discovery = new ControlledEndpointDiscovery())
       {
-         await using var sending = new Sender().Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment(discovery));
-         await sending.StartAsync();
-         await discovery.DiscoverAsync(sending, new ControlledEndpointDiscovery.Peer(receiving, typeof(AddTuery), relay.Address));
+         await using var senderEndpoint = new Sender().Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment(discovery));
+         await senderEndpoint.StartAsync();
+         await discovery.DiscoverAsync(senderEndpoint, new ControlledEndpointDiscovery.Peer(originalEndpoint, typeof(AddTuery), relay.Address));
          await original.BaselineStarted.Task.WaitAsync(BaselineTopology.WaitTimeout);
-         var lostReply = relay.Interrupt(DeliveryRelay.Exchange.ExactlyOnceTessages, DeliveryRelay.At.Reply);
-         await sending.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new NumberedExactlyOnceTommand(1));
+         var lostReply = relay.Interrupt(DeliveryRelay.Exchange.ExactlyOnceTessages, DeliveryRelay.ExchangePhase.Reply);
+         await senderEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new NumberedExactlyOnceTommand(1));
          await lostReply.Arrived;
          (await original.AwaitNextCommitAsync()).Must().Be(1);
-         await sending.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new NumberedExactlyOnceTevent(2));
-         await sending.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new NumberedExactlyOnceTommand(3));
-         await sending.StopAsync();
+         await senderEndpoint.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new NumberedExactlyOnceTevent(2));
+         await senderEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new NumberedExactlyOnceTommand(3));
+         await senderEndpoint.StopAsync();
          lostReply.Drop();
       }
 
       using var restartedDiscovery = new ControlledEndpointDiscovery();
       await using var restarted = new Sender().Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment(restartedDiscovery));
       await restarted.StartAsync();
-      await restartedDiscovery.DiscoverAsync(restarted, new ControlledEndpointDiscovery.Peer(competing, typeof(NumberTuery)));
-      await restartedDiscovery.DiscoverAsync(restarted, new ControlledEndpointDiscovery.Peer(receiving, typeof(AddTuery), relay.Address));
+      await restartedDiscovery.DiscoverAsync(restarted, new ControlledEndpointDiscovery.Peer(replacementEndpoint, typeof(NumberTuery)));
+      await restartedDiscovery.DiscoverAsync(restarted, new ControlledEndpointDiscovery.Peer(originalEndpoint, typeof(AddTuery), relay.Address));
       (await original.AwaitNextCommitAsync()).Must().Be(2);
       (await original.AwaitNextCommitAsync()).Must().Be(3);
       original.Commits.TryRead(out _).Must().BeFalse();

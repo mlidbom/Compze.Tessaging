@@ -22,19 +22,19 @@ public class When_an_older_instance_of_a_publisher_first_discovers_the_subscribe
       await newerInstance.DiscoverSubscriberAsync();
       await _topology.OccurrenceRecorder.AwaitAsync(StartNotice);
       await newerInstance.PublishAsync(1);
-      await _topology.OccurrenceRecorder.AwaitAsync(Handled(1));
+      await _topology.OccurrenceRecorder.AwaitAsync(FormatHandled(1));
 
-      var olderInstanceStartNoticeReply = _olderInstanceRelay.Interrupt(Exchange.DeliveryStartedOrResumedNotice, At.Reply);
+      var olderInstanceStartNoticeReply = _olderInstanceRelay.Interrupt(Exchange.DeliveryStartedOrResumedNotice, ExchangePhase.Reply);
       await olderInstance.DiscoverSubscriberAsync(_olderInstanceRelay.Address);
       await olderInstanceStartNoticeReply.Arrived;
       olderInstanceStartNoticeReply.Forward();
-      var olderInstanceTeventReply = _olderInstanceRelay.Interrupt(Exchange.BestEffortTevent, At.Reply);
+      var olderInstanceTeventReply = _olderInstanceRelay.Interrupt(Exchange.BestEffortTevent, ExchangePhase.Reply);
       await olderInstance.PublishAsync(2);
       await olderInstanceTeventReply.Arrived;
       olderInstanceTeventReply.Forward();
 
       await newerInstance.PublishAsync(3);
-      await _topology.OccurrenceRecorder.AwaitAsync(Handled(3));
+      await _topology.OccurrenceRecorder.AwaitAsync(FormatHandled(3));
    }
 
    protected override async Task DisposeAsyncInternal()
@@ -44,10 +44,10 @@ public class When_an_older_instance_of_a_publisher_first_discovers_the_subscribe
    }
 
    [PCT] public void the_older_instances_tevent_is_never_handled() =>
-      _topology.OccurrenceRecorder.Occurrences.Must().Satisfy(it => !it.Contains(Began(2)));
+      _topology.OccurrenceRecorder.Occurrences.Must().Satisfy(it => !it.Contains(FormatHandlingStarted(2)));
 
    [PCT] public void the_newer_instances_tevents_are_handled_before_and_after_it() =>
-      _topology.OccurrenceRecorder.Occurrences.Must().Satisfy(it => it.Contains(Handled(1)) && it.Contains(Handled(3)));
+      _topology.OccurrenceRecorder.Occurrences.Must().Satisfy(it => it.Contains(FormatHandled(1)) && it.Contains(FormatHandled(3)));
 
    [PCT] public void the_start_notice_handler_runs_for_the_newer_instance_alone() =>
       _topology.OccurrenceRecorder.Occurrences.Must().Satisfy(it => it.Count(occurrence => occurrence == StartNotice) == 1);

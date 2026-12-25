@@ -26,35 +26,35 @@ public partial class Given_a_best_effort_publication
    {
       using var discovery = new ControlledEndpointDiscovery();
       var subscriber = new OptOutSubscriber();
-      await using var receiving = subscriber.Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), new DiscoveryEnvironment());
+      await using var subscriberEndpoint = subscriber.Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), new DiscoveryEnvironment());
       var declaration = new Publisher();
-      await using var sending = declaration.Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), new DiscoveryEnvironment(discovery));
-      await receiving.StartAsync();
-      await sending.StartAsync();
-      await discovery.DiscoverAsync(sending, new ControlledEndpointDiscovery.Peer(receiving, typeof(NumberTuery)));
+      await using var publisherEndpoint = declaration.Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), new DiscoveryEnvironment(discovery));
+      await subscriberEndpoint.StartAsync();
+      await publisherEndpoint.StartAsync();
+      await discovery.DiscoverAsync(publisherEndpoint, new ControlledEndpointDiscovery.Peer(subscriberEndpoint, typeof(NumberTuery)));
 
-      var independent = sending.ServiceLocator.Resolve<IIndependentTeventPublisher>();
+      var independent = publisherEndpoint.ServiceLocator.Resolve<IIndependentTeventPublisher>();
       await independent.PublishAsync(new CountedPublication { Number = 1 });
       (await subscriber.AwaitNextAsync()).Must().Be(1);
-      await discovery.DiscoverAsync(sending);
+      await discovery.DiscoverAsync(publisherEndpoint);
 
       var detached = new CountedPublication { Number = 2 };
-      await sending.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(async work =>
+      await publisherEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(async work =>
       {
          await work.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(detached);
-         await discovery.DiscoverAsync(sending, new ControlledEndpointDiscovery.Peer(receiving, typeof(NumberTuery)));
+         await discovery.DiscoverAsync(publisherEndpoint, new ControlledEndpointDiscovery.Peer(subscriberEndpoint, typeof(NumberTuery)));
       });
       detached.PayloadReads.Must().Be(0);
       declaration.LocalPublications.Must().Be(2);
 
       var attached = new CountedPublication { Number = 3 };
-      await sending.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(async work =>
+      await publisherEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(async work =>
       {
          await work.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(attached);
-         await discovery.DiscoverAsync(sending);
+         await discovery.DiscoverAsync(publisherEndpoint);
       });
       attached.PayloadReads.Must().Be(1);
-      await discovery.DiscoverAsync(sending, new ControlledEndpointDiscovery.Peer(receiving, typeof(NumberTuery)));
+      await discovery.DiscoverAsync(publisherEndpoint, new ControlledEndpointDiscovery.Peer(subscriberEndpoint, typeof(NumberTuery)));
       await independent.PublishAsync(new CountedPublication { Number = 4 });
       (await subscriber.AwaitNextAsync()).Must().Be(4);
    }
@@ -66,24 +66,24 @@ public partial class Given_a_best_effort_publication
       var second = new OptOutSubscriber();
       await using var ordinary = first.Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), new DiscoveryEnvironment());
       await using var optOut = second.Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), new DiscoveryEnvironment());
-      await using var sending = new Publisher(requireOrdinary: true).Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), new DiscoveryEnvironment(discovery));
-      await sending.StartAsync();
-      var publisher = sending.ServiceLocator.Resolve<IIndependentTeventPublisher>();
+      await using var publisherEndpoint = new Publisher(requireOrdinarySubscriber: true).Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), new DiscoveryEnvironment(discovery));
+      await publisherEndpoint.StartAsync();
+      var publisher = publisherEndpoint.ServiceLocator.Resolve<IIndependentTeventPublisher>();
       Publish(1);
       await ordinary.StartAsync();
       await optOut.StartAsync();
-      await discovery.DiscoverAsync(sending, new(ordinary, typeof(AddTuery)), new(optOut, typeof(NumberTuery)));
+      await discovery.DiscoverAsync(publisherEndpoint, new(ordinary, typeof(AddTuery)), new(optOut, typeof(NumberTuery)));
       (await first.AwaitNextAsync()).Must().Be(1);
       Publish(2);
       (await first.AwaitNextAsync()).Must().Be(2);
       (await second.AwaitNextAsync()).Must().Be(2);
-      await discovery.DiscoverAsync(sending);
-      await sending.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(async work =>
+      await discovery.DiscoverAsync(publisherEndpoint);
+      await publisherEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(async work =>
       {
          var publication = new CountedPublication { Number = 3 };
          await work.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(publication);
          publication.PayloadReads.Must().Be(1);
-         await discovery.DiscoverAsync(sending, new(ordinary, typeof(AddTuery)), new(optOut, typeof(NumberTuery)));
+         await discovery.DiscoverAsync(publisherEndpoint, new(ordinary, typeof(AddTuery)), new(optOut, typeof(NumberTuery)));
       });
       (await first.AwaitNextAsync()).Must().Be(3);
       Publish(4);
@@ -104,20 +104,20 @@ public partial class Given_a_best_effort_publication
       var optOut = new OptOutSubscriber();
       await using var first = optOut.Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), new DiscoveryEnvironment());
       await using var second = ordinary.Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), new DiscoveryEnvironment());
-      await using var sending = new Publisher().Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), new DiscoveryEnvironment(discovery));
+      await using var publisherEndpoint = new Publisher().Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), new DiscoveryEnvironment(discovery));
       await first.StartAsync();
       await second.StartAsync();
-      await sending.StartAsync();
-      await discovery.DiscoverAsync(sending, new ControlledEndpointDiscovery.Peer(first, typeof(NumberTuery)));
-      await discovery.DiscoverAsync(sending, new(first, typeof(NumberTuery)), new(second, typeof(AddTuery)));
-      await discovery.DiscoverAsync(sending, new ControlledEndpointDiscovery.Peer(first, typeof(NumberTuery)));
+      await publisherEndpoint.StartAsync();
+      await discovery.DiscoverAsync(publisherEndpoint, new ControlledEndpointDiscovery.Peer(first, typeof(NumberTuery)));
+      await discovery.DiscoverAsync(publisherEndpoint, new(first, typeof(NumberTuery)), new(second, typeof(AddTuery)));
+      await discovery.DiscoverAsync(publisherEndpoint, new ControlledEndpointDiscovery.Peer(first, typeof(NumberTuery)));
 
-      var scopes = sending.ServiceLocator.Resolve<IScopeFactory>();
+      var scopes = publisherEndpoint.ServiceLocator.Resolve<IScopeFactory>();
       var failure = Xunit.Assert.ThrowsAny<Exception>(() => scopes.ExecuteUnitOfWork(work =>
          work.Resolve<IUnitOfWorkTeventPublisher>().Publish(new CountedPublication { FailSerialization = true })));
       failure.ToString().Must().Contain("The publication cannot be serialized.");
 
-      await sending.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new CountedPublication { Number = 1 });
+      await publisherEndpoint.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new CountedPublication { Number = 1 });
       (await optOut.AwaitNextAsync()).Must().Be(1);
       await InvokingAsync(() => scopes.ExecuteUnitOfWorkAsync(async work =>
       {
@@ -126,7 +126,7 @@ public partial class Given_a_best_effort_publication
          var overflow = new CountedPublication();
          Invoking(() => publisher.Publish(overflow)).Must().Throw<BestEffortTeventQueueOverflowException>().Which.Message.Must().Contain(OrdinarySubscriber.Id.ToString());
          overflow.PayloadReads.Must().Be(0);
-         await discovery.DiscoverAsync(sending, new(first, typeof(NumberTuery)), new(second, typeof(AddTuery)));
+         await discovery.DiscoverAsync(publisherEndpoint, new(first, typeof(NumberTuery)), new(second, typeof(AddTuery)));
          (await ordinary.AwaitNextAsync()).Must().Be(1);
          await publisher.PublishAsync(new CountedPublication());
          throw new PublicationRollbackException();
@@ -138,7 +138,7 @@ public partial class Given_a_best_effort_publication
          for(var index = 0; index < 10_000; index++) publisher.Publish(new CountedPublication());
          throw new PublicationRollbackException();
       })).Must().Throw<PublicationRollbackException>();
-      await sending.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new CountedPublication { Number = 2 });
+      await publisherEndpoint.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new CountedPublication { Number = 2 });
       (await ordinary.AwaitNextAsync()).Must().Be(2);
       (await optOut.AwaitNextAsync()).Must().Be(2);
    }
@@ -147,13 +147,13 @@ public partial class Given_a_best_effort_publication
    {
       using var discovery = new ControlledEndpointDiscovery();
       var subscriber = new OrdinarySubscriber();
-      await using var receiving = subscriber.Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), new DiscoveryEnvironment());
-      await using var sending = new Publisher().Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), new DiscoveryEnvironment(discovery));
-      await receiving.StartAsync();
-      await sending.StartAsync();
-      await discovery.DiscoverAsync(sending, new ControlledEndpointDiscovery.Peer(receiving, typeof(AddTuery)));
+      await using var subscriberEndpoint = subscriber.Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), new DiscoveryEnvironment());
+      await using var publisherEndpoint = new Publisher().Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), new DiscoveryEnvironment(discovery));
+      await subscriberEndpoint.StartAsync();
+      await publisherEndpoint.StartAsync();
+      await discovery.DiscoverAsync(publisherEndpoint, new ControlledEndpointDiscovery.Peer(subscriberEndpoint, typeof(AddTuery)));
 
-      var scopes = sending.ServiceLocator.Resolve<IScopeFactory>();
+      var scopes = publisherEndpoint.ServiceLocator.Resolve<IScopeFactory>();
       var firstCompletionGate = IThreadGate.NewClosed(WaitTimeout.Seconds(30), "AsTheFirstUnitOfWorkCompletes");
       var first = Task.RunOnDedicatedThreadAsync(() => scopes.ExecuteUnitOfWork(work =>
       {
@@ -175,9 +175,9 @@ public partial class Given_a_best_effort_publication
 
    sealed class PublicationRollbackException : Exception;
 
-   sealed class Publisher(bool requireOrdinary = false) : BestEffortEndpointDeclaration<Publisher>, IEndpointIdentity
+   sealed class Publisher(bool requireOrdinarySubscriber = false) : BestEffortEndpointDeclaration<Publisher>, IEndpointIdentity
    {
-      readonly IReadOnlyList<EndpointId> _requiredPeers = requireOrdinary ? [OrdinarySubscriber.Id] : [];
+      readonly IReadOnlyList<EndpointId> _requiredPeers = requireOrdinarySubscriber ? [OrdinarySubscriber.Id] : [];
       public static string Name => nameof(Publisher);
       public static EndpointId Id { get; } = new(Guid.Parse("5644ba17-f158-4229-962b-517a23c50d53"));
       protected override IReadOnlyList<EndpointId> RequiredPeers => _requiredPeers;

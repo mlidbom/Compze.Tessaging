@@ -7,17 +7,17 @@ namespace Compze.Tessaging.Specifications.BestEffort;
 abstract class DeliveryRelay : IAsyncDisposable
 {
    internal enum Exchange { Other, Advertisement, BestEffortTevent, DeliveryStartedOrResumedNotice, SubscriberConfirmation, ExactlyOnceTessages }
-   internal enum At { Request, Reply }
+   internal enum ExchangePhase { Request, Reply }
    readonly CancellationTokenSource _stopping = new();
    protected CancellationToken Stopping => _stopping.Token;
-   readonly ConcurrentDictionary<(Exchange, At), Interruption> _interruptions = [];
+   readonly ConcurrentDictionary<(Exchange, ExchangePhase), Interruption> _interruptions = [];
 
-   internal string? PartMissingFromAnswers { get => _partMissingFromAnswers; set => _partMissingFromAnswers = value; }
-   volatile string? _partMissingFromAnswers;
-   int _discoveryQuestions;
-   internal int DiscoveryQuestions => Volatile.Read(ref _discoveryQuestions);
-   int _notificationExchanges;
-   internal int NotificationExchanges => Volatile.Read(ref _notificationExchanges);
+   internal string? OmittedAdvertisementPart { get => _omittedAdvertisementPart; set => _omittedAdvertisementPart = value; }
+   volatile string? _omittedAdvertisementPart;
+   int _discoveryQueryCount;
+   internal int DiscoveryQueryCount => Volatile.Read(ref _discoveryQueryCount);
+   int _notificationExchangeCount;
+   internal int NotificationExchangeCount => Volatile.Read(ref _notificationExchangeCount);
 
    internal EndpointAddress Destination
    {
@@ -34,10 +34,10 @@ abstract class DeliveryRelay : IAsyncDisposable
 
    internal Task Connected => _connected.Task.WaitAsync(BaselineTopology.WaitTimeout);
 
-   protected async Task<EndpointAddress> AwaitDestinationAsync(CancellationToken connectionEnding)
+   protected async Task<EndpointAddress> AwaitDestinationAsync(CancellationToken cancellationToken)
    {
       _connected.TrySetResult();
-      await _destinationSet.Task.WaitAsync(connectionEnding);
+      await _destinationSet.Task.WaitAsync(cancellationToken);
       return Destination;
    }
 
@@ -57,38 +57,38 @@ abstract class DeliveryRelay : IAsyncDisposable
 
    internal IReadOnlyList<ExactlyOnceDelivery> ExactlyOnceDeliveries => [.._exactlyOnceDeliveries];
 
-   protected void Forwarding(ExactlyOnceDelivery delivery) => _exactlyOnceDeliveries.Enqueue(delivery);
+   protected void RecordForwardedDelivery(ExactlyOnceDelivery delivery) => _exactlyOnceDeliveries.Enqueue(delivery);
    internal abstract EndpointAddress Address { get; }
    internal static Task<DeliveryRelay> StartAsync(EndpointAddress destination) => Task.FromResult<DeliveryRelay>(new FramedDeliveryRelay(destination));
 
    internal static DeliveryRelay StartWithoutDestination() => new FramedDeliveryRelay(destination: null);
 
-   protected static Exchange DiscoveryQuery(string wireType) =>
+   protected static Exchange GetDiscoveryExchange(string wireType) =>
       wireType.Contains("e441c4e2-cc09-4331-9dd9-c9790e72987a", StringComparison.OrdinalIgnoreCase) ? Exchange.Advertisement
       : wireType.Contains("d25a885a-b70e-48f8-92a5-26a959890986", StringComparison.OrdinalIgnoreCase) ? Exchange.DeliveryStartedOrResumedNotice
       : wireType.Contains("d50306ec-267e-4af3-bb13-579fab51bfc9", StringComparison.OrdinalIgnoreCase) ? Exchange.SubscriberConfirmation
       : Exchange.Other;
 
-   protected static string RemovePart(string answer, string part)
+   protected static string RemovePart(string reply, string part)
    {
-      var incomplete = JsonNode.Parse(answer)!.AsObject();
+      var incomplete = JsonNode.Parse(reply)!.AsObject();
       Xunit.Assert.True(incomplete.Remove(part), $"The answer has no part {part}.");
       return incomplete.ToJsonString();
    }
 
-   internal Interruption Interrupt(Exchange exchange, At at)
+   internal Interruption Interrupt(Exchange exchange, ExchangePhase phase)
    {
       var interruption = new Interruption();
-      _interruptions.AddOrUpdate((exchange, at), interruption, (_, _) => throw new InvalidOperationException("An interruption is already pending."));
+      _interruptions.AddOrUpdate((exchange, phase), interruption, (_, _) => throw new InvalidOperationException("An interruption is already pending."));
       return interruption;
    }
 
-   protected async Task<bool> DropAsync(Exchange exchange, At at, CancellationToken connectionEnding)
+   protected async Task<bool> ShouldDropAsync(Exchange exchange, ExchangePhase phase, CancellationToken cancellationToken)
    {
-      if(at == At.Request && exchange is Exchange.DeliveryStartedOrResumedNotice or Exchange.SubscriberConfirmation)
-         Interlocked.Increment(ref _notificationExchanges);
-      if(at == At.Request && exchange == Exchange.Advertisement) Interlocked.Increment(ref _discoveryQuestions);
-      return _interruptions.TryRemove((exchange, at), out var interruption) && await interruption.ShouldDropAsync(connectionEnding);
+      if(phase == ExchangePhase.Request && exchange is Exchange.DeliveryStartedOrResumedNotice or Exchange.SubscriberConfirmation)
+         Interlocked.Increment(ref _notificationExchangeCount);
+      if(phase == ExchangePhase.Request && exchange == Exchange.Advertisement) Interlocked.Increment(ref _discoveryQueryCount);
+      return _interruptions.TryRemove((exchange, phase), out var interruption) && await interruption.ShouldDropAsync(cancellationToken);
    }
 
    internal sealed class Interruption
@@ -98,40 +98,40 @@ abstract class DeliveryRelay : IAsyncDisposable
       internal Task Arrived => _arrived.Task.WaitAsync(BaselineTopology.WaitTimeout);
       internal void Drop() => _release.TrySetResult(true);
       internal void Forward() => _release.TrySetResult(false);
-      internal async Task<bool> ShouldDropAsync(CancellationToken connectionEnding)
+      internal async Task<bool> ShouldDropAsync(CancellationToken cancellationToken)
       {
          _arrived.TrySetResult();
-         return await _release.Task.WaitAsync(connectionEnding);
+         return await _release.Task.WaitAsync(cancellationToken);
       }
    }
 
-   internal int ConnectionsWhileBlocked => Volatile.Read(ref _connectionsWhileBlocked);
-   int _connectionsWhileBlocked;
+   internal int BlockedConnectionCount => Volatile.Read(ref _blockedConnectionCount);
+   int _blockedConnectionCount;
 
    volatile Blockade? _blockade;
-   volatile CancellationTokenSource _connectionsEnding = new();
-   readonly List<CancellationTokenSource> _endedConnections = [];
-   protected CancellationToken ConnectionsEnding => _connectionsEnding.Token;
+   volatile CancellationTokenSource _connectionsCancellation = new();
+   readonly List<CancellationTokenSource> _previousConnectionsCancellations = [];
+   protected CancellationToken ConnectionsCancellationToken => _connectionsCancellation.Token;
 
    internal Blockade Block()
    {
       var blockade = new Blockade();
       _blockade = blockade;
-      _connectionsEnding.Cancel();
+      _connectionsCancellation.Cancel();
       return blockade;
    }
 
    internal void Unblock()
    {
-      _endedConnections.Add(_connectionsEnding); //Disposed with the relay: a connection just accepted may be about to read its token.
-      _connectionsEnding = new CancellationTokenSource();
+      _previousConnectionsCancellations.Add(_connectionsCancellation); //Disposed with the relay: a connection just accepted may be about to read its token.
+      _connectionsCancellation = new CancellationTokenSource();
       _blockade = null;
    }
 
    protected async Task<bool> AwaitEndOfBlockedConnectionAsync(CancellationToken stopping)
    {
       if(_blockade is not {} blockade) return false;
-      Interlocked.Increment(ref _connectionsWhileBlocked);
+      Interlocked.Increment(ref _blockedConnectionCount);
       await blockade.HoldConnectionAsync(stopping);
       return true;
    }
@@ -160,8 +160,8 @@ abstract class DeliveryRelay : IAsyncDisposable
       finally
       {
          _stopping.Dispose();
-         _connectionsEnding.Dispose();
-         foreach(var ended in _endedConnections) ended.Dispose();
+         _connectionsCancellation.Dispose();
+         foreach(var cancellation in _previousConnectionsCancellations) cancellation.Dispose();
       }
    }
 

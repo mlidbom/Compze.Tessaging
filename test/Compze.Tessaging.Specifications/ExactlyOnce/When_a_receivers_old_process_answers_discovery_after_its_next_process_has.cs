@@ -23,7 +23,7 @@ public abstract class When_a_receivers_old_process_answers_discovery_after_its_n
 
    private protected virtual async Task<DeliveryRelay.Interruption> HoldOldProcessAdvertisementReplyAsync(DeliveryRelay oldRelay)
    {
-      var oldReply = oldRelay.Interrupt(DeliveryRelay.Exchange.Advertisement, DeliveryRelay.At.Reply);
+      var oldReply = oldRelay.Interrupt(DeliveryRelay.Exchange.Advertisement, DeliveryRelay.ExchangePhase.Reply);
       //Announced under another id, since the registry lists only one address for each. So it lists the old process and the next one at the same time.
       _discovery.Registry.AnnounceEndpointAddress(EndpointId.New(), oldRelay.Address);
       await _discovery.ReconcileUntilCompletedAsync(oldReply.Arrived);
@@ -53,13 +53,13 @@ public abstract class When_a_receivers_old_process_answers_discovery_after_its_n
       _nextRelay.Destination = receiverEndpoint.Address!;
       await discovery.ReconcileUntilCompletedAsync(discovery.DiscoverAsync(senderEndpoint, new ControlledEndpointDiscovery.Peer(receiverEndpoint, typeof(AddTuery), _nextRelay.Address)));
 
-      var delivery = _nextRelay.Interrupt(DeliveryRelay.Exchange.ExactlyOnceTessages, DeliveryRelay.At.Request);
+      var delivery = _nextRelay.Interrupt(DeliveryRelay.Exchange.ExactlyOnceTessages, DeliveryRelay.ExchangePhase.Request);
       await senderEndpoint.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new NumberedExactlyOnceTevent(TeventNumber));
       await delivery.Arrived;
 
       //The Sender asks the old address again only once it has used its old answer, or rejected it. Something has to listen there for it to be asked, but the question is held.
       oldRelay.Destination = receiverEndpoint.Address!;
-      var repeatedQuery = oldRelay.Interrupt(DeliveryRelay.Exchange.Advertisement, DeliveryRelay.At.Request);
+      var repeatedQuery = oldRelay.Interrupt(DeliveryRelay.Exchange.Advertisement, DeliveryRelay.ExchangePhase.Request);
       oldReply.Forward();
       await discovery.ReconcileUntilCompletedAsync(repeatedQuery.Arrived);
       delivery.Drop(); //The Sender delivers it again, unless it has stranded it.

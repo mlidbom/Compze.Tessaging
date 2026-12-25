@@ -17,11 +17,11 @@ namespace Compze.Tessaging.Specifications.BestEffort.Handover;
 sealed class HandoverTopology : IAsyncDisposable
 {
    internal const string StartNotice = "start notice";
-   internal static string Began(int number) => $"{number} began";
-   internal static string Handled(int number) => $"{number} handled";
+   internal static string FormatHandlingStarted(int number) => $"{number} began";
+   internal static string FormatHandled(int number) => $"{number} handled";
    internal static readonly TimeSpan WaitTimeout = TimeSpan.FromSeconds(30);
 
-   readonly ConcurrentDictionary<int, TaskCompletionSource> _heldHandlings = [];
+   readonly ConcurrentDictionary<int, TaskCompletionSource> _pausedHandlings = [];
    readonly List<PublisherInstance> _publisherInstances = [];
    internal OccurrenceRecorder OccurrenceRecorder { get; } = new(WaitTimeout);
    internal BestEffortEndpoint Subscriber { get; }
@@ -58,12 +58,12 @@ sealed class HandoverTopology : IAsyncDisposable
          await Task.Delay(TimeSpan.FromMilliseconds(1));
    }
 
-   internal void PauseTeventHandling(int number) => _heldHandlings[number] = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-   internal void ResumeTeventHandling(int number) => _heldHandlings[number].SetResult();
+   internal void PauseTeventHandling(int number) => _pausedHandlings[number] = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+   internal void ResumeTeventHandling(int number) => _pausedHandlings[number].SetResult();
 
    public async ValueTask DisposeAsync()
    {
-      foreach(var held in _heldHandlings.Values) held.TrySetResult();
+      foreach(var held in _pausedHandlings.Values) held.TrySetResult();
       await Subscriber.DisposeAsync();
       foreach(var instance in _publisherInstances) await instance.DisposeAsync();
    }
@@ -81,8 +81,8 @@ sealed class HandoverTopology : IAsyncDisposable
          Endpoint = new PublisherDeclaration().Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), new DiscoveryEnvironment(_discovery));
       }
 
-      internal Task DiscoverSubscriberAsync(EndpointAddress? via = null) =>
-         _discovery.DiscoverAsync(Endpoint, new ControlledEndpointDiscovery.Peer(_topology.Subscriber, typeof(AddTuery), via));
+      internal Task DiscoverSubscriberAsync(EndpointAddress? relayAddress = null) =>
+         _discovery.DiscoverAsync(Endpoint, new ControlledEndpointDiscovery.Peer(_topology.Subscriber, typeof(AddTuery), relayAddress));
 
       internal Task PublishAsync(int number) => Endpoint.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new CountedPublication { Number = number });
 
@@ -113,9 +113,9 @@ sealed class HandoverTopology : IAsyncDisposable
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) =>
          handle.ForTevent(async (ICountTevent.Published it, IUnitOfWorkResolver _) =>
          {
-            _topology.OccurrenceRecorder.Record(Began(it.Number));
-            if(_topology._heldHandlings.TryGetValue(it.Number, out var held)) await held.Task.WaitAsync(WaitTimeout);
-            _topology.OccurrenceRecorder.Record(Handled(it.Number));
+            _topology.OccurrenceRecorder.Record(FormatHandlingStarted(it.Number));
+            if(_topology._pausedHandlings.TryGetValue(it.Number, out var held)) await held.Task.WaitAsync(WaitTimeout);
+            _topology.OccurrenceRecorder.Record(FormatHandled(it.Number));
          });
 
       protected override void Declare(BestEffortEndpointBuilder endpoint) =>

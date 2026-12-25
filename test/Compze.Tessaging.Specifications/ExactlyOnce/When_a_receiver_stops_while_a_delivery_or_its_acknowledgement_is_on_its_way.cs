@@ -17,14 +17,14 @@ public abstract class When_a_receiver_stops_while_a_delivery_or_its_acknowledgem
    static readonly TimeSpan ClientCloseTimeout = TimeSpan.FromSeconds(5);
    static readonly TimeSpan WaitTimeout = TimeSpan.FromSeconds(30);
 
-   readonly DeliveryRelay.At _held;
+   readonly DeliveryRelay.ExchangePhase _heldPhase;
    readonly NumberedExactlyOnceTevent _heldTevent = new(1);
    readonly NumberedExactlyOnceTevent _nextTevent = new(2);
    readonly List<int> _handledByStoppedProcess = [];
    readonly List<int> _handledBySuccessor = [];
    IReadOnlyList<DeliveryRelay.ExactlyOnceDelivery> _deliveries = [];
 
-   private protected When_a_receiver_stops_while_a_delivery_or_its_acknowledgement_is_on_its_way(DeliveryRelay.At held) => _held = held;
+   private protected When_a_receiver_stops_while_a_delivery_or_its_acknowledgement_is_on_its_way(DeliveryRelay.ExchangePhase heldPhase) => _heldPhase = heldPhase;
 
    protected override async Task InitializeAsyncInternal()
    {
@@ -42,7 +42,7 @@ public abstract class When_a_receiver_stops_while_a_delivery_or_its_acknowledgem
       await senderEndpoint.StartAsync();
       await discovery.DiscoverAsync(senderEndpoint, new ControlledEndpointDiscovery.Peer(stoppedEndpoint, typeof(AddTuery), relay.Address));
 
-      var interruption = relay.Interrupt(DeliveryRelay.Exchange.ExactlyOnceTessages, _held);
+      var interruption = relay.Interrupt(DeliveryRelay.Exchange.ExactlyOnceTessages, _heldPhase);
       await PublishAsync(_heldTevent);
       await interruption.Arrived;
       var clientCloseTimerCreation = receiverClock.AwaitTimerCreationAsync(ClientCloseTimeout);
@@ -70,7 +70,7 @@ public abstract class When_a_receiver_stops_while_a_delivery_or_its_acknowledgem
 
    IReadOnlyList<DeliveryRelay.ExactlyOnceDelivery> GetDeliveries(NumberedExactlyOnceTevent tevent) => [.._deliveries.Where(it => it.TessageId == tevent.Id.Value)];
 
-   public class and_the_delivery_was_held() : When_a_receiver_stops_while_a_delivery_or_its_acknowledgement_is_on_its_way(DeliveryRelay.At.Request)
+   public class and_the_delivery_was_held() : When_a_receiver_stops_while_a_delivery_or_its_acknowledgement_is_on_its_way(DeliveryRelay.ExchangePhase.Request)
    {
       [PCT] public void the_stopped_process_handled_nothing() => _handledByStoppedProcess.Must().BeEmpty();
       [PCT] public void the_next_process_handled_both_tevents_once_in_order() => _handledBySuccessor.Must().SequenceEqual([1, 2]);
@@ -79,7 +79,7 @@ public abstract class When_a_receiver_stops_while_a_delivery_or_its_acknowledgem
          GetDeliveries(_heldTevent).Select(it => (it.SequenceNumber, it.DeclaredPredecessor)).Distinct().Count().Must().Be(1);
    }
 
-   public class and_the_acknowledgement_was_held() : When_a_receiver_stops_while_a_delivery_or_its_acknowledgement_is_on_its_way(DeliveryRelay.At.Reply)
+   public class and_the_acknowledgement_was_held() : When_a_receiver_stops_while_a_delivery_or_its_acknowledgement_is_on_its_way(DeliveryRelay.ExchangePhase.Reply)
    {
       [PCT] public void the_stopped_process_handled_the_tevent_and_the_next_process_the_other_one()
       {

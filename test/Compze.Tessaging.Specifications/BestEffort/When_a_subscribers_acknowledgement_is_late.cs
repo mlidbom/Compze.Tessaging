@@ -12,12 +12,12 @@ public class When_a_subscribers_acknowledgement_is_late
       var clock = new PublisherClock();
       await using var topology = new BaselineTopology(publisherClock: clock);
       await topology.StartAsync();
-      await using var relay = await DeliveryRelay.StartAsync(topology.Receiving.Address!);
-      var held = relay.Interrupt(Exchange.DeliveryStartedOrResumedNotice, At.Reply);
+      await using var relay = await DeliveryRelay.StartAsync(topology.SubscriberEndpoint.Address!);
+      var held = relay.Interrupt(Exchange.DeliveryStartedOrResumedNotice, ExchangePhase.Reply);
       await topology.ConnectPublisherAsync(relay.Address);
       await held.Arrived;
 
-      var retry = relay.Interrupt(Exchange.DeliveryStartedOrResumedNotice, At.Request);
+      var retry = relay.Interrupt(Exchange.DeliveryStartedOrResumedNotice, ExchangePhase.Request);
       clock.AttemptTimed.Must().BeTrue();
       clock.Advance(TimeSpan.FromSeconds(5));
       await clock.BackoffStarted.WaitAsync(BaselineTopology.WaitTimeout);

@@ -21,96 +21,96 @@ sealed class BaselineTopology : IAsyncDisposable
    internal static readonly TimeSpan WaitTimeout = TimeSpan.FromSeconds(30);
    internal ControlledEndpointDiscovery PublisherDiscovery { get; } = new();
    internal ControlledEndpointDiscovery SubscriberDiscovery { get; } = new();
-   readonly Channel<int> _reads = Channel.CreateUnbounded<int>();
+   readonly Channel<int> _baselineReads = Channel.CreateUnbounded<int>();
    readonly Channel<int> _tevents = Channel.CreateUnbounded<int>();
-   internal ChannelReader<int> Reads => _reads.Reader;
+   internal ChannelReader<int> BaselineReads => _baselineReads.Reader;
    internal ChannelReader<int> Tevents => _tevents.Reader;
    internal TaskCompletionSource<int> OtherRegistration { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly TaskCompletionSource _unrelatedRegistration = new(TaskCreationOptions.RunContinuationsAsynchronously);
    internal Task UnrelatedRegistration => _unrelatedRegistration.Task;
-   internal BestEffortEndpoint Sending { get; private set; }
-   internal BestEffortEndpoint Receiving { get; private set; }
+   internal BestEffortEndpoint PublisherEndpoint { get; private set; }
+   internal BestEffortEndpoint SubscriberEndpoint { get; private set; }
    internal volatile int State;
-   internal Func<int, CancellationToken, Task>? DuringRead { get; set; }
+   internal Func<int, CancellationToken, Task>? OnBaselineRead { get; set; }
 
    readonly TimeProvider? _publisherClock;
    readonly RunningFakeTimeProvider _subscriberClock = new();
-   readonly bool _queueWhileDown;
+   readonly bool _enableOfflineQueueing;
    readonly bool _registerOtherCallbacks;
    int _failNextBaselineTuery;
    internal TaskCompletionSource FailedBaselineTuery { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
    internal void FailNextBaselineTuery() => Interlocked.Exchange(ref _failNextBaselineTuery, 1);
 
-   internal BaselineTopology(bool queueWhileDown = false, bool registerOtherCallbacks = true, TimeProvider? publisherClock = null)
+   internal BaselineTopology(bool enableOfflineQueueing = false, bool registerOtherCallbacks = true, TimeProvider? publisherClock = null)
    {
-      _queueWhileDown = queueWhileDown;
+      _enableOfflineQueueing = enableOfflineQueueing;
       _registerOtherCallbacks = registerOtherCallbacks;
       _publisherClock = publisherClock;
-      Sending = BuildPublisher();
-      Receiving = BuildSubscriber();
+      PublisherEndpoint = BuildPublisher();
+      SubscriberEndpoint = BuildSubscriber();
    }
 
-   BestEffortEndpoint BuildPublisher() => new Publisher(this, _queueWhileDown).Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), new DiscoveryEnvironment(PublisherDiscovery));
+   BestEffortEndpoint BuildPublisher() => new Publisher(this, _enableOfflineQueueing).Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), new DiscoveryEnvironment(PublisherDiscovery));
    BestEffortEndpoint BuildSubscriber() => new Subscriber(this).Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), new DiscoveryEnvironment(SubscriberDiscovery));
 
    internal async Task RestartPublisherAsync()
    {
-      await Sending.DisposeAsync();
-      Sending = BuildPublisher();
-      await Sending.StartAsync();
-      await SubscriberDiscovery.DiscoverAsync(Receiving, new ControlledEndpointDiscovery.Peer(Sending, typeof(NumberTuery)));
+      await PublisherEndpoint.DisposeAsync();
+      PublisherEndpoint = BuildPublisher();
+      await PublisherEndpoint.StartAsync();
+      await SubscriberDiscovery.DiscoverAsync(SubscriberEndpoint, new ControlledEndpointDiscovery.Peer(PublisherEndpoint, typeof(NumberTuery)));
    }
 
    internal async Task RestartSubscriberAsync()
    {
-      await Receiving.DisposeAsync();
-      Receiving = BuildSubscriber();
-      await Receiving.StartAsync();
+      await SubscriberEndpoint.DisposeAsync();
+      SubscriberEndpoint = BuildSubscriber();
+      await SubscriberEndpoint.StartAsync();
    }
 
-   internal Task StopSubscriberWithoutWaitingForThePublisherAsync() => _subscriberClock.AdvanceUntilCompletedAsync(Receiving.StopAsync(), TimeSpan.FromSeconds(5));
+   internal Task StopSubscriberWithoutAwaitingPublisherAsync() => _subscriberClock.AdvanceUntilCompletedAsync(SubscriberEndpoint.StopAsync(), TimeSpan.FromSeconds(5));
 
    internal async Task StartAsync()
    {
-      await Sending.StartAsync();
-      await Receiving.StartAsync();
-      await SubscriberDiscovery.DiscoverAsync(Receiving, new ControlledEndpointDiscovery.Peer(Sending, typeof(NumberTuery)));
+      await PublisherEndpoint.StartAsync();
+      await SubscriberEndpoint.StartAsync();
+      await SubscriberDiscovery.DiscoverAsync(SubscriberEndpoint, new ControlledEndpointDiscovery.Peer(PublisherEndpoint, typeof(NumberTuery)));
    }
 
-   internal Task ConnectPublisherAsync(EndpointAddress? address = null) => PublisherDiscovery.DiscoverAsync(Sending, new ControlledEndpointDiscovery.Peer(Receiving, typeof(AddTuery), address));
-   internal async Task<int> ReadPublisherAsync() => (await Receiving.ServiceLocator.Resolve<IRemotableTypermediaNavigator>().GetAsync(new NumberTuery())).Value;
-   internal Task<int> NextReadAsync() => Reads.ReadAsync().AsTask().WaitAsync(WaitTimeout);
-   internal Task<int> NextTeventAsync() => Tevents.ReadAsync().AsTask().WaitAsync(WaitTimeout);
+   internal Task ConnectPublisherAsync(EndpointAddress? address = null) => PublisherDiscovery.DiscoverAsync(PublisherEndpoint, new ControlledEndpointDiscovery.Peer(SubscriberEndpoint, typeof(AddTuery), address));
+   internal async Task<int> ReadPublisherStateAsync() => (await SubscriberEndpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>().GetAsync(new NumberTuery())).Value;
+   internal Task<int> AwaitNextBaselineReadAsync() => BaselineReads.ReadAsync().AsTask().WaitAsync(WaitTimeout);
+   internal Task<int> AwaitNextTeventAsync() => Tevents.ReadAsync().AsTask().WaitAsync(WaitTimeout);
    internal Task PublishAsync(int number)
    {
       State = number;
-      return Sending.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new CountedPublication { Number = number });
+      return PublisherEndpoint.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new CountedPublication { Number = number });
    }
 
-   internal async Task ReadAsync(IScopeResolver scope, CancellationToken stopping)
+   internal async Task ReadBaselineAsync(IScopeResolver scope, CancellationToken stopping)
    {
       (Transaction.Current == null).Must().BeTrue();
       var result = await scope.Resolve<IRemotableTypermediaNavigator>().GetAsync(new NumberTuery(), stopping);
-      _reads.Writer.TryWrite(result.Value);
-      if(DuringRead != null) await DuringRead(result.Value, stopping);
+      _baselineReads.Writer.TryWrite(result.Value);
+      if(OnBaselineRead != null) await OnBaselineRead(result.Value, stopping);
    }
 
    public async ValueTask DisposeAsync()
    {
-      await Receiving.DisposeAsync();
-      await Sending.DisposeAsync();
+      await SubscriberEndpoint.DisposeAsync();
+      await PublisherEndpoint.DisposeAsync();
       PublisherDiscovery.Dispose();
       SubscriberDiscovery.Dispose();
       _subscriberClock.Dispose();
    }
 
-   sealed class Publisher(BaselineTopology topology, bool queueWhileDown) : BestEffortEndpointDeclaration<Publisher>, IEndpointIdentity
+   sealed class Publisher(BaselineTopology topology, bool enableOfflineQueueing) : BestEffortEndpointDeclaration<Publisher>, IEndpointIdentity
    {
       readonly BaselineTopology _topology = topology;
-      readonly bool _queueWhileDown = queueWhileDown;
+      readonly bool _enableOfflineQueueing = enableOfflineQueueing;
       public static string Name => nameof(Publisher);
       public static EndpointId Id { get; } = new(Guid.Parse("77c190e4-7946-4919-b189-cdd9c0c6d502"));
-      protected override IReadOnlyList<EndpointId> UnqueuedPeers => _queueWhileDown ? [] : [Subscriber.Id];
+      protected override IReadOnlyList<EndpointId> UnqueuedPeers => _enableOfflineQueueing ? [] : [Subscriber.Id];
       protected override void RegisterComponents(IComponentRegistrar registrar)
       {
          registrar.RequireTessagingSpecificationTypeMappings();
@@ -148,7 +148,7 @@ sealed class BaselineTopology : IAsyncDisposable
          });
       protected override void Declare(BestEffortEndpointBuilder endpoint)
       {
-         endpoint.BestEffortSubscriptionNotifications.OnDeliveryStartedOrResumedFrom(Publisher.Id, _topology.ReadAsync);
+         endpoint.BestEffortSubscriptionNotifications.OnDeliveryStartedOrResumedFrom(Publisher.Id, _topology.ReadBaselineAsync);
          if(!_topology._registerOtherCallbacks) return;
          endpoint.BestEffortSubscriptionNotifications.OnDeliveryStartedOrResumedFrom(Publisher.Id, async (scope, stopping) =>
          {

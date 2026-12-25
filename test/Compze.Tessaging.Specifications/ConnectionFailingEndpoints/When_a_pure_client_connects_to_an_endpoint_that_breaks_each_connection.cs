@@ -43,7 +43,7 @@ public abstract class When_a_pure_client_connects_to_an_endpoint_that_breaks_eac
       _registry.Dispose();
    }
 
-   void AssertCallFailedSayingThatTheConnectionBroke() => _connectionFailure.Must().BeAssignableTo<IOException>();
+   void AssertConnectionFailureIsIOException() => _connectionFailure.Must().BeAssignableTo<IOException>();
 
    public class whose_onClientConnected_takes_a_while : When_a_pure_client_connects_to_an_endpoint_that_breaks_each_connection
    {
@@ -67,10 +67,10 @@ public abstract class When_a_pure_client_connects_to_an_endpoint_that_breaks_eac
          _callbacksCompletedAtFailure = Volatile.Read(ref _callbacksCompleted);
       }
 
-      [PCT] public void the_call_fails_saying_that_the_connection_broke() => AssertCallFailedSayingThatTheConnectionBroke();
+      [PCT] public void the_call_fails_saying_that_the_connection_broke() => AssertConnectionFailureIsIOException();
 
       [PCT] public void onClientConnected_had_run_and_returned_for_each_connection_when_the_call_failed() =>
-         new { Began = _callbacksStartedAtFailure, Returned = _callbacksCompletedAtFailure }.Must().Satisfy(it => it.Began >= 1 && it.Returned == it.Began);
+         new { Started = _callbacksStartedAtFailure, Returned = _callbacksCompletedAtFailure }.Must().Satisfy(it => it.Started >= 1 && it.Returned == it.Started);
    }
 
    public class whose_onClientConnected_throws : When_a_pure_client_connects_to_an_endpoint_that_breaks_each_connection
@@ -86,7 +86,7 @@ public abstract class When_a_pure_client_connects_to_an_endpoint_that_breaks_eac
          _endpointDisposalException = (await InvokingAsync(() => Endpoint.DisposeAsync().AsTask()).Must().ThrowAsync<AggregateException>()).Which;
       }
 
-      [PCT] public void the_call_fails_saying_that_the_connection_broke() => AssertCallFailedSayingThatTheConnectionBroke();
+      [PCT] public void the_call_fails_saying_that_the_connection_broke() => AssertConnectionFailureIsIOException();
 
       [PCT] public void disposing_the_endpoint_throws_what_onClientConnected_threw() =>
          _endpointDisposalException.InnerExceptions.Must().Satisfy(it => it.Contains(_callbackException));

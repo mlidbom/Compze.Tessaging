@@ -25,7 +25,7 @@ public abstract class When_the_tevents_of_a_removed_type_that_a_sender_has_yet_t
 {
    static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(30);
 
-   readonly DeliveryRelay.At _brokenAt;
+   readonly DeliveryRelay.ExchangePhase _brokenPhase;
    readonly bool _restartedReceiverHandlesDepartures;
    readonly Channel<string> _handled = Channel.CreateUnbounded<string>();
    IDependencyInjectionContainer _root = null!;
@@ -33,9 +33,9 @@ public abstract class When_the_tevents_of_a_removed_type_that_a_sender_has_yet_t
    IReadOnlyList<string> _handledBeforeDeletion = [];
    IReadOnlyList<string> _handledAfterDeletion = [];
 
-   When_the_tevents_of_a_removed_type_that_a_sender_has_yet_to_send_are_deleted_after_a_broken_delivery(DeliveryRelay.At brokenAt, bool restartedReceiverHandlesDepartures)
+   When_the_tevents_of_a_removed_type_that_a_sender_has_yet_to_send_are_deleted_after_a_broken_delivery(DeliveryRelay.ExchangePhase brokenPhase, bool restartedReceiverHandlesDepartures)
    {
-      _brokenAt = brokenAt;
+      _brokenPhase = brokenPhase;
       _restartedReceiverHandlesDepartures = restartedReceiverHandlesDepartures;
    }
 
@@ -64,7 +64,7 @@ public abstract class When_the_tevents_of_a_removed_type_that_a_sender_has_yet_t
       await DeliverAsync(sender, relay, new GuestArrived { Name = "Ada" });
       (await AwaitNextHandledAsync()).Must().Be("Ada");
 
-      var broken = relay.Interrupt(DeliveryRelay.Exchange.ExactlyOnceTessages, _brokenAt);
+      var broken = relay.Interrupt(DeliveryRelay.Exchange.ExactlyOnceTessages, _brokenPhase);
       await PublishInUnitOfWorkAsync(sender, new NumberedExactlyOnceTevent(1), new GuestLeft { Name = "Ada left" }, new NumberedExactlyOnceTevent(2));
       await broken.Arrived;
       await sender.StopAsync();
@@ -73,7 +73,7 @@ public abstract class When_the_tevents_of_a_removed_type_that_a_sender_has_yet_t
 
    static async Task DeliverAsync(ExactlyOnceEndpoint sender, DeliveryRelay relay, ITevent tevent)
    {
-      var admitted = relay.Interrupt(DeliveryRelay.Exchange.ExactlyOnceTessages, DeliveryRelay.At.Reply);
+      var admitted = relay.Interrupt(DeliveryRelay.Exchange.ExactlyOnceTessages, DeliveryRelay.ExchangePhase.Reply);
       await PublishInUnitOfWorkAsync(sender, tevent);
       await admitted.Arrived;
       admitted.Forward();
@@ -142,21 +142,21 @@ public abstract class When_the_tevents_of_a_removed_type_that_a_sender_has_yet_t
       });
 
    public class and_the_receiver_had_admitted_them()
-      : When_the_tevents_of_a_removed_type_that_a_sender_has_yet_to_send_are_deleted_after_a_broken_delivery(DeliveryRelay.At.Reply, restartedReceiverHandlesDepartures: true)
+      : When_the_tevents_of_a_removed_type_that_a_sender_has_yet_to_send_are_deleted_after_a_broken_delivery(DeliveryRelay.ExchangePhase.Reply, restartedReceiverHandlesDepartures: true)
    {
       [PCT] public void the_receiver_handled_them_before_the_deletion() => _handledBeforeDeletion.Must().SequenceEqual(["tevent 1", "Ada left", "tevent 2"]);
       [PCT] public void the_receiver_handles_what_the_sender_publishes_afterwards_once_and_in_order_and_the_tevent_that_was_left_not_again() => _handledAfterDeletion.Must().SequenceEqual(["Grace", "Hedy"]);
    }
 
    public class and_the_receiver_had_not_received_them()
-      : When_the_tevents_of_a_removed_type_that_a_sender_has_yet_to_send_are_deleted_after_a_broken_delivery(DeliveryRelay.At.Request, restartedReceiverHandlesDepartures: true)
+      : When_the_tevents_of_a_removed_type_that_a_sender_has_yet_to_send_are_deleted_after_a_broken_delivery(DeliveryRelay.ExchangePhase.Request, restartedReceiverHandlesDepartures: true)
    {
       [PCT] public void the_receiver_handled_none_of_them_before_the_deletion() => _handledBeforeDeletion.Must().BeEmpty();
       [PCT] public void the_receiver_handles_the_tevent_that_was_left_and_what_the_sender_publishes_afterwards_once_and_in_order() => _handledAfterDeletion.Must().SequenceEqual(["Ada left", "Grace", "Hedy"]);
    }
 
    public class and_the_receiver_had_admitted_them_and_the_sender_then_strands_the_tevent_between_them()
-      : When_the_tevents_of_a_removed_type_that_a_sender_has_yet_to_send_are_deleted_after_a_broken_delivery(DeliveryRelay.At.Reply, restartedReceiverHandlesDepartures: false)
+      : When_the_tevents_of_a_removed_type_that_a_sender_has_yet_to_send_are_deleted_after_a_broken_delivery(DeliveryRelay.ExchangePhase.Reply, restartedReceiverHandlesDepartures: false)
    {
       [PCT] public void the_receiver_handled_them_before_the_deletion() => _handledBeforeDeletion.Must().SequenceEqual(["tevent 1", "Ada left", "tevent 2"]);
       [PCT] public void the_receiver_handles_what_the_sender_publishes_afterwards_once_and_in_order() => _handledAfterDeletion.Must().SequenceEqual(["Grace", "Hedy"]);
