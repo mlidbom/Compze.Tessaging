@@ -51,40 +51,40 @@ public partial class When_forced_stop_races_an_inbox_failure
       await sql.InitAsync();
       var tommand = new PersistentlyFailingTommand();
       await AdmitAsync(endpoint, sql, tommand, new EndpointId(Guid.NewGuid()), 1);
-      var mark = new DateTime(2026, 12, 2, 0, 0, 0, DateTimeKind.Utc);
-      await DecideAsync(commit: false, markFailed: true);
-      await DecideAsync(commit: true, markFailed: false);
-      await DecideAsync(commit: true, markFailed: true);
+      var failedAt = new DateTime(2026, 12, 2, 0, 0, 0, DateTimeKind.Utc);
+      await WriteFailureAndAssertRecoveryAsync(commit: false, markFailed: true);
+      await WriteFailureAndAssertRecoveryAsync(commit: true, markFailed: false);
+      await WriteFailureAndAssertRecoveryAsync(commit: true, markFailed: true);
 
-      async Task DecideAsync(bool commit, bool markFailed)
+      async Task WriteFailureAndAssertRecoveryAsync(bool commit, bool markFailed)
       {
-         var written = NewSignal();
-         var decide = NewSignal();
-         var writer = Task.Run(async () =>
+         var writeCompleted = NewSignal();
+         var decisionSignal = NewSignal();
+         var writerTask = Task.Run(async () =>
          {
             using var transaction = new TransactionScope(TransactionScopeOption.RequiresNew,
                new TransactionOptions { IsolationLevel = IsolationLevel.ReadCommitted }, TransactionScopeAsyncFlowOption.Enabled);
             (await sql.RecordFailedHandlingAttemptAsync(tommand.Id, "", "Failed handling attempt", nameof(InvalidOperationException), TimeSpan.Zero, CancellationToken.None)).Must().Be(1);
-            if(markFailed) (await sql.MarkAsFailedAsync(tommand.Id, endpoint.ServiceLocator.Resolve<ITypeMap>().GetId(tommand.GetType()), null, mark, CancellationToken.None)).Must().Be(1);
-            written.SetResult();
-            await decide.Task.WaitAsync(TestTimeout);
+            if(markFailed) (await sql.MarkAsFailedAsync(tommand.Id, endpoint.ServiceLocator.Resolve<ITypeMap>().GetId(tommand.GetType()), null, failedAt, CancellationToken.None)).Must().Be(1);
+            writeCompleted.SetResult();
+            await decisionSignal.Task.WaitAsync(TestTimeout);
             if(commit) transaction.Complete();
          });
-         await written.Task.WaitAsync(TestTimeout);
-         var reading = NewSignal();
-         var read = Task.Run(() =>
+         await writeCompleted.Task.WaitAsync(TestTimeout);
+         var readStarted = NewSignal();
+         var readTask = Task.Run(() =>
          {
-            reading.SetResult();
+            readStarted.SetResult();
             return storage.GetUnhandledTessagesAsync(CancellationToken.None);
          });
          try
          {
-            await reading.Task.WaitAsync(TestTimeout);
-            (await read.TryAwaitCompletionWithinAsync(TimeSpan.FromMilliseconds(100))).Must().BeFalse();
+            await readStarted.Task.WaitAsync(TestTimeout);
+            (await readTask.TryAwaitCompletionWithinAsync(TimeSpan.FromMilliseconds(100))).Must().BeFalse();
          }
-         finally { decide.TrySetResult(); }
-         await writer.WaitAsync(TestTimeout);
-         var backlog = await read.WaitAsync(TestTimeout);
+         finally { decisionSignal.TrySetResult(); }
+         await writerTask.WaitAsync(TestTimeout);
+         var backlog = await readTask.WaitAsync(TestTimeout);
          if(commit && markFailed) backlog.Must().BeEmpty();
          else backlog.Single().FailedHandlingAttempts.Must().Be(commit ? 1 : 0);
       }
@@ -100,33 +100,33 @@ public partial class When_forced_stop_races_an_inbox_failure
       await AdmitAsync(endpoint, sql, head, new EndpointId(Guid.NewGuid()), 1);
       (await sql.GetUnhandledTessagesAsync(CancellationToken.None)).Single().TessageId.Must().Be(head.Id);
 
-      var locked = NewSignal();
-      var release = NewSignal();
-      var retiringWriter = Task.Run(async () =>
+      var lockTaken = NewSignal();
+      var releaseSignal = NewSignal();
+      var rollbackWriterTask = Task.Run(async () =>
       {
-         using var rollback = new TransactionScope(TransactionScopeOption.RequiresNew,
+         using var rolledBackTransaction = new TransactionScope(TransactionScopeOption.RequiresNew,
             new TransactionOptions { IsolationLevel = IsolationLevel.ReadCommitted }, TransactionScopeAsyncFlowOption.Enabled);
          (await sql.RecordFailedHandlingAttemptAsync(head.Id, "", "Failed handling attempt", nameof(IOException), TimeSpan.Zero, CancellationToken.None)).Must().Be(1);
-         locked.SetResult();
-         await release.Task.WaitAsync(TestTimeout);
+         lockTaken.SetResult();
+         await releaseSignal.Task.WaitAsync(TestTimeout);
       });
-      await locked.Task.WaitAsync(TestTimeout);
-      var claiming = NewSignal();
-      var claim = Task.Run(async () =>
+      await lockTaken.Task.WaitAsync(TestTimeout);
+      var claimStarted = NewSignal();
+      var claimTask = Task.Run(async () =>
       {
-         using var handling = new TransactionScope(TransactionScopeOption.RequiresNew,
+         using var handlingTransaction = new TransactionScope(TransactionScopeOption.RequiresNew,
             new TransactionOptions { IsolationLevel = IsolationLevel.ReadCommitted }, TransactionScopeAsyncFlowOption.Enabled);
-         claiming.SetResult();
+         claimStarted.SetResult();
          return await sql.TryClaimForHandlingAsync(head.Id, CancellationToken.None);
       });
       try
       {
-         await claiming.Task.WaitAsync(TestTimeout);
-         (await claim.TryAwaitCompletionWithinAsync(TimeSpan.FromMilliseconds(100))).Must().BeFalse();
+         await claimStarted.Task.WaitAsync(TestTimeout);
+         (await claimTask.TryAwaitCompletionWithinAsync(TimeSpan.FromMilliseconds(100))).Must().BeFalse();
       }
-      finally { release.TrySetResult(); }
-      await retiringWriter.WaitAsync(TestTimeout);
-      (await claim.WaitAsync(TestTimeout)).Must().BeTrue();
+      finally { releaseSignal.TrySetResult(); }
+      await rollbackWriterTask.WaitAsync(TestTimeout);
+      (await claimTask.WaitAsync(TestTimeout)).Must().BeTrue();
    }
 
    static async Task RunAsync(bool stopBeforeRecording)
@@ -135,8 +135,8 @@ public partial class When_forced_stop_races_an_inbox_failure
       builder.Registrar.RegisterMatrixDbPoolIfNeeded();
       await using var root = builder.Build();
       await using var host = MatrixEndpointHost.Create(root);
-      using var readException = new ManualResetEventSlim();
-      var readingException = NewSignal();
+      using var exceptionReadRelease = new ManualResetEventSlim();
+      var exceptionReadStarted = NewSignal();
       var receiver = new Receiver();
       var endpoint = host.RegisterEndpoint(receiver);
       var first = new PersistentlyFailingTommand();
@@ -147,41 +147,41 @@ public partial class When_forced_stop_races_an_inbox_failure
       var sender = new EndpointId(Guid.NewGuid());
       await AdmitAsync(endpoint, sql, first, sender, 1);
       await AdmitAsync(endpoint, sql, second, sender, 2);
-      receiver.Failure = stopBeforeRecording ? new BlockingMessageException(readingException, readException) : new InvalidOperationException("Failed handling attempt");
+      receiver.Failure = stopBeforeRecording ? new BlockingMessageException(exceptionReadStarted, exceptionReadRelease) : new InvalidOperationException("Failed handling attempt");
       await host.StartAsync();
       var token = await receiver.Entered.Task.WaitAsync(TestTimeout);
-      var stoppedHandling = NewSignal();
-      using var observeStop = token.Register(() => stoppedHandling.TrySetResult());
-      var endRetry = NewSignal();
-      Task retry = Task.CompletedTask;
+      var handlingCancelled = NewSignal();
+      using var cancellationRegistration = token.Register(() => handlingCancelled.TrySetResult());
+      var retryCompletionSignal = NewSignal();
+      Task retryTask = Task.CompletedTask;
       try
       {
          if(!stopBeforeRecording)
          {
             //An administrative retry owns the turn. Use the real engine here to hold it throughout the
             //failed handling attempt, without depending on which database or observer thread gets scheduled first.
-            var enteredRetry = NewSignal();
-            retry = endpoint.ServiceLocator.Resolve<Inbox.HandlerExecutionEngine>().RetryExclusivelyAsync(TessageId.New(), _ =>
+            var retryStarted = NewSignal();
+            retryTask = endpoint.ServiceLocator.Resolve<Inbox.HandlerExecutionEngine>().RetryExclusivelyAsync(TessageId.New(), _ =>
             {
-               enteredRetry.SetResult();
-               return endRetry.Task;
+               retryStarted.SetResult();
+               return retryCompletionSignal.Task;
             }, CancellationToken.None);
-            await enteredRetry.Task.WaitAsync(TestTimeout);
+            await retryStarted.Task.WaitAsync(TestTimeout);
          }
          receiver.Release.TrySetResult();
-         await (stopBeforeRecording ? readingException.Task : receiver.Recorded.Task).WaitAsync(TestTimeout);
-         var stopping = endpoint.StopAsync(new CancellationToken(canceled: true));
-         await stoppedHandling.Task.WaitAsync(TestTimeout);
-         readException.Set();
-         endRetry.TrySetResult();
-         await stopping.WaitAsync(TestTimeout);
+         await (stopBeforeRecording ? exceptionReadStarted.Task : receiver.Recorded.Task).WaitAsync(TestTimeout);
+         var stopTask = endpoint.StopAsync(new CancellationToken(canceled: true));
+         await handlingCancelled.Task.WaitAsync(TestTimeout);
+         exceptionReadRelease.Set();
+         retryCompletionSignal.TrySetResult();
+         await stopTask.WaitAsync(TestTimeout);
       }
       finally
       {
          receiver.Release.TrySetResult();
-         readException.Set();
-         endRetry.TrySetResult();
-         await retry.WaitAsync(TestTimeout);
+         exceptionReadRelease.Set();
+         retryCompletionSignal.TrySetResult();
+         await retryTask.WaitAsync(TestTimeout);
       }
 
       var rows = await sql.GetUnhandledTessagesAsync(CancellationToken.None);
@@ -190,12 +190,12 @@ public partial class When_forced_stop_races_an_inbox_failure
       (await sql.GetFailedTessagesAsync(FailedTessagesQuery.Page(FailedTessagesCursor.First, 10), CancellationToken.None)).Must().BeEmpty();
       await host.DisposeWithoutAwaitingTessagesInFlightAsync();
 
-      await using var successor = MatrixEndpointHost.Create(root);
-      var next = new Receiver();
-      successor.RegisterEndpoint(next);
-      await successor.StartAsync();
-      await next.BothHandled.Task.WaitAsync(TestTimeout);
-      next.Handled.Must().SequenceEqual([first.Id, second.Id]);
+      await using var successorHost = MatrixEndpointHost.Create(root);
+      var successorReceiver = new Receiver();
+      successorHost.RegisterEndpoint(successorReceiver);
+      await successorHost.StartAsync();
+      await successorReceiver.BothTessagesHandled.Task.WaitAsync(TestTimeout);
+      successorReceiver.Handled.Must().SequenceEqual([first.Id, second.Id]);
 
    }
 
@@ -209,16 +209,16 @@ public partial class When_forced_stop_races_an_inbox_failure
       (await sql.AdmitAsync(batch)).NewTessages.Must().Be(1);
    }
 
-   sealed class BlockingMessageException(TaskCompletionSource reading, ManualResetEventSlim release) : Exception
+   sealed class BlockingMessageException(TaskCompletionSource readStarted, ManualResetEventSlim release) : Exception
    {
-      readonly TaskCompletionSource _reading = reading;
+      readonly TaskCompletionSource _readStarted = readStarted;
       readonly ManualResetEventSlim _release = release;
 
       public override string Message
       {
          get
          {
-            _reading.TrySetResult();
+            _readStarted.TrySetResult();
             if(!_release.Wait(TestTimeout)) throw new TimeoutException("Timed out reading the failed handling attempt.");
             return "Failed before the stop.";
          }
@@ -236,7 +236,7 @@ public partial class When_forced_stop_races_an_inbox_failure
       internal TaskCompletionSource Release { get; } = NewSignal();
       internal TaskCompletionSource Recorded { get; } = NewSignal();
       internal ConcurrentQueue<TessageId> Handled { get; } = new();
-      internal TaskCompletionSource BothHandled { get; } = NewSignal();
+      internal TaskCompletionSource BothTessagesHandled { get; } = NewSignal();
       protected override RetryPolicy RetryPolicy => RetryPolicy.GiveUpAfter(TimeSpan.Zero);
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingInternalSpecificationTypeMappings();
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) =>
@@ -251,7 +251,7 @@ public partial class When_forced_stop_races_an_inbox_failure
             work.OnCommittedSuccessfully(() =>
             {
                Handled.Enqueue(tommand.Id);
-               if(Handled.Count == 2) BothHandled.TrySetResult();
+               if(Handled.Count == 2) BothTessagesHandled.TrySetResult();
             });
          });
       protected override void ObserveAdministrationTevents(IAdministrationTeventObservationRegistrar observe) =>

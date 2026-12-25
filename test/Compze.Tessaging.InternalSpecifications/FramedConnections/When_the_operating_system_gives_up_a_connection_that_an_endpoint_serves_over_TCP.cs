@@ -19,24 +19,24 @@ public class When_the_operating_system_gives_up_a_connection_that_an_endpoint_se
    ];
 
    readonly List<SocketError> _errorsReportedAsFatal = [];
-   readonly List<SocketError> _errorsAfterWhichAnotherConnectionWasNotServed = [];
-   readonly List<SocketError> _errorsTheHostsDisposalReported = [];
+   readonly List<SocketError> _errorsPreventingOtherConnections = [];
+   readonly List<SocketError> _hostDisposalErrors = [];
 
    protected override async Task InitializeAsyncInternal()
    {
       await base.InitializeAsyncInternal();
-      foreach(var error in Errors) await GiveUpConnectionAsync(error);
+      foreach(var error in Errors) await FailConnectionAndRecordOutcomeAsync(error);
    }
 
-   async Task GiveUpConnectionAsync(SocketError error)
+   async Task FailConnectionAndRecordOutcomeAsync(SocketError error)
    {
       await using var endpoint = await HostedTcpEndpoint<FailedReadTcpConnection>.StartAsync(connection => new FailedReadTcpConnection(connection, error));
-      await using var connectionGivenUp = endpoint.Connect(clientInstance: Guid.NewGuid(), number: 1);
+      await using var failedConnection = endpoint.Connect(clientInstance: Guid.NewGuid(), number: 1);
       await (await endpoint.FirstConnection.WaitAsync(TestTimeout)).Closed.WaitAsync(TestTimeout);
 
       await using var anotherConnection = endpoint.Connect(clientInstance: Guid.NewGuid(), number: 1);
-      if(!await IsServedAsync(endpoint.QueryEndpointAsync(anotherConnection))) _errorsAfterWhichAnotherConnectionWasNotServed.Add(error);
-      if(await endpoint.DisposeHostAsync() != null) _errorsTheHostsDisposalReported.Add(error);
+      if(!await IsServedAsync(endpoint.QueryEndpointAsync(anotherConnection))) _errorsPreventingOtherConnections.Add(error);
+      if(await endpoint.DisposeHostAsync() != null) _hostDisposalErrors.Add(error);
       if(endpoint.FatalFailures.Reported.Count != 0) _errorsReportedAsFatal.Add(error);
    }
 
@@ -47,6 +47,6 @@ public class When_the_operating_system_gives_up_a_connection_that_an_endpoint_se
    }
 
    [PCT] public void no_fatal_failure_is_reported() => _errorsReportedAsFatal.Must().BeEmpty();
-   [PCT] public void the_endpoint_serves_another_connection() => _errorsAfterWhichAnotherConnectionWasNotServed.Must().BeEmpty();
-   [PCT] public void disposing_the_host_reports_no_failure() => _errorsTheHostsDisposalReported.Must().BeEmpty();
+   [PCT] public void the_endpoint_serves_another_connection() => _errorsPreventingOtherConnections.Must().BeEmpty();
+   [PCT] public void disposing_the_host_reports_no_failure() => _hostDisposalErrors.Must().BeEmpty();
 }

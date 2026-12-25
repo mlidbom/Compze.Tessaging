@@ -21,9 +21,9 @@ public partial class When_forced_stop_races_an_inbox_failure
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.RegisterMatrixDbPoolIfNeeded();
       await using var root = builder.Build();
-      await using var retiring = MatrixEndpointHost.Create(root);
-      var endpoint = retiring.RegisterEndpoint(new Receiver());
-      await retiring.StartAsync();
+      await using var retiringHost = MatrixEndpointHost.Create(root);
+      var endpoint = retiringHost.RegisterEndpoint(new Receiver());
+      await retiringHost.StartAsync();
       var processLock = endpoint.ServiceLocator.Resolve<EndpointProcessLock>();
       try
       {
@@ -31,9 +31,9 @@ public partial class When_forced_stop_races_an_inbox_failure
          await endpoint.ServiceLocator.Resolve<IOutbox>().StopAsync();
          await InvokingAsync(() => endpoint.StopAsync()).Must().ThrowAsync<StateAssertionFailedException>();
          await endpoint.DisposeAsync(); //Throws nothing: the stop threw what it failed on.
-         await using var successor = MatrixEndpointHost.Create(root);
-         var contender = successor.RegisterEndpoint(new Receiver());
-         await InvokingAsync(() => contender.StartAsync()).Must().ThrowAsync<EndpointAlreadyRunningInAnotherProcessException>();
+         await using var successorHost = MatrixEndpointHost.Create(root);
+         var successorEndpoint = successorHost.RegisterEndpoint(new Receiver());
+         await InvokingAsync(() => successorEndpoint.StartAsync()).Must().ThrowAsync<EndpointAlreadyRunningInAnotherProcessException>();
       }
       finally
       {
@@ -53,28 +53,28 @@ public partial class When_forced_stop_races_an_inbox_failure
       await host.StartAsync();
       var handlerToken = await receiver.Entered.Task.WaitAsync(TestTimeout);
       var cancelled = NewSignal();
-      using var observe = handlerToken.Register(() => cancelled.TrySetResult());
-      var fatal = new IOException("The endpoint lost its infrastructure connection.");
-      TimeoutException timeout;
+      using var cancellationRegistration = handlerToken.Register(() => cancelled.TrySetResult());
+      var fatalFailure = new IOException("The endpoint lost its infrastructure connection.");
+      TimeoutException stopTimeout;
       var laterFailure = new IOException("Another failure occurred during cleanup.");
       try
       {
-         endpoint.ServiceLocator.Resolve<FatalFailures>().Report(fatal);
+         endpoint.ServiceLocator.Resolve<FatalFailures>().Report(fatalFailure);
          await cancelled.Task.WaitAsync(TestTimeout);
-         var early = await host.AwaitFatalStopAsync(endpoint, TestTimeout);
-         early.Message.Must().Contain(Receiver.Name).Contain("Work is still running").Contain("process lock is still held");
-         timeout = (await InvokingAsync(() => endpoint.StopAsync().WaitAsync(TestTimeout)).Must().ThrowAsync<TimeoutException>()).Which;
-         early.Flatten().InnerExceptions.Must().SequenceEqual([fatal, timeout]);
-         (await InvokingAsync(() => host.Stopped.WaitAsync(TestTimeout)).Must().ThrowAsync<StoppedOnFatalFailureException>()).Which.Must().Be(early);
+         var fatalStopException = await host.AwaitFatalStopAsync(endpoint, TestTimeout);
+         fatalStopException.Message.Must().Contain(Receiver.Name).Contain("Work is still running").Contain("process lock is still held");
+         stopTimeout = (await InvokingAsync(() => endpoint.StopAsync().WaitAsync(TestTimeout)).Must().ThrowAsync<TimeoutException>()).Which;
+         fatalStopException.Flatten().InnerExceptions.Must().SequenceEqual([fatalFailure, stopTimeout]);
+         (await InvokingAsync(() => host.Stopped.WaitAsync(TestTimeout)).Must().ThrowAsync<StoppedOnFatalFailureException>()).Which.Must().Be(fatalStopException);
          endpoint.StoppingFinished.IsCompleted.Must().BeFalse();
          endpoint.ServiceLocator.Resolve<FatalFailures>().Report(laterFailure);
       }
       finally { receiver.Release.TrySetResult(); }
 
-      var finished = (await InvokingAsync(() => endpoint.StoppingFinished.WaitAsync(TestTimeout)).Must().ThrowAsync<StoppedOnFatalFailureException>()).Which;
-      finished.Flatten().InnerExceptions.Must().SequenceEqual([fatal, laterFailure, timeout]);
-      (await InvokingAsync(() => endpoint.StopAsync()).Must().ThrowAsync<StoppedOnFatalFailureException>()).Which.Must().Be(finished);
-      var disposal = (await InvokingAsync(() => host.DisposeWithoutAwaitingTessagesInFlightAsync()).Must().ThrowAsync<AggregateException>()).Which;
-      disposal.Flatten().InnerExceptions.Contains(laterFailure).Must().BeTrue();
+      var finalStopException = (await InvokingAsync(() => endpoint.StoppingFinished.WaitAsync(TestTimeout)).Must().ThrowAsync<StoppedOnFatalFailureException>()).Which;
+      finalStopException.Flatten().InnerExceptions.Must().SequenceEqual([fatalFailure, laterFailure, stopTimeout]);
+      (await InvokingAsync(() => endpoint.StopAsync()).Must().ThrowAsync<StoppedOnFatalFailureException>()).Which.Must().Be(finalStopException);
+      var disposalException = (await InvokingAsync(() => host.DisposeWithoutAwaitingTessagesInFlightAsync()).Must().ThrowAsync<AggregateException>()).Which;
+      disposalException.Flatten().InnerExceptions.Contains(laterFailure).Must().BeTrue();
    }
 }

@@ -33,13 +33,13 @@ public class When_a_program_holds_a_file_of_a_testing_hosts_endpoint_registry : 
       protected override async Task InitializeAsyncInternal()
       {
          //A deletion goes on after a file it can't delete, in the order of their names. So once this one is gone, the held one has been tried.
-         var fileDeletedLast = new FileInfo(Path.Combine(Path.GetDirectoryName(_heldFile.Name)!, "zzz"));
-         await fileDeletedLast.Create().DisposeAsync();
+         var lastDeletedFile = new FileInfo(Path.Combine(Path.GetDirectoryName(_heldFile.Name)!, "zzz"));
+         await lastDeletedFile.Create().DisposeAsync();
 
-         var disposal = _host.DisposeAsync().AsTask();
-         while(!disposal.IsCompleted && File.Exists(fileDeletedLast.FullName)) await Task.Delay(TimeSpan.FromMilliseconds(5));
+         var disposalTask = _host.DisposeAsync().AsTask();
+         while(!disposalTask.IsCompleted && File.Exists(lastDeletedFile.FullName)) await Task.Delay(TimeSpan.FromMilliseconds(5));
          await _heldFile.DisposeAsync();
-         await disposal;
+         await disposalTask;
       }
 
       [PCT] public void the_disposal_succeeds_and_has_deleted_the_registry() => Directory.Exists(_registryDirectory.FullName).Must().BeFalse();
@@ -57,14 +57,14 @@ public class When_a_program_holds_a_file_of_a_testing_hosts_endpoint_registry : 
       {
          Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows keeps a file that is open from being deleted.");
          var clock = new FakeTimeProvider();
-         var deletion = _registryDirectory.DeleteOnceReleasedAsync(clock);
-         while(!deletion.IsCompleted)
+         var deletionTask = _registryDirectory.DeleteOnceReleasedAsync(clock);
+         while(!deletionTask.IsCompleted)
          {
             clock.Advance(TimeSpan.FromSeconds(1));
             await Task.Yield();
          }
 
-         (await InvokingAsync(() => deletion).Must().ThrowAsync<IOException>()).Which.Message.Must()
+         (await InvokingAsync(() => deletionTask).Must().ThrowAsync<IOException>()).Which.Message.Must()
                                                                                .Contain(_heldFile.Name)
                                                                                .Contain($"{Environment.ProcessId} (this process)");
       }

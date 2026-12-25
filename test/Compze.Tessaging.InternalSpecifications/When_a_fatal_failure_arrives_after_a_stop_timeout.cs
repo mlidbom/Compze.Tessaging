@@ -29,29 +29,29 @@ public class When_a_fatal_failure_arrives_after_a_stop_timeout
       var endpoint = host.RegisterEndpoint(new Owner(first));
       var other = host.RegisterEndpoint(new Sibling(second));
       await host.StartAsync();
-      var running = CallAsync(endpoint);
-      var otherRunning = CallAsync(other);
-      var fatal = new IOException("Infrastructure failed while the stop was already waiting.");
+      var ownerCallTask = CallAsync(endpoint);
+      var otherCallTask = CallAsync(other);
+      var fatalFailure = new IOException("Infrastructure failed while the stop was already waiting.");
       try
       {
          await Task.WhenAll(first.Entered.Task, second.Entered.Task).WaitAsync(TestTimeout);
-         var timeout = (await InvokingAsync(() => endpoint.StopAsync(new CancellationToken(canceled: true)).WaitAsync(TestTimeout))
+         var stopTimeout = (await InvokingAsync(() => endpoint.StopAsync(new CancellationToken(canceled: true)).WaitAsync(TestTimeout))
                              .Must().ThrowAsync<TimeoutException>()).Which;
          endpoint.Stopped.IsCompleted.Must().BeFalse();
          host.Stopped.IsCompleted.Must().BeFalse();
-         endpoint.ServiceLocator.Resolve<FatalFailures>().Report(fatal);
-         var failure = (await InvokingAsync(() => endpoint.Stopped.WaitAsync(TestTimeout)).Must().ThrowAsync<StoppedOnFatalFailureException>()).Which;
-         failure.Flatten().InnerExceptions.Must().SequenceEqual([fatal, timeout]);
-         failure.Message.Must().Contain("loopback").Contain("process lock is still held");
-         (await InvokingAsync(() => host.Stopped.WaitAsync(TestTimeout)).Must().ThrowAsync<StoppedOnFatalFailureException>()).Which.Must().Be(failure);
+         endpoint.ServiceLocator.Resolve<FatalFailures>().Report(fatalFailure);
+         var fatalStopException = (await InvokingAsync(() => endpoint.Stopped.WaitAsync(TestTimeout)).Must().ThrowAsync<StoppedOnFatalFailureException>()).Which;
+         fatalStopException.Flatten().InnerExceptions.Must().SequenceEqual([fatalFailure, stopTimeout]);
+         fatalStopException.Message.Must().Contain("loopback").Contain("process lock is still held");
+         (await InvokingAsync(() => host.Stopped.WaitAsync(TestTimeout)).Must().ThrowAsync<StoppedOnFatalFailureException>()).Which.Must().Be(fatalStopException);
          other.Stopped.IsCompleted.Must().BeFalse();
 
          second.Release.TrySetResult();
-         await otherRunning.WaitAsync(TestTimeout);
+         await otherCallTask.WaitAsync(TestTimeout);
          await other.Stopped.WaitAsync(TestTimeout);
-         (await InvokingAsync(() => endpoint.DisposeAsync().AsTask()).Must().ThrowAsync<TimeoutException>()).Which.Must().Be(timeout);
-         var disposal = (await InvokingAsync(() => host.DisposeWithoutAwaitingTessagesInFlightAsync()).Must().ThrowAsync<AggregateException>()).Which;
-         disposal.Flatten().InnerExceptions.Contains(timeout).Must().BeTrue();
+         (await InvokingAsync(() => endpoint.DisposeAsync().AsTask()).Must().ThrowAsync<TimeoutException>()).Which.Must().Be(stopTimeout);
+         var disposalException = (await InvokingAsync(() => host.DisposeWithoutAwaitingTessagesInFlightAsync()).Must().ThrowAsync<AggregateException>()).Which;
+         disposalException.Flatten().InnerExceptions.Contains(stopTimeout).Must().BeTrue();
          await using var competingHost = MatrixEndpointHost.Create(root);
          var competingEndpoint = competingHost.RegisterEndpoint(new Owner(new HeldTuery()));
          await InvokingAsync(() => competingEndpoint.StartAsync()).Must().ThrowAsync<EndpointAlreadyRunningInAnotherProcessException>();
@@ -63,7 +63,7 @@ public class When_a_fatal_failure_arrives_after_a_stop_timeout
       }
 
       await first.Finished.Task.WaitAsync(TestTimeout);
-      await InvokingAsync(() => running.WaitAsync(TestTimeout)).Must().ThrowAsync<TessageOutcomeUnknownException>();
+      await InvokingAsync(() => ownerCallTask.WaitAsync(TestTimeout)).Must().ThrowAsync<TessageOutcomeUnknownException>();
       await InvokingAsync(() => endpoint.StoppingFinished.WaitAsync(TestTimeout)).Must().ThrowAsync<StoppedOnFatalFailureException>();
       //Join the automatic release before starting the successor. IEndpoint.StopAsync and IEndpoint.Stopped already reported the failures.
       await host.DisposeWithoutAwaitingTessagesInFlightAsync();

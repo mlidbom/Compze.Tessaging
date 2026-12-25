@@ -50,7 +50,7 @@ public abstract class When_a_sender_delivers_a_tessage_again_while_the_inbox_reg
    protected TessageId FirstId { get; private set; } = null!;
    protected TessageId SuccessorId { get; private set; } = null!;
 
-   private protected abstract (ITessage Travelling, TessageId Id) CreateStreamTessage();
+   private protected abstract (ITessage OutgoingTessage, TessageId Id) CreateStreamTessage();
 
    protected override async Task InitializeAsyncInternal()
    {
@@ -73,7 +73,7 @@ public abstract class When_a_sender_delivers_a_tessage_again_while_the_inbox_reg
       finally { _firstAdmissionCommitGate.Open(); }
 
       await Task.WhenAll(firstDelivery, redeliveryAndSuccessor).WaitAsync(TestTimeout);
-      await ReceivingEndpoint.BothHandled.Task.WaitAsync(TestTimeout);
+      await ReceivingEndpoint.BothTessagesHandled.Task.WaitAsync(TestTimeout);
    }
 
    protected override async Task DisposeAsyncInternal()
@@ -106,14 +106,14 @@ public abstract class When_a_sender_delivers_a_tessage_again_while_the_inbox_reg
 
    Task DeliverAsync(ITessage tessage, TessageId id, long sequenceNumber)
    {
-      var travelling = TransportTessage.Outgoing.Create(tessage, id, _typeMap, _serializer);
-      return _inbox!.ReceiveAsync([new TransportTessage.Incoming(travelling.Body, travelling.Type.CanonicalString, id, _typeMap, _serializer,
+      var outgoing = TransportTessage.Outgoing.Create(tessage, id, _typeMap, _serializer);
+      return _inbox!.ReceiveAsync([new TransportTessage.Incoming(outgoing.Body, outgoing.Type.CanonicalString, id, _typeMap, _serializer,
                                                                  new DeliveryStreamPosition(_sender, sequenceNumber, predecessorSequenceNumber: sequenceNumber - 1))]);
    }
 
    public class of_an_exactly_once_tommand : When_a_sender_delivers_a_tessage_again_while_the_inbox_registers_its_first_delivery
    {
-      private protected override (ITessage Travelling, TessageId Id) CreateStreamTessage()
+      private protected override (ITessage OutgoingTessage, TessageId Id) CreateStreamTessage()
       {
          var tommand = new OrderedTommand();
          return (tommand, tommand.Id);
@@ -125,7 +125,7 @@ public abstract class When_a_sender_delivers_a_tessage_again_while_the_inbox_reg
 
    public class of_an_exactly_once_tevent_the_receiver_observes : When_a_sender_delivers_a_tessage_again_while_the_inbox_registers_its_first_delivery
    {
-      private protected override (ITessage Travelling, TessageId Id) CreateStreamTessage()
+      private protected override (ITessage OutgoingTessage, TessageId Id) CreateStreamTessage()
       {
          var tevent = new OrderedTevent();
          return (PublisherTevent.WrapTevent(tevent), tevent.Id);
@@ -134,7 +134,7 @@ public abstract class When_a_sender_delivers_a_tessage_again_while_the_inbox_reg
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         await ReceivingEndpoint.BothObserved.Task.WaitAsync(TestTimeout);
+         await ReceivingEndpoint.BothTessagesObserved.Task.WaitAsync(TestTimeout);
       }
 
       [PCT] public void the_redelivery_is_not_acknowledged_while_the_first_delivery_is_held() => WasRedeliveryAcknowledgedDuringFirstDelivery.Must().BeFalse();
@@ -145,20 +145,20 @@ public abstract class When_a_sender_delivers_a_tessage_again_while_the_inbox_reg
    sealed class FirstDeliveryCommitGateStorage : Inbox.ITessageStorage
    {
       readonly Inbox.ITessageStorage _inner;
-      readonly TessageId _held;
+      readonly TessageId _gatedTessageId;
       readonly IThreadGate _gate;
-      int _heldTessageDeliveryCount;
+      int _gatedTessageDeliveryCount;
 
-      internal FirstDeliveryCommitGateStorage(Inbox.ITessageStorage inner, TessageId held, IThreadGate gate)
+      internal FirstDeliveryCommitGateStorage(Inbox.ITessageStorage inner, TessageId gatedTessageId, IThreadGate gate)
       {
          _inner = inner;
-         _held = held;
+         _gatedTessageId = gatedTessageId;
          _gate = gate;
       }
 
       public async Task<InboxBatch.Admission> SaveIncomingTessagesAsync(IReadOnlyList<TransportTessage.Incoming> tessages)
       {
-         if(tessages[0].TessageId != _held || Interlocked.Increment(ref _heldTessageDeliveryCount) != 1) return await _inner.SaveIncomingTessagesAsync(tessages);
+         if(tessages[0].TessageId != _gatedTessageId || Interlocked.Increment(ref _gatedTessageDeliveryCount) != 1) return await _inner.SaveIncomingTessagesAsync(tessages);
 
          //The inbox admits a tevent it observes in a transaction of its own, which commits after this returns, and on whose
          //thread the completion callback runs.
@@ -192,8 +192,8 @@ public abstract class When_a_sender_delivers_a_tessage_again_while_the_inbox_reg
 
       internal ConcurrentQueue<TessageId> Handled { get; } = new();
       internal ConcurrentQueue<TessageId> Observed { get; } = new();
-      internal TaskCompletionSource BothHandled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-      internal TaskCompletionSource BothObserved { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+      internal TaskCompletionSource BothTessagesHandled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+      internal TaskCompletionSource BothTessagesObserved { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingInternalSpecificationTypeMappings();
 
@@ -204,18 +204,18 @@ public abstract class When_a_sender_delivers_a_tessage_again_while_the_inbox_reg
          .ForTevent((IOrderedTevent.Published tevent, IUnitOfWorkResolver work) => HandleAsync(tevent.Id, work));
 
       protected override void ObserveTevents(ITeventObservationRegistrar observe) => observe
-         .ForTevent((IOrderedTevent.Published tevent, IScopeResolver _) => Record(tevent.Id, Observed, BothObserved));
+         .ForTevent((IOrderedTevent.Published tevent, IScopeResolver _) => Record(tevent.Id, Observed, BothTessagesObserved));
 
       Task HandleAsync(TessageId id, IUnitOfWorkResolver work)
       {
-         work.OnCommittedSuccessfully(() => Record(id, Handled, BothHandled));
+         work.OnCommittedSuccessfully(() => Record(id, Handled, BothTessagesHandled));
          return Task.CompletedTask;
       }
 
-      static void Record(TessageId id, ConcurrentQueue<TessageId> recorded, TaskCompletionSource both)
+      static void Record(TessageId id, ConcurrentQueue<TessageId> recorded, TaskCompletionSource bothRecorded)
       {
          recorded.Enqueue(id);
-         if(recorded.Count == 2) both.TrySetResult();
+         if(recorded.Count == 2) bothRecorded.TrySetResult();
       }
    }
 }

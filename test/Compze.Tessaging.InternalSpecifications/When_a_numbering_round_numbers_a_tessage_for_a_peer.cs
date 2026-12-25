@@ -56,7 +56,7 @@ public abstract class When_a_numbering_round_numbers_a_tessage_for_a_peer : Univ
       return Storage.SaveTessageAsync(Storage.CreateWireRepresentation(tevent, tevent.Tevent.Id), [], new ITessagingSqlLayer.HeldDeliveries([Peer], typeClosure));
    }
 
-   KnownPeer CreatePeerThatSubscribesToTheTevent()
+   KnownPeer CreateOrderedTeventSubscriber()
    {
       var typeMap = _sender.ServiceLocator.Resolve<ITypeMap>();
       return new KnownPeer(Peer, new HashSet<string> { typeMap.GetId(typeof(IPublisherTevent<IOrderedTevent.Published>)).CanonicalString }, typeMap);
@@ -66,7 +66,7 @@ public abstract class When_a_numbering_round_numbers_a_tessage_for_a_peer : Univ
    {
       protected override Task StoreAsync()
       {
-         KnownPeers.Load([CreatePeerThatSubscribesToTheTevent()]);
+         KnownPeers.Load([CreateOrderedTeventSubscriber()]);
          return StoreBoundTommandAsync();
       }
 
@@ -78,7 +78,7 @@ public abstract class When_a_numbering_round_numbers_a_tessage_for_a_peer : Univ
    {
       protected override async Task StoreAsync()
       {
-         KnownPeers.Load([CreatePeerThatSubscribesToTheTevent()]);
+         KnownPeers.Load([CreateOrderedTeventSubscriber()]);
          await StoreHeldTeventAsync();
          await StoreBoundTommandAsync();
       }
@@ -99,7 +99,7 @@ public abstract class When_a_numbering_round_numbers_a_tessage_for_a_peer : Univ
    {
       protected override Task StoreAsync()
       {
-         KnownPeers.AddOrUpdate(CreatePeerThatSubscribesToTheTevent());
+         KnownPeers.AddOrUpdate(CreateOrderedTeventSubscriber());
          return StoreHeldTeventAsync();
       }
 

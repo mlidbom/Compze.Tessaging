@@ -59,60 +59,60 @@ public class When_tessages_wait_in_a_delivery_stream
 
    static async Task<IReadOnlyList<Exchange>> DeliverAsync(IReadOnlyList<Remotable.ExactlyOnce.Tommand> tommands, int? positionHeldUntilRejection = null)
    {
-      await using var sendersHost = MatrixEndpointHost.Create();
-      await using var receiversHost = MatrixEndpointHost.Create();
-      var sender = sendersHost.RegisterEndpoint(new Sender());
+      await using var senderHost = MatrixEndpointHost.Create();
+      await using var receiverHost = MatrixEndpointHost.Create();
+      var sender = senderHost.RegisterEndpoint(new Sender());
       var receiver = new Receiver(tommands.Count);
-      var target = receiversHost.RegisterEndpoint(receiver);
-      await sendersHost.StartAsync();
-      await receiversHost.StartAsync();
+      var target = receiverHost.RegisterEndpoint(receiver);
+      await senderHost.StartAsync();
+      await receiverHost.StartAsync();
 
       var storage = sender.ServiceLocator.Resolve<Outbox.ITessageStorage>();
       foreach(var tommand in tommands) TransactionScopeBX.Execute(() => storage.SaveTessage(storage.CreateWireRepresentation(tommand, tommand.Id), [Receiver.Id]));
-      var numbered = (await storage.NumberCommittedTessagesAsync(maxCount: tommands.Count, CancellationToken.None)).NumberedTessages.ToDictionary(it => it.Tessage.TessageId, it => it.Tessage);
+      var numberedTessages = (await storage.NumberCommittedTessagesAsync(maxCount: tommands.Count, CancellationToken.None)).NumberedTessages.ToDictionary(it => it.Tessage.TessageId, it => it.Tessage);
       var positions = tommands.Select((tommand, index) => (tommand.Id, Position: index + 1)).ToDictionary(it => it.Id, it => it.Position);
-      var heldBack = positionHeldUntilRejection is {} position ? tommands[position - 1] : null;
+      var heldTommand = positionHeldUntilRejection is {} position ? tommands[position - 1] : null;
 
       var exchanges = new ConcurrentQueue<Exchange>();
-      var rejected = Signal();
-      var heldBackQueued = Signal();
-      var allRecorded = Signal();
-      var recorded = 0;
+      var rejected = NewSignal();
+      var heldTommandQueued = NewSignal();
+      var allRecorded = NewSignal();
+      var recordedCount = 0;
       var poster = sender.ServiceLocator.Resolve<ITransportMessagePoster>();
-      var posting = Posting.ForExactlyOnceTessages(async (batch, address, token) =>
+      var recordingPoster = CallbackTransportMessagePoster.ForExactlyOnceTessages(async (batch, address, token) =>
       {
-         var delivered = batch.Select(it => positions[it.Tessage.TessageId]).ToList();
+         var deliveredPositions = batch.Select(it => positions[it.Tessage.TessageId]).ToList();
          try
          {
             await poster.PostAsync(batch, address, token);
          }
          catch(PeerExchangeFailedException failure) when(failure.CallerException is DeliveryRejectedAwaitingPredecessorException)
          {
-            exchanges.Enqueue(new Exchange(delivered, rejected: true));
+            exchanges.Enqueue(new Exchange(deliveredPositions, rejected: true));
             rejected.TrySetResult();
-            if(heldBack != null) await heldBackQueued.Task.WaitAsync(TestTimeout, token);
+            if(heldTommand != null) await heldTommandQueued.Task.WaitAsync(TestTimeout, token);
             throw;
          }
-         exchanges.Enqueue(new Exchange(delivered, rejected: false));
+         exchanges.Enqueue(new Exchange(deliveredPositions, rejected: false));
       });
       var observedStorage = new OutboxStorage(storage)
       {
-         Backlog = backlog => [..backlog.Where(row => row.TessageId != heldBack?.Id)],
-         MarkingAsReceived = async (ids, peer) =>
+         BacklogFilter = backlog => [..backlog.Where(row => row.TessageId != heldTommand?.Id)],
+         MarkAsReceivedOverride = async (ids, peer) =>
          {
             await storage.MarkAsReceivedAsync(ids, peer);
-            if(Interlocked.Add(ref recorded, ids.Count) == tommands.Count) allRecorded.SetResult();
+            if(Interlocked.Add(ref recordedCount, ids.Count) == tommands.Count) allRecorded.SetResult();
          }
       };
       using var queues = new BestEffortTeventQueues([], [], sender.ServiceLocator.Resolve<ITypeMap>(), new NullOpTessagesInFlightTracker());
-      await using(var connection = await DeliveryStreamConnection.CreateAsync(sender, target.Address!, posting, sender.ServiceLocator.Resolve<IEndpointInformationQueryTransport>(), queues, observedStorage))
+      await using(var connection = await DeliveryStreamConnection.CreateAsync(sender, target.Address!, recordingPoster, sender.ServiceLocator.Resolve<IEndpointInformationQueryTransport>(), queues, observedStorage))
       {
          connection.StartDelivery();
-         if(heldBack != null)
+         if(heldTommand != null)
          {
             await rejected.Task.WaitAsync(TestTimeout);
-            connection.EnqueueForExactlyOnceDelivery(numbered[heldBack.Id]);
-            heldBackQueued.SetResult();
+            connection.EnqueueForExactlyOnceDelivery(numberedTessages[heldTommand.Id]);
+            heldTommandQueued.SetResult();
          }
          await allRecorded.Task.WaitAsync(TestTimeout);
          await receiver.AllCommitted.Task.WaitAsync(TestTimeout);
@@ -123,7 +123,7 @@ public class When_tessages_wait_in_a_delivery_stream
       return [..exchanges];
    }
 
-   static TaskCompletionSource Signal() => new(TaskCreationOptions.RunContinuationsAsynchronously);
+   static TaskCompletionSource NewSignal() => new(TaskCreationOptions.RunContinuationsAsynchronously);
 
    sealed class Sender : ExactlyOnceEndpointDeclaration<Sender>, IEndpointIdentity
    {
@@ -134,14 +134,14 @@ public class When_tessages_wait_in_a_delivery_stream
 
    sealed class Receiver : ExactlyOnceEndpointDeclaration<Receiver>, IEndpointIdentity
    {
-      readonly int _tommands;
+      readonly int _tommandCount;
 
-      internal Receiver(int tommands) => _tommands = tommands;
+      internal Receiver(int tommandCount) => _tommandCount = tommandCount;
 
       public static string Name => "WaitingTessagesReceiver";
       public static EndpointId Id { get; } = new(Guid.Parse("6e1d9c47-8a25-4b3f-b0d2-95f4e8a7c613"));
       internal ConcurrentQueue<TessageId> Commits { get; } = new();
-      internal TaskCompletionSource AllCommitted { get; } = Signal();
+      internal TaskCompletionSource AllCommitted { get; } = NewSignal();
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingInternalSpecificationTypeMappings();
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) =>
          handle.ForTommand((OrderedTommand tommand, IUnitOfWorkResolver work) => RecordOnCommit(tommand.Id, work))
@@ -152,7 +152,7 @@ public class When_tessages_wait_in_a_delivery_stream
          work.OnCommittedSuccessfully(() =>
          {
             Commits.Enqueue(id);
-            if(Commits.Count == _tommands) AllCommitted.TrySetResult();
+            if(Commits.Count == _tommandCount) AllCommitted.TrySetResult();
          });
          return Task.CompletedTask;
       }

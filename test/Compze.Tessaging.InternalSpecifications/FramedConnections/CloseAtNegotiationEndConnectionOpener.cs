@@ -4,7 +4,7 @@ using Compze.Threading;
 
 namespace Compze.Tessaging.InternalSpecifications.FramedConnections;
 
-sealed class ClosedAsNegotiationEndsOpener : IConnectionOpener
+sealed class CloseAtNegotiationEndConnectionOpener : IConnectionOpener
 {
    public Stream OpenConnection(EndpointAddress address, CancellationToken cancellationToken) => new Connection();
 

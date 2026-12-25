@@ -26,9 +26,9 @@ public class The_threads_that_a_stop_of_an_endpoint_waits_for
       (await RunOnStartedSenderAsync(async (sender, receiverAddress) =>
       {
          var priority = NewResult();
-         var posting = Posting.ForBestEffortTevents((_, _, _) => ReportPriority(priority));
+         var poster = CallbackTransportMessagePoster.ForBestEffortTevents((_, _, _) => ReportPriority(priority));
          using var queues = CreateQueues(sender);
-         await using var connection = await DeliveryStreamConnection.CreateAsync(sender, receiverAddress, posting, sender.ServiceLocator.Resolve<IEndpointInformationQueryTransport>(), queues);
+         await using var connection = await DeliveryStreamConnection.CreateAsync(sender, receiverAddress, poster, sender.ServiceLocator.Resolve<IEndpointInformationQueryTransport>(), queues);
          connection.StartDelivery();
          var queue = queues.GetOrCreateQueue(Receiver.Id);
          queue.TryReserveSlot().Must().BeTrue();
@@ -40,10 +40,10 @@ public class The_threads_that_a_stop_of_an_endpoint_waits_for
       (await RunOnStartedSenderAsync(async (sender, receiverAddress) =>
       {
          var priority = NewResult();
-         var posting = Posting.ForExactlyOnceTessages((_, _, _) => ReportPriority(priority));
+         var poster = CallbackTransportMessagePoster.ForExactlyOnceTessages((_, _, _) => ReportPriority(priority));
          var storage = sender.ServiceLocator.Resolve<Outbox.ITessageStorage>();
          using var queues = CreateQueues(sender);
-         await using var connection = await DeliveryStreamConnection.CreateAsync(sender, receiverAddress, posting, sender.ServiceLocator.Resolve<IEndpointInformationQueryTransport>(), queues, storage);
+         await using var connection = await DeliveryStreamConnection.CreateAsync(sender, receiverAddress, poster, sender.ServiceLocator.Resolve<IEndpointInformationQueryTransport>(), queues, storage);
          connection.StartDelivery();
          var tommand = new OrderedTommand();
          var unnumbered = storage.CreateWireRepresentation(tommand, tommand.Id);
@@ -57,7 +57,7 @@ public class The_threads_that_a_stop_of_an_endpoint_waits_for
          var priority = NewResult();
          var storage = new OutboxStorage(sender.ServiceLocator.Resolve<Outbox.ITessageStorage>())
          {
-            DeletingReceived = () =>
+            DeleteReceivedOverride = () =>
             {
                priority.TrySetResult(Thread.CurrentThread.Priority);
                return Task.FromResult(0);
@@ -84,14 +84,14 @@ public class The_threads_that_a_stop_of_an_endpoint_waits_for
 
    static BestEffortTeventQueues CreateQueues(ExactlyOnceEndpoint sender) => new([], [], sender.ServiceLocator.Resolve<ITypeMap>(), new NullOpTessagesInFlightTracker());
 
-   static async Task<TResult> RunOnStartedSenderAsync<TResult>(Func<ExactlyOnceEndpoint, Endpoints.Discovery.EndpointAddress, Task<TResult>> specify)
+   static async Task<TResult> RunOnStartedSenderAsync<TResult>(Func<ExactlyOnceEndpoint, Endpoints.Discovery.EndpointAddress, Task<TResult>> action)
    {
-      await using var sendersHost = MatrixEndpointHost.Create();
-      await using var receiversHost = MatrixEndpointHost.Create();
-      var sender = sendersHost.RegisterEndpoint(new Sender());
-      var receiver = receiversHost.RegisterEndpoint(new Receiver());
-      await Task.WhenAll(sendersHost.StartAsync(), receiversHost.StartAsync());
-      return await specify(sender, receiver.Address!);
+      await using var senderHost = MatrixEndpointHost.Create();
+      await using var receiverHost = MatrixEndpointHost.Create();
+      var sender = senderHost.RegisterEndpoint(new Sender());
+      var receiver = receiverHost.RegisterEndpoint(new Receiver());
+      await Task.WhenAll(senderHost.StartAsync(), receiverHost.StartAsync());
+      return await action(sender, receiver.Address!);
    }
 
    sealed class Sender : ExactlyOnceEndpointDeclaration<Sender>, IEndpointIdentity

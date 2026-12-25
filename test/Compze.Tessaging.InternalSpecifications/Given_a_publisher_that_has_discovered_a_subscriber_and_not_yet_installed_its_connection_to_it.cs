@@ -26,12 +26,12 @@ public class Given_a_publisher_that_has_discovered_a_subscriber_and_not_yet_inst
 
    static readonly TimeSpan InFlightWaitTimeout = TimeSpan.FromMilliseconds(250);
 
-   readonly IThreadGate _connectionInstallation = IThreadGate.NewClosed(WaitTimeout.Seconds(30), "PublisherConnectionInstallation");
-   readonly ConcurrentQueue<TessageId> _subscriberHandling = new();
+   readonly IThreadGate _connectionInstallationGate = IThreadGate.NewClosed(WaitTimeout.Seconds(30), "PublisherConnectionInstallation");
+   readonly ConcurrentQueue<TessageId> _handledTessageIds = new();
    readonly TestingEndpointHost _host;
    readonly ExactlyOnceEndpoint _publisher;
    readonly ExactlyOnceEndpoint _subscriber;
-   Task _publisherRouterHold = Task.CompletedTask;
+   Task _publisherRouterHoldTask = Task.CompletedTask;
 
    protected Given_a_publisher_that_has_discovered_a_subscriber_and_not_yet_installed_its_connection_to_it()
    {
@@ -49,30 +49,30 @@ public class Given_a_publisher_that_has_discovered_a_subscriber_and_not_yet_inst
 
    protected override async Task DisposeAsyncInternal()
    {
-      _connectionInstallation.Open();
-      await _publisherRouterHold.WaitAsync(TestTimeout);
+      _connectionInstallationGate.Open();
+      await _publisherRouterHoldTask.WaitAsync(TestTimeout);
       await _host.DisposeAsync();
    }
 
    public class after_it_publishes_a_tevent_the_subscriber_handles : Given_a_publisher_that_has_discovered_a_subscriber_and_not_yet_installed_its_connection_to_it
    {
       readonly OrderedTevent _tevent = new();
-      bool _noTessagesInFlightDuringInstallation;
-      IReadOnlyList<TessageId> _handledWhenNoTessagesInFlight = [];
+      bool _inFlightWaitCompletedDuringInstallation;
+      IReadOnlyList<TessageId> _handledTessageIdsAtWaitCompletion = [];
 
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
          await _publisher.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(it => it.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(_tevent));
-         var noTessagesInFlight = _host.AwaitNoTessagesInFlightAsync(TestTimeout);
-         try { _noTessagesInFlightDuringInstallation = await noTessagesInFlight.TryAwaitCompletionWithinAsync(InFlightWaitTimeout); }
-         finally { _connectionInstallation.Open(); }
-         await noTessagesInFlight;
-         _handledWhenNoTessagesInFlight = [.._subscriberHandling];
+         var noTessagesInFlightTask = _host.AwaitNoTessagesInFlightAsync(TestTimeout);
+         try { _inFlightWaitCompletedDuringInstallation = await noTessagesInFlightTask.TryAwaitCompletionWithinAsync(InFlightWaitTimeout); }
+         finally { _connectionInstallationGate.Open(); }
+         await noTessagesInFlightTask;
+         _handledTessageIdsAtWaitCompletion = [.._handledTessageIds];
       }
 
-      [PCT] public void the_endpoints_still_have_tessages_in_flight_while_installation_is_blocked() => _noTessagesInFlightDuringInstallation.Must().BeFalse();
-      [PCT] public void the_subscriber_has_handled_the_tevent_once_no_tessages_are_in_flight() => _handledWhenNoTessagesInFlight.Must().SequenceEqual([_tevent.Id]);
+      [PCT] public void the_endpoints_still_have_tessages_in_flight_while_installation_is_blocked() => _inFlightWaitCompletedDuringInstallation.Must().BeFalse();
+      [PCT] public void the_subscriber_has_handled_the_tevent_once_no_tessages_are_in_flight() => _handledTessageIdsAtWaitCompletion.Must().SequenceEqual([_tevent.Id]);
    }
 
    sealed class PublisherRouterInstallationGate : IPeerLifecycleObserver
@@ -84,12 +84,12 @@ public class Given_a_publisher_that_has_discovered_a_subscriber_and_not_yet_inst
       {
          if(peer.Id != Subscriber.Id) return;
          var router = _specification._publisher.ServiceLocator.Resolve<ITessagingRouter>();
-         _specification._publisherRouterHold = Task.RunOnDedicatedThreadAsync(() => router.TryAwaitRoutingCondition(() =>
+         _specification._publisherRouterHoldTask = Task.RunOnDedicatedThreadAsync(() => router.TryAwaitRoutingCondition(() =>
          {
-            _specification._connectionInstallation.AwaitPassThrough();
+            _specification._connectionInstallationGate.AwaitPassThrough();
             return true;
          }, WaitTimeout.Seconds(30)));
-         await _specification._connectionInstallation.AwaitQueueLengthEqualToAsync(1, cancellationToken);
+         await _specification._connectionInstallationGate.AwaitQueueLengthEqualToAsync(1, cancellationToken);
       }
 
       public Task<bool> PeerAdvertisementReplacedAsync(KnownPeer previous, KnownPeer current, CancellationToken cancellationToken) => Task.FromResult(false);
@@ -122,6 +122,6 @@ public class Given_a_publisher_that_has_discovered_a_subscriber_and_not_yet_inst
 
       protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) => handle
          .ForTevent((IOrderedTevent.Published tevent, IUnitOfWorkResolver scope) =>
-            scope.OnCommittedSuccessfully(() => _specification._subscriberHandling.Enqueue(tevent.Id)));
+            scope.OnCommittedSuccessfully(() => _specification._handledTessageIds.Enqueue(tevent.Id)));
    }
 }
