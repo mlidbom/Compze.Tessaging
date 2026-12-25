@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Text.Json.Serialization;
 using Compze.Tessaging.TessageTypes;
 
 // ReSharper disable PropertyCanBeMadeInitOnly.Global serialization...
@@ -20,7 +19,7 @@ public class NumberedExactlyOnceTommand : Remotable.ExactlyOnce.Tommand
    public int Number { get; set; }
 
    // ReSharper disable once UnusedMember.Global Used by the serializer.
-   [JsonPropertyName("NoEndpointCanDeserializeIt")] public bool IsUndeserializable
+   public bool IsUndeserializable
    {
       get => _failDeserialization;
       set => _failDeserialization = value ? throw IntentionalDeserializationFailureException.CreateForUndeserializableTommand() : value;

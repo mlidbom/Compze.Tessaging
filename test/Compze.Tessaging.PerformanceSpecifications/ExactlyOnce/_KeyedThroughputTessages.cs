@@ -1,4 +1,3 @@
-using System.Text.Json.Serialization;
 using Compze.Tessaging;
 using Compze.Tessaging.TessageTypes;
 
@@ -28,6 +27,6 @@ public class KeyedThroughputTevent : IKeyedThroughputTevent.Published
 
    public TessageId Id { get; private set; } = TessageId.New();
    public Guid Key { get; set; }
-   [JsonPropertyName("NumberWithinItsKey")] public int NumberWithinKey { get; set; }
+   public int NumberWithinKey { get; set; }
    public int HandlerWorkMilliseconds { get; set; }
 }

@@ -1,4 +1,3 @@
-using System.Text.Json.Serialization;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.Specifications.ExactlyOnce;
 
@@ -31,7 +30,7 @@ public class DeferredStep : Remotable.ExactlyOnce.Tommand
 
    // ReSharper disable PropertyCanBeMadeInitOnly.Global serialization...
    public int Number { get; set; }
-   [JsonPropertyName("StepsAfterIt")] public int SubsequentStepCount { get; set; }
+   public int SubsequentStepCount { get; set; }
    // ReSharper restore PropertyCanBeMadeInitOnly.Global
 }
 
@@ -80,7 +79,7 @@ public class KeyedStep : Remotable.ExactlyOnce.Tommand, INumberedTessage
    // ReSharper restore PropertyCanBeMadeInitOnly.Global
 
    // ReSharper disable once UnusedMember.Global Used by the serializer.
-   [JsonPropertyName("NoEndpointCanDeserializeIt")] public bool IsUndeserializable
+   public bool IsUndeserializable
    {
       get => _failDeserialization;
       set => _failDeserialization = value ? throw IntentionalDeserializationFailureException.CreateForUndeserializableTommand() : value;
