@@ -45,6 +45,6 @@ public class An_endpoint_listening_over_TCP_whose_clients_reset_connections_wait
       ExhaustedThreadPool.RunWithTimeoutDump(() => TcpConnectionResetsBeforeAccept.ResetPendingConnections(listenAddress));
 
       await using var client = MatrixTypermediaClient.Build(_endpoint.Address, registrar => registrar.RequireIntegrationSpecificationTypeMappings());
-      (await client.Navigator.GetAsync(new ResponderIdentityTuery())).AnsweredBy.Must().Be(RespondingEndpointDeclaration.Name);
+      (await client.Navigator.GetAsync(new ResponderIdentityTuery())).ResponderName.Must().Be(RespondingEndpointDeclaration.Name);
    }
 }

@@ -45,10 +45,10 @@ public class Given_a_testing_host_with_two_endpoints_in_its_endpoint_registry_an
    }
 
    [PCT] public void the_endpoint_in_the_specification_registry_responds_to_the_requester_discovering_through_it() =>
-      GetResponse(_specificationRegistryRequester).AnsweredBy.Must().Be(SpecificationRegistryResponder.Name);
+      GetResponse(_specificationRegistryRequester).ResponderName.Must().Be(SpecificationRegistryResponder.Name);
 
    [PCT] public void the_endpoint_in_the_host_registry_responds_to_the_requester_in_it() =>
-      GetResponse(_hostRegistryRequester).AnsweredBy.Must().Be(HostRegistryResponder.Name);
+      GetResponse(_hostRegistryRequester).ResponderName.Must().Be(HostRegistryResponder.Name);
 
    [PCT] public async Task awaiting_endpoint_discovery_excludes_the_two_endpoints_in_the_specification_registry() =>
       await _host.AwaitEndpointsHaveDiscoveredEachOtherAsync();

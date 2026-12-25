@@ -41,29 +41,29 @@ public class Given_an_exactly_once_endpoint_restarted_on_a_domain_database_with_
       await StartHostAsync();
       await _host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
       await SendByTeventAsync(1);
-      (await NextReceivedAsync(1)).Must().SequenceEqual([1]);
+      (await ReceiveNextParcelsAsync(1)).Must().SequenceEqual([1]);
       await _receiver.StopAsync();
       await SendByTeventAsync(2);
       await _sender.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new ReceiveParcelTommand { Number = 3 });
       await _host.DisposeWithoutAwaitingTessagesInFlightAsync();
 
-      foreach(var laterTable in (string[])["OutboxHeldTevents", "OutboxHeldTeventTypeClosures"]) ExecuteInSendersDatabase($"DROP TABLE {SenderDeclaration.Name}_{laterTable}", it => it.ExecuteNonQuery());
+      foreach(var laterTable in (string[])["OutboxHeldTevents", "OutboxHeldTeventTypeClosures"]) ExecuteInSenderDatabase($"DROP TABLE {SenderDeclaration.Name}_{laterTable}", it => it.ExecuteNonQuery());
 
       await StartHostAsync(new EndpointId(Guid.Parse("8c4f0d72-3ab9-4e65-91d7-5f2e6b8a0c13")));
       await SendByTeventAsync(4);
    }
 
-   async Task StartHostAsync(params EndpointId[] peersTheSenderRequires)
+   async Task StartHostAsync(params EndpointId[] senderRequiredPeers)
    {
       _host = MatrixEndpointHost.Create(_rootContainer);
-      _sender = _host.RegisterEndpoint(new SenderDeclaration(peersTheSenderRequires));
+      _sender = _host.RegisterEndpoint(new SenderDeclaration(senderRequiredPeers));
       _receiver = _host.RegisterEndpoint(new ReceiverDeclaration(_receivedParcels.Writer));
       await _host.StartAsync();
    }
 
    async Task SendByTeventAsync(int number) => await _sender.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new ParcelSent { Number = number });
 
-   async Task<IReadOnlyList<int>> NextReceivedAsync(int count)
+   async Task<IReadOnlyList<int>> ReceiveNextParcelsAsync(int count)
    {
       using var timeout = new CancellationTokenSource(Timeout);
       var received = new List<int>();
@@ -71,7 +71,7 @@ public class Given_an_exactly_once_endpoint_restarted_on_a_domain_database_with_
       return received;
    }
 
-   TResult ExecuteInSendersDatabase<TResult>(string sql, Func<DbCommand, TResult> execute)
+   TResult ExecuteInSenderDatabase<TResult>(string sql, Func<DbCommand, TResult> execute)
    {
       using var connection = _rootContainer.RootResolver.Resolve<IDbPool>().GetDatabase(SenderDeclaration.Id.ToString()).OpenConnection();
       using var command = connection.CreateCommand();
@@ -84,10 +84,10 @@ public class Given_an_exactly_once_endpoint_restarted_on_a_domain_database_with_
       await _rootContainer.DisposeAsync();
    }
 
-   [PCT] public async Task the_receiver_receives_what_waited_for_it_and_what_is_sent_since_in_order() => (await NextReceivedAsync(3)).Must().SequenceEqual([2, 3, 4]);
+   [PCT] public async Task the_receiver_receives_what_waited_for_it_and_what_is_sent_since_in_order() => (await ReceiveNextParcelsAsync(3)).Must().SequenceEqual([2, 3, 4]);
 
    [PCT] public void the_sender_holds_what_it_publishes_for_the_peer_it_requires() =>
-      ExecuteInSendersDatabase($"SELECT COUNT(*) FROM {SenderDeclaration.Name}_OutboxHeldTevents", it => Convert.ToInt32(it.ExecuteScalar(), CultureInfo.InvariantCulture)).Must().Be(1);
+      ExecuteInSenderDatabase($"SELECT COUNT(*) FROM {SenderDeclaration.Name}_OutboxHeldTevents", it => Convert.ToInt32(it.ExecuteScalar(), CultureInfo.InvariantCulture)).Must().Be(1);
 
    sealed class SenderDeclaration(IReadOnlyList<EndpointId> requiredPeers) : ExactlyOnceEndpointDeclaration<SenderDeclaration>, IEndpointIdentity
    {

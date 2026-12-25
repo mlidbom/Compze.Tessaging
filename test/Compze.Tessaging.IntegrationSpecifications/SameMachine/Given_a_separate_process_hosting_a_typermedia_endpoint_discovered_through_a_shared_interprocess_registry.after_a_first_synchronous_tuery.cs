@@ -65,7 +65,7 @@ public partial class Given_a_separate_process_hosting_a_typermedia_endpoint_disc
 #pragma warning disable CA1031 // The failure is what the specification asserts on.
          void RunTuery()
          {
-            try { _responders.Add(Navigator.Get(new HostEndpointIdentityTuery()).AnsweredBy); }
+            try { _responders.Add(Navigator.Get(new HostEndpointIdentityTuery()).ResponderName); }
             catch(Exception failure) { _failures.Add(failure); }
             finally { _monitor.Update(() => { _finished++; }); }
          }

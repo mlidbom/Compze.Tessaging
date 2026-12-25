@@ -33,7 +33,7 @@ public class When_a_newer_instance_of_a_best_effort_endpoint_starts_in_another_p
    string _olderInstanceAddress = null!;
    string _newerInstanceAddress = null!;
    string _olderInstanceFailure = null!;
-   IReadOnlyList<string> _addressesAfterOlderInstanceStopped = null!;
+   IReadOnlyList<string> _addressesAfterOlderInstanceStop = null!;
    string _respondingProcess = null!;
 
    public When_a_newer_instance_of_a_best_effort_endpoint_starts_in_another_process_while_the_older_instance_runs() =>
@@ -48,14 +48,14 @@ public class When_a_newer_instance_of_a_best_effort_endpoint_starts_in_another_p
       _newerProcess = EndpointHostProcessHandle.Start(_workDirectory.Directory.Name, _workDirectory.Directory, EndpointHostProcessProgram.DatabaselessComposition);
       _newerInstanceAddress = await _newerProcess.AwaitEndpointAddressAsync(processCancellation.Token);
       _olderInstanceFailure = await _olderProcess.AwaitEndpointFailureAsync(processCancellation.Token);
-      _addressesAfterOlderInstanceStopped = [.._registry.ServerEndpointAddresses.Select(it => it.Uri.ToString())];
+      _addressesAfterOlderInstanceStop = [.._registry.ServerEndpointAddresses.Select(it => it.Uri.ToString())];
 
       _requesterHost = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), MatrixBestEffortEnvironment.WithDiscovery(_registry));
       var requestingEndpoint = _requesterHost.RegisterEndpoint(new RequestingEndpointDeclaration());
       await _requesterHost.StartAsync();
       _respondingProcess = requestingEndpoint.ServiceLocator.Resolve<IScopeFactory>()
                                                     .ExecuteInIsolatedScope(scope => scope.Resolve<IRemotableTypermediaNavigator>().Get(new RespondingProcessTuery()))
-                                                    .AnsweredBy;
+                                                    .ResponderName;
    }
 
    protected override async Task DisposeAsyncInternal()
@@ -71,7 +71,7 @@ public class When_a_newer_instance_of_a_best_effort_endpoint_starts_in_another_p
       _olderInstanceFailure.Must().Contain($"a newer instance of it runs at {_newerInstanceAddress}, and supersedes this one");
 
    [PCT] public void the_registry_lists_the_newer_instance_and_not_the_older() =>
-      _addressesAfterOlderInstanceStopped.Must().Satisfy(it => it.Contains(_newerInstanceAddress) && !it.Contains(_olderInstanceAddress));
+      _addressesAfterOlderInstanceStop.Must().Satisfy(it => it.Contains(_newerInstanceAddress) && !it.Contains(_olderInstanceAddress));
 
    [PCT] public void the_newer_process_responds_to_an_endpoint_that_discovers_through_the_registry() =>
       _respondingProcess.Must().Be(EndpointHostProcessProgram.FormatProcessIdentity(_newerProcess!.ProcessId));

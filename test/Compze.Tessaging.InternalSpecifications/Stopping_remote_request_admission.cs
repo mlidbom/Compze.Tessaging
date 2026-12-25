@@ -23,7 +23,7 @@ public class Stopping_remote_request_admission
    [PCT] public Task stop_waits_for_execution_but_a_pending_reply_does_not_hold_it() => StopWithPendingReplyAsync(CancellationToken.None);
    [PCT] public Task a_forced_stop_finishes_while_the_transport_reply_delegate_is_still_pending() => StopWithPendingReplyAsync(new CancellationToken(canceled: true));
 
-   static async Task StopWithPendingReplyAsync(CancellationToken stop)
+   static async Task StopWithPendingReplyAsync(CancellationToken stopCancellationToken)
    {
       await using var host = MatrixEndpointHost.Create();
       var receiver = host.RegisterEndpoint(new Receiver());
@@ -32,21 +32,21 @@ public class Stopping_remote_request_admission
       var query = new EndpointInformationQuery();
       var request = new TransportRequest(TransportRequestKind.EndpointDiscoveryQuery, TessageId.New(),
          receiver.ServiceLocator.Resolve<ITypeMap>().GetId(query.GetType()), EndpointInformationQuerySerializer.SerializeQuery(query));
-      var startedWriting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-      var finishWriting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+      var writeStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+      var writeCompletionTrigger = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
       var exchange = handlers.DispatchRemoteAsync(request, response =>
       {
          response.Outcome.Must().Be(TransportOutcome.Success);
-         startedWriting.SetResult();
-         return finishWriting.Task;
+         writeStarted.SetResult();
+         return writeCompletionTrigger.Task;
       }, CancellationToken.None);
       try
       {
-         await startedWriting.Task.WaitAsync(TimeSpan.FromSeconds(5), CancellationToken.None);
-         await receiver.StopAsync(stop).WaitAsync(TimeSpan.FromSeconds(5), CancellationToken.None);
+         await writeStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), CancellationToken.None);
+         await receiver.StopAsync(stopCancellationToken).WaitAsync(TimeSpan.FromSeconds(5), CancellationToken.None);
          exchange.IsCompleted.Must().BeFalse();
       }
-      finally { finishWriting.TrySetResult(); }
+      finally { writeCompletionTrigger.TrySetResult(); }
       await exchange;
    }
 

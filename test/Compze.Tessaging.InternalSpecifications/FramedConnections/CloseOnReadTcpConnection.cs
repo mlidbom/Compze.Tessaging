@@ -6,8 +6,8 @@ sealed class CloseOnReadTcpConnection : TcpConnectionDouble
 {
    readonly TaskCompletionSource _pendingRead = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly TaskCompletionSource _closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
-   volatile bool _serverWriteCompleted;
-   int _closes;
+   volatile bool _hasServerWriteCompleted;
+   int _closeCount;
 
    internal CloseOnReadTcpConnection(NetworkStream connection) : base(connection) {}
 
@@ -15,7 +15,7 @@ sealed class CloseOnReadTcpConnection : TcpConnectionDouble
 
    public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
    {
-      if(_serverWriteCompleted)
+      if(_hasServerWriteCompleted)
       {
          _pendingRead.TrySetResult();
          await _closed.Task;
@@ -26,12 +26,12 @@ sealed class CloseOnReadTcpConnection : TcpConnectionDouble
    public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
    {
       await base.WriteAsync(buffer, cancellationToken);
-      _serverWriteCompleted = true;
+      _hasServerWriteCompleted = true;
    }
 
    protected override void Dispose(bool disposing)
    {
-      if(disposing && Interlocked.Increment(ref _closes) == 1)
+      if(disposing && Interlocked.Increment(ref _closeCount) == 1)
       {
          Connection.Socket.Dispose();
          _closed.TrySetResult();

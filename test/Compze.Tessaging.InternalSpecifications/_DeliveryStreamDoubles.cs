@@ -27,21 +27,21 @@ static class DeliveryStreamConnection
           storage == null ? null : new TessagingConnection.ExactlyOnceDeliveryStream.Factory(storage, sender.ServiceLocator.Resolve<Outbox.Numbering>(), sender.ServiceLocator.Resolve<Outbox.Cleanup>()), sender.ServiceLocator.Resolve<ITaskRunner>());
 }
 
-sealed class Posting : ITransportMessagePoster
+sealed class CallbackTransportMessagePoster : ITransportMessagePoster
 {
    readonly Func<TransportTessage.Outgoing, EndpointAddress, CancellationToken, Task>? _postBestEffortTevent;
    readonly Func<IReadOnlyList<(TransportTessage.Outgoing Tessage, long PredecessorSequenceNumber)>, EndpointAddress, CancellationToken, Task>? _postExactlyOnceTessages;
 
-   Posting(Func<TransportTessage.Outgoing, EndpointAddress, CancellationToken, Task>? postBestEffortTevent,
-           Func<IReadOnlyList<(TransportTessage.Outgoing Tessage, long PredecessorSequenceNumber)>, EndpointAddress, CancellationToken, Task>? postExactlyOnceTessages)
+   CallbackTransportMessagePoster(Func<TransportTessage.Outgoing, EndpointAddress, CancellationToken, Task>? postBestEffortTevent,
+                                  Func<IReadOnlyList<(TransportTessage.Outgoing Tessage, long PredecessorSequenceNumber)>, EndpointAddress, CancellationToken, Task>? postExactlyOnceTessages)
    {
       _postBestEffortTevent = postBestEffortTevent;
       _postExactlyOnceTessages = postExactlyOnceTessages;
    }
 
-   internal static Posting ForBestEffortTevents(Func<TransportTessage.Outgoing, EndpointAddress, CancellationToken, Task> post) => new(post, null);
+   internal static CallbackTransportMessagePoster ForBestEffortTevents(Func<TransportTessage.Outgoing, EndpointAddress, CancellationToken, Task> post) => new(post, null);
 
-   internal static Posting ForExactlyOnceTessages(Func<IReadOnlyList<(TransportTessage.Outgoing Tessage, long PredecessorSequenceNumber)>, EndpointAddress, CancellationToken, Task> post) => new(null, post);
+   internal static CallbackTransportMessagePoster ForExactlyOnceTessages(Func<IReadOnlyList<(TransportTessage.Outgoing Tessage, long PredecessorSequenceNumber)>, EndpointAddress, CancellationToken, Task> post) => new(null, post);
 
    public Task PostAsync(TransportTessage.Outgoing bestEffortTevent, EndpointAddress endPointAddress, CancellationToken cancellationToken) =>
       _postBestEffortTevent._assert().NotNull()(bestEffortTevent, endPointAddress, cancellationToken);
@@ -56,22 +56,22 @@ sealed class OutboxStorage : Outbox.ITessageStorage
 
    internal OutboxStorage(Outbox.ITessageStorage inner) => _inner = inner;
 
-   internal Func<IReadOnlyList<TessageId>, EndpointId, Task>? MarkingAsReceived { get; init; }
+   internal Func<IReadOnlyList<TessageId>, EndpointId, Task>? MarkAsReceivedOverride { get; init; }
 
-   internal Func<IReadOnlyList<ITessagingSqlLayer.UndeliveredTessage>, IReadOnlyList<ITessagingSqlLayer.UndeliveredTessage>>? Backlog { get; init; }
+   internal Func<IReadOnlyList<ITessagingSqlLayer.UndeliveredTessage>, IReadOnlyList<ITessagingSqlLayer.UndeliveredTessage>>? BacklogFilter { get; init; }
 
-   internal Func<Task<int>>? DeletingReceived { get; init; }
+   internal Func<Task<int>>? DeleteReceivedOverride { get; init; }
 
-   public Task MarkAsReceivedAsync(IReadOnlyList<TessageId> ids, EndpointId peer) => MarkingAsReceived?.Invoke(ids, peer) ?? _inner.MarkAsReceivedAsync(ids, peer);
+   public Task MarkAsReceivedAsync(IReadOnlyList<TessageId> ids, EndpointId peer) => MarkAsReceivedOverride?.Invoke(ids, peer) ?? _inner.MarkAsReceivedAsync(ids, peer);
 
    public async Task<IReadOnlyList<ITessagingSqlLayer.UndeliveredTessage>> GetUndeliveredTessagesForEndpointAsync(EndpointId peer, CancellationToken cancellationToken)
    {
       var backlog = await _inner.GetUndeliveredTessagesForEndpointAsync(peer, cancellationToken);
-      return Backlog?.Invoke(backlog) ?? backlog;
+      return BacklogFilter?.Invoke(backlog) ?? backlog;
    }
 
    public Task<int> DeleteReceivedTessagesExceptRequiredPredecessorsAsync(EndpointId peer, int maxCount, CancellationToken cancellationToken) =>
-      DeletingReceived?.Invoke() ?? _inner.DeleteReceivedTessagesExceptRequiredPredecessorsAsync(peer, maxCount, cancellationToken);
+      DeleteReceivedOverride?.Invoke() ?? _inner.DeleteReceivedTessagesExceptRequiredPredecessorsAsync(peer, maxCount, cancellationToken);
    public Task<bool> TryMarkStrandedTessageAsReceivedAsync(EndpointId peer, long sequence, CancellationToken cancellationToken) => _inner.TryMarkStrandedTessageAsReceivedAsync(peer, sequence, cancellationToken);
    public Task<IReadOnlyList<(EndpointId PeerId, long Count)>> StartAsync() => _inner.StartAsync();
    public Task ResolveHeldTeventsAsync(KnownPeer peer, CancellationToken cancellationToken) => _inner.ResolveHeldTeventsAsync(peer, cancellationToken);

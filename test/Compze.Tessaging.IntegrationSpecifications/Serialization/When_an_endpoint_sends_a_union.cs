@@ -41,10 +41,10 @@ public class When_an_endpoint_sends_a_union : UniversalTestBase
    [PCT] public async Task the_remote_client_and_endpoint_exchange_both_cases_in_a_tuery_and_its_result()
    {
       await using var client = MatrixTypermediaClient.Build(_endpoint.Address!, registrar => registrar.RequireIntegrationSpecificationTypeMappings());
-      var toAddress = await client.Navigator.GetAsync(new ConfirmRoute(new StreetAddress("Market Road")));
-      ((StreetAddress)toAddress.ShipTo.Value).Street.Must().Be("Market Road");
-      var toDepot = await client.Navigator.GetAsync(new ConfirmRoute(new CollectAtDepot()));
-      toDepot.ShipTo.Value.Must().BeExactType<CollectAtDepot>();
+      var addressRoute = await client.Navigator.GetAsync(new ConfirmRoute(new StreetAddress("Market Road")));
+      ((StreetAddress)addressRoute.ShipTo.Value).Street.Must().Be("Market Road");
+      var depotRoute = await client.Navigator.GetAsync(new ConfirmRoute(new CollectAtDepot()));
+      depotRoute.ShipTo.Value.Must().BeExactType<CollectAtDepot>();
    }
 
    sealed class Dispatch(TaskCompletionSource<Destination> received) : ExactlyOnceEndpointDeclaration<Dispatch>, IEndpointIdentity

@@ -15,8 +15,8 @@ static class NetworkEndpointRegistryTestingExtensions
          var deadline = DateTime.UtcNow + MembershipTimeout;
          while(true)
          {
-            var listed = @this.ServerEndpointAddresses.OrderBy(it => it.Uri.AbsoluteUri, StringComparer.Ordinal).ToList();
-            if(listed.ToHashSet().SetEquals(addresses) || DateTime.UtcNow >= deadline) return listed;
+            var listedAddresses = @this.ServerEndpointAddresses.OrderBy(it => it.Uri.AbsoluteUri, StringComparer.Ordinal).ToList();
+            if(listedAddresses.ToHashSet().SetEquals(addresses) || DateTime.UtcNow >= deadline) return listedAddresses;
             @this.AwaitPossibleMembershipChange(PollInterval, CancellationToken.None);
          }
       }

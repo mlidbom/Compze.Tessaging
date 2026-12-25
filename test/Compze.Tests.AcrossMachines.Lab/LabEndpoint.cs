@@ -48,8 +48,8 @@ static class LabEndpoint
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
          .ForTuery<RemoteLabTuery, LabResponse>(async (tuery, _) =>
          {
-            await Task.Delay(tuery.AnswerAfter);
-            return new LabResponse(answeredByMachine: System.Environment.MachineName, payload: new string('x', tuery.AnswerPayloadCharacters));
+            await Task.Delay(tuery.ResponseDelay);
+            return new LabResponse(respondingMachine: System.Environment.MachineName, payload: new string('x', tuery.ResponsePayloadCharacters));
          });
    }
 

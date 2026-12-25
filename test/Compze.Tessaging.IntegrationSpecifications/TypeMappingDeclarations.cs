@@ -30,7 +30,7 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
          .Map<ProcessHandover.VocabMeaningTuery>("7a4c2e91-5d08-4b6f-9e13-c82f60d4a5b7")
          .Map<EndpointLifecycle.IPublisherStartTevent>("ac1e68e5-7436-4d4b-9546-a39175ccd2d8")
          .Map<EndpointLifecycle.IPublisherStartTevent.Claimed>("8b51e0c4-3d79-4f26-a1e8-5c2f94d07b63")
-         .Map<EndpointLifecycle.PublishedWhenClaimed>("f0c37a95-6e12-4b48-8d9f-27a4e1b6c58d")
+         .Map<EndpointLifecycle.PublisherClaimed>("f0c37a95-6e12-4b48-8d9f-27a4e1b6c58d")
          .Map<ProductionSchemaCreation.Given_two_exactly_once_endpoints_whose_names_are_at_the_28_character_cap.SecondEndpointTommand>("fa1c3df9-c750-4601-89ce-c15135a97e54")
          .Map<ProductionSchemaCreation.Given_two_exactly_once_endpoints_whose_names_are_at_the_28_character_cap.FirstEndpointReplyTommand>("8c0ed590-2517-4599-a552-ac6d765ca07d")
          .Map<LocalTypermedia.Navigator_specification.GetUserTuery>("dec2aa55-eb86-4b37-ac6a-e7cd4987ff4b")

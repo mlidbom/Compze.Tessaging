@@ -122,14 +122,14 @@ public class Given_a_discovered_distributed_tessaging_subscriber_the_publisher_d
          unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new SequencedBestEffortTevent { SequenceNumber = sequenceNumber }));
 
    async Task AwaitPublisherConnectionAsync() =>
-      (await PublishersRouter.TryAwaitRoutingConditionAsync(() => PublishersRouter.HasLiveConnectionTo(SubscriberEndpointDeclaration.Id), PublisherRouterTimeout))
+      (await PublisherRouter.TryAwaitRoutingConditionAsync(() => PublisherRouter.HasLiveConnectionTo(SubscriberEndpointDeclaration.Id), PublisherRouterTimeout))
         .Must().Be(true, "the publisher's router connects to the subscriber");
 
    async Task AwaitPublisherDisconnectionAsync() =>
-      (await PublishersRouter.TryAwaitRoutingConditionAsync(() => !PublishersRouter.HasLiveConnectionTo(SubscriberEndpointDeclaration.Id), PublisherRouterTimeout))
+      (await PublisherRouter.TryAwaitRoutingConditionAsync(() => !PublisherRouter.HasLiveConnectionTo(SubscriberEndpointDeclaration.Id), PublisherRouterTimeout))
         .Must().Be(true, "the publisher's router drops its connection to the subscriber");
 
    static readonly WaitTimeout PublisherRouterTimeout = WaitTimeout.Seconds(30);
 
-   ITessagingRouter PublishersRouter => _publisherEndpoint.ServiceLocator.Resolve<ITessagingRouter>();
+   ITessagingRouter PublisherRouter => _publisherEndpoint.ServiceLocator.Resolve<ITessagingRouter>();
 }

@@ -76,12 +76,12 @@ public class When_the_token_of_a_start_is_cancelled : EndpointStartSpecification
       {
          AnnounceNonRespondingPeer();
          _endpoint = CreateDiscoverer();
-         var starting = _endpoint.StartAsync(_startupCancellation.Token);
+         var startTask = _endpoint.StartAsync(_startupCancellation.Token);
          await AwaitStartupDiscoveryRequestAsync();
          _endpointAddress = _endpoint.Address!;
          _announcedAddressesAtCancellation = AnnouncedAddresses;
          await _startupCancellation.CancelAsync();
-         _startupStatus = await GetStartupStatusAsync(starting);
+         _startupStatus = await GetStartupStatusAsync(startTask);
       }
 
       [PCT] public void the_start_had_announced_the_endpoints_address_when_the_token_was_cancelled() =>
@@ -145,15 +145,15 @@ public class When_the_token_of_a_start_is_cancelled : EndpointStartSpecification
    public class while_a_host_starts_an_endpoint_that_has_started_and_one_that_waits_in_initial_discovery_for_a_peers_response : When_the_token_of_a_start_is_cancelled
    {
       readonly IEndpointHost _host;
-      readonly ExactlyOnceEndpoint _started;
-      readonly ExactlyOnceEndpoint _waitingInDiscovery;
+      readonly ExactlyOnceEndpoint _startedEndpoint;
+      readonly ExactlyOnceEndpoint _discoveringEndpoint;
       TaskStatus _hostStartupStatus;
 
       public while_a_host_starts_an_endpoint_that_has_started_and_one_that_waits_in_initial_discovery_for_a_peers_response()
       {
          _host = EndpointHost.Production.Create(() => RootContainer.CreateCloneContainerBuilder());
-         _started = _host.RegisterEndpoint(new Announcer(), AnnouncerEnvironment);
-         _waitingInDiscovery = _host.RegisterEndpoint(new Discoverer(), DiscovererEnvironment);
+         _startedEndpoint = _host.RegisterEndpoint(new Announcer(), AnnouncerEnvironment);
+         _discoveringEndpoint = _host.RegisterEndpoint(new Discoverer(), DiscovererEnvironment);
       }
 
       protected override async Task DisposeAsyncInternal()
@@ -165,18 +165,18 @@ public class When_the_token_of_a_start_is_cancelled : EndpointStartSpecification
       protected override async Task InitializeAsyncInternal()
       {
          AnnounceNonRespondingPeer();
-         var starting = _host.StartAsync(_startupCancellation.Token);
+         var startTask = _host.StartAsync(_startupCancellation.Token);
          await AwaitStartupDiscoveryRequestAsync();
-         await _started.PollAwaitAsync(it => it.IsRunning);
+         await _startedEndpoint.PollAwaitAsync(it => it.IsRunning);
          await _startupCancellation.CancelAsync();
-         _hostStartupStatus = await GetStartupStatusAsync(starting);
+         _hostStartupStatus = await GetStartupStatusAsync(startTask);
       }
 
       [PCT] public void the_hosts_start_ends_cancelled() => _hostStartupStatus.Must().Be(TaskStatus.Canceled);
 
       [PCT] public void both_endpoints_Stopped_tasks_have_run_to_completion() =>
-         new { Started = _started.Stopped.Status, WaitingInDiscovery = _waitingInDiscovery.Stopped.Status }
-           .Must().DeepEqual(new { Started = TaskStatus.RanToCompletion, WaitingInDiscovery = TaskStatus.RanToCompletion });
+         new { StartedEndpoint = _startedEndpoint.Stopped.Status, DiscoveringEndpoint = _discoveringEndpoint.Stopped.Status }
+           .Must().DeepEqual(new { StartedEndpoint = TaskStatus.RanToCompletion, DiscoveringEndpoint = TaskStatus.RanToCompletion });
 
       [PCT] public void the_registry_announces_only_the_peer_withholding_its_response() =>
          AnnouncedAddresses.Must().Satisfy(it => it.Count == 1 && it[0] == _nonRespondingPeer!.Address);
@@ -197,8 +197,8 @@ public class When_the_token_of_a_start_is_cancelled : EndpointStartSpecification
          }
 
          [PCT] public void both_successors_run_because_the_hosts_disposal_released_both_process_locks() =>
-            new { StartedsSuccessor = _startedEndpointSuccessor.IsRunning, WaitingInDiscoverysSuccessor = _discoveringEndpointSuccessor.IsRunning }
-              .Must().DeepEqual(new { StartedsSuccessor = true, WaitingInDiscoverysSuccessor = true });
+            new { StartedEndpointSuccessor = _startedEndpointSuccessor.IsRunning, DiscoveringEndpointSuccessor = _discoveringEndpointSuccessor.IsRunning }
+              .Must().DeepEqual(new { StartedEndpointSuccessor = true, DiscoveringEndpointSuccessor = true });
       }
    }
 }

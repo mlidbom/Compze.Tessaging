@@ -49,10 +49,10 @@ public abstract class EndpointStartSpecification : UniversalTestBase
    protected IEndpointEnvironment DiscovererEnvironment => new MatrixEndpointEnvironment(it => it.ParticipateIn(Registry));
    protected IEndpointEnvironment AnnouncerEnvironment => new MatrixEndpointEnvironment(it => it.AnnounceAddressTo(Registry));
 
-   protected static async Task<TaskStatus> GetStartupStatusAsync(Task start)
+   protected static async Task<TaskStatus> GetStartupStatusAsync(Task startTask)
    {
-      await start.WaitAsync(StartupTimeout).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-      return start.Status;
+      await startTask.WaitAsync(StartupTimeout).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+      return startTask.Status;
    }
 
    protected sealed class MatrixEndpointEnvironment : IEndpointEnvironment

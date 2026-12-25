@@ -37,12 +37,12 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       protected static async Task<TaskStatus> CancelWaitAndGetStatusAsync(Func<CancellationToken, Task> wait)
       {
          using var cancellation = new CancellationTokenSource();
-         var waiting = wait(cancellation.Token);
+         var waitTask = wait(cancellation.Token);
          await cancellation.CancelAsync();
          //Its status shows a wait still running as well as one that ended.
-         try { await waiting.WaitAsync(CancellationCheckTimeout); }
+         try { await waitTask.WaitAsync(CancellationCheckTimeout); }
          catch(Exception exception) when(exception is OperationCanceledException or TimeoutException) {}
-         return waiting.Status;
+         return waitTask.Status;
       }
 
       protected void ReleaseObserver() => _observerGate.Open();
@@ -55,19 +55,19 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
 
    public class after_cancelling_a_wait_for_no_tessages_in_flight_while_the_observer_is_held : with_an_observer_held_while_observing_the_first_of_its_tevents
    {
-      TaskStatus _cancelledWait;
+      TaskStatus _cancelledWaitStatus;
       string[] _resultsAfterSecondWait = [];
 
       protected override async Task InitializeAsyncInternal()
       {
          await PublishFirstTeventAndAwaitBlockedObserverAsync();
-         _cancelledWait = await CancelWaitAndGetStatusAsync(Engine.AwaitNoTessagesInFlightAsync);
+         _cancelledWaitStatus = await CancelWaitAndGetStatusAsync(Engine.AwaitNoTessagesInFlightAsync);
          ReleaseObserver();
          await Engine.AwaitNoTessagesInFlightAsync();
          _resultsAfterSecondWait = [..ScopedObserverResults];
       }
 
-      [PCT] public void the_wait_ends_cancelled_while_the_observer_is_still_held() => _cancelledWait.Must().Be(TaskStatus.Canceled);
+      [PCT] public void the_wait_ends_cancelled_while_the_observer_is_still_held() => _cancelledWaitStatus.Must().Be(TaskStatus.Canceled);
 
       [PCT] public void the_observer_goes_on_with_a_component_of_its_scope_and_a_later_wait_completes_once_it_has() =>
          _resultsAfterSecondWait.Must().SequenceEqual(["observed 1"]);
@@ -76,7 +76,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
    public class after_cancelling_a_stop_of_the_engine_while_the_observer_is_held : with_an_observer_held_while_observing_the_first_of_its_tevents
    {
       string _stopTimeoutMessage = "";
-      bool _stoppedBeforeObserverRelease;
+      bool _wasEngineStoppedBeforeObserverRelease;
       InvalidOperationException? _publicationRejectionDuringStop;
       string[] _resultsAfterStop = [];
       TimeoutException? _stoppedTaskTimeout;
@@ -86,15 +86,15 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       {
          await PublishFirstTeventAndAwaitBlockedObserverAsync();
          using var cancellation = new CancellationTokenSource();
-         var stopping = Engine.StopAsync(cancellation.Token);
+         var stopTask = Engine.StopAsync(cancellation.Token);
          await cancellation.CancelAsync();
-         try { await stopping; }
+         try { await stopTask; }
          catch(TimeoutException timeout)
          {
             _stopTimeout = timeout;
             _stopTimeoutMessage = timeout.Message;
          }
-         _stoppedBeforeObserverRelease = Engine.Stopped.IsCompleted;
+         _wasEngineStoppedBeforeObserverRelease = Engine.Stopped.IsCompleted;
 
          try { PublishInUnitOfWork(new NumberedTevent(2)); }
          catch(InvalidOperationException rejection) { _publicationRejectionDuringStop = rejection; }
@@ -108,7 +108,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       [PCT] public void the_stop_throws_a_timeout_five_seconds_after_the_cancellation_naming_the_observer_it_still_waits_for() =>
          _stopTimeoutMessage.Must().Contain("after forced stop").Contain($"the observer of {typeof(INumberTevent.Published).FullName}");
 
-      [PCT] public void the_engine_has_not_stopped_while_the_observer_is_held() => _stoppedBeforeObserverRelease.Must().BeFalse();
+      [PCT] public void the_engine_has_not_stopped_while_the_observer_is_held() => _wasEngineStoppedBeforeObserverRelease.Must().BeFalse();
 
       [PCT] public void a_unit_of_work_that_would_begin_publishing_once_the_stop_has_begun_is_rejected() =>
          _publicationRejectionDuringStop.Must().NotBeNull().Actual.Message.Must().Contain("has stopped, or is stopping");

@@ -20,13 +20,13 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
 {
    public class with_one_observer_per_tevent_and_one_per_unit_of_work : Given_a_container_composing_a_LocalTessagingEngine
    {
-      ConcurrentQueue<int> ObservedPerTevent { get; } = [];
-      ConcurrentQueue<int[]> ObservedPerUnitOfWork { get; } = [];
+      ConcurrentQueue<int> PerTeventObservations { get; } = [];
+      ConcurrentQueue<int[]> PerUnitOfWorkObservations { get; } = [];
 
       protected with_one_observer_per_tevent_and_one_per_unit_of_work() =>
          ComposeContainerWithEngine(engine => engine.ObserveTevents(observe => observe
-                                                                       .ForTevent((INumberTevent.Published tevent) => ObservedPerTevent.Enqueue(tevent.SequenceNumber))
-                                                                       .ForTeventsPerUnitOfWork((IReadOnlyList<INumberTevent.Published> tevents) => ObservedPerUnitOfWork.Enqueue([..tevents.Select(it => it.SequenceNumber)]))));
+                                                                       .ForTevent((INumberTevent.Published tevent) => PerTeventObservations.Enqueue(tevent.SequenceNumber))
+                                                                       .ForTeventsPerUnitOfWork((IReadOnlyList<INumberTevent.Published> tevents) => PerUnitOfWorkObservations.Enqueue([..tevents.Select(it => it.SequenceNumber)]))));
 
       public class when_a_unit_of_work_commits_tevent_2_while_the_one_that_committed_tevent_1_before_it_is_held_as_it_completes : with_one_observer_per_tevent_and_one_per_unit_of_work
       {
@@ -34,7 +34,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
 
          protected override async Task InitializeAsyncInternal()
          {
-            var first = Task.RunOnDedicatedThreadAsync(() => Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
+            var firstUnitOfWorkTask = Task.RunOnDedicatedThreadAsync(() => Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
             {
                //Registered before the publish, so that it runs before what the engine registers for the unit of work's completion.
                Transaction.Current!.TransactionCompleted += (_, _) => _firstCompletionGate.AwaitPassThrough();
@@ -47,12 +47,12 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
             }
             finally { _firstCompletionGate.Open(); }
 
-            await first;
+            await firstUnitOfWorkTask;
             await Engine.AwaitNoTessagesInFlightAsync();
          }
 
-         [PCT] public void the_observer_of_each_tevent_observes_tevent_1_before_tevent_2() => ObservedPerTevent.Must().SequenceEqual([1, 2]);
-         [PCT] public void the_per_unit_of_work_observer_observes_tevent_1_before_tevent_2() => ObservedPerUnitOfWork.ToArray().Must().DeepEqual([[1], [2]]);
+         [PCT] public void the_observer_of_each_tevent_observes_tevent_1_before_tevent_2() => PerTeventObservations.Must().SequenceEqual([1, 2]);
+         [PCT] public void the_per_unit_of_work_observer_observes_tevent_1_before_tevent_2() => PerUnitOfWorkObservations.ToArray().Must().DeepEqual([[1], [2]]);
       }
 
       public class when_a_unit_of_work_that_published_tevent_1_rolls_back_as_it_prepares_to_commit_and_the_next_commits_tevent_2 : with_one_observer_per_tevent_and_one_per_unit_of_work
@@ -70,8 +70,8 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
             await Engine.AwaitNoTessagesInFlightAsync();
          }
 
-         [PCT] public void the_observer_of_each_tevent_observes_tevent_2_alone() => ObservedPerTevent.Must().SequenceEqual([2]);
-         [PCT] public void the_per_unit_of_work_observer_observes_tevent_2_alone() => ObservedPerUnitOfWork.ToArray().Must().DeepEqual([[2]]);
+         [PCT] public void the_observer_of_each_tevent_observes_tevent_2_alone() => PerTeventObservations.Must().SequenceEqual([2]);
+         [PCT] public void the_per_unit_of_work_observer_observes_tevent_2_alone() => PerUnitOfWorkObservations.ToArray().Must().DeepEqual([[2]]);
       }
    }
 }

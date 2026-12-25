@@ -70,10 +70,10 @@ public abstract class When_the_older_instance_stops_after_a_newer_instance_start
 
    protected IReadOnlyList<Uri> PeerRegistryAddresses => [..PeerProcessRegistry.ServerEndpointAddresses.Select(it => it.Uri)];
 
-   protected bool HasNewerInstanceOnly(IReadOnlyList<Uri> addresses) => addresses.Contains(_newerInstanceAddress) && !addresses.Contains(_olderInstanceAddress);
+   protected bool ContainsNewerButNotOlderInstance(IReadOnlyList<Uri> addresses) => addresses.Contains(_newerInstanceAddress) && !addresses.Contains(_olderInstanceAddress);
 
    protected string GetRespondingInstance() =>
-      _peer.ServiceLocator.Resolve<IScopeFactory>().ExecuteInIsolatedScope(scope => scope.Resolve<IRemotableTypermediaNavigator>().Get(new EndpointInstances.RespondingInstanceTuery())).AnsweredBy;
+      _peer.ServiceLocator.Resolve<IScopeFactory>().ExecuteInIsolatedScope(scope => scope.Resolve<IRemotableTypermediaNavigator>().Get(new EndpointInstances.RespondingInstanceTuery())).ResponderName;
 
    public class with_an_InterprocessEndpointRegistry : When_the_older_instance_stops_after_a_newer_instance_started_in_its_process
    {
@@ -93,7 +93,7 @@ public abstract class When_the_older_instance_stops_after_a_newer_instance_start
       }
 
       [PCT] public void the_older_instance_stops_on_a_fatal_failure() => OlderInstanceStopStatus.Must().Be(TaskStatus.Faulted);
-      [PCT] public void the_peers_registry_lists_the_newer_instance_and_not_the_older() => PeerRegistryAddresses.Must().Satisfy(HasNewerInstanceOnly);
+      [PCT] public void the_peers_registry_lists_the_newer_instance_and_not_the_older() => PeerRegistryAddresses.Must().Satisfy(ContainsNewerButNotOlderInstance);
       [PCT] public void the_newer_instance_responds_to_the_peers_tuery() => GetRespondingInstance().Must().Be(NewerInstance);
    }
 
@@ -123,7 +123,7 @@ public abstract class When_the_older_instance_stops_after_a_newer_instance_start
       }
 
       [PCT] public void the_older_instance_stops_on_a_fatal_failure() => OlderInstanceStopStatus.Must().Be(TaskStatus.Faulted);
-      [PCT] public void the_peers_registry_lists_the_newer_instance_and_not_the_older() => PeerRegistryAddresses.Must().Satisfy(HasNewerInstanceOnly);
+      [PCT] public void the_peers_registry_lists_the_newer_instance_and_not_the_older() => PeerRegistryAddresses.Must().Satisfy(ContainsNewerButNotOlderInstance);
       [PCT] public void the_newer_instance_responds_to_the_peers_tuery() => GetRespondingInstance().Must().Be(NewerInstance);
    }
 
@@ -135,7 +135,7 @@ public abstract class When_the_older_instance_stops_after_a_newer_instance_start
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationSpecificationTypeMappings();
 
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
-         .ForTuery((AdditionalEndpointOnlyTuery _) => new EndpointInstances.InstanceResponse(answeredBy: Name));
+         .ForTuery((AdditionalEndpointOnlyTuery _) => new EndpointInstances.InstanceResponse(responderName: Name));
    }
 
    public class AdditionalEndpointOnlyTuery : Remotable.NonTransactional.Tueries.Tuery<EndpointInstances.InstanceResponse>;

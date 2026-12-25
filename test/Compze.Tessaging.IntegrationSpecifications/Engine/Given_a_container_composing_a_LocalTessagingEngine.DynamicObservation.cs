@@ -106,7 +106,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
    {
       readonly ConcurrentQueue<int> _observedSequenceNumbers = [];
       readonly IDisposable? _observation;
-      bool _selfDisposalReturned;
+      bool _hasSelfDisposalReturned;
 
       public with_a_dynamic_observer_that_disposes_its_own_observation_when_it_observes_a_tevent()
       {
@@ -115,7 +115,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
          {
             _observedSequenceNumbers.Enqueue(tevent.SequenceNumber);
             _observation!.Dispose(); //Assigned before the tevent it observes is published.
-            _selfDisposalReturned = true;
+            _hasSelfDisposalReturned = true;
          }));
          PublishInUnitOfWork(new NumberedTevent(1));
       }
@@ -127,13 +127,13 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
          await Engine.AwaitNoTessagesInFlightAsync();
       }
 
-      [PCT] public void disposing_from_its_own_call_returns() => _selfDisposalReturned.Must().BeTrue();
+      [PCT] public void disposing_from_its_own_call_returns() => _hasSelfDisposalReturned.Must().BeTrue();
       [PCT] public void it_observes_nothing_after_it_disposed_itself() => _observedSequenceNumbers.Must().SequenceEqual([1]);
    }
 
    public class with_a_dynamic_observer_that_disposes_its_own_observation_and_then_waits_at_a_closed_gate_when_it_observes_a_tevent : Given_a_container_composing_a_LocalTessagingEngine
    {
-      readonly IThreadGate _gateAfterDisposing = IThreadGate.NewClosed(WaitTimeout.Seconds(10), nameof(_gateAfterDisposing));
+      readonly IThreadGate _postDisposalGate = IThreadGate.NewClosed(WaitTimeout.Seconds(10), nameof(_postDisposalGate));
       readonly IDisposable? _observation;
 
       protected with_a_dynamic_observer_that_disposes_its_own_observation_and_then_waits_at_a_closed_gate_when_it_observes_a_tevent()
@@ -142,37 +142,37 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
          _observation = DynamicTeventObservers.ObserveTevents(observe => observe.ForTevent(async (INumberTevent.Published _) =>
          {
             _observation!.Dispose(); //Assigned before the tevent it observes is published.
-            await _gateAfterDisposing.AwaitPassThroughAsync();
+            await _postDisposalGate.AwaitPassThroughAsync();
          }));
          PublishInUnitOfWork(new NumberedTevent(1));
       }
 
       protected async Task<bool> HasCompletedBeforeObserverReturnAsync(Func<Task> wait)
       {
-         await _gateAfterDisposing.AwaitQueueLengthEqualToAsync(1);
-         var waiting = wait();
-         var completedBeforeObserverReturn = waiting.IsCompleted;
-         _gateAfterDisposing.Open();
-         await waiting;
-         return completedBeforeObserverReturn;
+         await _postDisposalGate.AwaitQueueLengthEqualToAsync(1);
+         var waitTask = wait();
+         var wasCompletedBeforeObserverReturn = waitTask.IsCompleted;
+         _postDisposalGate.Open();
+         await waitTask;
+         return wasCompletedBeforeObserverReturn;
       }
 
       public class awaiting_no_tessages_in_flight : with_a_dynamic_observer_that_disposes_its_own_observation_and_then_waits_at_a_closed_gate_when_it_observes_a_tevent
       {
-         bool _completedBeforeObserverReturn;
+         bool _wasCompletedBeforeObserverReturn;
 
-         protected override async Task InitializeAsyncInternal() => _completedBeforeObserverReturn = await HasCompletedBeforeObserverReturnAsync(() => Engine.AwaitNoTessagesInFlightAsync());
+         protected override async Task InitializeAsyncInternal() => _wasCompletedBeforeObserverReturn = await HasCompletedBeforeObserverReturnAsync(() => Engine.AwaitNoTessagesInFlightAsync());
 
-         [PCT] public void waits_for_the_call_to_return() => _completedBeforeObserverReturn.Must().BeFalse();
+         [PCT] public void waits_for_the_call_to_return() => _wasCompletedBeforeObserverReturn.Must().BeFalse();
       }
 
       public class stopping_the_engine : with_a_dynamic_observer_that_disposes_its_own_observation_and_then_waits_at_a_closed_gate_when_it_observes_a_tevent
       {
-         bool _completedBeforeObserverReturn;
+         bool _wasCompletedBeforeObserverReturn;
 
-         protected override async Task InitializeAsyncInternal() => _completedBeforeObserverReturn = await HasCompletedBeforeObserverReturnAsync(() => Engine.StopAsync());
+         protected override async Task InitializeAsyncInternal() => _wasCompletedBeforeObserverReturn = await HasCompletedBeforeObserverReturnAsync(() => Engine.StopAsync());
 
-         [PCT] public void waits_for_the_call_to_return() => _completedBeforeObserverReturn.Must().BeFalse();
+         [PCT] public void waits_for_the_call_to_return() => _wasCompletedBeforeObserverReturn.Must().BeFalse();
       }
    }
 

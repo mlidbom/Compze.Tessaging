@@ -32,7 +32,7 @@ public class Given_an_exactly_once_endpoint_declaring_its_domain_database_throug
    readonly IDependencyInjectionContainer _root;
    readonly IEndpointHost _host;
    readonly ExactlyOnceEndpoint _endpoint;
-   bool _tommandHandled;
+   bool _wasTommandHandled;
 
    public Given_an_exactly_once_endpoint_declaring_its_domain_database_through_the_public_backend_registrar_extensions()
    {
@@ -91,7 +91,7 @@ public class Given_an_exactly_once_endpoint_declaring_its_domain_database_throug
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) => handle
          .ForTommand((PersistenceProbeTommand _) =>
           {
-             _specification._tommandHandled = true;
+             _specification._wasTommandHandled = true;
              return Task.CompletedTask;
           });
    }
@@ -109,7 +109,7 @@ public class Given_an_exactly_once_endpoint_declaring_its_domain_database_throug
    [PCT] public async Task a_tommand_the_endpoint_sends_itself_is_handled_through_the_extension_declared_persistence()
    {
       await _endpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new PersistenceProbeTommand());
-      _tommandHandled.Must().BeTrue();
+      _wasTommandHandled.Must().BeTrue();
    }
 
    protected internal class PersistenceProbeTommand : Remotable.ExactlyOnce.Tommand;

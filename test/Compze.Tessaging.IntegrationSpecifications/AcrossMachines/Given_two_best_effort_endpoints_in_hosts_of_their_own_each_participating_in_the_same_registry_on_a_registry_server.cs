@@ -59,7 +59,7 @@ public class Given_two_best_effort_endpoints_in_hosts_of_their_own_each_particip
 
    [PCT] public void the_endpoint_in_the_other_host_responds_to_the_tuery() =>
       _requestingEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteInIsolatedScope(scope => scope.Resolve<IRemotableTypermediaNavigator>().Get(new ResponderIdentityTuery()))
-                     .AnsweredBy.Must().Be(RespondingEndpointDeclaration.Name);
+                     .ResponderName.Must().Be(RespondingEndpointDeclaration.Name);
 
    class RequestingEndpointDeclaration : BestEffortEndpointDeclaration<RequestingEndpointDeclaration>, IEndpointIdentity
    {
@@ -77,13 +77,13 @@ public class Given_two_best_effort_endpoints_in_hosts_of_their_own_each_particip
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationSpecificationTypeMappings();
 
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
-         .ForTuery((ResponderIdentityTuery _) => new ResponderIdentity(answeredBy: Name));
+         .ForTuery((ResponderIdentityTuery _) => new ResponderIdentity(responderName: Name));
    }
 
    protected internal class ResponderIdentityTuery : Remotable.NonTransactional.Tueries.Tuery<ResponderIdentity>;
 
-   protected internal class ResponderIdentity(string answeredBy)
+   protected internal class ResponderIdentity(string responderName)
    {
-      public string AnsweredBy { get; private set; } = answeredBy;
+      public string ResponderName { get; private set; } = responderName;
    }
 }

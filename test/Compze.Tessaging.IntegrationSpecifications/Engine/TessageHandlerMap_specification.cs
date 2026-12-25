@@ -92,9 +92,9 @@ public class TessageHandlerMap_specification : UniversalTestBase
    {
       [PCT] public void naming_the_subscribed_type_and_the_exactly_once_registrar_it_belongs_in() =>
          Invoking(() => BuildEngineHandlerMap(engine => engine.RegisterTessageBusHandlers(handle => handle.BestEffortTevents
-                          .ForTevent((ISampleTevent.HandledExactlyOnce _) => {}))))
+                          .ForTevent((ISampleTevent.RequiringExactlyOnceDelivery _) => {}))))
             .Must().Throw<Exception>()
-            .Which.Message.Must().Contain(typeof(ISampleTevent.HandledExactlyOnce).FullName!).Contain(nameof(ITessageBusHandlerRegistrar.ExactlyOnceTevents));
+            .Which.Message.Must().Contain(typeof(ISampleTevent.RequiringExactlyOnceDelivery).FullName!).Contain(nameof(ITessageBusHandlerRegistrar.ExactlyOnceTevents));
    }
 
    protected class Result;
@@ -106,7 +106,7 @@ public class TessageHandlerMap_specification : UniversalTestBase
    protected class HandledExactlyOnceTommand : Remotable.ExactlyOnce.Tommand;
    protected interface ISampleTevent : ITevent
    {
-      interface HandledExactlyOnce : ISampleTevent, IExactlyOnceTevent;
+      interface RequiringExactlyOnceDelivery : ISampleTevent, IExactlyOnceTevent;
       interface Unsubscribed : ISampleTevent;
    }
 }

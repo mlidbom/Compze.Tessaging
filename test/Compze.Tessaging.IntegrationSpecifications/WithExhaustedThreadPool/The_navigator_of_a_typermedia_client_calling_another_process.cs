@@ -34,12 +34,12 @@ public class The_navigator_of_a_typermedia_client_calling_another_process : Give
    });
 
    [PCT] public void its_first_synchronous_Get_finds_the_endpoint_in_the_registry_and_receives_its_response() =>
-      GetWithExhaustedThreadPool(Registry).AnsweredBy.Must().Be(EndpointHostProcessEndpointIdentity.Name);
+      GetWithExhaustedThreadPool(Registry).ResponderName.Must().Be(EndpointHostProcessEndpointIdentity.Name);
 
    [PCT] public void its_first_synchronous_Get_of_an_endpoint_at_a_TCP_address_with_a_host_name_receives_its_response()
    {
       Assert.SkipUnless(TestEnv.Transport == MatrixTransport.Tcp, "This specification connects to a TCP endpoint by host name.");
       var endpointHostAddress = new EndpointAddress(new UriBuilder(AwaitHostProcessAddress().Uri) { Host = "localhost" }.Uri);
-      GetWithExhaustedThreadPool(IEndpointRegistry.FromAddresses(endpointHostAddress)).AnsweredBy.Must().Be(EndpointHostProcessEndpointIdentity.Name);
+      GetWithExhaustedThreadPool(IEndpointRegistry.FromAddresses(endpointHostAddress)).ResponderName.Must().Be(EndpointHostProcessEndpointIdentity.Name);
    }
 }

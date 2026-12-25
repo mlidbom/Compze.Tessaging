@@ -71,14 +71,14 @@ public class Given_an_endpoint_observing_best_effort_tevents_from_other_endpoint
 
       public class after_it_is_disposed_and_a_second_dynamic_observer_observes_tevent_2 : with_a_dynamic_observer_created_right_before_tevent_1_is_published
       {
-         readonly ConcurrentQueue<int> _observedBySecondObserver = [];
+         readonly ConcurrentQueue<int> _secondObserverObservations = [];
          readonly IThreadGate _secondObserverGate = IThreadGate.NewOpen(WaitTimeout.Seconds(10), nameof(_secondObserverGate));
 
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
             Observation.Dispose();
-            ObserveAtSubscriber(_observedBySecondObserver, _secondObserverGate);
+            ObserveAtSubscriber(_secondObserverObservations, _secondObserverGate);
             PublishAtSource(2);
             //Tevent 2 is queued for the dynamic observers as it arrives, so once the second observer has observed it, the disposed
             //one had been left out of the arrival's queueing.
@@ -87,7 +87,7 @@ public class Given_an_endpoint_observing_best_effort_tevents_from_other_endpoint
 
          [PCT] public void the_disposed_observer_observed_only_tevent_1() => ObservedSequenceNumbers.Must().SequenceEqual([1]);
 
-         [PCT] public void the_second_observer_observed_tevent_2() => _observedBySecondObserver.Must().SequenceEqual([2]);
+         [PCT] public void the_second_observer_observed_tevent_2() => _secondObserverObservations.Must().SequenceEqual([2]);
       }
    }
 

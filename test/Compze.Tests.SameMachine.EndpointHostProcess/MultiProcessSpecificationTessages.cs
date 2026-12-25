@@ -33,7 +33,7 @@ public class SpecificationProcessTevent : ISpecificationProcessTevent.Published;
 
 public interface IEndpointHostProcessTevent : IRemotableTevent
 {
-   interface PublishedInReply : IEndpointHostProcessTevent;
+   interface Replied : IEndpointHostProcessTevent;
 
    interface NumberPublished : IEndpointHostProcessTevent
    {
@@ -41,13 +41,13 @@ public interface IEndpointHostProcessTevent : IRemotableTevent
    }
 }
 
-public class HostProcessReplyTevent : IEndpointHostProcessTevent.PublishedInReply;
+public class HostProcessReplyTevent : IEndpointHostProcessTevent.Replied;
 
 public class HostEndpointIdentityTuery : Remotable.NonTransactional.Tueries.Tuery<ResponderIdentity>;
 
-public class ResponderIdentity(string answeredBy)
+public class ResponderIdentity(string responderName)
 {
-   public string AnsweredBy { get; private set; } = answeredBy;
+   public string ResponderName { get; private set; } = responderName;
 }
 
 public class HostProcessResultTommand : Remotable.AtMostOnce.AtMostOnceTypermediaTommand<HostProcessTommandResult>;
@@ -90,7 +90,7 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
          .Map<ISpecificationProcessTevent.Published>("9e4f6c1d-2a8b-4b53-8f6a-71d90c24e5b7")
          .Map<SpecificationProcessTevent>("d17b3e58-4c96-4f02-9d3b-8a65f1c40e29")
          .Map<IEndpointHostProcessTevent>("039e537c-194f-4cd8-b055-6f7fa9c7ffa1")
-         .Map<IEndpointHostProcessTevent.PublishedInReply>("4b82d9f6-7e15-4a6c-b0d8-3c59e21a7f84")
+         .Map<IEndpointHostProcessTevent.Replied>("4b82d9f6-7e15-4a6c-b0d8-3c59e21a7f84")
          .Map<HostProcessReplyTevent>("f3a61c07-95d4-4e38-a2b7-60c8d51e94f3")
          .Map<HostEndpointIdentityTuery>("8c5e02d9-46b7-4f1a-9e83-27d1b60c48f5")
          .Map<HostProcessResultTommand>("edbc4e7f-8523-475c-badf-29092049773f")

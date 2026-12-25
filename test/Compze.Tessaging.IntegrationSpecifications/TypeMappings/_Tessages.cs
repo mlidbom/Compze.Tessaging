@@ -19,6 +19,6 @@ public interface IUnmappedTevent : IRemotableTevent;
 
 public class TeventWithUnmappedSupertype : IUnmappedTevent;
 
-public interface IContravariantTevent<in TSomething> : IRemotableTevent;
+public interface IContravariantTevent<in T> : IRemotableTevent;
 
 public class ContravariantTevent : IContravariantTevent<IPriceTevent.Quoted>;

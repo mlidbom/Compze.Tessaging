@@ -36,7 +36,7 @@ namespace Compze.Tests.SameMachine.EndpointHostProcess;
 
 public static class Program
 {
-   public const string OutsideWorkComposition = "OutsideWork";
+   public const string ExternalWorkComposition = "OutsideWork";
 
    public const string SharedReservationVariable = "COMPZE_SPECIFICATION_SHARED_RESERVATION";
 
@@ -44,7 +44,7 @@ public static class Program
 
    public const string ConnectionSettingsVariable = "COMPZE_SPECIFICATION_CONNECTION_SETTINGS";
 
-   public const string ExactlyOnceWithDelayedAnnouncement = "ExactlyOnceWithDelayedAnnouncement";
+   public const string ExactlyOnceDelayedAnnouncementComposition = "ExactlyOnceWithDelayedAnnouncement";
 
    public const string ExactlyOnceTessagingComposition = "ExactlyOnceTessaging";
 
@@ -76,11 +76,11 @@ public static class Program
 
    public const string EnableAcceptRestriction = "can-be-forbidden-to-accept";
 
-   public const string ForbidAccepting = "forbid-accepting";
+   public const string DisableAcceptCommand = "forbid-accepting";
 
-   public const string AcceptingForbidden = "Accepting forbidden";
+   public const string AcceptDisabled = "Accepting forbidden";
 
-   public const string OutsideWorkerStarted = "Outside worker started";
+   public const string ExternalWorkerStarted = "Outside worker started";
 
    public const string EndpointStartedAt = "The endpoint started at ";
 
@@ -130,21 +130,21 @@ public static class Program
       //The shared database's pool on a root that outlives the endpoint, as the test databases' packages say: an exactly-once endpoint
       //releases its process lock after its container's disposal, on a session the pool opened.
       var rootBuilder = new MicrosoftContainerBuilder();
-      if(composition is ExactlyOnceTessagingComposition or ExactlyOnceWithDelayedAnnouncement or OutsideWorkComposition) SharedDatabase.JoinPool(rootBuilder.Registrar);
+      if(composition is ExactlyOnceTessagingComposition or ExactlyOnceDelayedAnnouncementComposition or ExternalWorkComposition) SharedDatabase.JoinPool(rootBuilder.Registrar);
       await using IDependencyInjectionContainer root = rootBuilder.Build();
       var host = EndpointHost.Production.Create(() => root.CreateCloneContainerBuilder());
       await using(host)
       {
-         var delayAnnouncement = composition == ExactlyOnceWithDelayedAnnouncement;
+         var delayAnnouncement = composition == ExactlyOnceDelayedAnnouncementComposition;
          var exactlyOnceEnvironment = new ExactlyOnceTessagingEnvironment(configureTransport,
                                                                          delayAnnouncement ? it => it.DiscoverEndpointsThrough(registry) : it => it.ParticipateIn(registry));
          Endpoint endpoint = composition switch
          {
-            ExactlyOnceTessagingComposition or ExactlyOnceWithDelayedAnnouncement => host.RegisterEndpoint(new ExactlyOnceTessagingEndpointDeclaration(), exactlyOnceEnvironment),
-            OutsideWorkComposition => host.RegisterEndpoint(new OutsideWorkEndpoint(workDirectory), exactlyOnceEnvironment),
+            ExactlyOnceTessagingComposition or ExactlyOnceDelayedAnnouncementComposition => host.RegisterEndpoint(new ExactlyOnceTessagingEndpointDeclaration(), exactlyOnceEnvironment),
+            ExternalWorkComposition => host.RegisterEndpoint(new ExternalWorkEndpoint(workDirectory), exactlyOnceEnvironment),
             DatabaselessComposition or StopOnRequestComposition => host.RegisterEndpoint(new DatabaselessEndpointDeclaration(), new DatabaselessEnvironment(registry, configureTransport)),
             BestEffortPublisherComposition => host.RegisterEndpoint(new BestEffortPublisherDeclaration(), new DiscoveringEnvironment(registry, configureTransport)),
-            _ => throw new ArgumentOutOfRangeException(nameof(args), composition, $"Unknown composition argument. Pass {ExactlyOnceTessagingComposition}, {ExactlyOnceWithDelayedAnnouncement}, {OutsideWorkComposition}, {DatabaselessComposition}, {StopOnRequestComposition} or {BestEffortPublisherComposition}.")
+            _ => throw new ArgumentOutOfRangeException(nameof(args), composition, $"Unknown composition argument. Pass {ExactlyOnceTessagingComposition}, {ExactlyOnceDelayedAnnouncementComposition}, {ExternalWorkComposition}, {DatabaselessComposition}, {StopOnRequestComposition} or {BestEffortPublisherComposition}.")
          };
 
          await host.StartAsync();
@@ -158,14 +158,14 @@ public static class Program
          using var specificationProcess = Process.GetProcessById(specificationProcessId);
          if(composition == BestEffortPublisherComposition) await PublishOnRequestAsync(endpoint);
          else if(composition == StopOnRequestComposition) await StopOnRequestAsync(endpoint);
-         else if(composition != OutsideWorkComposition) await RunUntilSpecificationExitAsync(endpoint, specificationProcess);
+         else if(composition != ExternalWorkComposition) await RunUntilSpecificationExitAsync(endpoint, specificationProcess);
          else
          {
-            await Console.Out.WriteLineAsync(OutsideWorkerStarted);
+            await Console.Out.WriteLineAsync(ExternalWorkerStarted);
             //An application can outlive a reported fatal endpoint stop while a handler is joining.
-            Task? stopping = null;
-            while(await Console.In.ReadLineAsync() == "begin-stop") stopping ??= endpoint.StopAsync();
-            if(stopping != null) await stopping;
+            Task? stopTask = null;
+            while(await Console.In.ReadLineAsync() == "begin-stop") stopTask ??= endpoint.StopAsync();
+            if(stopTask != null) await stopTask;
          }
       }
 
@@ -251,10 +251,10 @@ public static class Program
    static async Task DisableAcceptOnRequestAsync()
    {
       var request = await Console.In.ReadLineAsync();
-      if(request != ForbidAccepting) throw new InvalidOperationException($"Expected the line {ForbidAccepting} on standard input, not {request ?? "its end"}.");
+      if(request != DisableAcceptCommand) throw new InvalidOperationException($"Expected the line {DisableAcceptCommand} on standard input, not {request ?? "its end"}.");
       if(!OperatingSystem.IsLinux()) throw new PlatformNotSupportedException("Only on Linux can this process forbid itself to accept connections.");
       ConnectionAcceptanceFilter.DisableAccept();
-      await Console.Out.WriteLineAsync(AcceptingForbidden);
+      await Console.Out.WriteLineAsync(AcceptDisabled);
    }
 
    class ExactlyOnceTessagingEndpointDeclaration : ExactlyOnceEndpointDeclaration<EndpointHostProcessEndpointIdentity>
@@ -278,7 +278,7 @@ public static class Program
       }
    }
 
-   sealed class OutsideWorkEndpoint(DirectoryInfo workDirectory) : ExactlyOnceTessagingEndpointDeclaration
+   sealed class ExternalWorkEndpoint(DirectoryInfo workDirectory) : ExactlyOnceTessagingEndpointDeclaration
    {
       readonly DirectoryInfo _workDirectory = workDirectory;
       protected override void RegisterNonTransactionalAtLeastOnceTommandHandlers(INonTransactionalAtLeastOnceTommandHandlerRegistrar registrar) =>
@@ -376,17 +376,17 @@ public static class Program
                        teventPublisher.Publish(new HostProcessReplyTevent()));
 
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
-         .ForTuery((HostEndpointIdentityTuery _) => new ResponderIdentity(answeredBy: EndpointHostProcessEndpointIdentity.Name))
-         .ForTuery((RespondingProcessTuery _) => new ResponderIdentity(answeredBy: CurrentProcessIdentity))
+         .ForTuery((HostEndpointIdentityTuery _) => new ResponderIdentity(responderName: EndpointHostProcessEndpointIdentity.Name))
+         .ForTuery((RespondingProcessTuery _) => new ResponderIdentity(responderName: CurrentProcessIdentity))
          .ForTuery((ProcessKillingTuery tuery) =>
          {
             if(tuery.ProcessToKill == Environment.ProcessId) Process.GetCurrentProcess().Kill();
-            return new ResponderIdentity(answeredBy: CurrentProcessIdentity);
+            return new ResponderIdentity(responderName: CurrentProcessIdentity);
          })
          .ForTuery(async (NonRespondingHostTuery _, IRemoteTypermediaCall call) =>
          {
             await Task.Delay(Timeout.InfiniteTimeSpan, call.CancellationToken);
-            return new ResponderIdentity(answeredBy: EndpointHostProcessEndpointIdentity.Name);
+            return new ResponderIdentity(responderName: EndpointHostProcessEndpointIdentity.Name);
          });
 
       protected override void RegisterTypermediaTommandHandlers(ITypermediaTommandHandlerRegistrar handle) => handle

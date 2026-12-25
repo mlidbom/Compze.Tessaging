@@ -17,24 +17,24 @@ public class When_a_unit_of_work_publishes_while_another_that_published_to_the_s
    [PCT] public async Task it_commits_while_the_first_is_held_and_both_reach_the_remote_handler()
    {
       var scopes = BackendEndpoint.ServiceLocator.Resolve<IScopeFactory>();
-      var firstCommit = new CommitBlockingPrepareParticipant();
-      var first = Task.Run(() => scopes.ExecuteUnitOfWorkAsync(async unitOfWork =>
+      var firstCommitBlocker = new CommitBlockingPrepareParticipant();
+      var firstUnitOfWorkTask = Task.Run(() => scopes.ExecuteUnitOfWorkAsync(async unitOfWork =>
       {
          await unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(new SampleExactlyOnceTevent());
-         firstCommit.EnlistInAmbientTransaction();
+         firstCommitBlocker.EnlistInAmbientTransaction();
       }));
-      await firstCommit.AwaitBlockedPrepareAsync();
+      await firstCommitBlocker.AwaitBlockedPrepareAsync();
 
-      var second = Task.Run(() => scopes.ExecuteUnitOfWorkAsync(async unitOfWork =>
+      var secondUnitOfWorkTask = Task.Run(() => scopes.ExecuteUnitOfWorkAsync(async unitOfWork =>
                                      await unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(new SampleExactlyOnceTevent())));
-      var secondCommittedBeforeFirstRelease = await TryAwaitCompletionWithinAsync(second, CommitTimeout);
+      var wasSecondCommittedBeforeFirstRelease = await TryAwaitCompletionWithinAsync(secondUnitOfWorkTask, CommitTimeout);
 
-      firstCommit.AllowCommit();
-      await first.WaitAsync(CommitTimeout);
-      await second.WaitAsync(CommitTimeout);
+      firstCommitBlocker.AllowCommit();
+      await firstUnitOfWorkTask.WaitAsync(CommitTimeout);
+      await secondUnitOfWorkTask.WaitAsync(CommitTimeout);
       await RemoteExactlyOnceTeventHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(2, timeout: WaitTimeout.Seconds(15));
 
-      secondCommittedBeforeFirstRelease.Must().BeTrue();
+      wasSecondCommittedBeforeFirstRelease.Must().BeTrue();
    }
 
    static async Task<bool> TryAwaitCompletionWithinAsync(Task task, TimeSpan time)

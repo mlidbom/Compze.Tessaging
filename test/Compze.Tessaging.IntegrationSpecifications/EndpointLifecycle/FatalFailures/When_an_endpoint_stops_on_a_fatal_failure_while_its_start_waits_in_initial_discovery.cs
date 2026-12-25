@@ -67,17 +67,17 @@ public class When_an_endpoint_stops_on_a_fatal_failure_while_its_start_waits_in_
    {
       _discoveryRegistry.Registry.AnnounceEndpointAddress(new EndpointId(Guid.NewGuid()), _nonRespondingPeer.Address);
       await _publisher.StartAsync();
-      var starting = _subscriber.StartAsync();
+      var startTask = _subscriber.StartAsync();
       using(var requestCancellation = new CancellationTokenSource(StartupTimeout)) await _nonRespondingPeer.AwaitRequestAsync(requestCancellation.Token);
-      await PublishUntilStartupEndsAsync(starting);
-      _startupException = (await InvokingAsync(() => starting).Must().ThrowAsync<Exception>()).Which;
+      await PublishUntilStartupEndsAsync(startTask);
+      _startupException = (await InvokingAsync(() => startTask).Must().ThrowAsync<Exception>()).Which;
       _stopStatusAtStartupFailure = _subscriber.Stopped.Status;
    }
 
-   async Task PublishUntilStartupEndsAsync(Task start)
+   async Task PublishUntilStartupEndsAsync(Task startTask)
    {
       var publishingDeadline = DateTime.UtcNow + StartupTimeout;
-      while(!start.IsCompleted && DateTime.UtcNow < publishingDeadline)
+      while(!startTask.IsCompleted && DateTime.UtcNow < publishingDeadline)
       {
          _publisher.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
             unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new IntegrationBestEffortTevent()));

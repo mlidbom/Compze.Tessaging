@@ -90,8 +90,8 @@ public class Given_an_exactly_once_endpoint_whose_placed_orders_are_observed : U
 
    public class when_it_stops_while_a_unit_of_work_that_has_placed_an_order_has_not_committed : Given_an_exactly_once_endpoint_whose_placed_orders_are_observed
    {
-      readonly EntityId _orderPlaced = EntityId.New();
-      bool _stopCompletedDuringUnitOfWork;
+      readonly EntityId _placedOrderId = EntityId.New();
+      bool _wasStopCompletedDuringUnitOfWork;
       Exception? _unitOfWorkFailure;
       int _observationCountAtStop;
 
@@ -99,17 +99,17 @@ public class Given_an_exactly_once_endpoint_whose_placed_orders_are_observed : U
       {
          await base.InitializeAsyncInternal();
          _orderPlacementGate.Close();
-         var placing = Task.Run(() => PlaceOrderThroughNavigatorAsync(_orderPlaced));
+         var placeOrderTask = Task.Run(() => PlaceOrderThroughNavigatorAsync(_placedOrderId));
          await _orderPlacementGate.AwaitQueueLengthEqualToAsync(1);
 
-         var stopping = _endpoint.StopAsync();
-         var observationCountAtStop = stopping.ContinueWith(_ => _observerGate.Passed, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+         var stopTask = _endpoint.StopAsync();
+         var observationCountAtStop = stopTask.ContinueWith(_ => _observerGate.Passed, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
          //Time enough for a stop that didn't wait for the unit of work to complete.
-         _stopCompletedDuringUnitOfWork = await stopping.TryAwaitCompletionWithinAsync(TimeSpan.FromMilliseconds(500));
+         _wasStopCompletedDuringUnitOfWork = await stopTask.TryAwaitCompletionWithinAsync(TimeSpan.FromMilliseconds(500));
          _orderPlacementGate.Open();
 
-         _unitOfWorkFailure = await GetFailureAsync(placing);
-         await stopping;
+         _unitOfWorkFailure = await GetFailureAsync(placeOrderTask);
+         await stopTask;
          _observationCountAtStop = await observationCountAtStop;
       }
 
@@ -119,19 +119,19 @@ public class Given_an_exactly_once_endpoint_whose_placed_orders_are_observed : U
          return task.Exception?.InnerException;
       }
 
-      [PCT] public void the_stop_does_not_complete_while_the_unit_of_work_is_held() => _stopCompletedDuringUnitOfWork.Must().BeFalse();
+      [PCT] public void the_stop_does_not_complete_while_the_unit_of_work_is_held() => _wasStopCompletedDuringUnitOfWork.Must().BeFalse();
 
       [PCT] public void the_unit_of_work_does_not_fail() => _unitOfWorkFailure.Must().BeNull();
 
-      [PCT] public void the_order_is_committed() => IsOrderCommitted(_orderPlaced).Must().BeTrue();
+      [PCT] public void the_order_is_committed() => IsOrderCommitted(_placedOrderId).Must().BeTrue();
 
       [PCT] public void the_observer_has_observed_the_order_when_the_stop_completes() => _observationCountAtStop.Must().Be(1);
    }
 
    public class when_it_is_stopped_in_a_unit_of_work_that_has_placed_an_order : Given_an_exactly_once_endpoint_whose_placed_orders_are_observed
    {
-      readonly EntityId _orderPlaced = EntityId.New();
-      bool _stopFaultedSynchronously;
+      readonly EntityId _placedOrderId = EntityId.New();
+      bool _wasStopFaultedSynchronously;
       string _stopFailureMessage = "";
 
       protected override async Task InitializeAsyncInternal()
@@ -139,27 +139,27 @@ public class Given_an_exactly_once_endpoint_whose_placed_orders_are_observed : U
          await base.InitializeAsyncInternal();
          _endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
          {
-            PlaceOrder(_orderPlaced, unitOfWork);
-            var stopping = _endpoint.StopAsync();
-            _stopFaultedSynchronously = stopping.IsFaulted;
-            _stopFailureMessage = stopping.Exception?.InnerException?.Message ?? "";
+            PlaceOrder(_placedOrderId, unitOfWork);
+            var stopTask = _endpoint.StopAsync();
+            _wasStopFaultedSynchronously = stopTask.IsFaulted;
+            _stopFailureMessage = stopTask.Exception?.InnerException?.Message ?? "";
          });
       }
 
-      [PCT] public void the_stop_has_failed_when_it_returns() => _stopFaultedSynchronously.Must().BeTrue();
+      [PCT] public void the_stop_has_failed_when_it_returns() => _wasStopFaultedSynchronously.Must().BeTrue();
 
       [PCT] public void its_failure_says_that_it_could_never_complete_as_it_would_wait_for_the_unit_of_work_it_runs_in() =>
          _stopFailureMessage.Must().Contain($"was called in a unit of work that has published or sent through endpoint '{OrdersEndpointDeclaration.Name}' ({OrdersEndpointDeclaration.Id}), so it could never complete");
 
       [PCT] public void the_endpoint_goes_on_running() => _endpoint.IsRunning.Must().BeTrue();
 
-      [PCT] public void the_order_the_unit_of_work_placed_is_committed() => IsOrderCommitted(_orderPlaced).Must().BeTrue();
+      [PCT] public void the_order_the_unit_of_work_placed_is_committed() => IsOrderCommitted(_placedOrderId).Must().BeTrue();
    }
 
    public class when_it_is_disposed_in_a_unit_of_work_that_has_placed_an_order : Given_an_exactly_once_endpoint_whose_placed_orders_are_observed
    {
-      readonly EntityId _orderPlaced = EntityId.New();
-      bool _disposalFaultedSynchronously;
+      readonly EntityId _placedOrderId = EntityId.New();
+      bool _wasDisposalFaultedSynchronously;
       string _disposalFailureMessage = "";
 
       protected override async Task InitializeAsyncInternal()
@@ -167,21 +167,21 @@ public class Given_an_exactly_once_endpoint_whose_placed_orders_are_observed : U
          await base.InitializeAsyncInternal();
          _endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
          {
-            PlaceOrder(_orderPlaced, unitOfWork);
-            var disposing = _endpoint.DisposeAsync().AsTask();
-            _disposalFaultedSynchronously = disposing.IsFaulted;
-            _disposalFailureMessage = disposing.Exception?.InnerException?.Message ?? "";
+            PlaceOrder(_placedOrderId, unitOfWork);
+            var disposalTask = _endpoint.DisposeAsync().AsTask();
+            _wasDisposalFaultedSynchronously = disposalTask.IsFaulted;
+            _disposalFailureMessage = disposalTask.Exception?.InnerException?.Message ?? "";
          });
       }
 
-      [PCT] public void the_disposal_has_failed_when_it_returns() => _disposalFaultedSynchronously.Must().BeTrue();
+      [PCT] public void the_disposal_has_failed_when_it_returns() => _wasDisposalFaultedSynchronously.Must().BeTrue();
 
       [PCT] public void its_failure_says_that_it_could_never_complete_as_it_would_wait_for_the_unit_of_work_it_runs_in() =>
          _disposalFailureMessage.Must().Contain($"was called in a unit of work that has published or sent through endpoint '{OrdersEndpointDeclaration.Name}' ({OrdersEndpointDeclaration.Id}), so it could never complete");
 
       [PCT] public void the_endpoint_goes_on_running() => _endpoint.IsRunning.Must().BeTrue();
 
-      [PCT] public void the_order_the_unit_of_work_placed_is_committed() => IsOrderCommitted(_orderPlaced).Must().BeTrue();
+      [PCT] public void the_order_the_unit_of_work_placed_is_committed() => IsOrderCommitted(_placedOrderId).Must().BeTrue();
    }
 
    void Place(PlaceOrderTommand tommand, IUnitOfWorkResolver unitOfWork)

@@ -11,24 +11,24 @@ public abstract class When_an_endpoint_serving_over_TCP_stops : UniversalTestBas
 {
    static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(15);
 
-   readonly AbortedOperationTcpConnection.Operation _aborted;
+   readonly AbortedOperationTcpConnection.Operation _abortedOperation;
    HostedTcpEndpoint<AbortedOperationTcpConnection>? _endpoint;
    ClientConnection? _client;
    AggregateException? _hostDisposalException;
 
-   private protected When_an_endpoint_serving_over_TCP_stops(AbortedOperationTcpConnection.Operation aborted) => _aborted = aborted;
+   private protected When_an_endpoint_serving_over_TCP_stops(AbortedOperationTcpConnection.Operation abortedOperation) => _abortedOperation = abortedOperation;
 
    protected override async Task InitializeAsyncInternal()
    {
       await base.InitializeAsyncInternal();
-      _endpoint = await HostedTcpEndpoint<AbortedOperationTcpConnection>.StartAsync(connection => new AbortedOperationTcpConnection(connection, _aborted));
+      _endpoint = await HostedTcpEndpoint<AbortedOperationTcpConnection>.StartAsync(connection => new AbortedOperationTcpConnection(connection, _abortedOperation));
       _client = _endpoint.Connect(clientInstance: Guid.NewGuid(), number: 1);
       var serverSideConnection = await _endpoint.FirstConnection.WaitAsync(TestTimeout);
       await serverSideConnection.OperationAwaitingCancellation.WaitAsync(TestTimeout);
 
-      var disposal = _endpoint.DisposeHostAsync();
-      await _endpoint.Clock.AdvanceUntilCompletedAsync(disposal, step: TimeSpan.FromSeconds(5)); //The time that the clients have to close their connections.
-      _hostDisposalException = await disposal;
+      var disposalTask = _endpoint.DisposeHostAsync();
+      await _endpoint.Clock.AdvanceUntilCompletedAsync(disposalTask, step: TimeSpan.FromSeconds(5)); //The time that the clients have to close their connections.
+      _hostDisposalException = await disposalTask;
    }
 
    protected override async Task DisposeAsyncInternal()

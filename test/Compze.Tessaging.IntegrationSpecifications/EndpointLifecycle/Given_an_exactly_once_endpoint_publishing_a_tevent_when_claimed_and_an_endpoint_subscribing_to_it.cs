@@ -90,7 +90,7 @@ public abstract class Given_an_exactly_once_endpoint_publishing_a_tevent_when_cl
 
       protected override void Declare(ExactlyOnceEndpointBuilder endpoint) =>
          endpoint.OnClaimed((resolver, cancellationToken) =>
-                     resolver.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(unitOfWork => unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(new PublishedWhenClaimed(_start), cancellationToken)));
+                     resolver.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(unitOfWork => unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(new PublisherClaimed(_start), cancellationToken)));
    }
 
    class Subscriber : ExactlyOnceEndpointDeclaration<Subscriber>, IEndpointIdentity
@@ -120,7 +120,7 @@ public interface IPublisherStartTevent : IExactlyOnceTevent
    interface Claimed : IPublisherStartTevent;
 }
 
-public class PublishedWhenClaimed(int start) : IPublisherStartTevent.Claimed
+public class PublisherClaimed(int start) : IPublisherStartTevent.Claimed
 {
    public TessageId Id { get; private set; } = TessageId.New();
    public int Start { get; private set; } = start;

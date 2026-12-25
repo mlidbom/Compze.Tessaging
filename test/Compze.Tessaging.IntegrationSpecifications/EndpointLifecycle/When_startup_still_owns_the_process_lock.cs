@@ -28,13 +28,13 @@ public class When_startup_still_owns_the_process_lock
       var environment = new EnvironmentWithRegistries(firstRegistry.Registry, blockedRegistry.Registry);
       var endpoint = new Discoverer().Build(root.CreateCloneContainerBuilder(), environment);
       await using var successor = new Discoverer().Build(root.CreateCloneContainerBuilder(), environment);
-      var holding = IThreadGate.NewClosed(WaitTimeout.Infinite);
-      var hold = Task.Run(() => mutex.Update(() => holding.AwaitPassThrough()));
-      Task startup;
+      var mutexHoldGate = IThreadGate.NewClosed(WaitTimeout.Infinite);
+      var mutexHoldTask = Task.Run(() => mutex.Update(() => mutexHoldGate.AwaitPassThrough()));
+      Task startTask;
       try
       {
-         await holding.AwaitQueueLengthEqualToAsync(1, timeout: WaitTimeout.Seconds(30));
-         startup = Task.Run(() => endpoint.StartAsync());
+         await mutexHoldGate.AwaitQueueLengthEqualToAsync(1, timeout: WaitTimeout.Seconds(30));
+         startTask = Task.Run(() => endpoint.StartAsync());
          await firstRegistry.Registry.PollAwaitAsync(it => it.ServerEndpointAddresses.Any());
          var timedOut = await InvokingAsync(() => endpoint.StopAsync(new CancellationToken(canceled: true)).WaitAsync(TimeSpan.FromSeconds(15))).Must().ThrowAsync<TimeoutException>();
          timedOut.Which.Message.Must().Contain("waiting for startup");
@@ -43,10 +43,10 @@ public class When_startup_still_owns_the_process_lock
       }
       finally
       {
-         holding.Open();
-         await hold;
+         mutexHoldGate.Open();
+         await mutexHoldTask;
       }
-      await InvokingAsync(() => startup).Must().ThrowAsync<OperationCanceledException>();
+      await InvokingAsync(() => startTask).Must().ThrowAsync<OperationCanceledException>();
       await InvokingAsync(() => endpoint.Stopped.WaitAsync(TimeSpan.FromSeconds(15))).Must().ThrowAsync<TimeoutException>();
       await endpoint.DisposeAsync(); //Throws nothing: the stop threw the timeout, and Stopped reported it.
       await successor.StartAsync();

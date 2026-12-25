@@ -20,26 +20,26 @@ public sealed class ConversingEndpointIdentity : IEndpointIdentity
 
 public class RemoteLabTuery : Remotable.NonTransactional.Tueries.Tuery<LabResponse>
 {
-   public RemoteLabTuery(int answerPayloadCharacters, TimeSpan answerAfter)
+   public RemoteLabTuery(int responsePayloadCharacters, TimeSpan responseDelay)
    {
-      AnswerPayloadCharacters = answerPayloadCharacters;
-      AnswerAfter = answerAfter;
+      ResponsePayloadCharacters = responsePayloadCharacters;
+      ResponseDelay = responseDelay;
    }
 
-   public int AnswerPayloadCharacters { get; private set; }
+   public int ResponsePayloadCharacters { get; private set; }
 
-   public TimeSpan AnswerAfter { get; private set; }
+   public TimeSpan ResponseDelay { get; private set; }
 }
 
 public class LabResponse
 {
-   public LabResponse(string answeredByMachine, string payload)
+   public LabResponse(string respondingMachine, string payload)
    {
-      AnsweredByMachine = answeredByMachine;
+      RespondingMachine = respondingMachine;
       Payload = payload;
    }
 
-   public string AnsweredByMachine { get; private set; }
+   public string RespondingMachine { get; private set; }
 
    public string Payload { get; private set; }
 }

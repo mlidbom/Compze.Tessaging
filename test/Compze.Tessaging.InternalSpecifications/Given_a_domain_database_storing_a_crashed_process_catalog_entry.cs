@@ -17,12 +17,12 @@ namespace Compze.Tessaging.InternalSpecifications;
 public class Given_a_domain_database_storing_a_crashed_process_catalog_entry : UniversalTestBase
 {
    readonly TestingEndpointHost _host;
-   readonly ExactlyOnceEndpoint _rebornEndpoint;
+   readonly ExactlyOnceEndpoint _restartedEndpoint;
 
    public Given_a_domain_database_storing_a_crashed_process_catalog_entry()
    {
       _host = MatrixEndpointHost.Create();
-      _rebornEndpoint = _host.RegisterEndpoint(new RestartedEndpointDeclaration());
+      _restartedEndpoint = _host.RegisterEndpoint(new RestartedEndpointDeclaration());
    }
 
    class RestartedEndpointDeclaration : ExactlyOnceEndpointDeclaration<RestartedEndpointDeclaration>, IEndpointIdentity
@@ -38,7 +38,7 @@ public class Given_a_domain_database_storing_a_crashed_process_catalog_entry : U
    //the infrastructure, but its catalog entry and its record as the lock's holder still in place.
    protected override async Task InitializeAsyncInternal()
    {
-      var catalog = _rebornEndpoint.ServiceLocator.Resolve<ITessagingSqlLayer.IEndpointCatalogSqlLayer>();
+      var catalog = _restartedEndpoint.ServiceLocator.Resolve<ITessagingSqlLayer.IEndpointCatalogSqlLayer>();
       await catalog.InitAsync();
       (await catalog.TryInsertEntryAsync(RestartedEndpointDeclaration.Name, RestartedEndpointDeclaration.Id, utcNow: DateTime.UtcNow - TimeSpan.FromHours(1))).Must().BeTrue();
 
@@ -52,6 +52,6 @@ public class Given_a_domain_database_storing_a_crashed_process_catalog_entry : U
    [PCT] public async Task the_endpoint_claims_the_free_lock_and_starts()
    {
       await _host.StartAsync();
-      _rebornEndpoint.IsRunning.Must().BeTrue();
+      _restartedEndpoint.IsRunning.Must().BeTrue();
    }
 }

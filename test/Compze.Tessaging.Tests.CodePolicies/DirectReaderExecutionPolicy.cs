@@ -64,9 +64,9 @@ public static class DirectReaderExecutionPolicy
 
       internal static DbDataReader ExecuteReaderInLocalFunction(DbCommand command)
       {
-         return Executes();
+         return ExecuteReader();
 
-         DbDataReader Executes() => command.ExecuteReader();
+         DbDataReader ExecuteReader() => command.ExecuteReader();
       }
 
       internal static DbDataReader ExecuteReaderWithDriverCommand(Microsoft.Data.SqlClient.SqlCommand command) => command.ExecuteReader();

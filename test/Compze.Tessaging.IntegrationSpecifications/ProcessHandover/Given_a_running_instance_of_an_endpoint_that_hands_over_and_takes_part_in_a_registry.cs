@@ -22,8 +22,8 @@ public abstract class Given_a_running_instance_of_an_endpoint_that_hands_over_an
    readonly TemporaryEndpointRegistry _registry;
    readonly SharedVocab _vocab = new();
 
-   private protected VocabEndpointInstance First { get; }
-   private protected VocabEndpointInstance Second { get; }
+   private protected VocabEndpointInstance FirstInstance { get; }
+   private protected VocabEndpointInstance SecondInstance { get; }
 
    protected Given_a_running_instance_of_an_endpoint_that_hands_over_and_takes_part_in_a_registry()
    {
@@ -31,18 +31,18 @@ public abstract class Given_a_running_instance_of_an_endpoint_that_hands_over_an
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.RegisterMatrixDbPoolIfNeeded();
       _root = builder.Build();
-      First = new VocabEndpointInstance(_root, _vocab, WaitTimeout.Seconds(30), registry: _registry.Registry);
-      Second = new VocabEndpointInstance(_root, _vocab, WaitTimeout.Seconds(30), registry: _registry.Registry);
+      FirstInstance = new VocabEndpointInstance(_root, _vocab, WaitTimeout.Seconds(30), registry: _registry.Registry);
+      SecondInstance = new VocabEndpointInstance(_root, _vocab, WaitTimeout.Seconds(30), registry: _registry.Registry);
    }
 
-   protected override async Task InitializeAsyncInternal() => await First.Endpoint.StartAsync();
+   protected override async Task InitializeAsyncInternal() => await FirstInstance.Endpoint.StartAsync();
 
    private protected Task<EndpointAddress?> LookupEndpointAsync() => _registry.Registry.GetAddressAsync(VocabEndpoint.Id);
 
    protected override async Task DisposeAsyncInternal()
    {
-      await Second.DisposeAsync();
-      await First.DisposeAsync();
+      await SecondInstance.DisposeAsync();
+      await FirstInstance.DisposeAsync();
       await _root.DisposeAsync();
       _registry.Dispose();
    }
@@ -51,7 +51,7 @@ public abstract class Given_a_running_instance_of_an_endpoint_that_hands_over_an
    {
       [PCT] public async Task a_client_in_another_registry_instance_waits_for_only_the_remaining_time()
       {
-         await First.Endpoint.HandOverToSuccessorAsync(TimeSpan.FromMinutes(3));
+         await FirstInstance.Endpoint.HandOverToSuccessorAsync(TimeSpan.FromMinutes(3));
          _clock.Advance(TimeSpan.FromMinutes(2));
          using var client = _registry.OpenAnotherInstance();
          using var lookupCancellation = new CancellationTokenSource(TimeSpan.FromSeconds(10));
@@ -65,33 +65,33 @@ public abstract class Given_a_running_instance_of_an_endpoint_that_hands_over_an
 
    public class when_the_second_starts_and_a_client_looks_the_endpoint_up_while_the_second_is_held_in_its_work_when_claimed : Given_a_running_instance_of_an_endpoint_that_hands_over_and_takes_part_in_a_registry
    {
-      bool _lookupCompletedDuringClaim;
+      bool _wasLookupCompletedDuringClaim;
       EndpointAddress? _returnedAddress;
 
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         Second.ClaimCallbackGate.Close();
-         Task starting = Task.CompletedTask;
+         SecondInstance.ClaimCallbackGate.Close();
+         Task startTask = Task.CompletedTask;
          Task<EndpointAddress?> lookup;
          try
          {
-            starting = Second.Endpoint.StartAsync();
-            await Second.ClaimCallbackGate.AwaitQueueLengthEqualToAsync(1);
-            await First.Endpoint.Stopped;
+            startTask = SecondInstance.Endpoint.StartAsync();
+            await SecondInstance.ClaimCallbackGate.AwaitQueueLengthEqualToAsync(1);
+            await FirstInstance.Endpoint.Stopped;
             lookup = LookupEndpointAsync();
-            _lookupCompletedDuringClaim = lookup.IsCompleted;
+            _wasLookupCompletedDuringClaim = lookup.IsCompleted;
          }
          finally
          {
-            Second.ClaimCallbackGate.Open();
-            await starting;
+            SecondInstance.ClaimCallbackGate.Open();
+            await startTask;
          }
 
          _returnedAddress = await lookup;
       }
 
       [PCT] public void the_client_waits_for_the_second_and_gets_its_address() =>
-         (_lookupCompletedDuringClaim, _returnedAddress).Must().Be((false, Second.Endpoint.Address));
+         (_wasLookupCompletedDuringClaim, _returnedAddress).Must().Be((false, SecondInstance.Endpoint.Address));
    }
 }

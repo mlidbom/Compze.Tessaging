@@ -20,25 +20,25 @@ public class When_discovery_is_waiting_for_a_peers_response
    }
 
    [PCT] public Task stopping_the_endpoint_completes_while_the_peer_still_withholds_its_response() =>
-      StopDuringDiscoveryAsync(duringStartup: false);
+      StopDuringDiscoveryAsync(stopDuringStartup: false);
 
    [PCT] public Task a_forced_stop_during_initial_discovery_ends_startup_while_the_peer_still_withholds_its_response() =>
-      StopDuringDiscoveryAsync(duringStartup: true);
+      StopDuringDiscoveryAsync(stopDuringStartup: true);
 
-   static async Task StopDuringDiscoveryAsync(bool duringStartup)
+   static async Task StopDuringDiscoveryAsync(bool stopDuringStartup)
    {
       using var registry = new TemporaryEndpointRegistry();
       await using var endpoint = new Discoverer().Build(TestEnv.DIContainer.CreateTestingContainerBuilder(),
                                                          MatrixBestEffortEnvironment.WithDiscovery(registry.Registry));
-      if(!duringStartup) await endpoint.StartAsync();
+      if(!stopDuringStartup) await endpoint.StartAsync();
       using var stopCancellation = new CancellationTokenSource(TimeSpan.FromSeconds(15));
       await using var peer = NonRespondingPeer.StartListeningOnMatrixTransport();
       registry.Registry.AnnounceEndpointAddress(new EndpointId(Guid.NewGuid()), peer.Address);
-      var starting = duringStartup ? endpoint.StartAsync() : null;
+      var startTask = stopDuringStartup ? endpoint.StartAsync() : null;
       await peer.AwaitRequestAsync(stopCancellation.Token);
 
-      await endpoint.StopAsync(new CancellationToken(canceled: duringStartup)).WaitAsync(stopCancellation.Token);
-      if(starting != null) await InvokingAsync(() => starting).Must().ThrowAsync<OperationCanceledException>();
+      await endpoint.StopAsync(new CancellationToken(canceled: stopDuringStartup)).WaitAsync(stopCancellation.Token);
+      if(startTask != null) await InvokingAsync(() => startTask).Must().ThrowAsync<OperationCanceledException>();
       endpoint.Stopped.IsCompletedSuccessfully.Must().BeTrue();
    }
 }

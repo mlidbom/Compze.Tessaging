@@ -113,6 +113,6 @@ public partial class Given_a_separate_process_hosting_a_typermedia_endpoint_disc
          throw new InvalidOperationException($"The endpoint host process was not discovered within the endpoint's handler-availability timeout.{Environment.NewLine}{_endpointHostProcess.ConsoleOutput}", discoveryTimeout);
       }
 
-      response.AnsweredBy.Must().Be(EndpointHostProcessEndpointIdentity.Name);
+      response.ResponderName.Must().Be(EndpointHostProcessEndpointIdentity.Name);
    }
 }

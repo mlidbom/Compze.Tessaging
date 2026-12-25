@@ -26,7 +26,7 @@ public partial class Given_a_running_instance_of_an_exactly_once_endpoint
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            FirstDisposalException = await First.DisposeAndCaptureFailureAsync();
+            FirstDisposalException = await FirstInstance.DisposeAndCaptureFailureAsync();
          }
 
          [PCT] public void the_disposal_throws_nothing() => (FirstDisposalException?.ToString()).Must().BeNull();
@@ -40,10 +40,10 @@ public partial class Given_a_running_instance_of_an_exactly_once_endpoint
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            First.Clock.Advance(KeepaliveInterval);
-            await First.Endpoint.Stopped.AwaitCompletionWithinAsync(TimeSpan.FromSeconds(30));
-            _firstStopFailure = First.Endpoint.Stopped.Exception?.ToString();
-            FirstDisposalException = await First.DisposeAndCaptureFailureAsync();
+            FirstInstance.Clock.Advance(KeepaliveInterval);
+            await FirstInstance.Endpoint.Stopped.AwaitCompletionWithinAsync(TimeSpan.FromSeconds(30));
+            _firstStopFailure = FirstInstance.Endpoint.Stopped.Exception?.ToString();
+            FirstDisposalException = await FirstInstance.DisposeAndCaptureFailureAsync();
          }
 
          [PCT] public void its_Stopped_faults_saying_the_session_holding_its_process_lock_died() =>

@@ -41,19 +41,19 @@ public class When_a_fatal_failure_is_reported_in_the_engine_of_a_plain_container
       Publish(1);
       await Engine.AwaitNoTessagesInFlightAsync();
       _container.RootResolver.Resolve<FatalFailures>().Report(_fatalFailure);
-      _stoppedException = await FailureOf(() => Engine.Stopped.WaitAsync(TestTimeout));
+      _stoppedException = await CaptureFailureAsync(() => Engine.Stopped.WaitAsync(TestTimeout));
 
       try { Publish(2); }
       catch(InvalidOperationException rejection) { _subsequentPublicationRejection = rejection; }
 
-      _drainException = await FailureOf(() => Engine.AwaitNoTessagesInFlightAsync());
-      _subsequentStopException = await FailureOf(() => Engine.StopAsync());
-      _containerDisposalException = await FailureOf(() => _container.DisposeAsync().AsTask());
+      _drainException = await CaptureFailureAsync(() => Engine.AwaitNoTessagesInFlightAsync());
+      _subsequentStopException = await CaptureFailureAsync(() => Engine.StopAsync());
+      _containerDisposalException = await CaptureFailureAsync(() => _container.DisposeAsync().AsTask());
    }
 
    protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync();
 
-   static async Task<Exception?> FailureOf(Func<Task> action)
+   static async Task<Exception?> CaptureFailureAsync(Func<Task> action)
    {
       var task = action();
       await Task.WhenAny(task);

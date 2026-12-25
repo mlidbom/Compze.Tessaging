@@ -29,58 +29,58 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
       using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(55));
       var token = timeout.Token;
       var account = _workDirectory.Directory.CreateSubdirectory("account");
-      await using var previous = StartWorker();
-      await previous.AwaitOutsideWorkerStartupAsync(token);
+      await using var previousWorker = StartWorker();
+      await previousWorker.AwaitExternalWorkerStartupAsync(token);
       var step = new ExternalStepTommand();
-      using var original = OpenReceiptPipe();
+      using var originalReceiptPipe = OpenReceiptPipe();
       await _specificationEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(step);
-      await original.WaitForConnectionAsync(token);
-      (await ReadHandlingAttemptAsync(original)).Must().Be((1, 0));
-      using var successor = OpenReceiptPipe();
-      var successorConnecting = successor.WaitForConnectionAsync(token);
+      await originalReceiptPipe.WaitForConnectionAsync(token);
+      (await ReadHandlingAttemptAsync(originalReceiptPipe)).Must().Be((1, 0));
+      using var successorReceiptPipe = OpenReceiptPipe();
+      var successorConnectionTask = successorReceiptPipe.WaitForConnectionAsync(token);
 
       await using var control = (NpgsqlConnection)await database.OpenIndependentSessionAsync();
       //The previous worker's are the only sessions in this reservation's database that hold a process lock yet.
-      int[] severed;
-      await using(var sever = control.CreateCommand())
+      int[] terminatedSessionIds;
+      await using(var terminateSessionsCommand = control.CreateCommand())
       {
-         sever.CommandText = $"SELECT COALESCE(array_agg(pid), '{{}}') FROM ({ProcessLockHolders}) AS the_previous_workers WHERE pg_terminate_backend(pid)";
-         severed = (int[])(await sever.ExecuteScalarAsync(token))!;
+         terminateSessionsCommand.CommandText = $"SELECT COALESCE(array_agg(pid), '{{}}') FROM ({ProcessLockHolders}) AS the_previous_workers WHERE pg_terminate_backend(pid)";
+         terminatedSessionIds = (int[])(await terminateSessionsCommand.ExecuteScalarAsync(token))!;
       }
-      severed.Must().NotBeEmpty();
+      terminatedSessionIds.Must().NotBeEmpty();
 
       //The old endpoint has cancelled the invocation, which deliberately stays alive until its receipt arrives.
       using var cancellationWatch = new FileSystemWatcher(_workDirectory.Directory.FullName, $"{step.Id}.stopping");
-      var cancelled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-      cancellationWatch.Created += (_, _) => cancelled.TrySetResult();
+      var cancellationObserved = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+      cancellationWatch.Created += (_, _) => cancellationObserved.TrySetResult();
       cancellationWatch.EnableRaisingEvents = true;
-      await previous.RequestOutsideWorkStopAsync();
+      await previousWorker.RequestExternalWorkStopAsync();
       if(!File.Exists(Path.Combine(_workDirectory.Directory.FullName, $"{step.Id}.stopping")))
-         await cancelled.Task.WaitAsync(token);
-      await using var next = StartWorker();
-      await using(var owner = control.CreateCommand())
+         await cancellationObserved.Task.WaitAsync(token);
+      await using var nextWorker = StartWorker();
+      await using(var ownershipQuery = control.CreateCommand())
       {
-         owner.CommandText = $"SELECT EXISTS (SELECT pid FROM ({ProcessLockHolders}) AS the_next_workers WHERE pid <> ALL(@severed))";
-         owner.Parameters.AddWithValue("severed", severed);
-         using var checkAgain = new PeriodicTimer(TimeSpan.FromMilliseconds(20));
-         while(await owner.ExecuteScalarAsync(token) is not true)
+         ownershipQuery.CommandText = $"SELECT EXISTS (SELECT pid FROM ({ProcessLockHolders}) AS the_next_workers WHERE pid <> ALL(@severed))";
+         ownershipQuery.Parameters.AddWithValue("severed", terminatedSessionIds);
+         using var pollTimer = new PeriodicTimer(TimeSpan.FromMilliseconds(20));
+         while(await ownershipQuery.ExecuteScalarAsync(token) is not true)
          {
-            next.ThrowIfProcessExited();
-            await checkAgain.WaitForNextTickAsync(token);
+            nextWorker.ThrowIfProcessExited();
+            await pollTimer.WaitForNextTickAsync(token);
          }
       }
 
       //The replacement has acquired actual database ownership. The original handler is still blocked inside its pipe read.
-      successorConnecting.IsCompleted.Must().BeFalse();
-      await original.WriteAsync(new byte[] { 1 }, token);
-      await successorConnecting;
-      (await ReadHandlingAttemptAsync(successor)).Must().Be((2, 1));
-      await successor.WriteAsync(new byte[] { 1 }, token);
+      successorConnectionTask.IsCompleted.Must().BeFalse();
+      await originalReceiptPipe.WriteAsync(new byte[] { 1 }, token);
+      await successorConnectionTask;
+      (await ReadHandlingAttemptAsync(successorReceiptPipe)).Must().Be((2, 1));
+      await successorReceiptPipe.WriteAsync(new byte[] { 1 }, token);
       await _replyTommandGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(30));
-      await next.StopOutsideWorkCleanlyAsync(token);
+      await nextWorker.StopExternalWorkerGracefullyAsync(token);
 
       EndpointHostProcessHandle StartWorker() =>
-         EndpointHostProcessHandle.Start(_workDirectory.Directory.Name, _workDirectory.Directory, HostProcess.OutsideWorkComposition, account, sharedDatabase,
+         EndpointHostProcessHandle.Start(_workDirectory.Directory.Name, _workDirectory.Directory, HostProcess.ExternalWorkComposition, account, sharedDatabase,
             connectionSettings: new NpgsqlConnectionStringBuilder { MaxPoolSize = 1, MinPoolSize = 0 }.ConnectionString);
       NamedPipeServerStream OpenReceiptPipe() => new(step.ReceiptPipe, PipeDirection.InOut, 2, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
 

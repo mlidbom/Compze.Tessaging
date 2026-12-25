@@ -88,5 +88,5 @@ public class When_a_newer_instance_starts_while_the_older_instance_runs : Univer
 
    [PCT] public void the_newer_instance_responds_to_the_peers_tuery() =>
       _peer.ServiceLocator.Resolve<IScopeFactory>().ExecuteInIsolatedScope(scope => scope.Resolve<IRemotableTypermediaNavigator>().Get(new EndpointInstances.RespondingInstanceTuery()))
-           .AnsweredBy.Must().Be(NewerInstance);
+           .ResponderName.Must().Be(NewerInstance);
 }

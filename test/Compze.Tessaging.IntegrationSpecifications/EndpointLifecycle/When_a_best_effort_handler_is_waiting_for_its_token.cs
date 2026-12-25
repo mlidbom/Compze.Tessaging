@@ -17,13 +17,13 @@ public class When_a_best_effort_handler_is_waiting_for_its_token
    [PCT] public async Task stopping_the_sender_leaves_the_handler_running_and_forcing_the_receiver_to_stop_cancels_it()
    {
       await using var host = MatrixEndpointHost.Create();
-      var handling = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+      var handlingStarted = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
       var publisher = host.RegisterEndpoint(new Publisher());
-      var receiver = host.RegisterEndpoint(new Receiver(handling));
+      var receiver = host.RegisterEndpoint(new Receiver(handlingStarted));
       await host.StartAsync();
       await host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
       await publisher.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new SampleBestEffortTevent());
-      var token = await handling.Task.WaitAsync(TimeSpan.FromSeconds(15));
+      var token = await handlingStarted.Task.WaitAsync(TimeSpan.FromSeconds(15));
 
       await publisher.StopAsync();
       token.IsCancellationRequested.Must().BeFalse();
@@ -35,19 +35,19 @@ public class When_a_best_effort_handler_is_waiting_for_its_token
    [PCT] public async Task an_independently_cancelled_handler_token_is_reported_even_if_the_receiver_is_stopping()
    {
       await using var host = MatrixEndpointHost.Create();
-      var handling = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
-      using var independent = new CancellationTokenSource();
-      await independent.CancelAsync();
+      var handlingStarted = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+      using var independentCancellation = new CancellationTokenSource();
+      await independentCancellation.CancelAsync();
       var publisher = host.RegisterEndpoint(new Publisher());
-      var receiver = host.RegisterEndpoint(new Receiver(handling, independent.Token));
+      var receiver = host.RegisterEndpoint(new Receiver(handlingStarted, independentCancellation.Token));
       await host.StartAsync();
       await host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
       await publisher.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new SampleBestEffortTevent());
-      await handling.Task.WaitAsync(TimeSpan.FromSeconds(15));
+      await handlingStarted.Task.WaitAsync(TimeSpan.FromSeconds(15));
 
       await receiver.StopAsync(new CancellationToken(canceled: true));
       var reported = await InvokingAsync(() => host.DisposeAsync().AsTask()).Must().ThrowAsync<AggregateException>();
-      reported.Which.Flatten().InnerExceptions.OfType<OperationCanceledException>().Single().CancellationToken.Must().Be(independent.Token);
+      reported.Which.Flatten().InnerExceptions.OfType<OperationCanceledException>().Single().CancellationToken.Must().Be(independentCancellation.Token);
    }
 
    sealed class Publisher : ExactlyOnceEndpointDeclaration<Publisher>, IEndpointIdentity
@@ -57,9 +57,9 @@ public class When_a_best_effort_handler_is_waiting_for_its_token
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationSpecificationTypeMappings();
    }
 
-   sealed class Receiver(TaskCompletionSource<CancellationToken> handling, CancellationToken independentCancellation = default) : ExactlyOnceEndpointDeclaration<Receiver>, IEndpointIdentity
+   sealed class Receiver(TaskCompletionSource<CancellationToken> handlingStarted, CancellationToken independentCancellation = default) : ExactlyOnceEndpointDeclaration<Receiver>, IEndpointIdentity
    {
-      readonly TaskCompletionSource<CancellationToken> _handling = handling;
+      readonly TaskCompletionSource<CancellationToken> _handlingStarted = handlingStarted;
       readonly CancellationToken _independentCancellation = independentCancellation;
       public static string Name => nameof(Receiver);
       public static EndpointId Id { get; } = new(Guid.Parse("9765bf4a-ef42-4bc4-a4a0-81ab98acd71a"));
@@ -67,7 +67,7 @@ public class When_a_best_effort_handler_is_waiting_for_its_token
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) =>
          handle.ForTevent(async (IPriceTevent.Quoted _, IUnitOfWorkResolver _, CancellationToken token) =>
          {
-            _handling.SetResult(token);
+            _handlingStarted.SetResult(token);
             try { await Task.Delay(TimeSpan.FromSeconds(20), token); }
             catch(OperationCanceledException) when(_independentCancellation.IsCancellationRequested)
             {

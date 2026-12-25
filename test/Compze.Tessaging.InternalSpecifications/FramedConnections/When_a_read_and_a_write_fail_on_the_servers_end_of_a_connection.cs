@@ -13,7 +13,7 @@ public abstract class When_a_read_and_a_write_fail_on_the_servers_end_of_a_conne
 {
    readonly PendingOperationsStream _transportStream = new();
    readonly IOException _failure = AbortedOperationTcpConnection.CreateAbortedException();
-   readonly CancellationTokenSource _serverStops = new();
+   readonly CancellationTokenSource _serverStopCancellation = new();
    readonly ServerConnectionStream _connection;
    readonly Task _read;
    readonly Task _write;
@@ -21,8 +21,8 @@ public abstract class When_a_read_and_a_write_fail_on_the_servers_end_of_a_conne
    protected When_a_read_and_a_write_fail_on_the_servers_end_of_a_connection()
    {
       _connection = new ServerConnectionStream(_transportStream);
-      _read = _connection.ReadAsync(new byte[1], _serverStops.Token).AsTask();
-      _write = _connection.WriteAsync(new byte[1], _serverStops.Token).AsTask();
+      _read = _connection.ReadAsync(new byte[1], _serverStopCancellation.Token).AsTask();
+      _write = _connection.WriteAsync(new byte[1], _serverStopCancellation.Token).AsTask();
    }
 
    async Task FailOperationsAsync()
@@ -34,7 +34,7 @@ public abstract class When_a_read_and_a_write_fail_on_the_servers_end_of_a_conne
    protected override void DisposeInternal()
    {
       _connection.Dispose();
-      _serverStops.Dispose();
+      _serverStopCancellation.Dispose();
       base.DisposeInternal();
    }
 
@@ -43,7 +43,7 @@ public abstract class When_a_read_and_a_write_fail_on_the_servers_end_of_a_conne
       protected override async Task InitializeAsyncInternal()
       {
          await FailOperationsAsync();
-         await _serverStops.CancelAsync();
+         await _serverStopCancellation.CancelAsync();
       }
 
       [XF] public async Task the_read_fails_with_the_failure() => (await InvokingAsync(() => _read).Must().ThrowAsync<IOException>()).Which.Must().Be(_failure);
@@ -66,12 +66,12 @@ public abstract class When_a_read_and_a_write_fail_on_the_servers_end_of_a_conne
    {
       protected override async Task InitializeAsyncInternal()
       {
-         await _serverStops.CancelAsync();
+         await _serverStopCancellation.CancelAsync();
          await FailOperationsAsync();
       }
 
-      [XF] public async Task the_read_fails_as_cancelled_by_the_servers_token() => (await InvokingAsync(() => _read).Must().ThrowAsync<OperationCanceledException>()).Which.CancellationToken.Must().Be(_serverStops.Token);
-      [XF] public async Task the_write_fails_as_cancelled_by_the_servers_token() => (await InvokingAsync(() => _write).Must().ThrowAsync<OperationCanceledException>()).Which.CancellationToken.Must().Be(_serverStops.Token);
+      [XF] public async Task the_read_fails_as_cancelled_by_the_servers_token() => (await InvokingAsync(() => _read).Must().ThrowAsync<OperationCanceledException>()).Which.CancellationToken.Must().Be(_serverStopCancellation.Token);
+      [XF] public async Task the_write_fails_as_cancelled_by_the_servers_token() => (await InvokingAsync(() => _write).Must().ThrowAsync<OperationCanceledException>()).Which.CancellationToken.Must().Be(_serverStopCancellation.Token);
       [XF] public async Task the_reads_cancellation_wraps_the_failure() => (await InvokingAsync(() => _read).Must().ThrowAsync<OperationCanceledException>()).Which.InnerException.Must().Be(_failure);
       [XF] public async Task the_writes_cancellation_wraps_the_failure() => (await InvokingAsync(() => _write).Must().ThrowAsync<OperationCanceledException>()).Which.InnerException.Must().Be(_failure);
    }

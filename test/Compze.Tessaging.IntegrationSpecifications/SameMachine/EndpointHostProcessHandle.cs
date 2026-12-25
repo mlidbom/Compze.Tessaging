@@ -24,9 +24,9 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
    readonly Process _process;
    readonly CapturedConsoleStream _standardOutput = new();
    readonly CapturedConsoleStream _standardError = new();
-   readonly TaskCompletionSource _outsideWorkerStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+   readonly TaskCompletionSource _externalWorkerStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly TaskCompletionSource<string> _registryServerFailure = new(TaskCreationOptions.RunContinuationsAsynchronously);
-   readonly TaskCompletionSource _acceptingForbidden = new(TaskCreationOptions.RunContinuationsAsynchronously);
+   readonly TaskCompletionSource _acceptDisabled = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly TaskCompletionSource _specificationEndpointDiscovered = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly TaskCompletionSource _testingHostCreated = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly TaskCompletionSource<string> _endpointStartedAt = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -104,8 +104,8 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
          ChildProcessConsole.ReadOnDedicatedThreadAsync(_process.StandardOutput, "The endpoint host process's standard output", line =>
          {
             _standardOutput.Append(line);
-            if(line == EndpointHostProcessProgram.OutsideWorkerStarted) _outsideWorkerStarted.TrySetResult();
-            if(line == EndpointHostProcessProgram.AcceptingForbidden) _acceptingForbidden.TrySetResult();
+            if(line == EndpointHostProcessProgram.ExternalWorkerStarted) _externalWorkerStarted.TrySetResult();
+            if(line == EndpointHostProcessProgram.AcceptDisabled) _acceptDisabled.TrySetResult();
             if(line == EndpointHostProcessProgram.SpecificationEndpointDiscovered) _specificationEndpointDiscovered.TrySetResult();
             if(line == EndpointHostProcessProgram.TestingHostCreated) _testingHostCreated.TrySetResult();
             if(line.StartsWith(EndpointHostProcessProgram.Published, StringComparison.Ordinal))
@@ -165,8 +165,8 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
 
    internal async Task DisableRegistryServerAcceptAsync(CancellationToken cancellationToken)
    {
-      await _process.StandardInput.WriteLineAsync(EndpointHostProcessProgram.ForbidAccepting);
-      await AwaitProcessSignalAsync(_acceptingForbidden.Task.WaitAsync(cancellationToken), "forbid itself to accept connections", cancellationToken);
+      await _process.StandardInput.WriteLineAsync(EndpointHostProcessProgram.DisableAcceptCommand);
+      await AwaitProcessSignalAsync(_acceptDisabled.Task.WaitAsync(cancellationToken), "forbid itself to accept connections", cancellationToken);
    }
 
    internal async Task<string> AwaitRegistryServerFailureTypeAsync(CancellationToken cancellationToken)
@@ -239,8 +239,8 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
       return _process.ExitCode;
    }
 
-   internal Task AwaitOutsideWorkerStartupAsync(CancellationToken cancellationToken) =>
-      AwaitProcessSignalAsync(_outsideWorkerStarted.Task.WaitAsync(cancellationToken), "start its outside worker", cancellationToken);
+   internal Task AwaitExternalWorkerStartupAsync(CancellationToken cancellationToken) =>
+      AwaitProcessSignalAsync(_externalWorkerStarted.Task.WaitAsync(cancellationToken), "start its outside worker", cancellationToken);
 
    internal Task AwaitSpecificationEndpointDiscoveryAsync(CancellationToken cancellationToken) =>
       AwaitProcessSignalAsync(_specificationEndpointDiscovered.Task.WaitAsync(cancellationToken), "discover the specification's endpoint", cancellationToken);
@@ -277,9 +277,9 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
 
    internal string StandardError => _standardError.ToString();
 
-   internal Task RequestOutsideWorkStopAsync() => _process.StandardInput.WriteLineAsync("begin-stop");
+   internal Task RequestExternalWorkStopAsync() => _process.StandardInput.WriteLineAsync("begin-stop");
 
-   internal async Task StopOutsideWorkCleanlyAsync(CancellationToken cancellationToken)
+   internal async Task StopExternalWorkerGracefullyAsync(CancellationToken cancellationToken)
    {
       await _process.StandardInput.WriteLineAsync("stop");
       if(await WaitForExitAsync(cancellationToken) != 0) throw new InvalidOperationException(ConsoleOutput);

@@ -38,15 +38,15 @@ public class When_an_inbox_write_acknowledgement_is_lost
 
    enum LostAcknowledgement { Handling, FailedHandlingAttempt, FailedMark }
 
-   static async Task ExerciseAsync(LostAcknowledgement lost)
+   static async Task ExerciseAsync(LostAcknowledgement lostAcknowledgement)
    {
       await using var host = MatrixEndpointHost.Create();
       var head = new PersistentlyFailingTommand();
       var tail = new PersistentlyFailingTommand();
-      var declaration = new Receiver(head.Id, lost == LostAcknowledgement.Handling);
+      var declaration = new Receiver(head.Id, lostAcknowledgement == LostAcknowledgement.Handling);
       var endpoint = host.RegisterEndpoint(declaration);
       var resolver = endpoint.ServiceLocator;
-      var storage = new StorageWithAcknowledgements(resolver.Resolve<Inbox.ITessageStorage>(), lost);
+      var storage = new AcknowledgementLosingStorage(resolver.Resolve<Inbox.ITessageStorage>(), lostAcknowledgement);
       var runner = resolver.Resolve<ITaskRunner>();
       var administration = resolver.Resolve<AdministrationTeventDispatcher>();
       var map = resolver.Resolve<ITypeMap>();
@@ -62,21 +62,21 @@ public class When_an_inbox_write_acknowledgement_is_lost
       await ReceiveAsync(head, 1);
       await ReceiveAsync(tail, 2);
 
-      if(lost == LostAcknowledgement.FailedMark)
+      if(lostAcknowledgement == LostAcknowledgement.FailedMark)
       {
          //An administrative retry finds the mark durable while the marking turn still owns the head.
          //After the write loses its acknowledgement, the mark stays in place for restart.
          await storage.MarkCommitted.Task.WaitAsync(TestTimeout);
-         var retry = inbox.RetryAsync(head.Id, CancellationToken.None);
-         try { retry.IsCompleted.Must().BeFalse(); }
+         var retryTask = inbox.RetryAsync(head.Id, CancellationToken.None);
+         try { retryTask.IsCompleted.Must().BeFalse(); }
          finally { storage.LoseMarkAcknowledgement.TrySetResult(); }
-         try { await retry.WaitAsync(TestTimeout); }
-         catch(OperationCanceledException) when(retry.IsCanceled) {} //The fatal stop cancelled the pending retry.
+         try { await retryTask.WaitAsync(TestTimeout); }
+         catch(OperationCanceledException) when(retryTask.IsCanceled) {} //The fatal stop cancelled the pending retry.
       }
 
-      if(lost == LostAcknowledgement.Handling)
+      if(lostAcknowledgement == LostAcknowledgement.Handling)
       {
-         await declaration.TwoCommits.Task.WaitAsync(TestTimeout);
+         await declaration.BothTommandsCommitted.Task.WaitAsync(TestTimeout);
          declaration.Commits.Must().SequenceEqual([head.Id, tail.Id]);
          storage.Claims.Must().SequenceEqual([head.Id, tail.Id]);
          storage.FailedHandlingAttemptResults.Must().SequenceEqual([false]);
@@ -84,32 +84,32 @@ public class When_an_inbox_write_acknowledgement_is_lost
       }
       else
       {
-         var fatal = resolver.Resolve<FatalFailures>();
-         await fatal.FirstReported.WaitAsync(TestTimeout);
+         var fatalFailures = resolver.Resolve<FatalFailures>();
+         await fatalFailures.FirstReported.WaitAsync(TestTimeout);
          await inbox.DrainAndStopHandlingAsync(new CancellationToken(canceled: true));
-         fatal.Reported.Single().InnerException!.Message.Must().Contain("acknowledgement lost");
+         fatalFailures.Reported.Single().InnerException!.Message.Must().Contain("acknowledgement lost");
          storage.Claims.Must().SequenceEqual([head.Id]);
          declaration.Commits.Must().BeEmpty();
          var backlog = await storage.GetUnhandledTessagesAsync(CancellationToken.None);
-         var marked = await inbox.GetFailedTessagesAsync(FailedTessagesQuery.Page(FailedTessagesCursor.First, 10), CancellationToken.None);
-         if(lost == LostAcknowledgement.FailedHandlingAttempt)
+         var failedTessages = await inbox.GetFailedTessagesAsync(FailedTessagesQuery.Page(FailedTessagesCursor.First, 10), CancellationToken.None);
+         if(lostAcknowledgement == LostAcknowledgement.FailedHandlingAttempt)
          {
             backlog.Select(it => it.TessageId).Must().SequenceEqual([head.Id, tail.Id]);
             backlog[0].FailedHandlingAttempts.Must().Be(1);
-            marked.Must().BeEmpty();
+            failedTessages.Must().BeEmpty();
          }
          else
          {
             backlog.Select(it => it.TessageId).Must().SequenceEqual([tail.Id]);
-            marked.Single().TessageId.Must().Be(head.Id);
-            marked.Single().FailedHandlingAttempts.Must().Be(1);
+            failedTessages.Single().TessageId.Must().Be(head.Id);
+            failedTessages.Single().FailedHandlingAttempts.Must().Be(1);
          }
       }
       await administration.StopAsync();
-      if(lost != LostAcknowledgement.Handling)
+      if(lostAcknowledgement != LostAcknowledgement.Handling)
       {
-         var stopped = await host.AwaitFatalStopAsync(endpoint, TestTimeout); //Awaited, so disposing the host doesn't throw it.
-         stopped.Flatten().InnerExceptions.Single().InnerException!.Message.Must().Contain("acknowledgement lost");
+         var fatalStopException = await host.AwaitFatalStopAsync(endpoint, TestTimeout); //Awaited, so disposing the host doesn't throw it.
+         fatalStopException.Flatten().InnerExceptions.Single().InnerException!.Message.Must().Contain("acknowledgement lost");
       }
 
       Task ReceiveAsync(PersistentlyFailingTommand tommand, long sequence) =>
@@ -125,9 +125,9 @@ public class When_an_inbox_write_acknowledgement_is_lost
       readonly bool _loseHandlingAcknowledgement = loseHandlingAcknowledgement;
       int _headAttempts;
       internal ConcurrentQueue<TessageId> Commits { get; } = new();
-      internal TaskCompletionSource TwoCommits { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+      internal TaskCompletionSource BothTommandsCommitted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
       protected override void RegisterComponents(IComponentRegistrar registrar) =>
-         registrar.RequireTessagingInternalSpecificationTypeMappings().Register(Scoped.For<FailAfterCommit>().CreatedBy(() => new FailAfterCommit()));
+         registrar.RequireTessagingInternalSpecificationTypeMappings().Register(Scoped.For<PostCommitDisposalFailingComponent>().CreatedBy(() => new PostCommitDisposalFailingComponent()));
 
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) =>
          handle.ForTommand((PersistentlyFailingTommand tommand, IUnitOfWorkResolver work) =>
@@ -135,28 +135,28 @@ public class When_an_inbox_write_acknowledgement_is_lost
             if(tommand.Id == _head && Interlocked.Increment(ref _headAttempts) == 1)
             {
                if(!_loseHandlingAcknowledgement) throw new InvalidOperationException("The first handling attempt failed.");
-               work.Resolve<FailAfterCommit>();
+               work.Resolve<PostCommitDisposalFailingComponent>();
             }
             work.OnCommittedSuccessfully(() =>
             {
                Commits.Enqueue(tommand.Id);
-               if(Commits.Count == 2) TwoCommits.TrySetResult();
+               if(Commits.Count == 2) BothTommandsCommitted.TrySetResult();
             });
             return Task.CompletedTask;
          });
    }
 
-   sealed class FailAfterCommit : IDisposable
+   sealed class PostCommitDisposalFailingComponent : IDisposable
    {
       public void Dispose() => throw new IOException("The handling scope ended after its transaction committed.");
    }
 
    //The real store performs every write and recovery scan. Only delivery of the two successful write
    //acknowledgements to the engine is interrupted, at boundaries that a transport timing test cannot locate.
-   sealed class StorageWithAcknowledgements(Inbox.ITessageStorage inner, LostAcknowledgement lost) : Inbox.ITessageStorage
+   sealed class AcknowledgementLosingStorage(Inbox.ITessageStorage inner, LostAcknowledgement lostAcknowledgement) : Inbox.ITessageStorage
    {
       readonly Inbox.ITessageStorage _inner = inner;
-      readonly LostAcknowledgement _lost = lost;
+      readonly LostAcknowledgement _lostAcknowledgement = lostAcknowledgement;
       internal TaskCompletionSource MarkCommitted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
       internal TaskCompletionSource LoseMarkAcknowledgement { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
       internal ConcurrentQueue<TessageId> Claims { get; } = new();
@@ -168,15 +168,15 @@ public class When_an_inbox_write_acknowledgement_is_lost
       }
       public async Task<bool> TryRecordFailedHandlingAttemptAsync(TransportTessage.Incoming tessage, HandlingFailure failure, TimeSpan failingDuration, CancellationToken cancellationToken)
       {
-         var recorded = await _inner.TryRecordFailedHandlingAttemptAsync(tessage, failure, failingDuration, cancellationToken);
-         FailedHandlingAttemptResults.Enqueue(recorded);
-         if(_lost == LostAcknowledgement.FailedHandlingAttempt) throw new IOException("Failed handling attempt acknowledgement lost.");
-         return recorded;
+         var wasRecorded = await _inner.TryRecordFailedHandlingAttemptAsync(tessage, failure, failingDuration, cancellationToken);
+         FailedHandlingAttemptResults.Enqueue(wasRecorded);
+         if(_lostAcknowledgement == LostAcknowledgement.FailedHandlingAttempt) throw new IOException("Failed handling attempt acknowledgement lost.");
+         return wasRecorded;
       }
       public async Task<DateTime> MarkAsFailedAsync(TransportTessage.Incoming tessage, CancellationToken cancellationToken)
       {
-         var markedAt = await _inner.MarkAsFailedAsync(tessage, cancellationToken);
-         if(_lost != LostAcknowledgement.FailedMark) return markedAt;
+         var markedAsFailedAt = await _inner.MarkAsFailedAsync(tessage, cancellationToken);
+         if(_lostAcknowledgement != LostAcknowledgement.FailedMark) return markedAsFailedAt;
          MarkCommitted.SetResult();
          await LoseMarkAcknowledgement.Task.WaitAsync(TestTimeout, CancellationToken.None);
          throw new IOException("Terminal-mark acknowledgement lost.");

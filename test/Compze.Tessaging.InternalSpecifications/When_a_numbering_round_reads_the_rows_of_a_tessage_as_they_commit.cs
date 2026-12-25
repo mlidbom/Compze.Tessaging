@@ -28,8 +28,8 @@ public class When_a_numbering_round_reads_the_rows_of_a_tessage_as_they_commit :
    readonly TestingEndpointHost _host;
    readonly Outbox.ITessageStorage _storage;
    readonly ITessagingSqlLayer.IOutboxSqlLayer _sqlLayer;
-   readonly OrderedTommand _committedBefore = new();
-   readonly TessageId _committedMeanwhile = TessageId.New();
+   readonly OrderedTommand _previouslyCommittedTommand = new();
+   readonly TessageId _concurrentlyCommittedTessageId = TessageId.New();
    IReadOnlyList<ITessagingSqlLayer.UnnumberedTessage> _read = [];
 
    public When_a_numbering_round_reads_the_rows_of_a_tessage_as_they_commit()
@@ -46,45 +46,45 @@ public class When_a_numbering_round_reads_the_rows_of_a_tessage_as_they_commit :
    protected override async Task InitializeAsyncInternal()
    {
       await _storage.StartAsync();
-      await _storage.SaveTessageAsync(_storage.CreateWireRepresentation(_committedBefore, _committedBefore.Id), [FirstReceiver]);
+      await _storage.SaveTessageAsync(_storage.CreateWireRepresentation(_previouslyCommittedTommand, _previouslyCommittedTommand.Id), [FirstReceiver]);
 
       var database = _rootContainer.RootResolver.Resolve<IDbPool>().GetDatabase(Sender.Id.ToString());
       await using var connection = await database.OpenConnectionAsync();
-      await using(var rolledBack = await connection.BeginTransactionAsync())
+      await using(var rolledBackTransaction = await connection.BeginTransactionAsync())
       {
-         await WriteTessageAsync(rolledBack);
-         await WriteRowAsync(rolledBack, SecondReceiver);
-         await WriteRowAsync(rolledBack, FirstReceiver);
-         await rolledBack.RollbackAsync();
+         await WriteTessageAsync(rolledBackTransaction);
+         await WriteRowAsync(rolledBackTransaction, SecondReceiver);
+         await WriteRowAsync(rolledBackTransaction, FirstReceiver);
+         await rolledBackTransaction.RollbackAsync();
       }
 
       await using var unitOfWork = await connection.BeginTransactionAsync();
       await WriteTessageAsync(unitOfWork);
       await WriteRowAsync(unitOfWork, SecondReceiver);
 
-      var read = ReadUnnumberedAsync();
+      var readTask = ReadUnnumberedAsync();
       if(TestEnv.SqlLayer == SqlLayer.MsSql) await database.AwaitLockWaitersAsync(sessions: 1, TimeSpan.FromSeconds(30));
-      else await read; //The other engines read what had committed when the read began.
+      else await readTask; //The other engines read what had committed when the read began.
 
       await WriteRowAsync(unitOfWork, FirstReceiver);
       await unitOfWork.CommitAsync();
-      _read = await read;
+      _read = await readTask;
    }
 
    Task<IReadOnlyList<ITessagingSqlLayer.UnnumberedTessage>> ReadUnnumberedAsync() => _sqlLayer.GetUnnumberedTessagesUpToAsync(bound: long.MaxValue, maxCount: 10, CancellationToken.None);
 
    Task WriteTessageAsync(DbTransaction unitOfWork) => ExecuteAsync(unitOfWork, $"""
                                                                                   INSERT INTO E1_OutboxTessages (TypeId, TessageId, SerializedTessage)
-                                                                                      SELECT TypeId, '{_committedMeanwhile.Value}', SerializedTessage
+                                                                                      SELECT TypeId, '{_concurrentlyCommittedTessageId.Value}', SerializedTessage
                                                                                       FROM E1_OutboxTessages
-                                                                                      WHERE TessageId = '{_committedBefore.Id.Value}'
+                                                                                      WHERE TessageId = '{_previouslyCommittedTommand.Id.Value}'
                                                                                   """);
 
    Task WriteRowAsync(DbTransaction unitOfWork, EndpointId receiver) => ExecuteAsync(unitOfWork, $"""
                                                                                                    INSERT INTO E1_OutboxTessageDispatching (TessageId, EndpointId, IsReceived, IsStranded)
-                                                                                                       SELECT '{_committedMeanwhile.Value}', '{receiver.Value}', IsReceived, IsStranded
+                                                                                                       SELECT '{_concurrentlyCommittedTessageId.Value}', '{receiver.Value}', IsReceived, IsStranded
                                                                                                        FROM E1_OutboxTessageDispatching
-                                                                                                       WHERE TessageId = '{_committedBefore.Id.Value}'
+                                                                                                       WHERE TessageId = '{_previouslyCommittedTommand.Id.Value}'
                                                                                                    """);
 
    static async Task ExecuteAsync(DbTransaction unitOfWork, string sql)
@@ -101,9 +101,9 @@ public class When_a_numbering_round_reads_the_rows_of_a_tessage_as_they_commit :
    }
 
    [PCT] public void it_reads_the_tessages_rows_for_both_receivers_or_for_neither() =>
-      _read.Where(it => it.TessageId == _committedMeanwhile).Select(it => it.ReceiverId).Must().SequenceEqual(TestEnv.SqlLayer == SqlLayer.MsSql ? [FirstReceiver, SecondReceiver] : []);
+      _read.Where(it => it.TessageId == _concurrentlyCommittedTessageId).Select(it => it.ReceiverId).Must().SequenceEqual(TestEnv.SqlLayer == SqlLayer.MsSql ? [FirstReceiver, SecondReceiver] : []);
 
-   [PCT] public void it_reads_the_tessage_that_had_committed_before() => _read.Count(it => it.TessageId == _committedBefore.Id).Must().Be(1);
+   [PCT] public void it_reads_the_tessage_that_had_committed_before() => _read.Count(it => it.TessageId == _previouslyCommittedTommand.Id).Must().Be(1);
 
    class Sender : ExactlyOnceEndpointDeclaration<Sender>, IEndpointIdentity
    {

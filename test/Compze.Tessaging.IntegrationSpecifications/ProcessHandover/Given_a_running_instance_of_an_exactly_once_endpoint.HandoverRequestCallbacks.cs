@@ -18,21 +18,21 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
    {
       public class when_another_instance_that_hands_over_starts_and_the_firsts_handover_request_callback_changes_the_meaning_sends_itself_an_append_and_is_held : that_hands_over_between_processes
       {
-         readonly VocabEndpointInstance _second;
+         readonly VocabEndpointInstance _secondInstance;
          readonly IThreadGate _firstHandoverGate = IThreadGate.NewClosed(WaitTimeout.Seconds(30), "the first's handover request callback");
-         bool _firstRunningAtCallbackStart;
+         bool _wasFirstInstanceRunningAtCallbackStart;
          TaskStatus _firstStopStatusDuringCallback;
          TaskStatus _secondStartupStatusDuringCallback;
 
          public when_another_instance_that_hands_over_starts_and_the_firsts_handover_request_callback_changes_the_meaning_sends_itself_an_append_and_is_held()
          {
-            _second = CreateInstance(WaitTimeout.Seconds(30));
-            First.HandoverRequestCallback = async cancellationToken =>
+            _secondInstance = CreateInstance(WaitTimeout.Seconds(30));
+            FirstInstance.HandoverRequestCallback = async cancellationToken =>
             {
-               _firstRunningAtCallbackStart = First.Endpoint.IsRunning;
-               First.ChangeMeaning("to eat", onPrepare: () => {});
-               await First.SendAppendTommandsToSelfAsync([7]);
-               await First.AppendAttemptGate.AwaitPassedThroughCountEqualToAsync(1);
+               _wasFirstInstanceRunningAtCallbackStart = FirstInstance.Endpoint.IsRunning;
+               FirstInstance.ChangeMeaning("to eat", onPrepare: () => {});
+               await FirstInstance.SendAppendTommandsToSelfAsync([7]);
+               await FirstInstance.AppendAttemptGate.AwaitPassedThroughCountEqualToAsync(1);
                await _firstHandoverGate.AwaitPassThroughAsync(cancellationToken);
             };
          }
@@ -40,23 +40,23 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            Task starting = Task.CompletedTask;
+            Task startTask = Task.CompletedTask;
             try
             {
-               starting = _second.Endpoint.StartAsync();
+               startTask = _secondInstance.Endpoint.StartAsync();
                await _firstHandoverGate.AwaitQueueLengthEqualToAsync(1);
                await Task.Delay(TimeSpan.FromMilliseconds(500));
-               _firstStopStatusDuringCallback = First.Endpoint.Stopped.Status;
-               _secondStartupStatusDuringCallback = starting.Status;
+               _firstStopStatusDuringCallback = FirstInstance.Endpoint.Stopped.Status;
+               _secondStartupStatusDuringCallback = startTask.Status;
             }
             finally
             {
                _firstHandoverGate.Open();
-               await starting;
+               await startTask;
             }
          }
 
-         [PCT] public void the_first_runs_as_its_handover_request_callback_begins() => _firstRunningAtCallbackStart.Must().BeTrue();
+         [PCT] public void the_first_runs_as_its_handover_request_callback_begins() => _wasFirstInstanceRunningAtCallbackStart.Must().BeTrue();
 
          [PCT] public void the_first_has_not_stopped_while_its_handover_request_callback_is_held() =>
             _firstStopStatusDuringCallback.Must().Be(TaskStatus.WaitingForActivation);
@@ -65,29 +65,29 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
             _secondStartupStatusDuringCallback.Must().Be(TaskStatus.WaitingForActivation);
 
          [PCT] public void the_second_reads_the_meaning_the_firsts_work_changed_with_the_number_it_sent_itself_appended_when_claimed() =>
-            _second.MeaningReadWhenClaimed.Must().Be("to eat7");
+            _secondInstance.MeaningAtClaim.Must().Be("to eat7");
 
-         [PCT] public async Task the_firsts_stop_completes_without_failure() => await First.Endpoint.Stopped.WaitAsync(TimeSpan.FromSeconds(10));
+         [PCT] public async Task the_firsts_stop_completes_without_failure() => await FirstInstance.Endpoint.Stopped.WaitAsync(TimeSpan.FromSeconds(10));
 
-         [PCT] public void the_second_runs() => _second.Endpoint.IsRunning.Must().BeTrue();
+         [PCT] public void the_second_runs() => _secondInstance.Endpoint.IsRunning.Must().BeTrue();
       }
 
       public class when_another_instance_that_hands_over_starts_and_the_firsts_handover_request_callback_leaves_work_running : that_hands_over_between_processes
       {
-         readonly VocabEndpointInstance _second;
-         const string StartersAsyncLocalValue = "set by what starts the first";
-         static readonly AsyncLocal<string?> StartersAsyncLocal = new();
-         readonly TaskCompletionSource _firstStopped = new(TaskCreationOptions.RunContinuationsAsynchronously);
+         readonly VocabEndpointInstance _secondInstance;
+         const string StartCallerAsyncLocalValue = "set by what starts the first";
+         static readonly AsyncLocal<string?> StartCallerAsyncLocal = new();
+         readonly TaskCompletionSource _firstInstanceStopped = new(TaskCreationOptions.RunContinuationsAsynchronously);
          Task _work = Task.CompletedTask;
-         string? _asyncLocalInCallback;
+         string? _asyncLocalValueInCallback;
          Transaction? _transactionInCallback;
 
          public when_another_instance_that_hands_over_starts_and_the_firsts_handover_request_callback_leaves_work_running()
          {
-            _second = CreateInstance(WaitTimeout.Seconds(30));
-            First.HandoverRequestCallback = _ =>
+            _secondInstance = CreateInstance(WaitTimeout.Seconds(30));
+            FirstInstance.HandoverRequestCallback = _ =>
             {
-               _asyncLocalInCallback = StartersAsyncLocal.Value;
+               _asyncLocalValueInCallback = StartCallerAsyncLocal.Value;
                _transactionInCallback = Transaction.Current;
                _work = RunWorkAsync();
                return Task.CompletedTask;
@@ -96,16 +96,16 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
 
          protected override async Task InitializeAsyncInternal()
          {
-            StartersAsyncLocal.Value = StartersAsyncLocalValue;
+            StartCallerAsyncLocal.Value = StartCallerAsyncLocalValue;
             await base.InitializeAsyncInternal();
-            await _second.Endpoint.StartAsync();
-            await First.Endpoint.Stopped;
-            _firstStopped.SetResult();
+            await _secondInstance.Endpoint.StartAsync();
+            await FirstInstance.Endpoint.Stopped;
+            _firstInstanceStopped.SetResult();
          }
 
          async Task RunWorkAsync()
          {
-            await _firstStopped.Task;
+            await _firstInstanceStopped.Task;
             await TransactionScopeBX.ExecuteAsync(() => Task.CompletedTask);
          }
 
@@ -113,47 +113,47 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
 
          [PCT] public void the_callback_runs_outside_any_transaction() => _transactionInCallback.Must().BeNull();
 
-         [PCT] public void the_callback_sees_the_async_local_values_of_what_started_the_first() => _asyncLocalInCallback.Must().Be(StartersAsyncLocalValue);
+         [PCT] public void the_callback_sees_the_async_local_values_of_what_started_the_first() => _asyncLocalValueInCallback.Must().Be(StartCallerAsyncLocalValue);
       }
 
       public class when_another_instance_that_hands_over_starts_and_the_firsts_handover_request_callback_throws_while_a_component_of_its_container_is_slow_to_dispose : that_hands_over_between_processes
       {
          const string CallbackFailureMessage = "The handover request callback failed, as the specification makes it.";
-         readonly VocabEndpointInstance _second;
+         readonly VocabEndpointInstance _secondInstance;
          IReadOnlyList<string> _firstStopFailure = [];
          IReadOnlyList<string> _callbackFailureMessages = [];
 
          public when_another_instance_that_hands_over_starts_and_the_firsts_handover_request_callback_throws_while_a_component_of_its_container_is_slow_to_dispose()
          {
-            _second = CreateInstance(WaitTimeout.Seconds(60));
-            First.HandoverRequestCallback = _ => throw new InvalidOperationException(CallbackFailureMessage);
+            _secondInstance = CreateInstance(WaitTimeout.Seconds(60));
+            FirstInstance.HandoverRequestCallback = _ => throw new InvalidOperationException(CallbackFailureMessage);
          }
 
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            First.ContainerDisposal.Close();
-            Task starting = Task.CompletedTask;
+            FirstInstance.ContainerDisposalGate.Close();
+            Task startTask = Task.CompletedTask;
             try
             {
-               starting = _second.Endpoint.StartAsync();
-               await First.ContainerDisposal.AwaitQueueLengthEqualToAsync(1);
-               First.Clock.Advance(TimeSpan.FromSeconds(6));
+               startTask = _secondInstance.Endpoint.StartAsync();
+               await FirstInstance.ContainerDisposalGate.AwaitQueueLengthEqualToAsync(1);
+               FirstInstance.Clock.Advance(TimeSpan.FromSeconds(6));
                await Task.Delay(TimeSpan.FromMilliseconds(500)); //Time enough for a failure that a timer the advance ended raises to show.
             }
             finally
             {
-               First.ContainerDisposal.Open();
-               await starting;
+               FirstInstance.ContainerDisposalGate.Open();
+               await startTask;
             }
 
-            await First.Endpoint.Stopped.AwaitCompletionWithinAsync(TimeSpan.FromSeconds(10));
-            var failures = First.Endpoint.Stopped.Exception?.InnerExceptions ?? [];
+            await FirstInstance.Endpoint.Stopped.AwaitCompletionWithinAsync(TimeSpan.FromSeconds(10));
+            var failures = FirstInstance.Endpoint.Stopped.Exception?.InnerExceptions ?? [];
             _firstStopFailure = [..failures.Select(it => it.Message)];
             _callbackFailureMessages = failures is [AggregateException aggregate] ? [..aggregate.InnerExceptions.Select(it => it.Message)] : [];
          }
 
-         [PCT] public void the_second_runs() => _second.Endpoint.IsRunning.Must().BeTrue();
+         [PCT] public void the_second_runs() => _secondInstance.Endpoint.IsRunning.Must().BeTrue();
 
          [PCT] public void the_firsts_Stopped_faults_with_one_failure() => _firstStopFailure.Must().HaveCount(1);
 
@@ -167,8 +167,8 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
       {
          static readonly TimeSpan SecondHandoverTimeout = TimeSpan.FromSeconds(2);
 
-         readonly VocabEndpointInstance _second;
-         readonly VocabEndpointInstance _third;
+         readonly VocabEndpointInstance _secondInstance;
+         readonly VocabEndpointInstance _thirdInstance;
          readonly TaskCompletionSource _firstCallbackStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
          DateTimeOffset _secondStartupTime;
          TimeSpan? _callbackCancellationDelay;
@@ -176,26 +176,26 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
 
          public when_another_instance_that_hands_over_waiting_two_seconds_starts_and_the_firsts_handover_request_callback_waits_for_its_token_to_be_cancelled()
          {
-            _second = CreateInstance(new WaitTimeout(SecondHandoverTimeout));
-            _third = CreateInstance(WaitTimeout.Seconds(30));
-            First.HandoverRequestCallback = async cancellationToken =>
+            _secondInstance = CreateInstance(new WaitTimeout(SecondHandoverTimeout));
+            _thirdInstance = CreateInstance(WaitTimeout.Seconds(30));
+            FirstInstance.HandoverRequestCallback = async cancellationToken =>
             {
                _firstCallbackStarted.SetResult();
                await WaitForCancellationAsync(cancellationToken);
-               _callbackCancellationDelay = _second.Clock.GetUtcNow() - _secondStartupTime;
+               _callbackCancellationDelay = _secondInstance.Clock.GetUtcNow() - _secondStartupTime;
             };
          }
 
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            _secondStartupTime = _second.Clock.GetUtcNow();
-            var secondStartup = InvokingAsync(() => _second.Endpoint.StartAsync()).Must().ThrowAsync<EndpointAlreadyRunningInAnotherProcessException>();
+            _secondStartupTime = _secondInstance.Clock.GetUtcNow();
+            var secondStartup = InvokingAsync(() => _secondInstance.Endpoint.StartAsync()).Must().ThrowAsync<EndpointAlreadyRunningInAnotherProcessException>();
             await _firstCallbackStarted.Task.WaitAsync(TimeSpan.FromSeconds(30));
-            await _second.Clock.AdvanceUntilCompletedAsync(secondStartup, SecondHandoverTimeout);
+            await _secondInstance.Clock.AdvanceUntilCompletedAsync(secondStartup, SecondHandoverTimeout);
             _secondStartupRejection = (await secondStartup).Which;
-            await First.Endpoint.Stopped.AwaitCompletionWithinAsync(TimeSpan.FromSeconds(10));
-            await _third.Endpoint.StartAsync();
+            await FirstInstance.Endpoint.Stopped.AwaitCompletionWithinAsync(TimeSpan.FromSeconds(10));
+            await _thirdInstance.Endpoint.StartAsync();
          }
 
          [PCT] public void the_seconds_start_fails_saying_the_first_did_not_respond_to_its_handover_request() =>
@@ -204,23 +204,23 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
          [PCT] public void the_firsts_works_token_is_cancelled_no_sooner_than_the_two_seconds_of_the_second_instances_request() =>
             _callbackCancellationDelay.Must().Satisfy(it => it >= TimeSpan.FromSeconds(2));
 
-         [PCT] public async Task the_firsts_stop_completes_without_failure_since_the_work_ended_without_throwing() => await First.Endpoint.Stopped.WaitAsync(TimeSpan.FromSeconds(10));
+         [PCT] public async Task the_firsts_stop_completes_without_failure_since_the_work_ended_without_throwing() => await FirstInstance.Endpoint.Stopped.WaitAsync(TimeSpan.FromSeconds(10));
 
-         [PCT] public void the_third_runs() => _third.Endpoint.IsRunning.Must().BeTrue();
+         [PCT] public void the_third_runs() => _thirdInstance.Endpoint.IsRunning.Must().BeTrue();
       }
 
       public class when_the_first_is_stopped_while_its_handover_request_callback_runs_and_the_stops_token_is_cancelled_a_second_later : that_hands_over_between_processes
       {
-         readonly VocabEndpointInstance _second;
+         readonly VocabEndpointInstance _secondInstance;
          readonly TaskCompletionSource _firstCallbackStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
          readonly TaskCompletionSource _firstCallbackCanceled = new(TaskCreationOptions.RunContinuationsAsynchronously);
          TaskStatus _stopStatusAfterOneSecond;
-         bool _callbackCanceledAfterOneSecond;
+         bool _wasCallbackCanceledAfterOneSecond;
 
          public when_the_first_is_stopped_while_its_handover_request_callback_runs_and_the_stops_token_is_cancelled_a_second_later()
          {
-            _second = CreateInstance(WaitTimeout.Seconds(30));
-            First.HandoverRequestCallback = async cancellationToken =>
+            _secondInstance = CreateInstance(WaitTimeout.Seconds(30));
+            FirstInstance.HandoverRequestCallback = async cancellationToken =>
             {
                _firstCallbackStarted.SetResult();
                await WaitForCancellationAsync(cancellationToken);
@@ -231,26 +231,26 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            var starting = _second.Endpoint.StartAsync();
+            var startTask = _secondInstance.Endpoint.StartAsync();
             await _firstCallbackStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
             using var stopCancellation = new CancellationTokenSource();
-            var stopping = First.Endpoint.StopAsync(stopCancellation.Token);
+            var stopTask = FirstInstance.Endpoint.StopAsync(stopCancellation.Token);
             await Task.Delay(TimeSpan.FromSeconds(1));
-            _stopStatusAfterOneSecond = stopping.Status;
-            _callbackCanceledAfterOneSecond = _firstCallbackCanceled.Task.IsCompleted;
+            _stopStatusAfterOneSecond = stopTask.Status;
+            _wasCallbackCanceledAfterOneSecond = _firstCallbackCanceled.Task.IsCompleted;
             await stopCancellation.CancelAsync();
-            await stopping.WaitAsync(TimeSpan.FromSeconds(10));
-            await First.DisposeAsync();
-            await starting;
+            await stopTask.WaitAsync(TimeSpan.FromSeconds(10));
+            await FirstInstance.DisposeAsync();
+            await startTask;
          }
 
          [PCT] public void the_stop_has_not_ended_a_second_after_it_began_as_it_waits_for_the_work() => _stopStatusAfterOneSecond.Must().Be(TaskStatus.WaitingForActivation);
 
-         [PCT] public void the_stop_does_not_cancel_the_works_token_before_it_is_forced() => _callbackCanceledAfterOneSecond.Must().BeFalse();
+         [PCT] public void the_stop_does_not_cancel_the_works_token_before_it_is_forced() => _wasCallbackCanceledAfterOneSecond.Must().BeFalse();
 
          [PCT] public void forcing_the_stop_cancels_the_works_token() => _firstCallbackCanceled.Task.IsCompleted.Must().BeTrue();
 
-         [PCT] public void the_second_runs_once_the_first_is_disposed() => _second.Endpoint.IsRunning.Must().BeTrue();
+         [PCT] public void the_second_runs_once_the_first_is_disposed() => _secondInstance.Endpoint.IsRunning.Must().BeTrue();
       }
 
       static async Task WaitForCancellationAsync(CancellationToken cancellationToken)

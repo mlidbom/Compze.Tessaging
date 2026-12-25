@@ -44,7 +44,7 @@ public class When_an_endpoint_stores_the_tessage_types_a_peer_handles : Universa
 
       await StoreAsync(types);
 
-      (await StoredTypesAsync()).SetEquals(types).Must().BeTrue();
+      (await GetStoredTypesAsync()).SetEquals(types).Must().BeTrue();
    }
 
    [PCT] public async Task the_types_of_a_later_advertisement_replace_those_of_the_earlier()
@@ -54,7 +54,7 @@ public class When_an_endpoint_stores_the_tessage_types_a_peer_handles : Universa
 
       await StoreAsync(laterTypes);
 
-      (await StoredTypesAsync()).SetEquals(laterTypes).Must().BeTrue();
+      (await GetStoredTypesAsync()).SetEquals(laterTypes).Must().BeTrue();
    }
 
    [PCT] public async Task a_peer_that_handles_no_types_any_longer_is_stored_with_none()
@@ -63,7 +63,7 @@ public class When_an_endpoint_stores_the_tessage_types_a_peer_handles : Universa
 
       await StoreAsync(TypeIdStrings(0));
 
-      (await StoredTypesAsync()).Count.Must().Be(0);
+      (await GetStoredTypesAsync()).Count.Must().Be(0);
    }
 
    ITessagingSqlLayer.IPeerRegistrySqlLayer SqlLayer => _endpoint.ServiceLocator.Resolve<ITessagingSqlLayer.IPeerRegistrySqlLayer>();
@@ -71,7 +71,7 @@ public class When_an_endpoint_stores_the_tessage_types_a_peer_handles : Universa
    async Task StoreAsync(IReadOnlySet<string> types) =>
       await TransactionScopeBX.ExecuteAsync(() => SqlLayer.SaveAdvertisementAsync(PeerId, types, CancellationToken.None));
 
-   async Task<IReadOnlySet<string>> StoredTypesAsync() =>
+   async Task<IReadOnlySet<string>> GetStoredTypesAsync() =>
       (await SqlLayer.GetPeersAsync(CancellationToken.None)).Single(it => it.Id == PeerId).HandledTessageTypes;
 
    static HashSet<string> TypeIdStrings(int count) => Enumerable.Range(0, count).Select(_ => Guid.NewGuid().ToString()).ToHashSet();

@@ -19,7 +19,7 @@ public class When_a_clients_timeout_for_opening_a_connection_elapses_just_as_the
    Task<TransportResponse?> _exchange = null!;
 
    public When_a_clients_timeout_for_opening_a_connection_elapses_just_as_the_negotiation_ends() =>
-      _connection = new ClientConnection(new ClosedAsNegotiationEndsOpener(),
+      _connection = new ClientConnection(new CloseAtNegotiationEndConnectionOpener(),
                                          new EndpointAddress(new Uri("compze.tcp://127.0.0.1:1/")),
                                          new ExchangeFraming.ClientIntroduction(Guid.NewGuid(), connectionNumber: 1),
                                          onRetired: _ => _retired.TrySetResult(),

@@ -25,19 +25,19 @@ public partial class When_delivery_is_interrupted
 
    [PCT] public async Task retiring_a_stuck_sender_reports_a_fatal_failure_and_retains_ownership_until_its_send_ends()
    {
-      await using var sendersHost = MatrixEndpointHost.Create();
-      await using var receiversHost = MatrixEndpointHost.Create();
-      var sender = sendersHost.RegisterEndpoint(new Sender());
-      var target = receiversHost.RegisterEndpoint(new Receiver());
-      await sendersHost.StartAsync();
-      await receiversHost.StartAsync();
+      await using var senderHost = MatrixEndpointHost.Create();
+      await using var receiverHost = MatrixEndpointHost.Create();
+      var sender = senderHost.RegisterEndpoint(new Sender());
+      var target = receiverHost.RegisterEndpoint(new Receiver());
+      await senderHost.StartAsync();
+      await receiverHost.StartAsync();
       var map = sender.ServiceLocator.Resolve<ITypeMap>();
       var serializer = sender.ServiceLocator.Resolve<TessagingSerializer>();
       using var queues = new BestEffortTeventQueues([], [], map, new NullOpTessagesInFlightTracker());
-      var sending = Signal();
-      var finish = Signal();
-      var posts = Posting.ForBestEffortTevents((_, _, _) => { sending.SetResult(); return finish.Task; });
-      await using var connection = await DeliveryStreamConnection.CreateAsync(sender, target.Address!, posts, sender.ServiceLocator.Resolve<IEndpointInformationQueryTransport>(), queues);
+      var sendStarted = NewSignal();
+      var sendCompletionTrigger = NewSignal();
+      var poster = CallbackTransportMessagePoster.ForBestEffortTevents((_, _, _) => { sendStarted.SetResult(); return sendCompletionTrigger.Task; });
+      await using var connection = await DeliveryStreamConnection.CreateAsync(sender, target.Address!, poster, sender.ServiceLocator.Resolve<IEndpointInformationQueryTransport>(), queues);
       connection.StartDelivery();
       var queue = queues.GetOrCreateQueue(Receiver.Id);
       queue.TryReserveSlot().Must().BeTrue();
@@ -45,81 +45,81 @@ public partial class When_delivery_is_interrupted
       position.Must().NotBeNull();
       queue.Commit(position!).Must().BeTrue();
       //The router's fatal-failure reporter is independent of the test hosts that provide the real transport.
-      var fatal = new FatalFailures();
-      Task? retiring = null;
+      var fatalFailures = new FatalFailures();
+      Task? retireTask = null;
       try
       {
-         await sending.Task.WaitAsync(TestTimeout);
+         await sendStarted.Task.WaitAsync(TestTimeout);
          connection.RequestDeliveryStop();
-         retiring = connection.RetireAsync(fatal);
-         await fatal.FirstReported.WaitAsync(TestTimeout);
-         (fatal.Reported.Single() is TimeoutException).Must().BeTrue();
-         fatal.Reported.Single().Message.Must().Contain(Receiver.Id.ToString());
-         retiring.IsCompleted.Must().BeFalse();
+         retireTask = connection.RetireAsync(fatalFailures);
+         await fatalFailures.FirstReported.WaitAsync(TestTimeout);
+         (fatalFailures.Reported.Single() is TimeoutException).Must().BeTrue();
+         fatalFailures.Reported.Single().Message.Must().Contain(Receiver.Id.ToString());
+         retireTask.IsCompleted.Must().BeFalse();
       }
       finally
       {
-         finish.TrySetResult();
-         if(retiring != null) await retiring.WaitAsync(TestTimeout);
+         sendCompletionTrigger.TrySetResult();
+         if(retireTask != null) await retireTask.WaitAsync(TestTimeout);
       }
    }
 
    static async Task BestEffortAsync(bool queueForPeer)
    {
-      await using var sendersHost = MatrixEndpointHost.Create();
-      await using var receiversHost = MatrixEndpointHost.Create();
-      var sender = sendersHost.RegisterEndpoint(new Sender());
+      await using var senderHost = MatrixEndpointHost.Create();
+      await using var receiverHost = MatrixEndpointHost.Create();
+      var sender = senderHost.RegisterEndpoint(new Sender());
       var receiver = new Receiver();
-      var target = receiversHost.RegisterEndpoint(receiver);
-      await sendersHost.StartAsync();
-      await receiversHost.StartAsync();
+      var target = receiverHost.RegisterEndpoint(receiver);
+      await senderHost.StartAsync();
+      await receiverHost.StartAsync();
 
       var serializer = sender.ServiceLocator.Resolve<TessagingSerializer>();
       var map = sender.ServiceLocator.Resolve<ITypeMap>();
       var tracker = target.ServiceLocator.Resolve<ITessagesInFlightTracker>();
       using var queues = new BestEffortTeventQueues([], queueForPeer ? [] : [Receiver.Id], map, tracker);
       var queue = queues.GetOrCreateQueue(Receiver.Id);
-      var firstInFlight = Signal();
-      var failFirst = Signal();
+      var firstPostStarted = NewSignal();
+      var firstFailureTrigger = NewSignal();
       var posted = new ConcurrentQueue<int>();
       var numbers = new ConcurrentDictionary<TessageId, int>();
       var transport = sender.ServiceLocator.Resolve<ITransportMessagePoster>();
-      var posts = Posting.ForBestEffortTevents(async (outgoing, address, token) =>
+      var poster = CallbackTransportMessagePoster.ForBestEffortTevents(async (outgoing, address, token) =>
       {
          var number = numbers[outgoing.TessageId];
          posted.Enqueue(number);
          if(number == 1)
          {
-            firstInFlight.SetResult();
-            await failFirst.Task.WaitAsync(TestTimeout, token);
+            firstPostStarted.SetResult();
+            await firstFailureTrigger.Task.WaitAsync(TestTimeout, token);
             throw PeerExchangeFailedException.FromMissingReply(address, new IOException("The in-flight tevent lost its reply."));
          }
          await transport.PostAsync(outgoing, address, token);
       });
-      var probes = new DiscoveryDuringOutage(sender.ServiceLocator.Resolve<IEndpointInformationQueryTransport>());
-      await using var connection = await DeliveryStreamConnection.CreateAsync(sender, target.Address!, posts, probes, queues, tracker: tracker);
+      var discoveryTransport = new OutageSimulatingQueryTransport(sender.ServiceLocator.Resolve<IEndpointInformationQueryTransport>());
+      await using var connection = await DeliveryStreamConnection.CreateAsync(sender, target.Address!, poster, discoveryTransport, queues, tracker: tracker);
       connection.StartDelivery();
       try
       {
          Publish(1);
-         await firstInFlight.Task.WaitAsync(TestTimeout);
+         await firstPostStarted.Task.WaitAsync(TestTimeout);
          Publish(2);
          Publish(3);
-         failFirst.TrySetResult();
+         firstFailureTrigger.TrySetResult();
          if(queueForPeer)
          {
-            await probes.AwaitingRecovery.Task.WaitAsync(TestTimeout);
+            await discoveryTransport.RecoveryWaitStarted.Task.WaitAsync(TestTimeout);
             posted.Must().SequenceEqual([1]);
             receiver.Tevents.Must().BeEmpty();
          }
          else await tracker.AwaitNoTessagesInFlightAsync(new WaitTimeout(TestTimeout));
 
          Publish(4);
-         probes.Recover.TrySetResult();
+         discoveryTransport.RecoveryTrigger.TrySetResult();
          await tracker.AwaitNoTessagesInFlightAsync(new WaitTimeout(TestTimeout));
          receiver.Tevents.Must().SequenceEqual(queueForPeer ? [2, 3, 4] : [4]);
          posted.Must().SequenceEqual(queueForPeer ? [1, 2, 3, 4] : [1, 4]);
-         probes.Probes.Must().Be(queueForPeer ? 2 : 0);
+         discoveryTransport.ProbeCount.Must().Be(queueForPeer ? 2 : 0);
          if(queueForPeer)
          {
             var output = Xunit.TestContext.Current.TestOutputHelper!.Output;
@@ -130,8 +130,8 @@ public partial class When_delivery_is_interrupted
       }
       finally
       {
-         failFirst.TrySetResult();
-         probes.Recover.TrySetResult();
+         firstFailureTrigger.TrySetResult();
+         discoveryTransport.RecoveryTrigger.TrySetResult();
       }
 
       void Publish(int number)
@@ -147,24 +147,24 @@ public partial class When_delivery_is_interrupted
       }
    }
 
-   sealed class DiscoveryDuringOutage : IEndpointInformationQueryTransport
+   sealed class OutageSimulatingQueryTransport : IEndpointInformationQueryTransport
    {
       readonly IEndpointInformationQueryTransport _inner;
-      int _queries;
+      int _queryCount;
 
-      internal DiscoveryDuringOutage(IEndpointInformationQueryTransport inner) => _inner = inner;
+      internal OutageSimulatingQueryTransport(IEndpointInformationQueryTransport inner) => _inner = inner;
 
-      internal int Probes => Volatile.Read(ref _queries) - 1; //The first query establishes the connection.
-      internal TaskCompletionSource AwaitingRecovery { get; } = Signal();
-      internal TaskCompletionSource Recover { get; } = Signal();
+      internal int ProbeCount => Volatile.Read(ref _queryCount) - 1; //The first query establishes the connection.
+      internal TaskCompletionSource RecoveryWaitStarted { get; } = NewSignal();
+      internal TaskCompletionSource RecoveryTrigger { get; } = NewSignal();
       public async Task<TResult> GetAsync<TResult>(ITuery<TResult> query, EndpointAddress address, CancellationToken cancellationToken = default) where TResult : class
       {
-         var queryNumber = Interlocked.Increment(ref _queries);
+         var queryNumber = Interlocked.Increment(ref _queryCount);
          if(queryNumber == 2) throw PeerExchangeFailedException.FromSendPreparationFailure("The first discovery probe failed.");
          if(queryNumber == 3)
          {
-            AwaitingRecovery.SetResult();
-            await Recover.Task.WaitAsync(TestTimeout, cancellationToken);
+            RecoveryWaitStarted.SetResult();
+            await RecoveryTrigger.Task.WaitAsync(TestTimeout, cancellationToken);
          }
          return await _inner.GetAsync(query, address, cancellationToken);
       }

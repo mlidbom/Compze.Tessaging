@@ -23,7 +23,7 @@ sealed class VocabEndpointInstance : IAsyncDisposable
    {
       _vocab = vocab;
       var registerHandoverCallback = handoverTimeout != null || registerCallbackWithoutHandover;
-      _declaration = new VocabEndpoint(vocab, handoverTimeout, ContainerDisposal, AppendAttemptGate, () => FailAllAppendAttempts, () => ClaimAppendNumbers, ClaimCallbackGate,
+      _declaration = new VocabEndpoint(vocab, handoverTimeout, ContainerDisposalGate, AppendAttemptGate, () => FailAllAppendAttempts, () => ClaimAppendNumbers, ClaimCallbackGate,
                                      registerHandoverCallback ? RunHandoverRequestCallbackAsync : null, Clock);
       Endpoint = _declaration.Build(root.CreateCloneContainerBuilder(), new Environment(registry));
    }
@@ -42,7 +42,7 @@ sealed class VocabEndpointInstance : IAsyncDisposable
       return HandoverRequestCallback(cancellationToken);
    }
 
-   internal IThreadGate ContainerDisposal { get; } = IThreadGate.NewOpen(WaitTimeout.Seconds(60), "vocab storage endpoint container disposal");
+   internal IThreadGate ContainerDisposalGate { get; } = IThreadGate.NewOpen(WaitTimeout.Seconds(60), "vocab storage endpoint container disposal");
 
    internal IThreadGate AppendAttemptGate { get; } = IThreadGate.NewOpen(WaitTimeout.Seconds(30), "append handling attempts");
 
@@ -52,7 +52,7 @@ sealed class VocabEndpointInstance : IAsyncDisposable
 
    internal IReadOnlyList<int> ClaimAppendNumbers { get; set; } = [];
 
-   internal string? MeaningReadWhenClaimed => _declaration.MeaningReadWhenClaimed;
+   internal string? MeaningAtClaim => _declaration.MeaningAtClaim;
 
    internal void ChangeMeaning(string meaning, Action onPrepare) =>
       Endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>

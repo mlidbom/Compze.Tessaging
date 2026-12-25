@@ -30,9 +30,9 @@ static class ConversingEndpoint
          var endpoint = host.RegisterEndpoint(new Declaration(), new Environment(listenAddress: registryServerAddress.Address, registry));
          await host.StartAsync();
 
-         var finding = Stopwatch.StartNew();
+         var discoveryTimer = Stopwatch.StartNew();
          await endpoint.AwaitReadinessAsync(ReadinessTypes.From(typeof(RemoteLabTuery)), timeout: DiscoveryTimeout);
-         LabReport.WriteLine($"found the lab endpoint through the registry in {LabReport.FormatElapsedMilliseconds(finding)} ms");
+         LabReport.WriteLine($"found the lab endpoint through the registry in {LabReport.FormatElapsedMilliseconds(discoveryTimer)} ms");
 
          await new Conversation(endpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>(), options).RunAsync();
       }

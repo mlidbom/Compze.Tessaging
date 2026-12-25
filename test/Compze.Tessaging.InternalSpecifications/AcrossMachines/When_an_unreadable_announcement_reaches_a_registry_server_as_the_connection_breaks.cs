@@ -20,9 +20,9 @@ public class When_an_unreadable_announcement_reaches_a_registry_server_as_the_co
 
    protected override async Task InitializeAsyncInternal()
    {
-      var serving = _participant.ServeConnectionAsync(CancellationToken.None);
-      await serving.WaitAsync(TestTimeout).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-      _failure = serving.Exception?.InnerException;
+      var serveTask = _participant.ServeConnectionAsync(CancellationToken.None);
+      await serveTask.WaitAsync(TestTimeout).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+      _failure = serveTask.Exception?.InnerException;
    }
 
    protected override async Task DisposeAsyncInternal() => await _participant.DisposeAsync();

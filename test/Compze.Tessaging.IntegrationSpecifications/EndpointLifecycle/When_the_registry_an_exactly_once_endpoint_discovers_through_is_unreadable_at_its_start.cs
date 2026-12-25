@@ -14,7 +14,7 @@ public class When_the_registry_an_exactly_once_endpoint_discovers_through_is_unr
 {
    readonly TemporaryEndpointRegistry _unreadableRegistry = new();
    readonly ExactlyOnceEndpoint _endpoint;
-   Task _starting = Task.CompletedTask;
+   Task _startTask = Task.CompletedTask;
 
    public When_the_registry_an_exactly_once_endpoint_discovers_through_is_unreadable_at_its_start() =>
       _endpoint = CreateEndpoint(new Discoverer(), new MatrixEndpointEnvironment(it => it.AnnounceAddressTo(Registry).DiscoverEndpointsThrough(_unreadableRegistry.Registry)));
@@ -22,8 +22,8 @@ public class When_the_registry_an_exactly_once_endpoint_discovers_through_is_unr
    protected override async Task InitializeAsyncInternal()
    {
       _unreadableRegistry.CorruptBackingFile();
-      _starting = _endpoint.StartAsync();
-      await GetStartupStatusAsync(_starting);
+      _startTask = _endpoint.StartAsync();
+      await GetStartupStatusAsync(_startTask);
    }
 
    protected override async Task DisposeAsyncInternal()
@@ -33,7 +33,7 @@ public class When_the_registry_an_exactly_once_endpoint_discovers_through_is_unr
    }
 
    [PCT] public async Task the_start_throws_the_failure_to_read_that_registry() =>
-      await InvokingAsync(() => _starting).Must().ThrowAsync<InterprocessObjectDeserializationException>();
+      await InvokingAsync(() => _startTask).Must().ThrowAsync<InterprocessObjectDeserializationException>();
 
    [PCT] public void the_registry_it_announced_its_address_to_lists_no_address() => AnnouncedAddresses.Must().BeEmpty();
 

@@ -30,8 +30,8 @@ public class Given_an_endpoint_whose_stop_fails_retracting_its_address : Univers
    {
       await base.InitializeAsyncInternal();
       using var registry = new TemporaryEndpointRegistry();
-      FailingEndpoint = new Failing(ComponentDisposalFailure, ObserverFailure).Build(TestEnv.DIContainer.CreateTestingContainerBuilder(),
-                                                                                    MatrixBestEffortEnvironment.WithAnnouncement(registry.Registry));
+      FailingEndpoint = new FailingEndpointDeclaration(ComponentDisposalFailure, ObserverFailure).Build(TestEnv.DIContainer.CreateTestingContainerBuilder(),
+                                                                                                       MatrixBestEffortEnvironment.WithAnnouncement(registry.Registry));
       await FailingEndpoint.StartAsync();
       if(ComponentDisposalFailure != null) FailingEndpoint.ServiceLocator.Resolve<DisposalFailingComponent>();
       if(ObserverFailure != null) await FailingEndpoint.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new SpecialGreetingRequestedTevent());
@@ -106,9 +106,9 @@ public class Given_an_endpoint_whose_stop_fails_retracting_its_address : Univers
       }
    }
 
-   sealed class Failing(Exception? componentDisposalFailure, Exception? observerFailure) : BestEffortEndpointDeclaration<Failing>, IEndpointIdentity
+   sealed class FailingEndpointDeclaration(Exception? componentDisposalFailure, Exception? observerFailure) : BestEffortEndpointDeclaration<FailingEndpointDeclaration>, IEndpointIdentity
    {
-      public static string Name => nameof(Failing);
+      public static string Name => nameof(FailingEndpointDeclaration);
       public static EndpointId Id { get; } = new(Guid.Parse("4c4f02e6-6f43-4d3b-9a1e-2a8a51f7b6d3"));
 
       readonly Exception? _componentDisposalFailure = componentDisposalFailure;

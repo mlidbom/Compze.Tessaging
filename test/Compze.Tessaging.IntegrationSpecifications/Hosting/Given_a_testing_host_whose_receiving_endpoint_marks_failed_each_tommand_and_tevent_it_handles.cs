@@ -21,7 +21,7 @@ public class Given_a_testing_host_whose_receiving_endpoint_marks_failed_each_tom
 {
    readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
    readonly ExactlyOnceEndpoint _sendingEndpoint;
-   bool _hostIsDisposed;
+   bool _isHostDisposed;
    IReadOnlyList<string> _hostDisposalMessages = [];
 
    public Given_a_testing_host_whose_receiving_endpoint_marks_failed_each_tommand_and_tevent_it_handles()
@@ -38,7 +38,7 @@ public class Given_a_testing_host_whose_receiving_endpoint_marks_failed_each_tom
 
    protected override async Task DisposeAsyncInternal()
    {
-      if(!_hostIsDisposed) await _host.DisposeAsync();
+      if(!_isHostDisposed) await _host.DisposeAsync();
    }
 
    protected TestingEndpointHost Host => _host;
@@ -53,7 +53,7 @@ public class Given_a_testing_host_whose_receiving_endpoint_marks_failed_each_tom
 
    protected async Task DisposeHostAsync()
    {
-      _hostIsDisposed = true;
+      _isHostDisposed = true;
       try
       {
          await _host.DisposeAsync();

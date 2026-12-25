@@ -4,7 +4,7 @@ using Compze.Threading;
 
 namespace Compze.Tessaging.InternalSpecifications.FramedConnections;
 
-sealed class ClosedAsNegotiationEndsOpener : IConnectionOpener
+sealed class CloseAtNegotiationEndConnectionOpener : IConnectionOpener
 {
    public Stream OpenConnection(EndpointAddress address, CancellationToken cancellationToken) => new Connection();
 
@@ -14,13 +14,13 @@ sealed class ClosedAsNegotiationEndsOpener : IConnectionOpener
       static readonly byte[] Acceptance = [(byte)'C', (byte)'P', (byte)'Z', (byte)'E', ExchangeFraming.Version, Window, 0];
 
       readonly IAwaitableMonitor _state = IAwaitableMonitor.New();
-      bool _closed;
+      bool _isClosed;
       int _bytesRead;
 
       public override int Read(Span<byte> buffer)
       {
          ObjectDisposedException.ThrowIf(_bytesRead == Acceptance.Length, this);
-         if(_bytesRead + buffer.Length == Acceptance.Length) _state.Await(() => _closed);
+         if(_bytesRead + buffer.Length == Acceptance.Length) _state.Await(() => _isClosed);
          Acceptance.AsSpan(_bytesRead, buffer.Length).CopyTo(buffer);
          _bytesRead += buffer.Length;
          return buffer.Length;
@@ -30,7 +30,7 @@ sealed class ClosedAsNegotiationEndsOpener : IConnectionOpener
 
       protected override void Dispose(bool disposing)
       {
-         if(disposing) _state.Update(() => { _closed = true; });
+         if(disposing) _state.Update(() => { _isClosed = true; });
          base.Dispose(disposing);
       }
 

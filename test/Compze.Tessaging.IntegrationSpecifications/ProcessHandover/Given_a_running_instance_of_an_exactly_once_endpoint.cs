@@ -29,14 +29,14 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
 
    private protected SharedVocab Vocab { get; } = new();
 
-   private protected VocabEndpointInstance First { get; }
+   private protected VocabEndpointInstance FirstInstance { get; }
 
    protected Given_a_running_instance_of_an_exactly_once_endpoint(WaitTimeout? firstHandoverTimeout)
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.RegisterMatrixDbPoolIfNeeded();
       _root = builder.Build();
-      First = CreateInstance(firstHandoverTimeout);
+      FirstInstance = CreateInstance(firstHandoverTimeout);
    }
 
    private protected VocabEndpointInstance CreateInstance(WaitTimeout? handoverTimeout)
@@ -48,7 +48,7 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
 
    private protected IReservedDatabase DomainDatabase => _root.RootResolver.Resolve<IDbPool>().GetDatabase(VocabEndpoint.Id.ToString());
 
-   protected override async Task InitializeAsyncInternal() => await First.Endpoint.StartAsync();
+   protected override async Task InitializeAsyncInternal() => await FirstInstance.Endpoint.StartAsync();
 
    private protected static bool IsProcessLockHolderRegistration(DbCommand command) =>
       command.Parameters.Contains("LockName") && Equals(command.Parameters["LockName"].Value, $"Compze.Tessaging.Endpoint:{nameof(VocabEndpoint)}");
@@ -63,146 +63,146 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
    {
       public class when_another_instance_that_hands_over_starts : that_hands_over_between_processes
       {
-         readonly VocabEndpointInstance _second;
+         readonly VocabEndpointInstance _secondInstance;
 
-         public when_another_instance_that_hands_over_starts() => _second = CreateInstance(WaitTimeout.Seconds(30));
+         public when_another_instance_that_hands_over_starts() => _secondInstance = CreateInstance(WaitTimeout.Seconds(30));
 
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            await _second.Endpoint.StartAsync();
+            await _secondInstance.Endpoint.StartAsync();
          }
 
-         [PCT] public void the_second_runs() => _second.Endpoint.IsRunning.Must().BeTrue();
+         [PCT] public void the_second_runs() => _secondInstance.Endpoint.IsRunning.Must().BeTrue();
 
-         [PCT] public void the_first_has_stopped() => First.Endpoint.Stopped.IsCompletedSuccessfully.Must().BeTrue();
+         [PCT] public void the_first_has_stopped() => FirstInstance.Endpoint.Stopped.IsCompletedSuccessfully.Must().BeTrue();
 
-         [PCT] public void the_first_has_run_its_handover_request_callback_once() => First.HandoverRequestCount.Must().Be(1);
+         [PCT] public void the_first_has_run_its_handover_request_callback_once() => FirstInstance.HandoverRequestCount.Must().Be(1);
 
-         [PCT] public async Task disposing_the_first_throws_nothing() => await First.DisposeAsync();
+         [PCT] public async Task disposing_the_first_throws_nothing() => await FirstInstance.DisposeAsync();
       }
 
       public class when_tommands_the_first_sent_itself_wait_behind_one_it_fails_to_handle_and_another_instance_that_hands_over_and_sends_itself_one_more_when_claimed_starts : that_hands_over_between_processes
       {
          static readonly IReadOnlyList<int> FirstAppendNumbers = [1, 2, 3, 4, 5];
          static readonly IReadOnlyList<int> SecondClaimAppendNumbers = [6];
-         readonly VocabEndpointInstance _second;
+         readonly VocabEndpointInstance _secondInstance;
 
          public when_tommands_the_first_sent_itself_wait_behind_one_it_fails_to_handle_and_another_instance_that_hands_over_and_sends_itself_one_more_when_claimed_starts()
          {
-            First.FailAllAppendAttempts = true;
-            _second = CreateInstance(WaitTimeout.Seconds(30));
-            _second.ClaimAppendNumbers = SecondClaimAppendNumbers;
+            FirstInstance.FailAllAppendAttempts = true;
+            _secondInstance = CreateInstance(WaitTimeout.Seconds(30));
+            _secondInstance.ClaimAppendNumbers = SecondClaimAppendNumbers;
          }
 
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            await First.SendAppendTommandsToSelfAsync(FirstAppendNumbers);
-            await First.AppendAttemptGate.AwaitAsync(it => it.Passed >= 2);
-            await _second.Endpoint.StartAsync();
-            await _second.AppendAttemptGate.AwaitPassedThroughCountEqualToAsync(FirstAppendNumbers.Count + SecondClaimAppendNumbers.Count);
+            await FirstInstance.SendAppendTommandsToSelfAsync(FirstAppendNumbers);
+            await FirstInstance.AppendAttemptGate.AwaitAsync(it => it.Passed >= 2);
+            await _secondInstance.Endpoint.StartAsync();
+            await _secondInstance.AppendAttemptGate.AwaitPassedThroughCountEqualToAsync(FirstAppendNumbers.Count + SecondClaimAppendNumbers.Count);
             await Task.Delay(TimeSpan.FromMilliseconds(500)); //Time enough for a tommand handled twice to show.
          }
 
          [PCT] public void the_second_appends_each_number_once_the_firsts_in_the_order_it_sent_them_then_its_own() => Vocab.Meaning.Must().Be("123456");
 
-         [PCT] public void the_second_attempts_to_append_once_for_each_number() => _second.AppendAttemptGate.Passed.Must().Be(FirstAppendNumbers.Count + SecondClaimAppendNumbers.Count);
+         [PCT] public void the_second_attempts_to_append_once_for_each_number() => _secondInstance.AppendAttemptGate.Passed.Must().Be(FirstAppendNumbers.Count + SecondClaimAppendNumbers.Count);
       }
 
       public class when_another_instance_that_hands_over_starts_while_a_component_of_the_firsts_container_is_slow_to_dispose : that_hands_over_between_processes
       {
-         readonly VocabEndpointInstance _second;
+         readonly VocabEndpointInstance _secondInstance;
          TaskStatus _secondStartupStatusDuringDisposal;
 
-         public when_another_instance_that_hands_over_starts_while_a_component_of_the_firsts_container_is_slow_to_dispose() => _second = CreateInstance(WaitTimeout.Seconds(30));
+         public when_another_instance_that_hands_over_starts_while_a_component_of_the_firsts_container_is_slow_to_dispose() => _secondInstance = CreateInstance(WaitTimeout.Seconds(30));
 
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            First.ContainerDisposal.Close();
-            Task starting = Task.CompletedTask;
+            FirstInstance.ContainerDisposalGate.Close();
+            Task startTask = Task.CompletedTask;
             try
             {
-               starting = _second.Endpoint.StartAsync();
-               await First.ContainerDisposal.AwaitQueueLengthEqualToAsync(1);
+               startTask = _secondInstance.Endpoint.StartAsync();
+               await FirstInstance.ContainerDisposalGate.AwaitQueueLengthEqualToAsync(1);
                await Task.Delay(TimeSpan.FromMilliseconds(500));
-               _secondStartupStatusDuringDisposal = starting.Status;
+               _secondStartupStatusDuringDisposal = startTask.Status;
             }
             finally
             {
-               First.ContainerDisposal.Open();
-               await starting;
+               FirstInstance.ContainerDisposalGate.Open();
+               await startTask;
             }
          }
 
          [PCT] public void the_second_has_not_claimed_the_endpoint_while_the_firsts_container_is_being_disposed() =>
             _secondStartupStatusDuringDisposal.Must().Be(TaskStatus.WaitingForActivation);
 
-         [PCT] public void the_second_runs_once_the_firsts_container_is_disposed() => _second.Endpoint.IsRunning.Must().BeTrue();
+         [PCT] public void the_second_runs_once_the_firsts_container_is_disposed() => _secondInstance.Endpoint.IsRunning.Must().BeTrue();
       }
 
       public class when_another_instance_that_hands_over_starts_while_a_component_of_the_firsts_container_takes_longer_to_dispose_than_the_stop_is_given_to_drain : that_hands_over_between_processes
       {
-         readonly VocabEndpointInstance _second;
+         readonly VocabEndpointInstance _secondInstance;
 
-         public when_another_instance_that_hands_over_starts_while_a_component_of_the_firsts_container_takes_longer_to_dispose_than_the_stop_is_given_to_drain() => _second = CreateInstance(WaitTimeout.Seconds(60));
+         public when_another_instance_that_hands_over_starts_while_a_component_of_the_firsts_container_takes_longer_to_dispose_than_the_stop_is_given_to_drain() => _secondInstance = CreateInstance(WaitTimeout.Seconds(60));
 
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            First.ContainerDisposal.Close();
-            Task starting = Task.CompletedTask;
+            FirstInstance.ContainerDisposalGate.Close();
+            Task startTask = Task.CompletedTask;
             try
             {
-               starting = _second.Endpoint.StartAsync();
-               await First.ContainerDisposal.AwaitQueueLengthEqualToAsync(1);
-               First.Clock.Advance(TimeSpan.FromSeconds(36));
+               startTask = _secondInstance.Endpoint.StartAsync();
+               await FirstInstance.ContainerDisposalGate.AwaitQueueLengthEqualToAsync(1);
+               FirstInstance.Clock.Advance(TimeSpan.FromSeconds(36));
                await Task.Delay(TimeSpan.FromMilliseconds(500)); //Time enough for a failure that a timer the advance ended raises to show.
             }
             finally
             {
-               First.ContainerDisposal.Open();
-               await starting;
+               FirstInstance.ContainerDisposalGate.Open();
+               await startTask;
             }
          }
 
-         [PCT] public async Task the_firsts_stop_completes_without_failure() => await First.Endpoint.Stopped.WaitAsync(TimeSpan.FromSeconds(10));
+         [PCT] public async Task the_firsts_stop_completes_without_failure() => await FirstInstance.Endpoint.Stopped.WaitAsync(TimeSpan.FromSeconds(10));
 
-         [PCT] public void the_second_runs() => _second.Endpoint.IsRunning.Must().BeTrue();
+         [PCT] public void the_second_runs() => _secondInstance.Endpoint.IsRunning.Must().BeTrue();
       }
 
       public class when_the_first_is_stopped_with_a_cancelled_token_while_a_component_of_its_container_is_slow_to_dispose_as_it_hands_itself_over : that_hands_over_between_processes
       {
          static readonly TimeSpan FinalJoinTimeout = TimeSpan.FromSeconds(5);
-         readonly VocabEndpointInstance _second;
+         readonly VocabEndpointInstance _secondInstance;
          TimeoutException _stopException = null!;
          TaskStatus _secondStartupStatusAtStopFailure;
 
-         public when_the_first_is_stopped_with_a_cancelled_token_while_a_component_of_its_container_is_slow_to_dispose_as_it_hands_itself_over() => _second = CreateInstance(WaitTimeout.Seconds(30));
+         public when_the_first_is_stopped_with_a_cancelled_token_while_a_component_of_its_container_is_slow_to_dispose_as_it_hands_itself_over() => _secondInstance = CreateInstance(WaitTimeout.Seconds(30));
 
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            First.ContainerDisposal.Close();
-            Task starting = Task.CompletedTask;
+            FirstInstance.ContainerDisposalGate.Close();
+            Task startTask = Task.CompletedTask;
             try
             {
-               starting = _second.Endpoint.StartAsync();
-               await First.ContainerDisposal.AwaitQueueLengthEqualToAsync(1);
-               var finalJoinStarted = First.Clock.AwaitTimerCreationAsync(FinalJoinTimeout);
-               var stopping = InvokingAsync(() => First.Endpoint.StopAsync(new CancellationToken(canceled: true)).WaitAsync(TimeSpan.FromSeconds(20))).Must().ThrowAsync<TimeoutException>();
+               startTask = _secondInstance.Endpoint.StartAsync();
+               await FirstInstance.ContainerDisposalGate.AwaitQueueLengthEqualToAsync(1);
+               var finalJoinStarted = FirstInstance.Clock.AwaitTimerCreationAsync(FinalJoinTimeout);
+               var stopTask = InvokingAsync(() => FirstInstance.Endpoint.StopAsync(new CancellationToken(canceled: true)).WaitAsync(TimeSpan.FromSeconds(20))).Must().ThrowAsync<TimeoutException>();
                await finalJoinStarted.WaitAsync(TimeSpan.FromSeconds(20));
-               First.Clock.Advance(FinalJoinTimeout);
-               _stopException = (await stopping).Which;
-               _secondStartupStatusAtStopFailure = starting.Status;
+               FirstInstance.Clock.Advance(FinalJoinTimeout);
+               _stopException = (await stopTask).Which;
+               _secondStartupStatusAtStopFailure = startTask.Status;
             }
             finally
             {
-               First.ContainerDisposal.Open();
-               await starting;
+               FirstInstance.ContainerDisposalGate.Open();
+               await startTask;
                //Once the handover has ended: a disposal before then throws what the stop's attempt failed on.
-               await First.Endpoint.Stopped.AwaitCompletionWithinAsync(TimeSpan.FromSeconds(30));
+               await FirstInstance.Endpoint.Stopped.AwaitCompletionWithinAsync(TimeSpan.FromSeconds(30));
             }
          }
 
@@ -214,7 +214,7 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
 
          [PCT] public void the_second_has_not_claimed_the_endpoint_when_the_stop_throws() => _secondStartupStatusAtStopFailure.Must().Be(TaskStatus.WaitingForActivation);
 
-         [PCT] public void the_second_runs_once_the_firsts_container_is_disposed() => _second.Endpoint.IsRunning.Must().BeTrue();
+         [PCT] public void the_second_runs_once_the_firsts_container_is_disposed() => _secondInstance.Endpoint.IsRunning.Must().BeTrue();
       }
 
       public class when_the_session_holding_the_firsts_process_lock_ends_while_a_component_of_its_container_is_slow_to_dispose_as_it_hands_itself_over : that_hands_over_between_processes
@@ -222,36 +222,36 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
          static readonly TimeSpan KeepaliveInterval = TimeSpan.FromSeconds(30);
          static readonly TimeSpan FinalJoinTimeout = TimeSpan.FromSeconds(5);
 
-         readonly VocabEndpointInstance _second;
+         readonly VocabEndpointInstance _secondInstance;
          TaskStatus _firstStopStatusDuringDisposal;
          string? _firstStopFailure;
 
-         public when_the_session_holding_the_firsts_process_lock_ends_while_a_component_of_its_container_is_slow_to_dispose_as_it_hands_itself_over() => _second = CreateInstance(WaitTimeout.Seconds(60));
+         public when_the_session_holding_the_firsts_process_lock_ends_while_a_component_of_its_container_is_slow_to_dispose_as_it_hands_itself_over() => _secondInstance = CreateInstance(WaitTimeout.Seconds(60));
 
          protected override async Task InitializeAsyncInternal()
          {
             var firstProcessLockSession = await DatabaseCommandConnectionCapture.CaptureAsync(() => base.InitializeAsyncInternal(), IsProcessLockHolderRegistration);
-            First.ContainerDisposal.Close();
+            FirstInstance.ContainerDisposalGate.Close();
             try
             {
                using var secondStartupCancellation = new CancellationTokenSource();
-               var starting = _second.Endpoint.StartAsync(secondStartupCancellation.Token);
-               await First.ContainerDisposal.AwaitQueueLengthEqualToAsync(1);
+               var startTask = _secondInstance.Endpoint.StartAsync(secondStartupCancellation.Token);
+               await FirstInstance.ContainerDisposalGate.AwaitQueueLengthEqualToAsync(1);
                await secondStartupCancellation.CancelAsync();
-               await InvokingAsync(() => starting).Must().ThrowAsync<OperationCanceledException>();
+               await InvokingAsync(() => startTask).Must().ThrowAsync<OperationCanceledException>();
 
-               var finalJoinStarted = First.Clock.AwaitTimerCreationAsync(FinalJoinTimeout);
+               var finalJoinStarted = FirstInstance.Clock.AwaitTimerCreationAsync(FinalJoinTimeout);
                ServerDatabaseSessions.EndSession(DomainDatabase, firstProcessLockSession);
-               First.Clock.Advance(KeepaliveInterval);
+               FirstInstance.Clock.Advance(KeepaliveInterval);
                await finalJoinStarted.WaitAsync(TimeSpan.FromSeconds(30));
-               First.Clock.Advance(FinalJoinTimeout);
-               await First.Endpoint.Stopped.TryAwaitCompletionWithinAsync(TimeSpan.FromSeconds(30));
-               _firstStopStatusDuringDisposal = First.Endpoint.Stopped.Status;
-               _firstStopFailure = First.Endpoint.Stopped.Exception?.InnerException?.Message;
+               FirstInstance.Clock.Advance(FinalJoinTimeout);
+               await FirstInstance.Endpoint.Stopped.TryAwaitCompletionWithinAsync(TimeSpan.FromSeconds(30));
+               _firstStopStatusDuringDisposal = FirstInstance.Endpoint.Stopped.Status;
+               _firstStopFailure = FirstInstance.Endpoint.Stopped.Exception?.InnerException?.Message;
             }
             finally
             {
-               First.ContainerDisposal.Open();
+               FirstInstance.ContainerDisposalGate.Open();
             }
 
             await DisposeFirstAfterHandoverAsync();
@@ -259,15 +259,15 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
 
          async Task DisposeFirstAfterHandoverAsync()
          {
-            var waited = Stopwatch.StartNew();
+            var stopwatch = Stopwatch.StartNew();
             while(true)
             {
                try
                {
-                  await First.DisposeAsync();
+                  await FirstInstance.DisposeAsync();
                   return;
                }
-               catch(TimeoutException) when(waited.Elapsed < TimeSpan.FromSeconds(30))
+               catch(TimeoutException) when(stopwatch.Elapsed < TimeSpan.FromSeconds(30))
                {
                   await Task.Delay(TimeSpan.FromMilliseconds(100));
                }
@@ -286,24 +286,24 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
 
       public class when_a_third_instance_that_hands_over_requests_the_endpoint_while_another_is_held_in_its_work_when_claimed : that_hands_over_between_processes
       {
-         readonly VocabEndpointInstance _second;
-         readonly VocabEndpointInstance _third;
+         readonly VocabEndpointInstance _secondInstance;
+         readonly VocabEndpointInstance _thirdInstance;
          Exception _secondStartupException = null!;
 
          public when_a_third_instance_that_hands_over_requests_the_endpoint_while_another_is_held_in_its_work_when_claimed()
          {
-            _second = CreateInstance(WaitTimeout.Seconds(30));
-            _third = CreateInstance(WaitTimeout.Seconds(30));
+            _secondInstance = CreateInstance(WaitTimeout.Seconds(30));
+            _thirdInstance = CreateInstance(WaitTimeout.Seconds(30));
          }
 
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            await First.DisposeAsync();
-            _second.ClaimCallbackGate.Close();
-            var secondStartup = InvokingAsync(() => _second.Endpoint.StartAsync()).Must().ThrowAsync<Exception>();
-            await _second.ClaimCallbackGate.AwaitQueueLengthEqualToAsync(1);
-            await _third.Endpoint.StartAsync();
+            await FirstInstance.DisposeAsync();
+            _secondInstance.ClaimCallbackGate.Close();
+            var secondStartup = InvokingAsync(() => _secondInstance.Endpoint.StartAsync()).Must().ThrowAsync<Exception>();
+            await _secondInstance.ClaimCallbackGate.AwaitQueueLengthEqualToAsync(1);
+            await _thirdInstance.Endpoint.StartAsync();
             _secondStartupException = (await secondStartup).Which;
          }
 
@@ -313,44 +313,44 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
          [PCT] public void the_seconds_start_fails_with_no_OperationCanceledException() =>
             _secondStartupException.GetType().Must().Satisfy(it => !it.IsAssignableTo(typeof(OperationCanceledException)));
 
-         [PCT] public void the_second_never_runs_its_handover_request_callback() => _second.HandoverRequestCount.Must().Be(0);
+         [PCT] public void the_second_never_runs_its_handover_request_callback() => _secondInstance.HandoverRequestCount.Must().Be(0);
 
-         [PCT] public void the_third_runs() => _third.Endpoint.IsRunning.Must().BeTrue();
+         [PCT] public void the_third_runs() => _thirdInstance.Endpoint.IsRunning.Must().BeTrue();
       }
 
       public class when_the_first_is_stopped_as_another_instance_that_hands_over_starts_and_is_then_disposed_while_a_component_of_its_container_is_slow_to_dispose : that_hands_over_between_processes
       {
-         readonly VocabEndpointInstance _second;
+         readonly VocabEndpointInstance _secondInstance;
          TaskStatus _secondStartupStatusAfterFirstStop;
          TaskStatus _secondStartupStatusDuringDisposal;
 
-         public when_the_first_is_stopped_as_another_instance_that_hands_over_starts_and_is_then_disposed_while_a_component_of_its_container_is_slow_to_dispose() => _second = CreateInstance(WaitTimeout.Seconds(30));
+         public when_the_first_is_stopped_as_another_instance_that_hands_over_starts_and_is_then_disposed_while_a_component_of_its_container_is_slow_to_dispose() => _secondInstance = CreateInstance(WaitTimeout.Seconds(30));
 
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            First.ContainerDisposal.Close();
-            Task starting = Task.CompletedTask;
-            Task disposing = Task.CompletedTask;
+            FirstInstance.ContainerDisposalGate.Close();
+            Task startTask = Task.CompletedTask;
+            Task disposalTask = Task.CompletedTask;
             try
             {
-               var stopping = First.Endpoint.StopAsync();
-               starting = _second.Endpoint.StartAsync();
-               await stopping;
+               var stopTask = FirstInstance.Endpoint.StopAsync();
+               startTask = _secondInstance.Endpoint.StartAsync();
+               await stopTask;
                await Task.Delay(TimeSpan.FromMilliseconds(500));
-               _secondStartupStatusAfterFirstStop = starting.Status;
+               _secondStartupStatusAfterFirstStop = startTask.Status;
                //On a thread of its own: once the endpoint has stopped, its disposal begins the container's on the calling thread, which the
                //held component then blocks.
-               disposing = Task.Run(async () => await First.DisposeAsync());
-               await First.ContainerDisposal.AwaitQueueLengthEqualToAsync(1);
+               disposalTask = Task.Run(async () => await FirstInstance.DisposeAsync());
+               await FirstInstance.ContainerDisposalGate.AwaitQueueLengthEqualToAsync(1);
                await Task.Delay(TimeSpan.FromMilliseconds(500));
-               _secondStartupStatusDuringDisposal = starting.Status;
+               _secondStartupStatusDuringDisposal = startTask.Status;
             }
             finally
             {
-               First.ContainerDisposal.Open();
-               await disposing;
-               await starting;
+               FirstInstance.ContainerDisposalGate.Open();
+               await disposalTask;
+               await startTask;
             }
          }
 
@@ -359,40 +359,40 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
          [PCT] public void the_second_has_not_claimed_the_endpoint_while_the_firsts_container_is_being_disposed() =>
             _secondStartupStatusDuringDisposal.Must().Be(TaskStatus.WaitingForActivation);
 
-         [PCT] public void the_second_runs_once_the_first_is_disposed() => _second.Endpoint.IsRunning.Must().BeTrue();
+         [PCT] public void the_second_runs_once_the_first_is_disposed() => _secondInstance.Endpoint.IsRunning.Must().BeTrue();
       }
 
       public class when_another_instance_that_hands_over_starts_while_a_unit_of_work_of_the_first_changing_the_vocab_commits : that_hands_over_between_processes
       {
-         readonly VocabEndpointInstance _second;
-         bool _secondStartedBeforeCommitResumed;
+         readonly VocabEndpointInstance _secondInstance;
+         bool _wasSecondInstanceStartedBeforeCommitResumed;
 
-         public when_another_instance_that_hands_over_starts_while_a_unit_of_work_of_the_first_changing_the_vocab_commits() => _second = CreateInstance(WaitTimeout.Seconds(30));
+         public when_another_instance_that_hands_over_starts_while_a_unit_of_work_of_the_first_changing_the_vocab_commits() => _secondInstance = CreateInstance(WaitTimeout.Seconds(30));
 
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            var committing = IThreadGate.NewClosed(WaitTimeout.Seconds(30));
-            var unitOfWork = Task.RunOnDedicatedThreadAsync(() => First.ChangeMeaning("to eat", onPrepare: () => committing.AwaitPassThrough()));
-            Task starting = Task.CompletedTask;
+            var commitGate = IThreadGate.NewClosed(WaitTimeout.Seconds(30));
+            var unitOfWorkTask = Task.RunOnDedicatedThreadAsync(() => FirstInstance.ChangeMeaning("to eat", onPrepare: () => commitGate.AwaitPassThrough()));
+            Task startTask = Task.CompletedTask;
             try
             {
-               await committing.AwaitQueueLengthEqualToAsync(1);
-               starting = _second.Endpoint.StartAsync();
-               await First.Endpoint.PollAwaitAsync(it => !it.IsRunning, timeout: WaitTimeout.Seconds(10));
-               _secondStartedBeforeCommitResumed = starting.IsCompleted;
+               await commitGate.AwaitQueueLengthEqualToAsync(1);
+               startTask = _secondInstance.Endpoint.StartAsync();
+               await FirstInstance.Endpoint.PollAwaitAsync(it => !it.IsRunning, timeout: WaitTimeout.Seconds(10));
+               _wasSecondInstanceStartedBeforeCommitResumed = startTask.IsCompleted;
             }
             finally
             {
-               committing.Open();
-               await unitOfWork;
-               await starting;
+               commitGate.Open();
+               await unitOfWorkTask;
+               await startTask;
             }
          }
 
-         [PCT] public void the_second_has_not_started_while_the_firsts_unit_of_work_commits() => _secondStartedBeforeCommitResumed.Must().BeFalse();
+         [PCT] public void the_second_has_not_started_while_the_firsts_unit_of_work_commits() => _wasSecondInstanceStartedBeforeCommitResumed.Must().BeFalse();
 
-         [PCT] public void the_second_reads_the_meaning_the_unit_of_work_committed_when_claimed() => _second.MeaningReadWhenClaimed.Must().Be("to eat");
+         [PCT] public void the_second_reads_the_meaning_the_unit_of_work_committed_when_claimed() => _secondInstance.MeaningAtClaim.Must().Be("to eat");
       }
    }
 
@@ -400,15 +400,15 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
    {
       public class when_another_instance_that_hands_over_waiting_a_second_starts : that_does_not_hand_over_between_processes
       {
-         readonly VocabEndpointInstance _second;
+         readonly VocabEndpointInstance _secondInstance;
          EndpointAlreadyRunningInAnotherProcessException _rejection = null!;
 
-         public when_another_instance_that_hands_over_waiting_a_second_starts() => _second = CreateInstance(WaitTimeout.Seconds(1));
+         public when_another_instance_that_hands_over_waiting_a_second_starts() => _secondInstance = CreateInstance(WaitTimeout.Seconds(1));
 
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            _rejection = (await InvokingAsync(() => _second.Endpoint.StartAsync()).Must().ThrowAsync<EndpointAlreadyRunningInAnotherProcessException>()).Which;
+            _rejection = (await InvokingAsync(() => _secondInstance.Endpoint.StartAsync()).Must().ThrowAsync<EndpointAlreadyRunningInAnotherProcessException>()).Which;
          }
 
          [PCT] public void the_seconds_start_fails_saying_the_process_running_the_endpoint_did_not_respond_to_its_handover_request() =>
@@ -423,38 +423,38 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
          [PCT] public void the_rejection_says_only_a_process_declaring_handover_responds() =>
             _rejection.Message.Must().Contain($"responds only if it declares {nameof(ExactlyOnceEndpointBuilder)}.{nameof(ExactlyOnceEndpointBuilder.EnableProcessHandover)}");
 
-         [PCT] public void the_first_runs_on() => First.Endpoint.IsRunning.Must().BeTrue();
+         [PCT] public void the_first_runs_on() => FirstInstance.Endpoint.IsRunning.Must().BeTrue();
 
          public class and_the_first_is_then_disposed_and_a_third_instance_that_hands_over_starts : when_another_instance_that_hands_over_waiting_a_second_starts
          {
-            readonly VocabEndpointInstance _third;
+            readonly VocabEndpointInstance _thirdInstance;
 
-            public and_the_first_is_then_disposed_and_a_third_instance_that_hands_over_starts() => _third = CreateInstance(WaitTimeout.Seconds(30));
+            public and_the_first_is_then_disposed_and_a_third_instance_that_hands_over_starts() => _thirdInstance = CreateInstance(WaitTimeout.Seconds(30));
 
             protected override async Task InitializeAsyncInternal()
             {
                await base.InitializeAsyncInternal();
-               await First.DisposeAsync();
-               await _third.Endpoint.StartAsync();
+               await FirstInstance.DisposeAsync();
+               await _thirdInstance.Endpoint.StartAsync();
                await Task.Delay(TimeSpan.FromSeconds(1.5));
             }
 
-            [PCT] public void the_third_runs_on_since_the_second_withdrew_its_request_after_timing_out() => _third.Endpoint.IsRunning.Must().BeTrue();
+            [PCT] public void the_third_runs_on_since_the_second_withdrew_its_request_after_timing_out() => _thirdInstance.Endpoint.IsRunning.Must().BeTrue();
          }
       }
 
       public class when_the_first_is_stopped_and_another_instance_starts : that_does_not_hand_over_between_processes
       {
-         readonly VocabEndpointInstance _second;
+         readonly VocabEndpointInstance _secondInstance;
          EndpointAlreadyRunningInAnotherProcessException _secondStartupRejection = null!;
 
-         public when_the_first_is_stopped_and_another_instance_starts() => _second = CreateInstance(handoverTimeout: null);
+         public when_the_first_is_stopped_and_another_instance_starts() => _secondInstance = CreateInstance(handoverTimeout: null);
 
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            await First.Endpoint.StopAsync();
-            _secondStartupRejection = (await InvokingAsync(() => _second.Endpoint.StartAsync()).Must().ThrowAsync<EndpointAlreadyRunningInAnotherProcessException>()).Which;
+            await FirstInstance.Endpoint.StopAsync();
+            _secondStartupRejection = (await InvokingAsync(() => _secondInstance.Endpoint.StartAsync()).Must().ThrowAsync<EndpointAlreadyRunningInAnotherProcessException>()).Which;
          }
 
          [PCT] public void the_seconds_start_is_rejected_naming_the_first_as_the_process_running_the_endpoint() =>
@@ -465,18 +465,18 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
 
          public class and_the_first_is_then_disposed_and_a_third_instance_starts : when_the_first_is_stopped_and_another_instance_starts
          {
-            readonly VocabEndpointInstance _third;
+            readonly VocabEndpointInstance _thirdInstance;
 
-            public and_the_first_is_then_disposed_and_a_third_instance_starts() => _third = CreateInstance(handoverTimeout: null);
+            public and_the_first_is_then_disposed_and_a_third_instance_starts() => _thirdInstance = CreateInstance(handoverTimeout: null);
 
             protected override async Task InitializeAsyncInternal()
             {
                await base.InitializeAsyncInternal();
-               await First.DisposeAsync();
-               await _third.Endpoint.StartAsync();
+               await FirstInstance.DisposeAsync();
+               await _thirdInstance.Endpoint.StartAsync();
             }
 
-            [PCT] public void the_third_runs() => _third.Endpoint.IsRunning.Must().BeTrue();
+            [PCT] public void the_third_runs() => _thirdInstance.Endpoint.IsRunning.Must().BeTrue();
          }
       }
 
@@ -487,26 +487,26 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
 
          static readonly TimeSpan KeepaliveInterval = TimeSpan.FromSeconds(30);
 
-         readonly VocabEndpointInstance _second;
-         readonly VocabEndpointInstance _third;
+         readonly VocabEndpointInstance _secondInstance;
+         readonly VocabEndpointInstance _thirdInstance;
          EndpointAlreadyRunningInAnotherProcessException _thirdStartupRejection = null!;
 
          public when_another_instance_that_hands_over_requests_handover_and_a_third_that_hands_over_waiting_two_seconds_starts_while_that_request_is_active()
          {
-            _second = CreateInstance(new WaitTimeout(SecondHandoverTimeout));
-            _third = CreateInstance(new WaitTimeout(ThirdHandoverTimeout));
+            _secondInstance = CreateInstance(new WaitTimeout(SecondHandoverTimeout));
+            _thirdInstance = CreateInstance(new WaitTimeout(ThirdHandoverTimeout));
          }
 
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            var secondRequestStarted = _second.Clock.AwaitTimerCreationAsync(KeepaliveInterval);
-            var secondStartup = InvokingAsync(() => _second.Endpoint.StartAsync()).Must().ThrowAsync<EndpointAlreadyRunningInAnotherProcessException>();
+            var secondRequestStarted = _secondInstance.Clock.AwaitTimerCreationAsync(KeepaliveInterval);
+            var secondStartup = InvokingAsync(() => _secondInstance.Endpoint.StartAsync()).Must().ThrowAsync<EndpointAlreadyRunningInAnotherProcessException>();
             await secondRequestStarted.WaitAsync(TimeSpan.FromSeconds(30));
-            var thirdStartup = InvokingAsync(() => _third.Endpoint.StartAsync()).Must().ThrowAsync<EndpointAlreadyRunningInAnotherProcessException>();
-            await _third.Clock.AdvanceUntilCompletedAsync(thirdStartup, ThirdHandoverTimeout);
+            var thirdStartup = InvokingAsync(() => _thirdInstance.Endpoint.StartAsync()).Must().ThrowAsync<EndpointAlreadyRunningInAnotherProcessException>();
+            await _thirdInstance.Clock.AdvanceUntilCompletedAsync(thirdStartup, ThirdHandoverTimeout);
             _thirdStartupRejection = (await thirdStartup).Which;
-            _second.Clock.Advance(SecondHandoverTimeout);
+            _secondInstance.Clock.Advance(SecondHandoverTimeout);
             await secondStartup;
          }
 

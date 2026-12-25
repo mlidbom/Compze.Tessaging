@@ -35,8 +35,8 @@ public class TessageTypeInspector_throws_TessageTypeDesignViolationException_if_
          [XF] public void Does_not_have_a_covariant_type_parameter() => AssertInvalidForSubscription<INonCovariantParameterPublisherTevent>();
       }
 
-      interface INotTessage;
-      [XF] public void Is_not_ITessage() => AssertInvalidForSending<INotTessage>();
+      interface INonTessage;
+      [XF] public void Is_not_ITessage() => AssertInvalidForSending<INonTessage>();
 
       interface ITommandAndTevent : ITevent, ITommand;
       [XF] public void Is_Both_tommand_and_tevent() => AssertInvalidForSending<ITommandAndTevent>();
@@ -47,7 +47,7 @@ public class TessageTypeInspector_throws_TessageTypeDesignViolationException_if_
       interface IStrictlyLocalAndRemotable : IRemotableTessage, IStrictlyLocalTessage;
       [XF] public void Is_Both_strictly_local_and_remotable() => AssertInvalidForSending<IStrictlyLocalAndRemotable>();
 
-      interface IForbidAndRequireTransactionalSender : IMustBeSentTransactionally, ICannotBeSentRemotelyFromWithinTransaction;
-      [XF] public void Forbids_and_requires_transactional_sender() => AssertInvalidForSending<IForbidAndRequireTransactionalSender>();
+      interface IForbiddenAndRequiredTransactionalSenderTessage : IMustBeSentTransactionally, ICannotBeSentRemotelyFromWithinTransaction;
+      [XF] public void Forbids_and_requires_transactional_sender() => AssertInvalidForSending<IForbiddenAndRequiredTransactionalSenderTessage>();
    }
 }

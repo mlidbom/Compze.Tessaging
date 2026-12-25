@@ -66,8 +66,8 @@ public class The_folder_of_the_tommand_runner_locks : UniversalTestBase
 
    async Task<TestingEndpointHost> CreateWorkerWithOpenLegacyGenerationAsync()
    {
-      var earlierVersionsDomain = Guid.NewGuid();
-      await File.WriteAllTextAsync(Path.Combine(_folder.FullName, "lock-domain.id"), earlierVersionsDomain.ToString("D"));
+      var legacyLockDomainId = Guid.NewGuid();
+      await File.WriteAllTextAsync(Path.Combine(_folder.FullName, "lock-domain.id"), legacyLockDomainId.ToString("D"));
       var host = MatrixEndpointHost.Create();
       _hosts.Add(host);
       var endpoint = host.RegisterEndpoint(new Worker(_folder));
@@ -75,7 +75,7 @@ public class The_folder_of_the_tommand_runner_locks : UniversalTestBase
       await sql.InitAsync();
       _legacyGenerationStoreId = Guid.NewGuid();
       var machine = await TommandRunnerLockDomain.FindMachineIdAsync(CancellationToken.None);
-      var ownership = new TommandRunnerOwnershipState(_legacyGenerationStoreId, earlierVersionsDomain, Guid.NewGuid(), "an earlier version's process", machine);
+      var ownership = new TommandRunnerOwnershipState(_legacyGenerationStoreId, legacyLockDomainId, Guid.NewGuid(), "an earlier version's process", machine);
       await TransactionScopeBX.ExecuteAsync(() => sql.WriteRunnerOwnershipAsync(ownership, insert: true, CancellationToken.None));
       return host;
    }
