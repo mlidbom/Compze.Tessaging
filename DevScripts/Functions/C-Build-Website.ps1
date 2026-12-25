@@ -4,13 +4,13 @@ function C-Build-Website {
     Builds compze.net with this checkout's pages, and fails, listing them, on broken links in them
 
     .DESCRIPTION
-    For checking a change to this repository's pages, the _docs folders under src, before it is published. Takes them as they are
-    in the checkout, uncommitted changes included, and the rest of the site as it is published.
+    For checking a change to this repository's pages, in website/Compze.Tessaging.Website, before it is published. Takes them as
+    they are in the checkout, uncommitted changes included, and the rest of the site as it is published.
 
     The scripts of mlidbom/Compze.Website do the work, from a clone of its main made for the occasion. A broken link in another
     repository's pages, such as one to a heading that this checkout renames, is a warning: tell that repository's head of it.
 
-    It doesn't compile the pages' example code: the project Compze.Tessaging.Tests.DocumentationExamples does that, in C-Build.
+    It doesn't compile the pages' samples: C-Build does, as they are part of the project Compze.Tessaging.Website.
 
     .PARAMETER Serve
     Serves the built site at http://localhost:8080 until it is stopped with Ctrl+C.

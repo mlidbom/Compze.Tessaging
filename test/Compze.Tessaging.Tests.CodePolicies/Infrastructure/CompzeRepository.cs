@@ -5,14 +5,14 @@ using static Compze.Internals.Contracts.Contract;
 
 namespace Compze.Tessaging.Tests.CodePolicies.Infrastructure;
 
-///<summary>The repository the running tests were built from: which projects it contains, whether each is a library or a test
-/// project, and where its sources live — the facts the code policies judge the compiled assemblies against.</summary>
+///<summary>The repository the running tests were built from: which projects it contains, whether each is a library, a test
+/// project or the website, and where its sources live — the facts the code policies judge the compiled assemblies against.</summary>
 ///<remarks>Every one of those facts is read from <c>Compze.Tessaging.slnx</c>, never from the directories around the test
 /// assembly. The distinction matters because the tests do not always run where the repository is. NCrunch builds and runs each
 /// project in a workspace holding compiled output and a short list of copied files, and it may ship that workspace to a grid node
 /// on another machine entirely, where no path into the developer's working tree exists at all. A policy looking for test
 /// assemblies by checking for a <c>.csproj</c> there would pass without examining a single assembly. The solution file lists each<br/>
-/// csproj and whether it sits under <c>src</c> or <c>test</c>, and
+/// csproj and whether it sits under <c>src</c>, <c>test</c> or <c>website</c>, and
 /// the project's <c>.ncrunchproject</c> already copies it into the workspace, so it travels wherever the tests do.</remarks>
 static class CompzeRepository
 {
@@ -23,7 +23,8 @@ static class CompzeRepository
    /// <see cref="HasSourceTree"/> before reading sources.</summary>
    static string Root { get; } = FindRoot();
 
-   ///<summary>Every project in the solution, as the solution spells it: <c>src/Name/Name.csproj</c> or <c>test/Name/Name.csproj</c>.</summary>
+   ///<summary>Every project in the solution, as the solution spells it: <c>src/Name/Name.csproj</c>, <c>test/Name/Name.csproj</c> or<br/>
+   /// <c>website/Name/Name.csproj</c>.</summary>
    static readonly IReadOnlySet<string> ProjectPaths = ReadProjectPathsFromSolution();
 
    ///<summary>True when this repository's sources are reachable from <see cref="Root"/> — false in an NCrunch workspace, which
@@ -48,11 +49,21 @@ static class CompzeRepository
    ///<summary>The names of every project the solution places under <c>test/</c>.</summary>
    public static IEnumerable<string> TestProjectNames => GetProjectNamesInFolder("test");
 
+   ///<summary>The names of every project the solution places under <c>website/</c> — this repository's part of compze.net, which compiles the<br/>
+   /// samples on its pages.</summary>
+   public static IEnumerable<string> WebsiteProjectNames => GetProjectNamesInFolder("website");
+
+   ///<summary>The names of every project in this repository: libraries, tests and the website.</summary>
+   public static IEnumerable<string> ProjectNames => [.. LibraryProjectNames, .. TestProjectNames, .. WebsiteProjectNames];
+
+   ///<summary>True when <paramref name="projectName"/> is a shipped library — the solution places it under <c>src/</c>.</summary>
+   public static bool IsLibraryProject(string projectName) => ProjectPaths.Contains($"src/{projectName}/{projectName}.csproj");
+
    ///<summary>True when <paramref name="projectName"/> is a test project — the solution places it under <c>test/</c>.</summary>
    public static bool IsTestProject(string projectName) => ProjectPaths.Contains($"test/{projectName}/{projectName}.csproj");
 
-   ///<summary>True when <paramref name="projectName"/> is any project in this repository — under <c>src/</c> or <c>test/</c>.</summary>
-   public static bool IsRepoProject(string projectName) => ProjectPaths.Contains($"src/{projectName}/{projectName}.csproj") || IsTestProject(projectName);
+   ///<summary>True when <paramref name="projectName"/> is any project in this repository — under <c>src/</c>, <c>test/</c> or <c>website/</c>.</summary>
+   public static bool IsRepoProject(string projectName) => IsLibraryProject(projectName) || IsTestProject(projectName) || ProjectPaths.Contains($"website/{projectName}/{projectName}.csproj");
 
    ///<summary>True when <paramref name="projectName"/> is a test project that declares itself white-box — the <c>*.InternalSpecifications</c>
    /// and <c>*.Internals</c> families, the only test projects allowed to reach past a library's public API.</summary>
@@ -64,7 +75,7 @@ static class CompzeRepository
    ///<summary>The names of the projects <paramref name="folder"/> holds in the repository's flat layout — <c>folder/Name/Name.csproj</c>,
    /// one top-level directory per project.</summary>
    ///<remarks>Projects nested deeper than that are deliberately skipped. They are the build's own scaffolding — the solution-structure
-   /// validators, the website, the msbuild tasks — not Compze libraries, and the code policies neither load nor govern them.</remarks>
+   /// validators, the msbuild tasks — not Compze libraries, and the code policies neither load nor govern them.</remarks>
    static IEnumerable<string> GetProjectNamesInFolder(string folder) =>
       ProjectPaths.Select(path => path.Split('/'))
                   .Where(segments => segments.Length == 3

@@ -1,14 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
-   <!-- Compiles the example code of this repository's pages on compze.net, which is beside them in the _docs folders under src, so that
-        a change to the API that breaks an example breaks the build. It has nothing to run. -->
+   <!-- This repository's part of compze.net, laid out as the site is: docs/tessaging here is compze.net/docs/tessaging. It compiles the pages'
+        samples, which are beside them, so that a change to the API that breaks a sample breaks the build. Compze.Website, the repository
+        that builds the site, gets the files as compze.net-pages.json declares them, not this project's assembly. -->
    <PropertyGroup>
       <Nullable>enable</Nullable>
-      <IsPackable>false</IsPackable>
-      <IsTestProject>false</IsTestProject>
    </PropertyGroup>
-   <ItemGroup>
-      <Compile Include="..\..\src\Compze.Tessaging\**\_docs\**\*.cs" LinkBase="Examples" />
-   </ItemGroup>
    <ItemGroup>
       <PackageReference Include="Compze.DependencyInjection.Microsoft" Version="$(CompzeDependencyInjectionVersion)" />
    </ItemGroup>

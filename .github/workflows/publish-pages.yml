@@ -25,9 +25,9 @@ jobs:
             echo "::error::$GITHUB_REF_NAME is based on $release, and the last release is $latest. Make the correction on top of that."
             exit 1
           fi
-          if ! git diff --quiet "$release" "$GITHUB_SHA" -- CompzePackagesFromOtherRepositories.props 'src/*.cs' ':(exclude)src/**/_docs/**'; then
+          if ! git diff --quiet "$release" "$GITHUB_SHA" -- CompzePackagesFromOtherRepositories.props 'src/*.cs'; then
             echo "::error::$GITHUB_REF_NAME has changes to the packages' code, or to the versions they require, since $release, so its pages may describe what isn't released. Make the correction on a branch from $release."
-            git diff --stat "$release" "$GITHUB_SHA" -- CompzePackagesFromOtherRepositories.props 'src/*.cs' ':(exclude)src/**/_docs/**'
+            git diff --stat "$release" "$GITHUB_SHA" -- CompzePackagesFromOtherRepositories.props 'src/*.cs'
             exit 1
           fi
 

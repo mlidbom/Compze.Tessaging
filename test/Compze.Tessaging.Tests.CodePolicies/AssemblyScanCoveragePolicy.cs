@@ -17,36 +17,18 @@ namespace Compze.Tessaging.Tests.CodePolicies;
 /// as a project reference of <c>Compze.Tessaging.Tests.CodePolicies</c>.</remarks>
 public static class AssemblyScanCoveragePolicy
 {
-   [XF] public static void Every_src_projects_assembly_is_loaded_for_scanning()
-   {
-      CompzeAssemblyLoader.EnsureAllCompzeAssembliesAreLoaded();
-      var loadedAssemblyNames = AppDomain.CurrentDomain.AllCompzeAssemblies().Select(it => it.GetName().Name!).ToHashSet(StringComparer.Ordinal);
-
-      var violations = CompzeRepository.LibraryProjectNames
-                                       .Where(projectName => !loadedAssemblyNames.Contains(projectName))
-                                       .Select(projectName => $"{projectName} is not loaded for scanning")
-                                       .Order(StringComparer.Ordinal)
-                                       .ToList();
-
-      violations.Must().SequenceEqual(Array.Empty<string>());
-   }
+   [XF] public static void Every_src_projects_assembly_is_loaded_for_scanning() =>
+      ProjectsNotLoadedForScanning(CompzeRepository.LibraryProjectNames).Must().SequenceEqual([]);
 
    ///<summary><see cref="ProductionComponentSubstitutionPolicy"/> inspects what the test projects themselves declare, so a test
    /// project whose assembly is not loaded is exempt from it — and a test double is exactly the kind of thing that hides in the
    /// project nobody wired up for scanning.</summary>
-   [XF] public static void Every_test_projects_assembly_is_loaded_for_scanning()
-   {
-      CompzeAssemblyLoader.EnsureAllCompzeAssembliesAreLoaded();
-      var loadedAssemblyNames = AppDomain.CurrentDomain.AllCompzeAssemblies().Select(it => it.GetName().Name!).ToHashSet(StringComparer.Ordinal);
+   [XF] public static void Every_test_projects_assembly_is_loaded_for_scanning() =>
+      ProjectsNotLoadedForScanning(CompzeRepository.TestProjectNames).Must().SequenceEqual([]);
 
-      var violations = CompzeRepository.TestProjectNames
-                                       .Where(projectName => !loadedAssemblyNames.Contains(projectName))
-                                       .Select(projectName => $"{projectName} is not loaded for scanning")
-                                       .Order(StringComparer.Ordinal)
-                                       .ToList();
-
-      violations.Must().SequenceEqual(Array.Empty<string>());
-   }
+   ///<summary>The policies for everything in the repository, such as <see cref="StoreIndependencePolicy"/>, cover the website's samples too.</summary>
+   [XF] public static void Every_website_projects_assembly_is_loaded_for_scanning() =>
+      ProjectsNotLoadedForScanning(CompzeRepository.WebsiteProjectNames).Must().SequenceEqual([]);
 
    ///<summary>The policies that inspect InternalsVisibleTo consumers — the Private-isolation scan above all — can only see
    /// consumers whose assemblies are loaded. This guard fails when an <see cref="InternalsVisibleToAttribute"/> grant names a
@@ -68,5 +50,15 @@ public static class AssemblyScanCoveragePolicy
                       .ToList();
 
       violations.Must().SequenceEqual(Array.Empty<string>());
+   }
+
+   static IReadOnlyList<string> ProjectsNotLoadedForScanning(IEnumerable<string> projectNames)
+   {
+      CompzeAssemblyLoader.EnsureAllCompzeAssembliesAreLoaded();
+      var loadedAssemblyNames = AppDomain.CurrentDomain.AllCompzeAssemblies().Select(it => it.GetName().Name!).ToHashSet(StringComparer.Ordinal);
+
+      return [.. projectNames.Where(projectName => !loadedAssemblyNames.Contains(projectName))
+                             .Select(projectName => $"{projectName} is not loaded for scanning")
+                             .Order(StringComparer.Ordinal)];
    }
 }

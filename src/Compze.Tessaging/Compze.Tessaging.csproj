@@ -18,11 +18,6 @@
    <ItemGroup>
       <PackageReference Include="JetBrains.Annotations.Sources" Version="2025.2.4" PrivateAssets="all" />
    </ItemGroup>
-   <!-- The example code of compze.net's pages: test/Compze.Tessaging.Tests.DocumentationExamples compiles it. -->
-   <ItemGroup>
-      <Compile Remove="**\_docs\**\*.cs" />
-      <None Include="**\_docs\**\*.cs" />
-   </ItemGroup>
    <ItemGroup>
       <PackageReference Include="Compze.Internals.Contracts" Version="$(CompzeInternalsContractsVersion)" />
       <PackageReference Include="Compze.Underscore" Version="$(CompzeUnderscoreVersion)" />

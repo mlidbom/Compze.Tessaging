@@ -1,11 +1,11 @@
 ---
 paths:
-  - "src/**/_docs/**"
+  - "website/**"
 ---
 
 # compze.net's pages: what Magnus wants of them
 
-The `_docs/` folders are compze.net's pages on Tessaging and Typermedia. Each release publishes them, from its commit, so
+`website/Compze.Tessaging.Website` has compze.net's pages on Tessaging and Typermedia. Each release publishes them, from its commit, so
 keep a page current in the change that changes what it describes. `README.md`, at the repository's root, says how to check them, and
 how to publish a correction between releases.
 

@@ -1,5 +1,4 @@
 using System.Reflection;
-using Compze.SystemBX;
 
 namespace Compze.Tessaging.Tests.CodePolicies.Infrastructure;
 
@@ -24,7 +23,7 @@ static class AppDomainExtensions
          ];
 
       ///<summary>The loaded Compze library assemblies — the shipped packages the code policies govern.<br/>
-      /// Test assemblies (<c>*.Tests*</c>, <c>*.Specifications</c>, <c>*.InternalSpecifications</c>) are not policed.</summary>
+      /// The assemblies of the test projects and of the website are not policed.</summary>
       public IReadOnlyList<Assembly> AllCompzeLibraryAssemblies() =>
          [
             .. @this.GetAssemblies()
@@ -41,9 +40,5 @@ static class AppDomainExtensions
 
    static bool IsCompzeAssembly(Assembly assembly) => !assembly.IsDynamic && CompzeRepository.IsRepoProject(assembly.GetName().Name!);
 
-   static bool IsCompzeLibraryAssembly(Assembly assembly)
-   {
-      var name = assembly.GetName().Name!;
-      return IsCompzeAssembly(assembly) && !name.ContainsOrdinal(".Tests") && !name.EndsWithOrdinal("Specifications");
-   }
+   static bool IsCompzeLibraryAssembly(Assembly assembly) => !assembly.IsDynamic && CompzeRepository.IsLibraryProject(assembly.GetName().Name!);
 }

@@ -1,7 +1,7 @@
 {
   "pages": {
-    "docs/tessaging": "src/Compze.Tessaging/_docs",
-    "docs/typermedia": "src/Compze.Tessaging/Typermedia/_docs"
+    "docs/tessaging": "website/Compze.Tessaging.Website/docs/tessaging",
+    "docs/typermedia": "website/Compze.Tessaging.Website/docs/typermedia"
   },
   "moved": {
     "/Compze/Tessaging/_docs/*": "/docs/tessaging/:splat",

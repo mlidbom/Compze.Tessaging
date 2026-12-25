@@ -64,9 +64,9 @@ to main. On another branch, start it by hand: `gh workflow run ci.yml --ref <bra
 
 ## The pages on compze.net
 
-The pages on Tessaging and Typermedia are the `_docs` folders in `src/Compze.Tessaging`, with their example code beside them, which
-the project Compze.Tessaging.Tests.DocumentationExamples compiles. `compze.net-pages.json` says which address each folder has. The rest of
-the site, such as Concepts and the navigation, is in [Compze.Website](https://github.com/mlidbom/Compze.Website), which assembles it.
+The project Compze.Tessaging.Website, in `website`, is this repository's part of compze.net: the pages on Tessaging and Typermedia, each with its
+sample C# beside it, which the project compiles. It is laid out as the site is, and `compze.net-pages.json` says which of its folders the site gets.
+The rest of the site, such as Concepts and the navigation, is in [Compze.Website](https://github.com/mlidbom/Compze.Website), which assembles it.
 
 - **To check a change,** `C-Build-Website` builds the site with this checkout's pages, and fails on a broken link in them.
   `C-Build-Website -Serve` also shows it.

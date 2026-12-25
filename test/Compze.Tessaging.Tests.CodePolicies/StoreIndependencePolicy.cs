@@ -5,13 +5,13 @@ using Compze.xUnitBDD;
 
 namespace Compze.Tessaging.Tests.CodePolicies;
 
-///<summary>The stores, Teventive's and the document db, depend on Tessaging, so nothing here, the test projects included, depends on them,<br/>
+///<summary>The stores, Teventive's and the document db, depend on Tessaging, so nothing here, the test projects and the website included, depends on them,<br/>
 /// directly or through another project or package. Their repository could otherwise release nothing before this one, nor this one<br/>
 /// before it.</summary>
 public static class StoreIndependencePolicy
 {
    [XF] public static void Nothing_here_depends_on_a_store() =>
-      CompzeRepository.LibraryProjectNames.Concat(CompzeRepository.TestProjectNames)
+      CompzeRepository.ProjectNames
                       .Where(project => project != typeof(StoreIndependencePolicy).Assembly.GetName().Name)
                       .SelectMany(project => DependencyPaths.Find(project, IsStore))
                       .Must().SequenceEqual(Array.Empty<string>());

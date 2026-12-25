@@ -54,8 +54,7 @@ public static class PrivateNamespaceIsolationPolicy
    {
       CompzeAssemblyLoader.EnsureAllCompzeAssembliesAreLoaded();
 
-      var foreignReferencedTypes = AppDomain.CurrentDomain.AllCompzeAssemblies()
-                                  .Where(assembly => !CompzeRepository.IsTestProject(assembly.GetName().Name!))
+      var foreignReferencedTypes = AppDomain.CurrentDomain.AllCompzeLibraryAssemblies()
                                   .SelectMany(GetExternalCompzeTypeReferences)
                                   .ToHashSet();
 
