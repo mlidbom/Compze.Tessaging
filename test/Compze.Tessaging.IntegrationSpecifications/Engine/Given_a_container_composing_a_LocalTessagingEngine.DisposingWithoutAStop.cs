@@ -141,7 +141,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
    public class when_the_container_is_disposed_after_publishing_in_a_transaction_the_caller_began_and_before_its_commit : Given_a_container_composing_a_LocalTessagingEngine
    {
       readonly CompletionHandlerRegisteringParticipant _participant = new();
-      bool _lateRegisteredCompletionHandlerRan;
+      bool _handlerRegisteredAfterPublishingRan;
       TransactionStatus _outcome;
       InvalidOperationException _commitFailure = null!;
 
@@ -157,7 +157,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
          }
          callerTransaction.TransactionCompleted += (_, completion) =>
          {
-            _lateRegisteredCompletionHandlerRan = true;
+            _handlerRegisteredAfterPublishingRan = true;
             _outcome = completion.Transaction._assert().NotNull().TransactionInformation.Status;
          };
          _participant.EnlistIn(callerTransaction);
@@ -176,7 +176,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
 
       [PCT] public void the_transaction_has_committed() => _outcome.Must().Be(TransactionStatus.Committed);
 
-      [PCT] public void a_completion_handler_registered_after_publishing_still_runs() => _lateRegisteredCompletionHandlerRan.Must().BeTrue();
+      [PCT] public void a_completion_handler_registered_after_publishing_still_runs() => _handlerRegisteredAfterPublishingRan.Must().BeTrue();
 
       [PCT] public void a_completion_handler_registered_as_the_transaction_prepares_such_as_that_of_a_connection_opened_then_still_runs() =>
          _participant.HasCompletionHandlerRun.Must().BeTrue();
@@ -196,7 +196,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
 
          [PCT] public void the_commit_throws_all_the_same() => _commitFailure.Message.Must().Contain("no observer will observe");
 
-         [PCT] public void a_completion_handler_registered_after_publishing_still_runs_too() => _lateRegisteredCompletionHandlerRan.Must().BeTrue();
+         [PCT] public void a_completion_handler_registered_after_publishing_still_runs_too() => _handlerRegisteredAfterPublishingRan.Must().BeTrue();
       }
    }
 
