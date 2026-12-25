@@ -1,14 +1,10 @@
 using Compze.Tessaging._internal.SqlLayer.StoredTessageTypes;
 using Compze.Tessaging.Endpoints;
-using Compze.Tessaging.Peers._internal;
-using Compze.Tessaging._internal.Transport;
 using Compze.TypeIdentifiers;
 
-using Compze.Tessaging._private.Transport.Advertisement;
 using Compze.Tessaging._private.Transport;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.TessageBus._private;
-using Compze.Tessaging.TessageBus._private.GoneTypes;
 using Compze.Internals.Contracts;
 using Compze.Threading;
 

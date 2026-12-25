@@ -2,7 +2,6 @@ using System.Collections.Concurrent;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Must;
-using Compze.Tessaging.Engine;
 using Compze.Tessaging.TessageBus;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tessaging.IntegrationSpecifications.InProcess;

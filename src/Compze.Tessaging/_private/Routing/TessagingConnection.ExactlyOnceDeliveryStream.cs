@@ -1,7 +1,6 @@
 using Compze.Internals.Contracts;
 using Compze.Tessaging.Endpoints;
 using Compze.Internals.Logging;
-using Compze.Tessaging.TessageBus._private.GoneTypes;
 using Compze.Tessaging.TessageBus._private.Outbox;
 using Compze.Threading.ResourceAccess;
 using Compze.Tessaging._private.Transport;

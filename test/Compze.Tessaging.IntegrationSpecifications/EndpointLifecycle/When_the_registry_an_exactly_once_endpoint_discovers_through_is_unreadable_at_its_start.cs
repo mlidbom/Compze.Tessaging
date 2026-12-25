@@ -1,5 +1,4 @@
 using Compze.Must;
-using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Endpoints.Exceptions;
 using Compze.Tests.Infrastructure.XUnit;

@@ -1,6 +1,5 @@
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Engine.HandlerRegistration._private;
 

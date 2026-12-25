@@ -1,5 +1,3 @@
-using Compze.Tessaging.Typermedia;
-
 namespace Compze.Tessaging._private.Transport;
 
 static class ProtocolVersionDifference

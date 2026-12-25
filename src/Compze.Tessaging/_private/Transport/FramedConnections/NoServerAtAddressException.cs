@@ -1,5 +1,3 @@
-using Compze.Tessaging.Endpoints.Discovery;
-
 namespace Compze.Tessaging._private.Transport.FramedConnections;
 
 sealed class NoServerAtAddressException : IOException

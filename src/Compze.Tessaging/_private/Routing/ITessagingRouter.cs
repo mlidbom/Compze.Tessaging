@@ -1,6 +1,5 @@
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Endpoints.Discovery._private;
-using Compze.Tessaging.Peers._internal;
 
 namespace Compze.Tessaging._private.Routing;
 

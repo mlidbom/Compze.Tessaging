@@ -1,5 +1,4 @@
 using System.Net.Sockets;
-using Compze.Tessaging._private.Transport.FramedConnections;
 
 namespace Compze.Tessaging.InternalSpecifications.FramedConnections;
 

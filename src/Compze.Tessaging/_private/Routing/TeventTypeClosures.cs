@@ -6,7 +6,6 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemBX.ReflectionBX;
 using Compze.Tessaging._internal.SqlLayer.StoredTessageTypes;
 using Compze.Tessaging.TessageTypes;
-using Compze.Tessaging._private.Transport.Advertisement;
 using Compze.TypeIdentifiers;
 
 namespace Compze.Tessaging._private.Routing;

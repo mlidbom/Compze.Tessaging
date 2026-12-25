@@ -1,4 +1,3 @@
-using Compze.Hosting.SameMachine;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Tessaging.Endpoints;

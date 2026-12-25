@@ -1,7 +1,6 @@
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging._private.Transport;
-using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Administration._private;
 
 namespace Compze.Tessaging.TessageBus._private.Inbox;

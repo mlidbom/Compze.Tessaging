@@ -4,7 +4,6 @@ using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Hosting.Testing;
-using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.Typermedia;
 using Compze.Tessaging.Typermedia.Client;
 using Compze.Tests.Infrastructure;

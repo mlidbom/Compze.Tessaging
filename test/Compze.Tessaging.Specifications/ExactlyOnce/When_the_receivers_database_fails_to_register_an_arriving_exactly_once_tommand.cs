@@ -1,7 +1,6 @@
 using System.Text.RegularExpressions;
 using Compze.Must;
 using Compze.SystemBX;
-using Compze.Tessaging.Endpoints;
 using Compze.Tests.Infrastructure.Sql;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;

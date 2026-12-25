@@ -1,4 +1,3 @@
-using Compze.Tessaging.Engine._private;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemBX.ReflectionBX;
 using Compze.Tessaging.TessageBus;

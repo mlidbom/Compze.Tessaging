@@ -1,5 +1,3 @@
-using Compze.Tessaging.Endpoints;
-
 namespace Compze.Tessaging._private.HandlerAvailability;
 
 partial class HandlerAvailabilityTimeout

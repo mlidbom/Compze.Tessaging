@@ -1,4 +1,3 @@
-using Compze.Tessaging.Engine._private;
 using Compze.Tessaging.Validation._internal;
 using Compze.Internals.Contracts;
 using Compze.Tessaging.TessageBus._private.AtLeastOnce;

@@ -1,4 +1,3 @@
-using Compze.Tessaging.Engine._private;
 using Compze.Tessaging.Engine.HandlerRegistration._private;
 using Compze.Internals.Contracts;
 using Compze.Tessaging.TessageBus._private.AtLeastOnce;

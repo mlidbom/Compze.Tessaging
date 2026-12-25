@@ -1,8 +1,5 @@
 using Compze.Tessaging._private.Routing;
 using Compze.Tessaging._private.Transport;
-using Compze.Tessaging.TessageTypes;
-using Compze.Tessaging.Typermedia;
-using Compze.Tessaging.Typermedia.Client;
 
 namespace Compze.Tessaging._private.HandlerAvailability;
 

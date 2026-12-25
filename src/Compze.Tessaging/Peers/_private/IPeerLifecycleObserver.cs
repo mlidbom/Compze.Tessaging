@@ -1,5 +1,4 @@
 using Compze.Threading.Tasks;
-using Compze.Tessaging.Peers._internal;
 
 namespace Compze.Tessaging.Peers._private;
 

@@ -1,5 +1,3 @@
-using Compze.Tessaging._internal.Transport;
-
 namespace Compze.Tessaging._private.Transport;
 
 sealed class ServerClosedConnectionException : IOException
