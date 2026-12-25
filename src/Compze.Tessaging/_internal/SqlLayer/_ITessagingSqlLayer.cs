@@ -49,7 +49,7 @@ interface ITessagingSqlLayer
 
       Task<IReadOnlyList<HeldTevent>> GetHeldTeventsAsync(EndpointId peerId, int maxCount, CancellationToken cancellationToken);
 
-      Task<IReadOnlyList<HeldTevent>> GetHeldTeventsByIdsAsync(EndpointId peerId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken);
+      Task<IReadOnlyList<HeldTevent>> FindHeldTeventsByIdsAsync(EndpointId peerId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken);
 
       Task DeleteHeldTeventMarksAsync(EndpointId peerId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken);
 

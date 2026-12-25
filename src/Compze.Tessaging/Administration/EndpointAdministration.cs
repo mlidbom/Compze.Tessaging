@@ -20,7 +20,7 @@ public static class EndpointAdministration
    /// with an earlier timestamp that commits later. Observe <see cref="ITessageMarkedFailed"/> and recover from<br/>
    /// <see cref="IAdministrationTeventsDropped.EarliestDroppedAt"/> when notified of a drop.</remarks>
    public static IAdministrationTuery<FailedTessagesPage> FailedTessagesMarkedSince(DateTimeOffset time) =>
-      new ListFailedTessagesTuery(FailedTessagesCursor.StartAt(time.UtcDateTime));
+      new ListFailedTessagesTuery(FailedTessagesCursor.StartAtMarkedTime(time.UtcDateTime));
 
    ///<summary>The first page of failed tessages assignable to <typeparamref name="TTessage"/>, marked at or after<br/>
    /// <paramref name="markedSince"/> when supplied. Each is deserialized by the endpoint. For a tevent the filter applies to the wrapped tevent.</summary>
@@ -30,7 +30,7 @@ public static class EndpointAdministration
    /// If a matching tessage cannot be deserialized, reading its page fails. <see cref="FailedTessages"/> still provides its stored body and retry tommand.<br/>
    /// A tessage whose type has gone from the endpoint's code since it was marked failed matches no type, and is only in untyped reads such as <see cref="FailedTessages"/>.</remarks>
    public static IAdministrationTuery<FailedTessagesPage<TTessage>> FailedTessagesOf<TTessage>(DateTimeOffset? markedSince = null) where TTessage : ITessage =>
-      new ListFailedTessagesTuery<TTessage>(markedSince is {} time ? FailedTessagesCursor.StartAt(time.UtcDateTime) : FailedTessagesCursor.First);
+      new ListFailedTessagesTuery<TTessage>(markedSince is {} time ? FailedTessagesCursor.StartAtMarkedTime(time.UtcDateTime) : FailedTessagesCursor.First);
 
    ///<summary>The tessage with <paramref name="id"/> if it is currently marked failed.</summary>
    public static IAdministrationTuery<Option<FailedTessageResource>> FailedTessageWithId(TessageId id) => new TryGetFailedTessageTuery(id);

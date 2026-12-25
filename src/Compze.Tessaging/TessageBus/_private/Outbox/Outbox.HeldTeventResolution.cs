@@ -23,7 +23,7 @@ partial class Outbox
       internal static Outcome Decide(KnownPeer peer, Type publishedWrapperType, TeventTypeClosure typeClosureAtPublication, ITypeMap typeMap) =>
          peer.IsSubscribedToWrapperType(publishedWrapperType)
             ? Outcome.Bound
-            : typeClosureAtPublication.CanMatchAnyAdvertisedType(peer.HandledTessageTypes, typeMap)
+            : typeClosureAtPublication.CanBeMatchedByAny(peer.HandledTessageTypes, typeMap)
                ? Outcome.Stranded
                : Outcome.Deleted;
 

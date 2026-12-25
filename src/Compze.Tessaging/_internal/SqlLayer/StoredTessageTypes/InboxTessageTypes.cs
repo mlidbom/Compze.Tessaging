@@ -11,18 +11,18 @@ sealed partial class InboxTessageTypes(StoredTypes storedTypes)
 {
    readonly StoredTypes _storedTypes = storedTypes;
 
-   readonly IThreadShared<Dictionary<(int Stored, int? Wrapped), TessageType>> _includedTypes = IThreadShared.New(new Dictionary<(int Stored, int? Wrapped), TessageType>());
+   readonly IThreadShared<Dictionary<(int Stored, int? Wrapped), TessageType>> _knownTypes = IThreadShared.New(new Dictionary<(int Stored, int? Wrapped), TessageType>());
 
    internal TessageType GetTessageType(int storedId, int? wrappedId = null)
    {
-      if(_includedTypes.Locked(it => it.GetValueOrDefault((storedId, wrappedId))) is {} includedType) return includedType;
+      if(_knownTypes.Locked(it => it.GetValueOrDefault((storedId, wrappedId))) is {} knownType) return knownType;
       var resolved = Resolve(storedId, wrappedId);
-      _includedTypes.Locked(it => it[(storedId, wrappedId)] = resolved);
+      _knownTypes.Locked(it => it[(storedId, wrappedId)] = resolved);
       return resolved;
    }
 
    internal void Include(int storedId, TypeId storedType, int? wrappedId, TypeId? wrappedType) =>
-      _includedTypes.Locked(it => it[(storedId, wrappedId)] = TessageType.Create(storedType, wrappedType));
+      _knownTypes.Locked(it => it[(storedId, wrappedId)] = TessageType.Create(storedType, wrappedType));
 
    internal static void ConfigureInternedTypeIdQuery(DbCommand command, EndpointTableSet tables, bool includeUnhandledTypes)
    {
@@ -38,7 +38,7 @@ sealed partial class InboxTessageTypes(StoredTypes storedTypes)
    internal void IncludeExisting(IEnumerable<(int Stored, int? Wrapped)> ids)
    {
       var resolved = ids.Select(id => (Ids: id, Type: Resolve(id.Stored, id.Wrapped))).ToList();
-      _includedTypes.Locked(it =>
+      _knownTypes.Locked(it =>
       {
          foreach(var (id, type) in resolved) it[id] = type;
       });
@@ -47,8 +47,8 @@ sealed partial class InboxTessageTypes(StoredTypes storedTypes)
    internal string GetSqlCondition(Type? tessageType)
    {
       if(tessageType == null) return "";
-      var includedTypes = _includedTypes.Locked(it => it.ToList());
-      var matches = includedTypes.Where(it => tessageType.IsAssignableFrom(it.Value.ApplicationType)).Select(it => it.Key).ToList();
+      var knownTypes = _knownTypes.Locked(it => it.ToList());
+      var matches = knownTypes.Where(it => tessageType.IsAssignableFrom(it.Value.ApplicationType)).Select(it => it.Key).ToList();
       var stored = matches.Where(it => it.Wrapped == null).Select(it => it.Stored).ToList();
       var wrapped = matches.Where(it => it.Wrapped != null).Select(it => it.Wrapped!.Value).ToList();
       if(stored.Count == 0 && wrapped.Count == 0) return "AND 1 = 0";
@@ -60,7 +60,7 @@ sealed partial class InboxTessageTypes(StoredTypes storedTypes)
 
       //Excludes the wrappers that are gone, rather than select those of the matches: a recovered row may hold an older interned ID
       //for its wrapper's type than the one its mark included.
-      var removedTypeIds = includedTypes.Where(it => it.Value.IsStoredTypeRemoved).Select(it => it.Key.Stored).ToList();
+      var removedTypeIds = knownTypes.Where(it => it.Value.IsStoredTypeRemoved).Select(it => it.Key.Stored).ToList();
       return removedTypeIds.Count == 0 ? typeCondition : $"{typeCondition} AND {Tessage.TypeId} NOT IN ({FormatSqlList(removedTypeIds)})";
 
       static string FormatSqlList(IEnumerable<int> ids) => string.Join(", ", ids.Distinct().Select(it => it.ToString(CultureInfo.InvariantCulture)));

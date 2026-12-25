@@ -80,14 +80,14 @@ sealed class DeliveringPublisherInstances : IDisposable
 
       internal void OnInstanceActivity(EndpointInstance instance, IClientInstancePresence sender)
       {
-         if(_deliveringInstance == null) _deliveringInstance = new Instance(instance, sender, invokeStartHandlersOnHandover: false);
+         if(_deliveringInstance == null) _deliveringInstance = new Instance(instance, sender, notifyHandlersOnHandover: false);
          else if(_deliveringInstance.HasIdentity(instance)) _deliveringInstance.Sender = sender;
          else if(_previousInstance?.HasIdentity(instance) == true) UpdatePreviousInstanceConnection(sender);
-         else if(instance.IsNewerThan(_deliveringInstance.Identity)) HandOverTo(new Instance(instance, sender, invokeStartHandlersOnHandover: false));
+         else if(instance.IsNewerThan(_deliveringInstance.Identity)) HandOverTo(new Instance(instance, sender, notifyHandlersOnHandover: false));
          else if(IsDeliveringInstanceDisconnectedAndIdle)
          {
             _owner.Log().Info($"{_deliveringInstance.Identity} delivers no more: its connection has ended. Best-effort tevents of the earlier {instance} are handled again, from now on.");
-            HandOverTo(new Instance(instance, sender, invokeStartHandlersOnHandover: true));
+            HandOverTo(new Instance(instance, sender, notifyHandlersOnHandover: true));
          }
       }
 
@@ -172,10 +172,10 @@ sealed class DeliveringPublisherInstances : IDisposable
       }
    }
 
-   sealed class Instance(EndpointInstance identity, IClientInstancePresence sender, bool invokeStartHandlersOnHandover)
+   sealed class Instance(EndpointInstance identity, IClientInstancePresence sender, bool notifyHandlersOnHandover)
    {
       readonly List<Action> _pendingNoticeAcceptances = [];
-      readonly bool _invokeStartHandlersOnHandover = invokeStartHandlersOnHandover;
+      readonly bool _notifyHandlersOnHandover = notifyHandlersOnHandover;
       ITimer? _handoverTimer;
 
       internal EndpointInstance Identity { get; } = identity;
@@ -196,7 +196,7 @@ sealed class DeliveringPublisherInstances : IDisposable
 
       internal void StartDelivery(SubscriptionNotificationHandlers handlers, EndpointId publisher)
       {
-         if(_invokeStartHandlersOnHandover) handlers.RequestHandlersFor(publisher);
+         if(_notifyHandlersOnHandover) handlers.RequestHandlersFor(publisher);
          _pendingNoticeAcceptances.ForEach(accept => accept());
          _pendingNoticeAcceptances.Clear();
       }

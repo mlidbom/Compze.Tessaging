@@ -39,7 +39,7 @@ sealed class BestEffortAttachments(EndpointInstance instance, SubscriptionNotifi
       _monitor.Locked(() =>
       {
          foreach(var attachment in _attached.Values)
-            if(attachment.IsNewMatchingSubscriber(publicationAttachmentNumber, wrapperType)) attachment.NotifyDeliveryStartedOrResumed();
+            if(attachment.IsMatchingSubscriberNewerThan(publicationAttachmentNumber, wrapperType)) attachment.NotifyDeliveryStartedOrResumed();
       });
    }
 

@@ -34,7 +34,7 @@ sealed class NonTransactionalTommandRunner
    }
 
    internal Task OpenAsync(CancellationToken stopping) => _ownership.OpenAsync(stopping);
-   internal Task CloseAfterStopAsync() => _ownership.CloseAfterStopAsync();
+   internal Task CloseAfterWorkEndedAsync() => _ownership.CloseAfterWorkEndedAsync();
 
    internal sealed class Outcome(DateTime? retryAt = null, Exception? terminalFailure = null)
    {

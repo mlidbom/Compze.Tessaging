@@ -34,7 +34,7 @@ sealed partial class EndpointDiscovery : IAsyncDisposable
 
    readonly HashSet<EndpointAddress> _recentlyQueriedAddresses = [];
 
-   readonly Dictionary<EndpointId, long> _lastStaleQueryNumbers = [];
+   readonly Dictionary<EndpointId, long> _lastQueryNumbersAtConnect = [];
    long _lastQueryNumber;
 
    readonly HashSet<EndpointAddress> _untriedAddresses = [];
@@ -178,13 +178,13 @@ sealed partial class EndpointDiscovery : IAsyncDisposable
          return;
       }
 
-      if(query.Number <= _lastStaleQueryNumbers.GetValueOrDefault(result.Endpoint.Id))
+      if(query.Number <= _lastQueryNumbersAtConnect.GetValueOrDefault(result.Endpoint.Id))
       {
          _pendingQueries.Add(query.Address, StartQuery(query.Address));
          return;
       }
 
-      _lastStaleQueryNumbers[result.Endpoint.Id] = _lastQueryNumber;
+      _lastQueryNumbersAtConnect[result.Endpoint.Id] = _lastQueryNumber;
       await _endpoints.ConnectAsync(result, cancellationToken).caf();
       RecordSuccess(query.Address);
    }

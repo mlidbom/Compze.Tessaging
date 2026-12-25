@@ -63,7 +63,7 @@ partial class MySqlOutboxSqlLayer
                                              .AddParameter("Most", maxCount),
                            cancellationToken);
 
-   public Task<IReadOnlyList<ITessagingSqlLayer.HeldTevent>> GetHeldTeventsByIdsAsync(EndpointId peerId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken) =>
+   public Task<IReadOnlyList<ITessagingSqlLayer.HeldTevent>> FindHeldTeventsByIdsAsync(EndpointId peerId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken) =>
       ReadHeldTeventsAsync(command => AddHeldTeventParameters(command.SetCommandText(SelectHeldTeventsFrom(JoinHeldTevents(tessageIds.Count))), peerId, tessageIds), cancellationToken);
 
    string SelectHeldTeventsFrom(string heldTevents) =>

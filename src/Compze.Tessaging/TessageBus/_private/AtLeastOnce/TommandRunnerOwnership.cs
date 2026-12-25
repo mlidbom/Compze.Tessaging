@@ -49,7 +49,7 @@ sealed class TommandRunnerOwnership(ITessagingSqlLayer.IInboxSqlLayer storage, E
             State.Assert(owner.StoreId == initial.StoreId);
             //An earlier version's generation on this machine is its process's: while this one holds that version's runner lock, the process is dead.
             var isAbandonedLegacyGeneration = legacyRunnerLock != null && owner.IsOpenIn(legacyDomainId, machine);
-            State.Assert(owner.Generation == null || owner.IsInLockDomain(domain, machine) || isAbandonedLegacyGeneration, () =>
+            State.Assert(owner.Generation == null || owner.IsOwnedBy(domain, machine) || isAbandonedLegacyGeneration, () =>
                $"Endpoint {_endpointId} has an unclosed tommand runner generation {owner.Generation} on {owner.Location}. " +
                (owner.IsOpenIn(legacyDomainId, machine)
                    ? "An earlier version of Tessaging, before 0.40.0-alpha, runs it on this machine: stop that process, then start this one. "
@@ -74,7 +74,7 @@ sealed class TommandRunnerOwnership(ITessagingSqlLayer.IInboxSqlLayer storage, E
       State.Assert(owner?.Generation == _generation, $"This process no longer owns endpoint {_endpointId}'s tommand runner generation {_generation}.");
    }
 
-   internal async Task CloseAfterStopAsync()
+   internal async Task CloseAfterWorkEndedAsync()
    {
       if(_runnerLock is not {} runnerLock) return;
       await TransactionScopeBX.ExecuteAsync(async () =>

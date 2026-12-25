@@ -20,7 +20,7 @@ sealed class UndeliveredTessagesOfRemovedTypesSql(EndpointTableSet tables, Delet
        FROM {_tables.OutboxTessages} t
        INNER JOIN {_tables.OutboxTessageDispatching} d ON d.{Dispatching.TessageId} = t.{Tessage.TessageId}
        LEFT JOIN {_tables.OutboxHeldTevents} h ON h.{Held.EndpointId} = d.{Dispatching.EndpointId} AND h.{Held.TessageId} = d.{Dispatching.TessageId}
-       WHERE t.{Tessage.TypeId} IN ({RemovedType.FormatInternedIdList(removedTypes)})
+       WHERE t.{Tessage.TypeId} IN ({RemovedType.FormatInternedIdsAsSqlList(removedTypes)})
          AND d.{Dispatching.IsReceived} = {_falseLiteral}
          AND d.{Dispatching.IsStranded} = {_falseLiteral}
        GROUP BY t.{Tessage.TypeId}, d.{Dispatching.EndpointId}
@@ -33,7 +33,7 @@ sealed class UndeliveredTessagesOfRemovedTypesSql(EndpointTableSet tables, Delet
 
    internal IReadOnlyList<string> GetDeletionStatements(IReadOnlyList<RemovedType> removedTypes, bool hasHeldTevents)
    {
-      var internedTypeIds = RemovedType.FormatInternedIdList(removedTypes);
+      var internedTypeIds = RemovedType.FormatInternedIdsAsSqlList(removedTypes);
       var tessageIds = $"SELECT {Tessage.TessageId} FROM {_tables.OutboxTessages} WHERE {Tessage.TypeId} IN ({internedTypeIds})";
       string[] heldTeventMarkDeletions = hasHeldTevents ? [$"DELETE FROM {_tables.OutboxHeldTevents} WHERE {Held.TessageId} IN ({tessageIds});"] : [];
       return

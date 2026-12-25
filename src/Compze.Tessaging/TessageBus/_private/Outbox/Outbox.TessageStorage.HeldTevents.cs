@@ -81,7 +81,7 @@ partial class Outbox
          return _typeClosures.GetOrAdd(typeClosureId, stored);
       }
 
-      async Task<IReadOnlyList<ITessagingSqlLayer.HeldTevent>> FindHeldTeventsAsync(EndpointId receiverId, IReadOnlyList<ITessagingSqlLayer.UnnumberedTessage> rows, CancellationToken cancellationToken) =>
-         _mayHaveHeldTevents ? await _sqlLayer.GetHeldTeventsByIdsAsync(receiverId, [..rows.Select(it => it.TessageId)], cancellationToken).caf() : [];
+      async Task<IReadOnlyList<ITessagingSqlLayer.HeldTevent>> FindHeldTeventsInRowsAsync(EndpointId receiverId, IReadOnlyList<ITessagingSqlLayer.UnnumberedTessage> rows, CancellationToken cancellationToken) =>
+         _mayHaveHeldTevents ? await _sqlLayer.FindHeldTeventsByIdsAsync(receiverId, [..rows.Select(it => it.TessageId)], cancellationToken).caf() : [];
    }
 }

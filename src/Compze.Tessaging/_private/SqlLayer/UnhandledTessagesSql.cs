@@ -10,7 +10,7 @@ sealed class UnhandledTessagesSql(EndpointTableSet tables)
 
    readonly EndpointTableSet _tables = tables;
 
-   internal string GetDeletionStatementForTypes(IEnumerable<RemovedType> types) => GetDeletionStatement($"{Tessage.TypeId} IN ({RemovedType.FormatInternedIdList(types)})");
+   internal string GetDeletionStatementForTypes(IEnumerable<RemovedType> types) => GetDeletionStatement($"{Tessage.TypeId} IN ({RemovedType.FormatInternedIdsAsSqlList(types)})");
 
    internal IReadOnlyList<string> GetDeletionStatementsForIds(IEnumerable<TessageId> ids) =>
       [..ids.Chunk(MaxIdsPerStatement).Select(chunk => GetDeletionStatement($"{Tessage.TessageId} IN ({string.Join(", ", chunk.Select(it => $"'{it.Value:D}'"))})"))];

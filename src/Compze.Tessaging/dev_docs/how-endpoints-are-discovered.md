@@ -44,7 +44,7 @@ Each time it wakes, it makes a pass:
 
 **A process that is listed at two addresses is connected at one of them,** for as long as it can be reached there. A registry can list it
 so, such as by its machine's name and by its IP address. The other address has no connection, so it's asked at each pass. When a call or a
-delivery couldn't reach the process where it is connected (`EndpointConnection.IsProcessUnreachable`), and it answers at the other address, it is
+delivery couldn't reach the process where it is connected (`EndpointConnection.HasFailedToReachProcess`), and it answers at the other address, it is
 connected there instead, as any other process is. Until 2026-12-24 whichever address had answered last replaced the
 connection, at every pass.
 

@@ -57,7 +57,7 @@ partial class Inbox
             await _tommandRunner.OpenAsync(stopping).caf();
          }
 
-         internal Task CloseTommandRunnerAfterStopAsync() => _tommandRunner?.CloseAfterStopAsync() ?? Task.CompletedTask;
+         internal Task CloseTommandRunnerAfterWorkEndedAsync() => _tommandRunner?.CloseAfterWorkEndedAsync() ?? Task.CompletedTask;
 
          internal bool IsStopping => _stopping.IsCancellationRequested;
 
@@ -321,13 +321,13 @@ partial class Inbox
             bool IsHandlingIdle => _transactionalCapacity.IsIdle && _capacityByRegistration.Values.All(it => it.IsIdle);
 
             SelfSendAdmissionState _selfSendAdmissionState = SelfSendAdmissionState.NotYetOpen;
-            bool _isEnqueuingSelfSends = true;
+            bool _isSelfSendEnqueuingEnabled = true;
 
             readonly HashSet<SelfSendAdmission> _pendingSelfSendAdmissions = [];
 
             internal int PendingSelfSendAdmissionCount => _pendingSelfSendAdmissions.Count;
 
-            internal bool CanEnqueueSelfSends => _isEnqueuingSelfSends && !_dispatchingStopped;
+            internal bool CanEnqueueSelfSends => _isSelfSendEnqueuingEnabled && !_dispatchingStopped;
 
             internal bool IsDrained => !_hasHandlingStarted
                                     || IsHandlingIdle && _readyQueue.IsDispatchBlockedUntilExecutionEnds(HasCapacityFor);
@@ -346,7 +346,7 @@ partial class Inbox
                   return false;
                }
 
-               StartExecution(ready);
+               OnDispatching(ready);
                return true;
             }
 
@@ -390,7 +390,7 @@ partial class Inbox
 
             internal void StopDispatching() => _dispatchingStopped = true;
 
-            internal void StopEnqueuingSelfSends() => _isEnqueuingSelfSends = false;
+            internal void StopEnqueuingSelfSends() => _isSelfSendEnqueuingEnabled = false;
 
             internal void OpenSelfSendAdmission()
             {
@@ -523,7 +523,7 @@ partial class Inbox
                if(_executing.ContainsKey(execution)) StopExecuting(execution);
             }
 
-            void StartExecution(HandlerExecutionTask dispatchable)
+            void OnDispatching(HandlerExecutionTask dispatchable)
             {
                this.Log().Debug($"Dispatching {dispatchable.TransportTessage.TessageTypeEnum} tessage {dispatchable.TessageId} (executing: {ExecutingCount + 1}, waiting: {_readyQueue.Count})");
                _executing.Add(dispatchable, ExecutionState.Handling);

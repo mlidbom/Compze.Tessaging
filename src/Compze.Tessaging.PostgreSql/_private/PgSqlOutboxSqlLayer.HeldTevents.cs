@@ -66,7 +66,7 @@ partial class PgSqlOutboxSqlLayer
                                              .AddParameter("Most", maxCount),
                            cancellationToken);
 
-   public Task<IReadOnlyList<ITessagingSqlLayer.HeldTevent>> GetHeldTeventsByIdsAsync(EndpointId peerId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken) =>
+   public Task<IReadOnlyList<ITessagingSqlLayer.HeldTevent>> FindHeldTeventsByIdsAsync(EndpointId peerId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken) =>
       ReadHeldTeventsAsync(command => command.SetCommandText($"{SelectHeldTevents} WHERE h.{HeldTable.EndpointId} = @{HeldTable.EndpointId} AND h.{HeldTable.TessageId} = ANY(@Ids)")
                                              .AddParameter(HeldTable.EndpointId, peerId.Value)
                                              .AddParameter("Ids", NpgsqlDbType.Array | NpgsqlDbType.Uuid, tessageIds.Select(it => it.Value).ToArray()),

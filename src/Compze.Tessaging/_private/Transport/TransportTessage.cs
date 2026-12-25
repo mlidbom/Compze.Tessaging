@@ -40,19 +40,19 @@ static class TransportTessage
          return _tessage;
       }
 
-      internal Exception? DeserializeAndCacheOrReturnFailure() => CaptureFailure(() => GetOrDeserializeTessage());
+      internal Exception? DeserializeAndCacheOrReturnFailure() => RunAndCaptureFailure(() => GetOrDeserializeTessage());
 
       internal bool TryReadApplicationTessageWithoutCaching([NotNullWhen(true)] out ITessage? applicationTessage)
       {
          var read = DeserializedApplicationTessage;
-         if(read == null && CaptureFailure(() => read = GetApplicationTessage(DeserializeTessage())) != null) read = null;
+         if(read == null && RunAndCaptureFailure(() => read = GetApplicationTessage(DeserializeTessage())) != null) read = null;
          applicationTessage = read;
          return read != null;
       }
 
       static ITessage GetApplicationTessage(ITessage deserialized) => deserialized is IPublisherTevent<IExactlyOnceTevent> wrapper ? wrapper.Tevent : deserialized;
 
-      static Exception? CaptureFailure(Action deserialize)
+      static Exception? RunAndCaptureFailure(Action deserialize)
       {
          try
          {

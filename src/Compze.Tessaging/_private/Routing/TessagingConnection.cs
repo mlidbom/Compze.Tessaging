@@ -13,7 +13,7 @@ partial class TessagingConnection : EndpointConnection, ITessagingInboxConnectio
 {
    internal override bool RequiresRediscovery() => _bestEffortStream.ConsumeRediscoveryRequest() || base.RequiresRediscovery();
 
-   internal override bool IsProcessUnreachable => base.IsProcessUnreachable || _bestEffortStream.IsPeerUnreachable || _exactlyOnceStream?.IsPeerUnreachable == true;
+   internal override bool HasFailedToReachProcess => base.HasFailedToReachProcess || _bestEffortStream.HasFailedToReachPeer || _exactlyOnceStream?.HasFailedToReachPeer == true;
 
    readonly ITessagesInFlightTracker _tessagesInFlightTracker;
    readonly ITransportMessagePoster _transportMessagePoster;

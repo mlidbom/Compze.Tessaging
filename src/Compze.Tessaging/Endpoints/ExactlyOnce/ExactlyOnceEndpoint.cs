@@ -45,7 +45,7 @@ public class ExactlyOnceEndpoint : Endpoint
 
    Exception? _handoverCallbackFailure;
 
-   bool _allWritersStopped;
+   bool _areWritersStopped;
 
    internal ExactlyOnceEndpoint(IDependencyInjectionContainer container,
                                 EndpointConfiguration configuration,
@@ -180,27 +180,27 @@ public class ExactlyOnceEndpoint : Endpoint
       foreach(var work in _claimCallbacks) await work(ServiceLocator, cancellationToken).caf();
    }
 
-   private protected override async Task FinishProcessOwnershipAsync(bool allWritersStopped, Action<string> reportStopPhase)
+   private protected override async Task FinishProcessOwnershipAsync(bool areWritersStopped, Action<string> reportStopPhase)
    {
       reportStopPhase("joining the admissions of the tessages it sent itself");
       await _inbox.CloseSelfSendAdmissionAsync(unitsOfWork => reportStopPhase(DescribePendingApplicationUnitsOfWork(unitsOfWork))).caf();
-      if(!allWritersStopped) return;
+      if(!areWritersStopped) return;
 
       reportStopPhase("closing its tommand runner");
-      await _inbox.CloseTommandRunnerAfterStopAsync().caf();
-      _allWritersStopped = true;
+      await _inbox.CloseTommandRunnerAfterWorkEndedAsync().caf();
+      _areWritersStopped = true;
    }
 
    private protected override async Task HandOverAsync(Action<string> reportStopPhase)
    {
-      if(!_allWritersStopped) return;
+      if(!_areWritersStopped) return;
       reportStopPhase("disposing its container, to hand the endpoint over");
       await DisposeContainerOnceAsync(reportStopPhase).caf();
    }
 
    private protected override async Task ReleaseProcessLockAsync(Action<string> reportStep)
    {
-      if(!_allWritersStopped) return;
+      if(!_areWritersStopped) return;
       reportStep("releasing its process lock");
       await _processLock.ReleaseAsync().caf();
    }

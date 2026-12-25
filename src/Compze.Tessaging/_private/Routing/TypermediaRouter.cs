@@ -86,7 +86,7 @@ abstract class TypermediaRouter<TConnection> : ITypermediaRouter, IDiscoveredEnd
 
       if(connectionToProcess != null && connectionToProcess == connectionAtAddress)
          ResumeCalls(connectionToProcess, queryResult.QueryNumber);
-      else if(connectionToProcess == null || connectionToProcess.IsProcessUnreachable)
+      else if(connectionToProcess == null || connectionToProcess.HasFailedToReachProcess)
          await ConnectAsync(queryResult, connectionAtAddress, cancellationToken).caf();
       else if(connectionAtAddress != null) //Another endpoint's process listened there before.
          await DropConnectionAsync(connectionAtAddress).caf();

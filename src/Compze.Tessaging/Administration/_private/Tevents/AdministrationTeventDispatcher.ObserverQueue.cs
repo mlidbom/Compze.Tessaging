@@ -26,16 +26,16 @@ sealed partial class AdministrationTeventDispatcher
 
       internal bool CanObserve(IAdministrationTevent tevent) => _observer.CanObserve(tevent);
 
-      internal bool TryEnqueue(IAdministrationTevent tevent, DateTime occurredUtc) => _queue.TryEnqueue(tevent, occurredUtc);
+      internal bool TryEnqueue(IAdministrationTevent tevent, DateTime resumeFromUtc) => _queue.TryEnqueue(tevent, resumeFromUtc);
 
       internal Task AwaitDrainedAsync(WaitTimeout timeout) => _queue.AwaitDrainedAsync(timeout);
 
       async Task ObserveAsync(IAdministrationTevent tevent) =>
          await _scopeFactory.ExecuteInIsolatedScopeAsync(scope => _observer.ObserveAsync(tevent, scope)).caf();
 
-      async Task NotifyTeventsDroppedAsync(DateTime earliestDroppedUtc)
+      async Task NotifyTeventsDroppedAsync(DateTime resumeFromUtc)
       {
-         var teventsDropped = new AdministrationTeventsDropped(_endpointId, earliestDroppedUtc);
+         var teventsDropped = new AdministrationTeventsDropped(_endpointId, resumeFromUtc);
          if(CanObserve(teventsDropped)) await ObserveAsync(teventsDropped).caf();
       }
    }

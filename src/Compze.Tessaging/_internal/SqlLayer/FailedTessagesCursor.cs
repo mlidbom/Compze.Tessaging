@@ -7,7 +7,7 @@ sealed class FailedTessagesCursor
 {
    internal static FailedTessagesCursor First { get; } = new(null, 0);
 
-   internal static FailedTessagesCursor StartAt(DateTime markedFailedUtc)
+   internal static FailedTessagesCursor StartAtMarkedTime(DateTime markedFailedUtc)
    {
       Argument.Assert(markedFailedUtc.Kind == DateTimeKind.Utc);
       var storedPrecision = markedFailedUtc.TruncateToMicroseconds();

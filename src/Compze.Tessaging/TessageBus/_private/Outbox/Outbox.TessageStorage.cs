@@ -133,7 +133,7 @@ partial class Outbox
             foreach(var receiverTessages in unnumbered.GroupBy(it => it.ReceiverId).OrderBy(it => it.Key.Value))
             {
                IReadOnlyList<ITessagingSqlLayer.UnnumberedTessage> rows = [..receiverTessages];
-               if(await FindHeldTeventsAsync(receiverTessages.Key, rows, cancellationToken).caf() is { Count: > 0 } held)
+               if(await FindHeldTeventsInRowsAsync(receiverTessages.Key, rows, cancellationToken).caf() is { Count: > 0 } held)
                {
                   //Looked up while the round holds the numbering's lock, which ResolveHeldTeventsAsync relies on. What is held for a peer
                   //that hasn't advertised is numbered with the rest, and resolved when it has.
@@ -164,8 +164,8 @@ partial class Outbox
             var rows = await _sqlLayer.GetUnnumberedTessagesUpToAsync(bound, limit + 1, cancellationToken).caf();
             if(rows.Count <= limit) return (rows, HasMore: false);
 
-            var truncatedTessageId = rows[limit].TessageId;
-            var completeTessageRows = rows.TakeWhile(it => it.TessageId != truncatedTessageId).ToList();
+            var firstTessageIdBeyondLimit = rows[limit].TessageId;
+            var completeTessageRows = rows.TakeWhile(it => it.TessageId != firstTessageIdBeyondLimit).ToList();
             if(completeTessageRows.Count > 0) return (completeTessageRows, HasMore: true);
          }
       }

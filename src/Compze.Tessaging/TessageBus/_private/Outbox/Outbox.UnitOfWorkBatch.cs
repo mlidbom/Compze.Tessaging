@@ -66,7 +66,7 @@ partial class Outbox
          try
          {
             if(_pendingWrites.Any(it => it.HasReceivers)) _outbox._numbering.OnCommitted();
-            foreach(var peerDeliveries in _pendingWrites.SelectMany(it => it.HeldDeliveryPeerIds).GroupBy(it => it)) _outbox._heldTeventLog.ReportHeldTevents(peerDeliveries.Key, peerDeliveries.Count());
+            foreach(var peerHeldDeliveries in _pendingWrites.SelectMany(it => it.HeldDeliveryPeerIds).GroupBy(it => it)) _outbox._heldTeventLog.ReportHeldTevents(peerHeldDeliveries.Key, peerHeldDeliveries.Count());
          }
          finally { RemoveBatch(); }
       }

@@ -29,8 +29,8 @@ partial class TessagingConnection
       Task? _sendLoop;
       int _consecutiveProbeFailures;
 
-      internal bool IsPeerUnreachable => _isPeerUnreachable;
-      volatile bool _isPeerUnreachable;
+      internal bool HasFailedToReachPeer => _hasFailedToReachPeer;
+      volatile bool _hasFailedToReachPeer;
 
       readonly BestEffortAttachments _attachments;
       BestEffortAttachment? _attachment;
@@ -97,7 +97,7 @@ partial class TessagingConnection
                try
                {
                   Post(pending);
-                  _isPeerUnreachable = false;
+                  _hasFailedToReachPeer = false;
                   this.Log().Debug($"Delivered best-effort tessage {pending.TessageId} to endpoint {_connection.EndpointInformation.Id}");
                }
                //The peer isn't there, or responded with a failure of its own: the failure policies below are the best-effort tier's
@@ -106,7 +106,7 @@ partial class TessagingConnection
                {
                   //Shutdown cancelled the in-flight send: exit the loop rather than treating it as a delivery failure to drop or pause on.
                   _connection._cancellationSource.Token.ThrowIfCancellationRequested();
-                  _isPeerUnreachable = exception.IsPeerUnreachable;
+                  _hasFailedToReachPeer = exception.IsPeerUnreachable;
                   //todo: A tevent that the subscriber rejected because it is stopping (PeerExchangeFailedException.IsPeerStopping), or that never reached it, certainly
                   //   wasn't handled. It is dropped all the same, although a queued subscriber's next process could get it, in order. Keeping it at the head of the queue
                   //   changes what best-effort delivery guarantees, so it is Magnus's to decide.
@@ -165,7 +165,7 @@ partial class TessagingConnection
 #pragma warning disable VSTHRD002 // On the delivery stream's own named thread (RunOnNamedThreadAsync): the wait blocks no thread-pool thread.
                _connection._endpointDiscoveryQueryTransport.GetAsync(new EndpointInformationQuery(), _connection.RemoteAddress, _connection._cancellationSource.Token).GetAwaiter().GetResult();
 #pragma warning restore VSTHRD002
-               _isPeerUnreachable = false;
+               _hasFailedToReachPeer = false;
                _attachment!.NotifyDeliveryStartedOrResumed();
                this.Log().Info($"Endpoint {_connection.EndpointInformation.Id} responded to the probe; best-effort delivery resumes with the queued remainder.");
                return;
@@ -175,7 +175,7 @@ partial class TessagingConnection
             {
                //Shutdown cancelled the probe: exit rather than counting it as the peer still being unreachable.
                _connection._cancellationSource.Token.ThrowIfCancellationRequested();
-               _isPeerUnreachable = probeException.IsPeerUnreachable;
+               _hasFailedToReachPeer = probeException.IsPeerUnreachable;
                _consecutiveProbeFailures++;
                failedProbes.Report(probeException);
             }

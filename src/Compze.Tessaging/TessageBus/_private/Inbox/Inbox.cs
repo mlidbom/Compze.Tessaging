@@ -180,7 +180,7 @@ static class InboxRegistrar
          ? $"the tevent {_typeMap.GetId(publication.TeventTypeId).Type.FullName}, scheduled for later publication"
          : $"the tommand {tommand.GetType().FullName}";
 
-   public Task CloseTommandRunnerAfterStopAsync() => _handlerExecutionEngine.CloseTommandRunnerAfterStopAsync();
+   public Task CloseTommandRunnerAfterWorkEndedAsync() => _handlerExecutionEngine.CloseTommandRunnerAfterWorkEndedAsync();
 
    public Task CloseSelfSendAdmissionAsync(Action<IReadOnlyList<string>> reportPendingUnitsOfWork) => _handlerExecutionEngine.CloseSelfSendAdmissionAsync(reportPendingUnitsOfWork);
 

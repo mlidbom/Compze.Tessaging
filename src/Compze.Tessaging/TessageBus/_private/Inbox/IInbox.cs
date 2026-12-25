@@ -15,7 +15,7 @@ interface IInbox : IInboxAdministration
 
    void StartHandling();
 
-   Task CloseTommandRunnerAfterStopAsync();
+   Task CloseTommandRunnerAfterWorkEndedAsync();
 
    Task ReceiveAsync(IReadOnlyList<TransportTessage.Incoming> tessages);
 

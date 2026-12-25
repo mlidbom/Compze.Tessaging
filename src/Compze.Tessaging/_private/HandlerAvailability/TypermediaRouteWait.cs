@@ -15,7 +15,7 @@ abstract class TypermediaRouteWait : ITypermediaRouteWait
 
    HandlerAvailabilityTimeout.Countdown? _countdown;
    bool _isStopping;
-   bool _hasUpdatedLiveRoutes;
+   bool _hasReadLiveRoutes;
    PeerExchangeFailedException? _lastFailure;
 
    private protected TypermediaRouteWait(Type tessageType, ITypermediaRouter router, HandlerAvailabilityTimeout timeout, TimeProvider clock, HandlerWaitEndReason stopReason)
@@ -84,13 +84,13 @@ abstract class TypermediaRouteWait : ITypermediaRouteWait
       _isStopping = Router.IsStopRequested;
       //A call that has waited, or was sent in vain, looks no more once its endpoint is stopping: by the time it is woken, the stop may
       //have ended, and the router then rejects every look-up.
-      if(!_isStopping || !_hasUpdatedLiveRoutes) UpdateLiveRoutes();
+      if(!_isStopping || !_hasReadLiveRoutes) ReadLiveRoutes();
       return LiveRoutes.Count == 1 || _isStopping;
    }
 
-   protected virtual void UpdateLiveRoutes()
+   protected virtual void ReadLiveRoutes()
    {
-      _hasUpdatedLiveRoutes = true;
+      _hasReadLiveRoutes = true;
       LiveRoutes = SelectUsableRoutes(Router.GetTypermediaRoutes(TessageType));
    }
 

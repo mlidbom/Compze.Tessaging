@@ -299,7 +299,7 @@ public abstract partial class Endpoint : IEndpoint
 
    private protected virtual Task StopHandoverMonitoringAsync(LocalTessagingEngine.StopOperation stop) => Task.CompletedTask;
 
-   private protected virtual Task FinishProcessOwnershipAsync(bool allWritersStopped, Action<string> reportStopPhase) => Task.CompletedTask;
+   private protected virtual Task FinishProcessOwnershipAsync(bool areWritersStopped, Action<string> reportStopPhase) => Task.CompletedTask;
 
    private protected virtual Task HandOverAsync(Action<string> reportStopPhase) => Task.CompletedTask;
 

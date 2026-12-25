@@ -52,7 +52,7 @@ sealed class BestEffortAttachment
       return false;
    }
 
-   internal bool IsNewMatchingSubscriber(long attachmentNumber, Type wrapperType) => _attachment > attachmentNumber && _subscriptions!.IsSubscribedToWrapperType(wrapperType);
+   internal bool IsMatchingSubscriberNewerThan(long attachmentNumber, Type wrapperType) => _attachment > attachmentNumber && _subscriptions!.IsSubscribedToWrapperType(wrapperType);
 
    internal void Start(ITaskRunner tasks)
    {

@@ -151,13 +151,13 @@ sealed class ClientConnection : IAsyncDisposable
    Stream OpenStream(CancellationToken opening)
    {
       var stream = _opener.OpenConnection(_address, opening);
-      var isAlreadyClosed = _state.Update(() =>
+      var wasClosedDuringOpening = _state.Update(() =>
       {
          if(_closed != null) return true;
          _stream = stream;
          return false;
       });
-      if(!isAlreadyClosed) return stream;
+      if(!wasClosedDuringOpening) return stream;
 
       stream.Dispose();
       throw new OperationCanceledException("The connection was closed while it was being opened.");

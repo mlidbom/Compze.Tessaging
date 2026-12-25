@@ -76,7 +76,7 @@ partial class Inbox
       }
 
       internal Task OpenTommandRunnerAsync(CancellationToken stopping) => _coordinator.OpenTommandRunnerAsync(stopping);
-      internal Task CloseTommandRunnerAfterStopAsync() => _coordinator.CloseTommandRunnerAfterStopAsync();
+      internal Task CloseTommandRunnerAfterWorkEndedAsync() => _coordinator.CloseTommandRunnerAfterWorkEndedAsync();
 
       internal void Start()
       {

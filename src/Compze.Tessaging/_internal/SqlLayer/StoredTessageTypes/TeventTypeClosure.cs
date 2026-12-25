@@ -17,7 +17,7 @@ class TeventTypeClosure
       Id = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', TypeIds.Order(StringComparer.Ordinal)))).AsSpan(0, 16));
    }
 
-   internal bool CanMatchAnyAdvertisedType(IEnumerable<string> advertisedTypeIds, ITypeMap typeMap)
+   internal bool CanBeMatchedByAny(IEnumerable<string> advertisedTypeIds, ITypeMap typeMap)
    {
       var closure = TypeIds.Select(ToCurrentId).ToHashSet(StringComparer.Ordinal);
       return advertisedTypeIds.Any(advertised => GetParts(ToCurrentId(advertised)).Select(ToCurrentId).All(closure.Contains));

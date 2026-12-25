@@ -44,7 +44,7 @@ class EndpointConnection
       CallFailure = null;
    }
 
-   internal virtual bool IsProcessUnreachable => _suspendedAfterQueryNumber != null;
+   internal virtual bool HasFailedToReachProcess => _suspendedAfterQueryNumber != null;
 
    internal virtual bool RequiresRediscovery() => !IsOpenForCalls;
 }
