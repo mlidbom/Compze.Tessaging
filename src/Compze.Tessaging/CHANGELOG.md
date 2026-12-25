@@ -4,6 +4,16 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+- **Fixed: over TCP, some failures to connect to an endpoint gave you a `SocketException`, where the documentation promises an `IOException`.** It's the
+  exception that says why no process could be reached: in the `FailedConnections` of a `NoHandlerForTypermediaTypeException`, and as the `InnerException` of a
+  `HandlerUnavailableException`. So a caller that looks for an `IOException` to know that a server is down didn't recognize these failures.
+  - **These give an `IOException` now:** a host name that can't be resolved, a host or network that can't be reached, a connection that is reset while it's being
+    made, and any other error from the operating system. A refused connection, and an address where nothing responds, already did.
+  - **Its message names the address and the reason,** and its `InnerException` is the `SocketException`. If you look for the `SocketException` itself, you
+    find it there now.
+
 ## 0.121.0-alpha
 
 - **Upgrade all of an application's processes together: this version changes what they send each other.** The transport's

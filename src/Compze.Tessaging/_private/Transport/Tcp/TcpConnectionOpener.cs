@@ -8,10 +8,19 @@ namespace Compze.Tessaging._private.Transport.Tcp;
 
 sealed class TcpConnectionOpener : IConnectionOpener
 {
-   public Stream OpenConnection(EndpointAddress address, CancellationToken cancellationToken) =>
+   public Stream OpenConnection(EndpointAddress address, CancellationToken cancellationToken)
+   {
+      try
+      {
 #pragma warning disable CA2000 // The socket is owned from here on by the stream TcpConnection.CreateNetworkStream returns, which closes it when disposed, and TcpConnection.CreateNetworkStream closes it itself if it fails: an ownership the analyzer cannot follow into NetworkStream.
-      TcpConnection.CreateNetworkStream(ConnectSocket(address, cancellationToken));
+         return TcpConnection.CreateNetworkStream(ConnectSocket(address, cancellationToken));
 #pragma warning restore CA2000
+      }
+      catch(SocketException failure) //Not a NoServerAtAddressException: a process may listen there, so ClientConnection.CanReconnect allows one more connection.
+      {
+         throw new IOException($"Could not connect to {address}: {failure.Message}", failure);
+      }
+   }
 
    static Socket ConnectSocket(EndpointAddress address, CancellationToken cancellationToken)
    {
