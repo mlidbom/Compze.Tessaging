@@ -31,9 +31,9 @@ public partial class When_forced_stop_races_an_inbox_failure
          await endpoint.ServiceLocator.Resolve<IOutbox>().StopAsync();
          await InvokingAsync(() => endpoint.StopAsync()).Must().ThrowAsync<StateAssertionFailedException>();
          await endpoint.DisposeAsync(); //Throws nothing: the stop threw what it failed on.
-         await using var successorHost = MatrixEndpointHost.Create(root);
-         var successorEndpoint = successorHost.RegisterEndpoint(new Receiver());
-         await InvokingAsync(() => successorEndpoint.StartAsync()).Must().ThrowAsync<EndpointAlreadyRunningInAnotherProcessException>();
+         await using var competingHost = MatrixEndpointHost.Create(root);
+         var competingEndpoint = competingHost.RegisterEndpoint(new Receiver());
+         await InvokingAsync(() => competingEndpoint.StartAsync()).Must().ThrowAsync<EndpointAlreadyRunningInAnotherProcessException>();
       }
       finally
       {
@@ -61,19 +61,19 @@ public partial class When_forced_stop_races_an_inbox_failure
       {
          endpoint.ServiceLocator.Resolve<FatalFailures>().Report(fatalFailure);
          await cancelled.Task.WaitAsync(TestTimeout);
-         var fatalStopException = await host.AwaitFatalStopAsync(endpoint, TestTimeout);
-         fatalStopException.Message.Must().Contain(Receiver.Name).Contain("Work is still running").Contain("process lock is still held");
+         var earlyFatalStopException = await host.AwaitFatalStopAsync(endpoint, TestTimeout);
+         earlyFatalStopException.Message.Must().Contain(Receiver.Name).Contain("Work is still running").Contain("process lock is still held");
          stopTimeout = (await InvokingAsync(() => endpoint.StopAsync().WaitAsync(TestTimeout)).Must().ThrowAsync<TimeoutException>()).Which;
-         fatalStopException.Flatten().InnerExceptions.Must().SequenceEqual([fatalFailure, stopTimeout]);
-         (await InvokingAsync(() => host.Stopped.WaitAsync(TestTimeout)).Must().ThrowAsync<StoppedOnFatalFailureException>()).Which.Must().Be(fatalStopException);
+         earlyFatalStopException.Flatten().InnerExceptions.Must().SequenceEqual([fatalFailure, stopTimeout]);
+         (await InvokingAsync(() => host.Stopped.WaitAsync(TestTimeout)).Must().ThrowAsync<StoppedOnFatalFailureException>()).Which.Must().Be(earlyFatalStopException);
          endpoint.StoppingFinished.IsCompleted.Must().BeFalse();
          endpoint.ServiceLocator.Resolve<FatalFailures>().Report(laterFailure);
       }
       finally { receiver.Release.TrySetResult(); }
 
-      var finalStopException = (await InvokingAsync(() => endpoint.StoppingFinished.WaitAsync(TestTimeout)).Must().ThrowAsync<StoppedOnFatalFailureException>()).Which;
-      finalStopException.Flatten().InnerExceptions.Must().SequenceEqual([fatalFailure, laterFailure, stopTimeout]);
-      (await InvokingAsync(() => endpoint.StopAsync()).Must().ThrowAsync<StoppedOnFatalFailureException>()).Which.Must().Be(finalStopException);
+      var finalFatalStopException = (await InvokingAsync(() => endpoint.StoppingFinished.WaitAsync(TestTimeout)).Must().ThrowAsync<StoppedOnFatalFailureException>()).Which;
+      finalFatalStopException.Flatten().InnerExceptions.Must().SequenceEqual([fatalFailure, laterFailure, stopTimeout]);
+      (await InvokingAsync(() => endpoint.StopAsync()).Must().ThrowAsync<StoppedOnFatalFailureException>()).Which.Must().Be(finalFatalStopException);
       var disposalException = (await InvokingAsync(() => host.DisposeWithoutAwaitingTessagesInFlightAsync()).Must().ThrowAsync<AggregateException>()).Which;
       disposalException.Flatten().InnerExceptions.Contains(laterFailure).Must().BeTrue();
    }

@@ -27,7 +27,7 @@ public sealed class ConsumerProject
       var referencedAssembly = referencedAssemblyCode is null ? [] : new[] { CompileReference(referencedAssemblyCode, packages) };
       _packages = packages;
       _project = files.Aggregate(CreateEmptyProject([..packages.MetadataReferences, ..referencedAssembly]),
-                                 (project, file) => file.AddTo(project));
+                                 (accumulatedProject, file) => file.AddTo(accumulatedProject));
    }
 
    ConsumerProject(ReferencedPackages packages, Project project)

@@ -28,13 +28,13 @@ public class Given_two_exactly_once_endpoints_restarted_on_their_domain_database
    readonly IThreadGate _secondHandlerGate = IThreadGate.NewOpen(WaitTimeout.Seconds(30), "SecondHandler");
    readonly IThreadGate _firstReplyHandlerGate = IThreadGate.NewOpen(WaitTimeout.Seconds(30), "FirstReplyHandler");
    TestingEndpointHost _host = null!;
-   ExactlyOnceEndpoint _first = null!;
-   ExactlyOnceEndpoint _second = null!;
+   ExactlyOnceEndpoint _firstEndpoint = null!;
+   ExactlyOnceEndpoint _secondEndpoint = null!;
 
    protected override async Task InitializeAsyncInternal()
    {
       await StartHostAsync();
-      await _first.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new SecondEndpointTommand());
+      await _firstEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new SecondEndpointTommand());
       await _secondHandlerGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
       await _host.DisposeAsync();
 
@@ -44,8 +44,8 @@ public class Given_two_exactly_once_endpoints_restarted_on_their_domain_database
    async Task StartHostAsync()
    {
       _host = MatrixEndpointHost.Create(_rootContainer);
-      _first = _host.RegisterEndpoint(new FirstEndpointDeclaration(_firstReplyHandlerGate));
-      _second = _host.RegisterEndpoint(new SecondEndpointDeclaration(_secondHandlerGate));
+      _firstEndpoint = _host.RegisterEndpoint(new FirstEndpointDeclaration(_firstReplyHandlerGate));
+      _secondEndpoint = _host.RegisterEndpoint(new SecondEndpointDeclaration(_secondHandlerGate));
       await _host.StartAsync();
    }
 
@@ -57,10 +57,10 @@ public class Given_two_exactly_once_endpoints_restarted_on_their_domain_database
 
    [PCT] public async Task a_tommand_the_first_sends_the_second_is_handled_there_and_the_reply_comes_back()
    {
-      await _first.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new SecondEndpointTommand());
+      await _firstEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new SecondEndpointTommand());
       await _secondHandlerGate.AwaitPassedThroughCountEqualToAsync(2, timeout: WaitTimeout.Seconds(15));
 
-      await _second.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new FirstEndpointReplyTommand());
+      await _secondEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new FirstEndpointReplyTommand());
       await _firstReplyHandlerGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
    }
 

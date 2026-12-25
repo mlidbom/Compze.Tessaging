@@ -9,13 +9,13 @@ namespace Compze.Tessaging.IntegrationSpecifications.Serialization;
 public static class RunTapi
 {
    // The assembly mapper runs synchronously during composition, independently on each specification's thread.
-   [ThreadStatic] static bool _newer;
+   [ThreadStatic] static bool _useNewerTapi;
 
    internal static T BuildWithNewerTapi<T>(Func<T> build)
    {
-      _newer = true;
+      _useNewerTapi = true;
       try { return build(); }
-      finally { _newer = false; }
+      finally { _useNewerTapi = false; }
    }
 
    internal static void Declare(IAssemblyTypeMappingRegistrar map)
@@ -33,7 +33,7 @@ public static class RunTapi
 
       void Map<TOlder, TNewer>(string guid)
       {
-         if(_newer) map.Map<TNewer>(guid);
+         if(_useNewerTapi) map.Map<TNewer>(guid);
          else map.Map<TOlder>(guid);
       }
    }

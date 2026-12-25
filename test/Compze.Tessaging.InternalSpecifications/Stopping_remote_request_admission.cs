@@ -33,12 +33,12 @@ public class Stopping_remote_request_admission
       var request = new TransportRequest(TransportRequestKind.EndpointDiscoveryQuery, TessageId.New(),
          receiver.ServiceLocator.Resolve<ITypeMap>().GetId(query.GetType()), EndpointInformationQuerySerializer.SerializeQuery(query));
       var writeStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-      var writeCompletionSignal = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+      var writeCompletionTrigger = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
       var exchange = handlers.DispatchRemoteAsync(request, response =>
       {
          response.Outcome.Must().Be(TransportOutcome.Success);
          writeStarted.SetResult();
-         return writeCompletionSignal.Task;
+         return writeCompletionTrigger.Task;
       }, CancellationToken.None);
       try
       {
@@ -46,7 +46,7 @@ public class Stopping_remote_request_admission
          await receiver.StopAsync(stopCancellationToken).WaitAsync(TimeSpan.FromSeconds(5), CancellationToken.None);
          exchange.IsCompleted.Must().BeFalse();
       }
-      finally { writeCompletionSignal.TrySetResult(); }
+      finally { writeCompletionTrigger.TrySetResult(); }
       await exchange;
    }
 

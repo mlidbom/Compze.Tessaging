@@ -33,7 +33,7 @@ sealed class CallbackTransportMessagePoster : ITransportMessagePoster
    readonly Func<IReadOnlyList<(TransportTessage.Outgoing Tessage, long PredecessorSequenceNumber)>, EndpointAddress, CancellationToken, Task>? _postExactlyOnceTessages;
 
    CallbackTransportMessagePoster(Func<TransportTessage.Outgoing, EndpointAddress, CancellationToken, Task>? postBestEffortTevent,
-           Func<IReadOnlyList<(TransportTessage.Outgoing Tessage, long PredecessorSequenceNumber)>, EndpointAddress, CancellationToken, Task>? postExactlyOnceTessages)
+                                  Func<IReadOnlyList<(TransportTessage.Outgoing Tessage, long PredecessorSequenceNumber)>, EndpointAddress, CancellationToken, Task>? postExactlyOnceTessages)
    {
       _postBestEffortTevent = postBestEffortTevent;
       _postExactlyOnceTessages = postExactlyOnceTessages;

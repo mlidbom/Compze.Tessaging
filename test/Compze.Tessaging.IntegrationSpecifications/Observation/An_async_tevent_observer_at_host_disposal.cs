@@ -64,11 +64,11 @@ public class An_async_tevent_observer_at_host_disposal : UniversalTestBase
       [PCT] public async Task an_observer_can_navigate_loopback_after_listening_stops_and_loopback_closes_after_the_observer_drains()
       {
          var observationStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-         var navigationSignal = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+         var navigationTrigger = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
          await StartHostWithObservingEndpointAsync(async _ =>
          {
             observationStarted.TrySetResult();
-            await navigationSignal.Task;
+            await navigationTrigger.Task;
             await _endpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>().GetAsync(new SampleTuery());
          });
          PublishObservedTevent();
@@ -79,7 +79,7 @@ public class An_async_tevent_observer_at_host_disposal : UniversalTestBase
          {
             while(_endpoint.Address != null) await Task.Delay(TimeSpan.FromMilliseconds(10), timeout.Token);
          }
-         finally { navigationSignal.TrySetResult(); }
+         finally { navigationTrigger.TrySetResult(); }
          await stopTask.WaitAsync(timeout.Token);
          var navigator = _endpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>();
          await InvokingAsync(() => navigator.GetAsync(new SampleTuery())).Must().ThrowAsync<EndpointStoppingBeforeExecutionException>();

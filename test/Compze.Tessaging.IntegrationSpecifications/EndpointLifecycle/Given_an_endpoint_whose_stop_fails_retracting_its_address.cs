@@ -31,7 +31,7 @@ public class Given_an_endpoint_whose_stop_fails_retracting_its_address : Univers
       await base.InitializeAsyncInternal();
       using var registry = new TemporaryEndpointRegistry();
       FailingEndpoint = new FailingEndpointDeclaration(ComponentDisposalFailure, ObserverFailure).Build(TestEnv.DIContainer.CreateTestingContainerBuilder(),
-                                                                                    MatrixBestEffortEnvironment.WithAnnouncement(registry.Registry));
+                                                                                                       MatrixBestEffortEnvironment.WithAnnouncement(registry.Registry));
       await FailingEndpoint.StartAsync();
       if(ComponentDisposalFailure != null) FailingEndpoint.ServiceLocator.Resolve<DisposalFailingComponent>();
       if(ObserverFailure != null) await FailingEndpoint.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new SpecialGreetingRequestedTevent());

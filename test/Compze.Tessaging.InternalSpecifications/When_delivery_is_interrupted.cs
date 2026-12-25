@@ -49,7 +49,7 @@ public partial class When_delivery_is_interrupted
       await AssertBacklogAsync((first.Id, 1), (second.Id, 2));
 
       var interruptionPointReached = NewSignal();
-      var markCompletionSignal = NewSignal();
+      var markCompletionTrigger = NewSignal();
       var thirdRecorded = NewSignal();
       var exchanges = new ConcurrentQueue<string>();
       var poster = sender.ServiceLocator.Resolve<ITransportMessagePoster>();
@@ -82,10 +82,10 @@ public partial class When_delivery_is_interrupted
             if(interruptionPoint is InterruptionPoint.BeforeSenderMark or InterruptionPoint.AfterSenderMark) deliveryStopTask.IsCompleted.Must().BeFalse();
             var undeliveredTessages = await storage.GetUndeliveredTessagesForEndpointAsync(Receiver.Id, CancellationToken.None);
             undeliveredTessages.Select(row => row.TessageId).Must().SequenceEqual(interruptionPoint == InterruptionPoint.AfterSenderMark ? [] : [first.Id, second.Id]);
-            markCompletionSignal.TrySetResult();
+            markCompletionTrigger.TrySetResult();
             await deliveryStopTask.WaitAsync(TestTimeout);
          }
-         finally { markCompletionSignal.TrySetResult(); }
+         finally { markCompletionTrigger.TrySetResult(); }
       }
       exchanges.Must().SequenceEqual(["first second"]);
       await SaveAndNumberAsync(third);
@@ -138,7 +138,7 @@ public partial class When_delivery_is_interrupted
       async Task HoldMarkAsync()
       {
          interruptionPointReached.SetResult();
-         await markCompletionSignal.Task.WaitAsync(TestTimeout);
+         await markCompletionTrigger.Task.WaitAsync(TestTimeout);
       }
    }
 

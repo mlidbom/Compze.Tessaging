@@ -47,7 +47,7 @@ public class TessageTypeInspector_throws_TessageTypeDesignViolationException_if_
       interface IStrictlyLocalAndRemotable : IRemotableTessage, IStrictlyLocalTessage;
       [XF] public void Is_Both_strictly_local_and_remotable() => AssertInvalidForSending<IStrictlyLocalAndRemotable>();
 
-      interface ITransactionalSenderConflictTessage : IMustBeSentTransactionally, ICannotBeSentRemotelyFromWithinTransaction;
-      [XF] public void Forbids_and_requires_transactional_sender() => AssertInvalidForSending<ITransactionalSenderConflictTessage>();
+      interface IForbiddenAndRequiredTransactionalSenderTessage : IMustBeSentTransactionally, ICannotBeSentRemotelyFromWithinTransaction;
+      [XF] public void Forbids_and_requires_transactional_sender() => AssertInvalidForSending<IForbiddenAndRequiredTransactionalSenderTessage>();
    }
 }

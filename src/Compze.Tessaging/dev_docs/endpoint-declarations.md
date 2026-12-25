@@ -62,7 +62,7 @@ What compiler-enforced identity buys:
 
 - **One home.** Before, an endpoint's name and id were strings and `Guid`s repeated at every place that
   composed or referred to the endpoint, free to drift apart. Now every reference is a symbol:
-  `RequiredPeers => [StatisticsEndpointDeclaration.Id]`, `answeredBy: EndpointHostProcessEndpointIdentity.Name`.
+  `RequiredPeers => [StatisticsEndpointDeclaration.Id]`, `responderName: EndpointHostProcessEndpointIdentity.Name`.
 - **Renaming works.** A reference to an identity is a reference the tooling can find and rename.
 - **A declaration class IS one endpoint.** Identity is type-level, so two instances of one declaration are
   two builds of the *same* endpoint — which is exactly how restart scenarios and the

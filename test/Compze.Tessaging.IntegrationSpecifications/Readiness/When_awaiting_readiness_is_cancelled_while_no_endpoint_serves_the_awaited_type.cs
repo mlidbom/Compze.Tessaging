@@ -20,7 +20,7 @@ public class When_awaiting_readiness_is_cancelled_while_no_endpoint_serves_the_a
 
    readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
    readonly ExactlyOnceEndpoint _awaitingEndpoint;
-   Task _cancelledWait = Task.CompletedTask;
+   Task _cancelledWaitTask = Task.CompletedTask;
 
    public When_awaiting_readiness_is_cancelled_while_no_endpoint_serves_the_awaited_type() => _awaitingEndpoint = _host.RegisterEndpoint(new AwaitingEndpoint());
 
@@ -28,16 +28,16 @@ public class When_awaiting_readiness_is_cancelled_while_no_endpoint_serves_the_a
    {
       await _host.StartAsync();
       using var cancellation = new CancellationTokenSource();
-      _cancelledWait = _awaitingEndpoint.AwaitReadinessAsync(ReadinessTypes.From(typeof(LateEndpointTuery)), cancellation.Token, ReadinessTimeout);
+      _cancelledWaitTask = _awaitingEndpoint.AwaitReadinessAsync(ReadinessTypes.From(typeof(LateEndpointTuery)), cancellation.Token, ReadinessTimeout);
       await cancellation.CancelAsync();
       //The specifications assert on the wait's status, which shows a wait still running as well as one that ended.
-      try { await _cancelledWait.WaitAsync(CancellationCheckTimeout); }
+      try { await _cancelledWaitTask.WaitAsync(CancellationCheckTimeout); }
       catch(Exception exception) when(exception is OperationCanceledException or TimeoutException) {}
    }
 
    protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync();
 
-   [PCT] public void the_wait_ends_cancelled_long_before_its_timeout_expires() => _cancelledWait.Status.Must().Be(TaskStatus.Canceled);
+   [PCT] public void the_wait_ends_cancelled_long_before_its_timeout_expires() => _cancelledWaitTask.Status.Must().Be(TaskStatus.Canceled);
 
    [PCT] public void the_endpoint_goes_on_running() => _awaitingEndpoint.IsRunning.Must().BeTrue();
 

@@ -33,11 +33,11 @@ public class When_a_program_holds_a_file_of_a_testing_hosts_endpoint_registry : 
       protected override async Task InitializeAsyncInternal()
       {
          //A deletion goes on after a file it can't delete, in the order of their names. So once this one is gone, the held one has been tried.
-         var lastDeletedFile = new FileInfo(Path.Combine(Path.GetDirectoryName(_heldFile.Name)!, "zzz"));
-         await lastDeletedFile.Create().DisposeAsync();
+         var lastFileInDeletionOrder = new FileInfo(Path.Combine(Path.GetDirectoryName(_heldFile.Name)!, "zzz"));
+         await lastFileInDeletionOrder.Create().DisposeAsync();
 
          var disposalTask = _host.DisposeAsync().AsTask();
-         while(!disposalTask.IsCompleted && File.Exists(lastDeletedFile.FullName)) await Task.Delay(TimeSpan.FromMilliseconds(5));
+         while(!disposalTask.IsCompleted && File.Exists(lastFileInDeletionOrder.FullName)) await Task.Delay(TimeSpan.FromMilliseconds(5));
          await _heldFile.DisposeAsync();
          await disposalTask;
       }
@@ -65,8 +65,8 @@ public class When_a_program_holds_a_file_of_a_testing_hosts_endpoint_registry : 
          }
 
          (await InvokingAsync(() => deletionTask).Must().ThrowAsync<IOException>()).Which.Message.Must()
-                                                                               .Contain(_heldFile.Name)
-                                                                               .Contain($"{Environment.ProcessId} (this process)");
+                                                                                   .Contain(_heldFile.Name)
+                                                                                   .Contain($"{Environment.ProcessId} (this process)");
       }
    }
 }

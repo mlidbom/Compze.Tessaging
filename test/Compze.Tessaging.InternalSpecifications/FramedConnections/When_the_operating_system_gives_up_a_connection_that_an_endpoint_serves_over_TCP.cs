@@ -19,7 +19,7 @@ public class When_the_operating_system_gives_up_a_connection_that_an_endpoint_se
    ];
 
    readonly List<SocketError> _errorsReportedAsFatal = [];
-   readonly List<SocketError> _errorsPreventingOtherConnections = [];
+   readonly List<SocketError> _errorsFollowedByUnservedConnection = [];
    readonly List<SocketError> _hostDisposalErrors = [];
 
    protected override async Task InitializeAsyncInternal()
@@ -35,7 +35,7 @@ public class When_the_operating_system_gives_up_a_connection_that_an_endpoint_se
       await (await endpoint.FirstConnection.WaitAsync(TestTimeout)).Closed.WaitAsync(TestTimeout);
 
       await using var anotherConnection = endpoint.Connect(clientInstance: Guid.NewGuid(), number: 1);
-      if(!await IsServedAsync(endpoint.QueryEndpointAsync(anotherConnection))) _errorsPreventingOtherConnections.Add(error);
+      if(!await IsServedAsync(endpoint.QueryEndpointAsync(anotherConnection))) _errorsFollowedByUnservedConnection.Add(error);
       if(await endpoint.DisposeHostAsync() != null) _hostDisposalErrors.Add(error);
       if(endpoint.FatalFailures.Reported.Count != 0) _errorsReportedAsFatal.Add(error);
    }
@@ -47,6 +47,6 @@ public class When_the_operating_system_gives_up_a_connection_that_an_endpoint_se
    }
 
    [PCT] public void no_fatal_failure_is_reported() => _errorsReportedAsFatal.Must().BeEmpty();
-   [PCT] public void the_endpoint_serves_another_connection() => _errorsPreventingOtherConnections.Must().BeEmpty();
+   [PCT] public void the_endpoint_serves_another_connection() => _errorsFollowedByUnservedConnection.Must().BeEmpty();
    [PCT] public void disposing_the_host_reports_no_failure() => _hostDisposalErrors.Must().BeEmpty();
 }

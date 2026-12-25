@@ -58,7 +58,7 @@ public class Given_a_publisher_that_has_discovered_a_subscriber_and_not_yet_inst
    {
       readonly OrderedTevent _tevent = new();
       bool _inFlightWaitCompletedDuringInstallation;
-      IReadOnlyList<TessageId> _handledTessageIdsAtWaitCompletion = [];
+      IReadOnlyList<TessageId> _handledTessageIdsAtInFlightWaitCompletion = [];
 
       protected override async Task InitializeAsyncInternal()
       {
@@ -68,11 +68,11 @@ public class Given_a_publisher_that_has_discovered_a_subscriber_and_not_yet_inst
          try { _inFlightWaitCompletedDuringInstallation = await noTessagesInFlightTask.TryAwaitCompletionWithinAsync(InFlightWaitTimeout); }
          finally { _connectionInstallationGate.Open(); }
          await noTessagesInFlightTask;
-         _handledTessageIdsAtWaitCompletion = [.._handledTessageIds];
+         _handledTessageIdsAtInFlightWaitCompletion = [.._handledTessageIds];
       }
 
       [PCT] public void the_endpoints_still_have_tessages_in_flight_while_installation_is_blocked() => _inFlightWaitCompletedDuringInstallation.Must().BeFalse();
-      [PCT] public void the_subscriber_has_handled_the_tevent_once_no_tessages_are_in_flight() => _handledTessageIdsAtWaitCompletion.Must().SequenceEqual([_tevent.Id]);
+      [PCT] public void the_subscriber_has_handled_the_tevent_once_no_tessages_are_in_flight() => _handledTessageIdsAtInFlightWaitCompletion.Must().SequenceEqual([_tevent.Id]);
    }
 
    sealed class PublisherRouterInstallationGate : IPeerLifecycleObserver
