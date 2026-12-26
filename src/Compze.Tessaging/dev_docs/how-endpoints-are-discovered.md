@@ -135,7 +135,7 @@ answered. The first version of this used answers in the order of their questions
 `TessagingRouter.ConnectAsync` does the same as before 2026-12-24, in the same order, and the loop awaits all of it before it does anything
 else:
 
-1. **`TessagingConnection.StartInstallation`** counts the installation as work in flight, for the testing host.
+1. **`TessagingConnection.ReportInstallationStarted`** counts the installation as work in flight, for the testing host.
 2. **`IPeerRegistry.RecordAdvertisementAsync`** strands what the new advertisement lacks, stores it, puts it into effect in
    memory, and resolves what is held for the peer.
 3. **`TessagingRouter.DropConnectionAsync`** drops the connection to the process that was at the address, and any other connection to the same

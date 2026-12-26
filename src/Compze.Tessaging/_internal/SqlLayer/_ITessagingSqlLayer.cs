@@ -92,7 +92,7 @@ interface ITessagingSqlLayer
 
       Task<UnhandledTessage?> TryMarkForRetryAsync(TessageId tessageId, CancellationToken cancellationToken);
 
-      Task InitAsync(bool includeUnhandledTypes = true);
+      Task InitAsync(bool includeUnhandledTessageTypes = true);
    }
 
    public interface IPeerRegistrySqlLayer

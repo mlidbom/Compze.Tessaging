@@ -298,7 +298,7 @@ partial class Inbox
             {
                if(!_readyQueue.IsPartitionOffline(executing)) return false;
 
-               EndExecution(executing);
+               RemoveFromExecuting(executing);
                executing.OnHeldOffline();
                _readyQueue.HoldInterruptedTessageOffline(executing);
                return true;
@@ -513,7 +513,7 @@ partial class Inbox
 
             internal void OnLeftUnhandledAtStop(HandlerExecutionTask executing)
             {
-               EndExecution(executing);
+               RemoveFromExecuting(executing);
                _readyQueue.AssertBlockedOnStop(executing);
             }
 
@@ -540,11 +540,11 @@ partial class Inbox
 
             void StopExecuting(HandlerExecutionTask executing)
             {
-               EndExecution(executing);
+               RemoveFromExecuting(executing);
                _readyQueue.EndExecution(executing);
             }
 
-            void EndExecution(HandlerExecutionTask executing)
+            void RemoveFromExecuting(HandlerExecutionTask executing)
             {
                State.Assert(_executing.Remove(executing, out var executionState), $"Tessage {executing.TessageId} ended an execution it didn't have.");
                if(executionState == ExecutionState.Handling) GetCapacity(executing).OnHandlingAttemptEnded();
