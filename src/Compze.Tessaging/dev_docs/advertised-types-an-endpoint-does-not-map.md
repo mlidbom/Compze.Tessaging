@@ -4,7 +4,8 @@ An endpoint's advertisement lists the type ids of all types that it handles, inc
 endpoints' tevents (`EndpointInformation.HandledTessageTypes`). An endpoint doesn't need to map all types that its peers
 advertise. It ignores those that it doesn't map. This document explains why no tessage can then miss a receiver without
 an exception, which Magnus requires (2026-11-24): no design may allow wrong routing, or tevents that aren't delivered,
-without an exception.
+without an exception. One case isn't covered: see the end of [How the type closure is
+computed](#how-the-type-closure-is-computed).
 
 ## The design
 
@@ -26,16 +27,12 @@ without an exception.
 - **What the type closure contains.** A subscription is a type that is assignable to
   `TessageTypes.IPublisherTevent<IRemotableTevent>`, and that the published wrapper type is assignable to. So it is
   either a supertype of the wrapper type, or such a supertype with other type arguments, which variance allows:
-  - *A covariant type argument* can be replaced by any of its supertypes with which the surrounding type is still a
-    subscription. The type closure includes these.
+  - *A covariant type argument* can be replaced by any of its supertypes with which the surrounding type can still be a
+    subscription, or a part of one. The type closure includes these: see [How the type closure is
+    computed](#how-the-type-closure-is-computed).
   - *The argument of an invariant type parameter, or an argument that is a value type,* can't be replaced.
   - *A contravariant type argument* can be replaced by any type derived from it, in any assembly. So publishing a tevent
-    whose type closure contains a contravariant type parameter throws an exception.
-- **How the type closure is computed.** Each type is visited once, at the first position in which it can be a part of a
-  subscription. If it can also occur in another position, its type arguments can be replaced by the same types there,
-  unless the constraints on the surrounding type parameters differ. We know of no such case. A constraint that refers to
-  another type parameter isn't checked before the type is constructed, so in such a case `MakeGenericType` throws an
-  exception, and the problem isn't silent.
+    whose type closure contains such a type argument throws an exception.
 - **A tevent of a type that the receiver doesn't map is a fatal failure of the receiver**
   (`Transport.ReceivedTessageTypes`). A tessage arrives only if the receiver's advertisement matches it, and the
   advertisement lists only types that the receiver maps. So the type of such a tevent is new in a newer version of its
@@ -44,6 +41,54 @@ without an exception.
   part of it, as the sender has them. The sender includes this in every request (`TransportRequest.PayloadTypeName` and
   `TransportRequest.ExactlyOnceTessage.TypeName`), because the receiver has no information about a type that it doesn't
   map.
+
+### How the type closure is computed
+
+`Routing.TeventTypeClosures` first visits the supertypes of the wrapper type that are subscriptions. It then visits
+their covariant type arguments, and every supertype that can replace one of these. It does the same for each type that
+it visits. All visited types are in the type closure. `Routing.CovariantPosition` determines whether a supertype can
+replace a type argument.
+
+- **When in doubt, a type is included.** The endpoint must then map a type that perhaps no subscription can contain, and
+  publishing throws an exception if it doesn't. If a type that a subscription can contain were left out, a subscriber
+  could miss the tevent without an exception.
+- **A supertype is left out only if no valid type can have it as this type argument,** whatever the other type arguments
+  are replaced by. The same must be true of every type that variance can make of the supertype. A violated constraint
+  shows this in these cases:
+  - The constraint doesn't refer to a type parameter, such as `new()` or an interface.
+  - The constraint is a generic type that refers to a type parameter, and the supertype can't be converted to this
+    generic type, whatever its type arguments are. For example, `object` violates `where T : IEntity<T>`.
+  - The constraint is one such as `where T : IComparable<T>`, and the supertype can't be converted to the type that it
+    is comparable to.
+  - The constraint is another type parameter, as in `where U : T`, and a constraint on `T` requires a base class or an
+    interface that the supertype doesn't have.
+  - Any constraint is violated, variance can't change the supertype, and no constraint relates the type parameter to
+    another one whose argument can be replaced.
+- **In other cases, a violated constraint doesn't show it.** There are two reasons:
+  - *Another type argument can be replaced too.* An example is `IPair<out T, out U> where U : T`.
+    `IPair<Derived, IOther>` is invalid, because the interface `IOther` can't be converted to the class `Derived`. But
+    `IPair<object, IOther>` can be a valid subscription.
+  - *Variance can change the supertype.* An example is `ITevent<out T> where T : IConvertibleTo<T>`, with
+    `IBox<out T> : IConvertibleTo<IBox<Base>>`. `ITevent<IBox<Derived>>` is invalid, but `ITevent<IBox<Base>>` is
+    valid.
+- **The element type of an array is treated as a covariant type argument,** because `Derived[]` can be converted to
+  `Base[]`. `Derived[]` can also be converted to `IList<Base>`, although `IList<T>` is invariant. But where
+  `IList<Base>` is possible, `Base[]` is possible too, so `Base` is included.
+- **A type is visited once for each position in which it can be,** because the constraints there determine what its own
+  type arguments can be replaced by. Each replacement is checked against the constraints of the type itself, and of the
+  type that surrounds it, but not of any type further out. So the result depends only on the type and its position,
+  which identify the visit. This means that a type is also included if only a constraint further out makes it
+  impossible. An example is `Base`, if the constraint is `where T : IHolder<IHolder<Derived>>`.
+- **.NET's own types only matter for held tevents.** An endpoint can resolve them without mapping them, so publishing
+  works the same whether or not they are found. But the type closure that is stored with a held tevent must contain
+  them. Otherwise the tevent could be deleted instead of stranded: see [holding exactly-once tevents for required
+  peers](holding-exactly-once-tevents-for-required-peers.md).
+- **One case isn't covered: arrays of enums.** The runtime, unlike C#, converts an array of integers or enums to an
+  array of any enum whose underlying type has the same size, such as `int[]` to `DayOfWeek[]`. Such an enum can be in
+  any assembly, so nothing can list the possible ones. Throwing an exception, as for a contravariant type argument,
+  would forbid even `byte[]` as a type argument. So if a tevent has an array of integers or enums as a type argument,
+  and a peer subscribes with an array of such an enum instead, the peer misses the tevent without an exception, unless
+  the publisher maps the enum.
 
 ## Rules for the versions of a tapi (Magnus, 2026-11-28 and 2026-12-01)
 

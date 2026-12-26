@@ -1,3 +1,4 @@
+using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Endpoints.Discovery._private;
 
@@ -12,5 +13,5 @@ interface ITessagingRouter : ITypermediaRouter
     void StartDelivery();
     Task StopDeliveryAsync(Action<string> reportStopPhase);
 
-    ITessagingInboxConnection? FindLiveHandlerConnection(Type tommandType);
+    IReadOnlyList<EndpointId> GetConnectedTommandHandlerIds(Type tommandType);
 }

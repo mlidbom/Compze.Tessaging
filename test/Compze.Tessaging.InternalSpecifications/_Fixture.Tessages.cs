@@ -44,6 +44,19 @@ public class OrderedTevent : IOrderedTevent.Published
    public TessageId Id { get; set; } = TessageId.New();
 }
 
+public interface ICollectionTevent<out TCollection> : IRemotableTevent where TCollection : ICollection<object>;
+
+public class CollectionTevent : ICollectionTevent<IReading[]>;
+
+public interface IReading
+{
+   double Value { get; }
+}
+
+public interface IMeasurementTevent<out TValues> : IRemotableTevent;
+
+public class MeasurementTevent : IMeasurementTevent<int[]>;
+
 public class TextTommand : Remotable.ExactlyOnce.Tommand
 {
    public string Text { get; set; } = "";
@@ -69,6 +82,11 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
             .Map<IOrderedTevent.Published>("df8f9cc3-5f7b-451e-8098-ae3425e746ef")
             .Map<OrderedTevent>("e2e3624c-64e5-4fd1-9ebc-45a5928754a0")
             .ReadRetiredTypeAs<OrderedTevent>(RetiredOrderedTeventId)
+            .MapOpenGeneric(typeof(ICollectionTevent<>), "4ed57a97-7a80-4a18-b4e2-bcea40b2811d")
+            .Map<IReading>("379444b3-7081-4a15-ae5c-62ea32786468")
+            .Map<CollectionTevent>("1ace3125-9943-4bdf-85fe-a12576bec6f4")
+            .MapOpenGeneric(typeof(IMeasurementTevent<>), "604d38b0-15a4-4198-a44a-83933a92327c")
+            .Map<MeasurementTevent>("09171d8a-29b7-4dbb-adf1-50543a17e991")
             .Map<TextTommand>("915a0fe0-f5a7-437b-bdf2-95e3311a39d1");
 }
 

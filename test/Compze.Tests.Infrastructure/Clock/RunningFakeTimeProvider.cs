@@ -8,14 +8,18 @@ public sealed class RunningFakeTimeProvider : FakeTimeProvider, IDisposable
 {
    readonly PeriodicTimer _ticks = new(TimeSpan.FromMilliseconds(10));
    readonly IMonitor _monitor = IMonitor.New();
-   readonly List<(TimeSpan DueTime, TaskCompletionSource Created)> _awaitedTimers = [];
+   readonly List<(Func<TimeSpan, bool> IsAwaitedDueTime, TaskCompletionSource Created)> _awaitedTimers = [];
 
    public RunningFakeTimeProvider() : base(DateTimeOffset.UtcNow) => _ = Task.Run(AdvanceInRealTimeUntilDisposedAsync);
 
-   public Task AwaitTimerCreationAsync(TimeSpan dueTime) => _monitor.Locked(() =>
+   public Task AwaitTimerCreationAsync(TimeSpan dueTime) => AwaitTimerCreationAsync(it => it == dueTime);
+
+   ///<summary>Use this one for a timer that is set to what is left of a timeout, such as a condition wait's: the clock can advance<br/>
+   /// between the start of the wait and the creation of its timer, which is then due a little sooner than the timeout.</summary>
+   public Task AwaitTimerCreationAsync(Func<TimeSpan, bool> isAwaitedDueTime) => _monitor.Locked(() =>
    {
       var created = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-      _awaitedTimers.Add((dueTime, created));
+      _awaitedTimers.Add((isAwaitedDueTime, created));
       return created.Task;
    });
 
@@ -55,8 +59,8 @@ public sealed class RunningFakeTimeProvider : FakeTimeProvider, IDisposable
 
    List<TaskCompletionSource> RemoveMatchingTimerWaiters(TimeSpan dueTime)
    {
-      var matchingWaiters = _awaitedTimers.Where(it => it.DueTime == dueTime).Select(it => it.Created).ToList();
-      _awaitedTimers.RemoveAll(it => it.DueTime == dueTime);
+      var matchingWaiters = _awaitedTimers.Where(it => it.IsAwaitedDueTime(dueTime)).Select(it => it.Created).ToList();
+      _awaitedTimers.RemoveAll(it => it.IsAwaitedDueTime(dueTime));
       return matchingWaiters;
    }
 }

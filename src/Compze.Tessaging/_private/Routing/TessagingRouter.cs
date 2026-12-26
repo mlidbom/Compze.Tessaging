@@ -53,7 +53,9 @@ class TessagingRouter : TypermediaRouter<TessagingConnection>, ITessagingRouter
    readonly ITaskRunner _taskRunner;
    readonly FatalFailures _fatalFailures;
 
-   readonly Dictionary<Type, TessagingConnection> _tommandHandlerRoutes = [];
+   //Multi-entry, deliberately, as the typermedia routes are: several connected endpoints handling one tommand type is a diagnosable
+   //send-time condition (MultipleHandlersForTessageTypeException), never a failure to connect and never a silent pick.
+   readonly Dictionary<Type, List<TessagingConnection>> _tommandHandlerRoutes = [];
    EndpointAddressAnnouncement? _ownAnnouncement;
 
    bool _deliveryStarted;
@@ -210,11 +212,12 @@ class TessagingRouter : TypermediaRouter<TessagingConnection>, ITessagingRouter
    }
 
    private protected override void RegisterDeliveryRoutes(TessagingConnection connection, ResolvedAdvertisement advertisement) =>
-      advertisement.DurableTommands.ForEach(tommandType => _tommandHandlerRoutes.Add(tommandType, connection));
+      advertisement.DurableTommands.ForEach(tommandType => _tommandHandlerRoutes.GetOrAdd(tommandType, () => []).Add(connection));
 
    private protected override void ClearDeliveryRoutes() => _tommandHandlerRoutes.Clear();
 
-   public ITessagingInboxConnection? FindLiveHandlerConnection(Type tommandType) => Monitor.Read(() => _tommandHandlerRoutes.GetValueOrDefault(tommandType));
+   public IReadOnlyList<EndpointId> GetConnectedTommandHandlerIds(Type tommandType) => Monitor.Read<IReadOnlyList<EndpointId>>(() =>
+      _tommandHandlerRoutes.TryGetValue(tommandType, out var connections) ? [..connections.Select(it => it.EndpointInformation.Id)] : []);
 
    private protected override string ClosedDescription => "The endpoint has stopped, so it sends no tuery or typermedia tommand to another endpoint any more.";
 

@@ -4,6 +4,11 @@ All notable changes to Compze.Tessaging.Abstractions will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.121.2-alpha
+
+- **The documentation comments and the README are rewritten,** and nearly every public type and member has a documentation comment now. No public type or member
+  changed.
+
 ## 0.121.1-alpha
 
 - No changes of its own: every release publishes all the packages of Compze.Tessaging's repository.
