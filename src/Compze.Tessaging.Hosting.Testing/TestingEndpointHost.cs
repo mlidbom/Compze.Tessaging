@@ -220,7 +220,7 @@ public class TestingEndpointHost : EndpointHost
          _endpointRegistry.Dispose();
          //Waits on the system clock, not on the root container's clock: a program releases a file in real time, and a test's fake
          //clock may never advance.
-         await EndpointRegistryDirectory.DeleteOnceReleasedAsync(TimeProvider.System).caf();
+         await EndpointRegistryDirectory.DeleteAfterReleaseAsync(TimeProvider.System).caf();
       }
       catch(Exception e)
       {

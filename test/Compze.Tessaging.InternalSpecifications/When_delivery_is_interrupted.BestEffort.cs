@@ -20,8 +20,8 @@ namespace Compze.Tessaging.InternalSpecifications;
 
 public partial class When_delivery_is_interrupted
 {
-   [PCT] public Task a_failed_probe_logs_a_warning_and_preserves_the_queued_tevents_in_order_until_a_successful_probe() => BestEffortAsync(queueForPeer: true);
-   [PCT] public Task a_peer_not_queued_for_drops_the_queued_stream_and_sends_the_next_publish_without_a_probe() => BestEffortAsync(queueForPeer: false);
+   [PCT] public Task a_failed_probe_logs_a_warning_and_preserves_the_queued_tevents_in_order_until_a_successful_probe() => InterruptBestEffortDeliveryAsync(queueForPeer: true);
+   [PCT] public Task a_peer_not_queued_for_drops_the_queued_stream_and_sends_the_next_publish_without_a_probe() => InterruptBestEffortDeliveryAsync(queueForPeer: false);
 
    [PCT] public async Task retiring_a_stuck_sender_reports_a_fatal_failure_and_retains_ownership_until_its_send_ends()
    {
@@ -64,7 +64,7 @@ public partial class When_delivery_is_interrupted
       }
    }
 
-   static async Task BestEffortAsync(bool queueForPeer)
+   static async Task InterruptBestEffortDeliveryAsync(bool queueForPeer)
    {
       await using var senderHost = MatrixEndpointHost.Create();
       await using var receiverHost = MatrixEndpointHost.Create();

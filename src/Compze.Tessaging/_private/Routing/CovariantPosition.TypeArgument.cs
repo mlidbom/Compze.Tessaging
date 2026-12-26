@@ -24,7 +24,7 @@ partial class CovariantPosition
          if(IsRuledOut(supertype)) return false;
 
          result = ReplaceWith(supertype);
-         return result != null || CanVarianceChange(supertype) || IsConstrainedTogetherWithAnotherReplaceableArgument();
+         return result != null || CanVarianceChange(supertype) || HasConstraintSharedWithOtherReplaceableArgument();
       }
 
       Type? ReplaceWith(Type supertype)
@@ -80,14 +80,14 @@ partial class CovariantPosition
 
       static bool HasDefinitionOf(Type genericType, Type type) => type.IsGenericType && type.GetGenericTypeDefinition() == genericType.GetGenericTypeDefinition();
 
-      bool IsConstrainedTogetherWithAnotherReplaceableArgument()
+      bool HasConstraintSharedWithOtherReplaceableArgument()
       {
          var otherReplaceableParameters = GetReplaceableParameters(SurroundingType).Where(it => it != _parameter).ToList();
-         return _parameters.SelectMany(GetParametersRelatedByEachConstraintOn)
+         return _parameters.SelectMany(GetRelatedParametersPerConstraint)
                            .Any(related => related.Contains(_parameter) && related.Any(otherReplaceableParameters.Contains));
       }
 
-      static IEnumerable<IReadOnlyList<Type>> GetParametersRelatedByEachConstraintOn(Type parameter) =>
+      static IEnumerable<IReadOnlyList<Type>> GetRelatedParametersPerConstraint(Type parameter) =>
          parameter.GetGenericParameterConstraints().Select(constraint => (IReadOnlyList<Type>)[parameter, ..GetTypeParametersIn(constraint)]);
 
       static IEnumerable<Type> GetTypeParametersIn(Type type)

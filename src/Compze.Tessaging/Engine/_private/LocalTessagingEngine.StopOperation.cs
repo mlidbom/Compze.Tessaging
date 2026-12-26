@@ -48,9 +48,9 @@ sealed partial class LocalTessagingEngine
       internal StopTrigger Trigger { get; }
 
       //A repeated stop gets the final outcome once Stopped has reported the stop and the wait for the writers has ended, which
-      //completes StoppingFinished.
-      internal Task Attempt => _engine.Stopped.IsCompleted && _engine.StoppingFinished.IsCompleted ? _engine.StoppingFinished : _attempt.Task;
-      internal bool IsWaitingAfterTimeout => _attempt.Task.IsCompleted && !_engine.StoppingFinished.IsCompleted;
+      //completes StopCompletion.
+      internal Task Attempt => _engine.Stopped.IsCompleted && _engine.StopCompletion.IsCompleted ? _engine.StopCompletion : _attempt.Task;
+      internal bool IsWaitingAfterTimeout => _attempt.Task.IsCompleted && !_engine.StopCompletion.IsCompleted;
 
       internal CancellationToken ForcedStopToken => _abortDrain.Token;
 
@@ -112,7 +112,7 @@ sealed partial class LocalTessagingEngine
          if(cancellationCallbacks.Exception != null) failures.AddRange(cancellationCallbacks.Exception.InnerExceptions);
          if(Trigger == StopTrigger.Handover && _engine._endpointLifecycle is {} endpointLifecycle) failures.AddRange(await HandOverAsync(endpointLifecycle, finalJoinTimeout).caf());
          _engine.CompleteStopped(failures.Count switch { 0 => null, 1 => failures[0], _ => new AggregateException(failures) });
-         if(_engine.StoppingFinished.Exception is {} failure) _attempt.TrySetException(failure.InnerExceptions);
+         if(_engine.StopCompletion.Exception is {} failure) _attempt.TrySetException(failure.InnerExceptions);
          else _attempt.TrySetResult();
       }
 

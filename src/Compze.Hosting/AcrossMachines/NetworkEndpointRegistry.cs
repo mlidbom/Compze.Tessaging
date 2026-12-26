@@ -29,7 +29,7 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
    readonly EndPoint _serverAddress;
    readonly IAwaitableThreadShared<Participation> _participation = IAwaitableThreadShared.New(new Participation());
    readonly CancellationTokenSource _disposing = new();
-   readonly Task _participating;
+   readonly Task _participationTask;
    readonly IDeduplicatingFailureReporter _connectionFailures;
 
    ///<summary>Opens the registry named <paramref name="registryName"/> on the server at<br/>
@@ -42,7 +42,7 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
       _registryName = registryName;
       _serverAddress = serverAddress;
       _connectionFailures = IDeduplicatingFailureReporter.New(failure => this.Log().Warning($"The registry '{_registryName}' is not connected to its registry server at {_serverAddress}: {DescribeConnectionFailure(failure)}. It lists no endpoints until it is connected. It tries to connect every {ReconnectInterval.TotalSeconds} s. Consecutive identical failures are logged only once."));
-      _participating = Task.RunOnDedicatedThreadAsync(ParticipateUntilDisposed);
+      _participationTask = Task.RunOnDedicatedThreadAsync(ParticipateUntilDisposed);
    }
 
    ///<summary>The addresses of all endpoints that are announced in the registry. Empty while this process is not<br/>
@@ -77,7 +77,7 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
    {
       if(_disposing.IsCancellationRequested) return;
       await _disposing.CancelAsync().caf(); //Closes the connection, or the socket that is still connecting, because the registry's threads may be blocked on either.
-      await _participating.caf();
+      await _participationTask.caf();
       _disposing.Dispose();
    }
 

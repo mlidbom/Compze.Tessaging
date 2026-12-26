@@ -93,7 +93,7 @@ sealed class NonTransactionalTommandExecution(NonTransactionalTommandRunner runn
 
       var lastFailure = failure.LastFailure;
       var result = _registration.OnGivingUp(tommand, new GivingUpContext(lastFailure, _runner.Clock.TimeProvider))._assert().NotNull();
-      var utc = _runner.Clock.UtcNowToStore;
+      var utc = _runner.Clock.UtcNowWithStoragePrecision;
       await _runner.Journal.CompleteAsync(_input, failure, result, utc).caf();
       LogMarkedFailed($"Marked tommand {tommand.Id}, sent by endpoint {_sender}, as failed: its retry policy gave up on it after {failure.FailedHandlingAttempts} failed handling attempts, over a period of {failure.FailingDuration}.");
       _runner.Administration.PublishTessageMarkedFailed(CreateFailureDescription(failure), utc, lastFailure);

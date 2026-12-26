@@ -28,7 +28,7 @@ public class When_two_endpoints_whose_tevent_observers_call_each_other_stop : Un
    readonly ConcurrentQueue<Exception> _callFailures = new();
    readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
    readonly BestEffortEndpoint[] _endpoints;
-   TimeSpan _stopDurationFromCalls;
+   TimeSpan _timeFromCallsToStopCompletion;
 
    public When_two_endpoints_whose_tevent_observers_call_each_other_stop() =>
       _endpoints = [_host.RegisterEndpoint(new AdderDeclaration(this)), _host.RegisterEndpoint(new CounterDeclaration(this))];
@@ -47,7 +47,7 @@ public class When_two_endpoints_whose_tevent_observers_call_each_other_stop : Un
       var callsStartedAt = Stopwatch.GetTimestamp();
       _callingGate.Open();
       await stopTask;
-      _stopDurationFromCalls = Stopwatch.GetElapsedTime(callsStartedAt);
+      _timeFromCallsToStopCompletion = Stopwatch.GetElapsedTime(callsStartedAt);
    }
 
    protected override async Task DisposeAsyncInternal()
@@ -58,7 +58,7 @@ public class When_two_endpoints_whose_tevent_observers_call_each_other_stop : Un
       await _host.DisposeWithoutAwaitingTessagesInFlightAsync();
    }
 
-   [PCT] public void neither_stop_waits_for_the_other_endpoint() => _stopDurationFromCalls.Must().BeLessThan(TimeSpan.FromSeconds(10));
+   [PCT] public void neither_stop_waits_for_the_other_endpoint() => _timeFromCallsToStopCompletion.Must().BeLessThan(TimeSpan.FromSeconds(10));
 
    [PCT] public void both_tueries_fail_saying_that_they_were_not_executed_or_that_their_outcome_is_unknown()
    {

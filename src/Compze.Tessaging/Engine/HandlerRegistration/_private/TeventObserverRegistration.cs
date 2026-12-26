@@ -22,7 +22,7 @@ abstract partial class TeventObserverRegistration
    }
 
    internal static TeventObserverRegistration ForEachTevent<TTevent>(BoundHandler<Action<TTevent, IScopeResolver>> observer) where TTevent : ITevent =>
-      ForEachTevent(ReturningCompletedTask(observer));
+      ForEachTevent(ConvertToTaskReturningObserver(observer));
 
    internal static TeventObserverRegistration ForTeventsPerUnitOfWork<TTevent>(BoundHandler<Func<IReadOnlyList<TTevent>, IScopeResolver, Task>> observer) where TTevent : ITevent
    {
@@ -31,9 +31,9 @@ abstract partial class TeventObserverRegistration
    }
 
    internal static TeventObserverRegistration ForTeventsPerUnitOfWork<TTevent>(BoundHandler<Action<IReadOnlyList<TTevent>, IScopeResolver>> observer) where TTevent : ITevent =>
-      ForTeventsPerUnitOfWork(ReturningCompletedTask(observer));
+      ForTeventsPerUnitOfWork(ConvertToTaskReturningObserver(observer));
 
-   static BoundHandler<Func<TObserved, IScopeResolver, Task>> ReturningCompletedTask<TObserved>(BoundHandler<Action<TObserved, IScopeResolver>> observer) =>
+   static BoundHandler<Func<TObserved, IScopeResolver, Task>> ConvertToTaskReturningObserver<TObserved>(BoundHandler<Action<TObserved, IScopeResolver>> observer) =>
       new((observed, scope) =>
       {
          observer.Handler(observed, scope);

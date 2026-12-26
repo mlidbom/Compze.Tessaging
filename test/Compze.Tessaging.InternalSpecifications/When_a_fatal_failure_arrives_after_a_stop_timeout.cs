@@ -64,7 +64,7 @@ public class When_a_fatal_failure_arrives_after_a_stop_timeout
 
       await first.Finished.Task.WaitAsync(TestTimeout);
       await InvokingAsync(() => ownerCallTask.WaitAsync(TestTimeout)).Must().ThrowAsync<TessageOutcomeUnknownException>();
-      await InvokingAsync(() => endpoint.StoppingFinished.WaitAsync(TestTimeout)).Must().ThrowAsync<StoppedOnFatalFailureException>();
+      await InvokingAsync(() => endpoint.StopCompletion.WaitAsync(TestTimeout)).Must().ThrowAsync<StoppedOnFatalFailureException>();
       //Waits for the automatic release before the successor starts. IEndpoint.StopAsync and IEndpoint.Stopped have already
       //reported the failures.
       await host.DisposeWithoutAwaitingTessagesInFlightAsync();

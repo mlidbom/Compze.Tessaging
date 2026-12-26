@@ -11,7 +11,7 @@ static class DirectoryInfoBX
 
    extension(DirectoryInfo @this)
    {
-      internal async Task DeleteOnceReleasedAsync(TimeProvider clock)
+      internal async Task DeleteAfterReleaseAsync(TimeProvider clock)
       {
          var start = clock.GetTimestamp();
          while(true)

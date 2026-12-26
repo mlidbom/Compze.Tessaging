@@ -12,7 +12,7 @@ public class Given_an_endpoint_connected_to_two_endpoints_that_handle_the_same_e
       await Original.StartAsync();
       await Successor.StartAsync();
       await StartSenderAsync();
-      await AwaitSenderIsConnectedToAsync(Original, Successor);
+      await AwaitSenderConnectionsAsync(Original, Successor);
    }
 
    [PCT] public async Task it_is_not_ready_to_send_the_tommand_and_the_exception_says_that_both_are_connected() =>
@@ -43,7 +43,7 @@ public class Given_an_endpoint_connected_to_two_endpoints_that_handle_the_same_e
 
       protected async Task<string> GetSendFailureMessageAsync() => (await InvokingAsync(() => Send.Completion).Must().ThrowAsync<Exception>()).Which.Message;
 
-      protected async Task AssertSendFailsWhenTheTimeoutExpiresAsync()
+      protected async Task AssertSendFailsOnTimeoutAsync()
       {
          Send.ExpireTimeout();
          (await GetSendFailureMessageAsync()).Must().Contain(nameof(MovedTommand))
@@ -54,18 +54,18 @@ public class Given_an_endpoint_connected_to_two_endpoints_that_handle_the_same_e
                                              .Contain("stop the one that should no longer handle the type");
       }
 
-      protected async Task AssertSendFailsAtOnceWhenTheSenderStopsAsync()
+      protected async Task AssertSendFailsImmediatelyOnSenderStopAsync()
       {
          var stop = Sender.StopAsync();
          (await GetSendFailureMessageAsync()).Must().Contain("More than one connected endpoint").Contain("the endpoint was stopping");
          await stop;
       }
 
-      protected async Task AssertSendBindsToTheOtherWhenOneStopsAsync(HandlingEndpoint stopping, HandlingEndpoint other)
+      protected async Task AssertSendBindsToRemainingEndpointAfterStopAsync(HandlingEndpoint stoppingEndpoint, HandlingEndpoint remainingEndpoint)
       {
-         await stopping.StopAsync();
+         await stoppingEndpoint.StopAsync();
          await Send.Completion;
-         (await other.AwaitNextHandledAsync(1)).Must().SequenceEqual(["tommand 1"]);
+         (await remainingEndpoint.AwaitNextHandledAsync(1)).Must().SequenceEqual(["tommand 1"]);
       }
    }
 
@@ -73,19 +73,19 @@ public class Given_an_endpoint_connected_to_two_endpoints_that_handle_the_same_e
    {
       protected override Task<WaitingOperation> StartWaitingSendOfTommand1Async() => StartWaitingSynchronousSendAsync(1);
 
-      [PCT] public Task the_send_fails_when_the_timeout_expires_naming_both_and_saying_what_to_do() => AssertSendFailsWhenTheTimeoutExpiresAsync();
-      [PCT] public Task the_send_fails_at_once_when_the_sender_stops() => AssertSendFailsAtOnceWhenTheSenderStopsAsync();
-      [PCT] public Task the_successor_handles_the_tommand_when_the_original_stops() => AssertSendBindsToTheOtherWhenOneStopsAsync(Original, Successor);
+      [PCT] public Task the_send_fails_when_the_timeout_expires_naming_both_and_saying_what_to_do() => AssertSendFailsOnTimeoutAsync();
+      [PCT] public Task the_send_fails_at_once_when_the_sender_stops() => AssertSendFailsImmediatelyOnSenderStopAsync();
+      [PCT] public Task the_successor_handles_the_tommand_when_the_original_stops() => AssertSendBindsToRemainingEndpointAfterStopAsync(Original, Successor);
    }
 
    public class when_it_sends_the_tommand : with_a_waiting_send
    {
       protected override Task<WaitingOperation> StartWaitingSendOfTommand1Async() => StartWaitingSendAsync(1);
 
-      [PCT] public Task the_send_fails_when_the_timeout_expires_naming_both_and_saying_what_to_do() => AssertSendFailsWhenTheTimeoutExpiresAsync();
-      [PCT] public Task the_send_fails_at_once_when_the_sender_stops() => AssertSendFailsAtOnceWhenTheSenderStopsAsync();
-      [PCT] public Task the_successor_handles_the_tommand_when_the_original_stops() => AssertSendBindsToTheOtherWhenOneStopsAsync(Original, Successor);
-      [PCT] public Task the_original_handles_the_tommand_when_the_successor_stops() => AssertSendBindsToTheOtherWhenOneStopsAsync(Successor, Original);
+      [PCT] public Task the_send_fails_when_the_timeout_expires_naming_both_and_saying_what_to_do() => AssertSendFailsOnTimeoutAsync();
+      [PCT] public Task the_send_fails_at_once_when_the_sender_stops() => AssertSendFailsImmediatelyOnSenderStopAsync();
+      [PCT] public Task the_successor_handles_the_tommand_when_the_original_stops() => AssertSendBindsToRemainingEndpointAfterStopAsync(Original, Successor);
+      [PCT] public Task the_original_handles_the_tommand_when_the_successor_stops() => AssertSendBindsToRemainingEndpointAfterStopAsync(Successor, Original);
 
       public class and_the_send_has_failed_and_the_original_then_stops : when_it_sends_the_tommand
       {
@@ -112,7 +112,7 @@ public class Given_an_endpoint_connected_to_two_endpoints_that_handle_the_same_e
             await Original.StopAsync();
             await Send.Completion;
             await Original.StartAsync(handlesMovedTommand: false);
-            await AwaitSenderIsConnectedToAsync(Original, Successor);
+            await AwaitSenderConnectionsAsync(Original, Successor);
          }
 
          [PCT] public async Task the_successor_handles_it_and_the_next_one()

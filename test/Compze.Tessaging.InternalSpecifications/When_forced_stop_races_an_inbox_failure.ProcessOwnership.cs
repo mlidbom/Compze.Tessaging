@@ -67,12 +67,12 @@ public partial class When_forced_stop_races_an_inbox_failure
          stopTimeout = (await InvokingAsync(() => endpoint.StopAsync().WaitAsync(TestTimeout)).Must().ThrowAsync<TimeoutException>()).Which;
          earlyFatalStopException.Flatten().InnerExceptions.Must().SequenceEqual([fatalFailure, stopTimeout]);
          (await InvokingAsync(() => host.Stopped.WaitAsync(TestTimeout)).Must().ThrowAsync<StoppedOnFatalFailureException>()).Which.Must().Be(earlyFatalStopException);
-         endpoint.StoppingFinished.IsCompleted.Must().BeFalse();
+         endpoint.StopCompletion.IsCompleted.Must().BeFalse();
          endpoint.ServiceLocator.Resolve<FatalFailures>().Report(laterFailure);
       }
       finally { receiver.Release.TrySetResult(); }
 
-      var finalFatalStopException = (await InvokingAsync(() => endpoint.StoppingFinished.WaitAsync(TestTimeout)).Must().ThrowAsync<StoppedOnFatalFailureException>()).Which;
+      var finalFatalStopException = (await InvokingAsync(() => endpoint.StopCompletion.WaitAsync(TestTimeout)).Must().ThrowAsync<StoppedOnFatalFailureException>()).Which;
       finalFatalStopException.Flatten().InnerExceptions.Must().SequenceEqual([fatalFailure, laterFailure, stopTimeout]);
       (await InvokingAsync(() => endpoint.StopAsync()).Must().ThrowAsync<StoppedOnFatalFailureException>()).Which.Must().Be(finalFatalStopException);
       var disposalException = (await InvokingAsync(() => host.DisposeWithoutAwaitingTessagesInFlightAsync()).Must().ThrowAsync<AggregateException>()).Which;

@@ -364,12 +364,12 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
       }
 
       [PCT] public void the_container_disposes_a_component_created_before_the_engine_on_the_thread_that_disposes_the_container() =>
-         _preEngineComponent.DisposedOnThreadId.Must().Be(_disposingThreadId);
+         _preEngineComponent.DisposalThreadId.Must().Be(_disposingThreadId);
 
       class DisposalThreadRecorder : IDisposable
       {
-         public int? DisposedOnThreadId { get; private set; }
-         public void Dispose() => DisposedOnThreadId = Environment.CurrentManagedThreadId;
+         public int? DisposalThreadId { get; private set; }
+         public void Dispose() => DisposalThreadId = Environment.CurrentManagedThreadId;
       }
    }
 

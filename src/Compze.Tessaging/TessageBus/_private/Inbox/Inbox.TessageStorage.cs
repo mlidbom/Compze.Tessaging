@@ -44,7 +44,7 @@ class InboxTessageStorage(ITessagingSqlLayer.IInboxSqlLayer sqlLayer, EndpointId
    public async Task<DateTime> MarkAsFailedAsync(TransportTessage.Incoming tessage, CancellationToken cancellationToken)
    {
       //Whole microseconds are the finest resolution every SQL layer can persist and read back.
-      var markedFailedUtc = _clock.UtcNowToStore;
+      var markedFailedUtc = _clock.UtcNowWithStoragePrecision;
       (await ExecuteInCancellableTransactionAsync(() => _sqlLayer.MarkAsFailedAsync(tessage.TessageId, tessage.TessageTypeId, tessage.WrappedTeventTypeId, markedFailedUtc, cancellationToken), cancellationToken).caf())
          ._assert(affectedRows => affectedRows == 1);
       return markedFailedUtc;

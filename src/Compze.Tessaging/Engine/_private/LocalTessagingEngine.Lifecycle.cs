@@ -19,7 +19,7 @@ sealed partial class LocalTessagingEngine
    readonly TaskCompletionSource _stopped = new(TaskCreationOptions.RunContinuationsAsynchronously);
    //Completes when the stop has really finished. Stopped can complete earlier, with a fatal timeout, while the stop still has
    //running scopes and holds the process lock.
-   readonly TaskCompletionSource _stoppingFinished = new(TaskCreationOptions.RunContinuationsAsynchronously);
+   readonly TaskCompletionSource _stopCompletion = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly TaskCompletionSource _disposed = new(TaskCreationOptions.RunContinuationsAsynchronously);
    //The number of fatal failures that had been reported when the stop finished, including those from its cleanup, even if Stopped
    //completed earlier. Disposal throws the failures that are reported after that.
@@ -27,7 +27,7 @@ sealed partial class LocalTessagingEngine
    volatile StopOperation? _stopping;
    IEndpointLifecycle? _endpointLifecycle;
 
-   internal Task StoppingFinished => _stoppingFinished.Task;
+   internal Task StopCompletion => _stopCompletion.Task;
 
    internal bool HasReportedFatalFailureBeforeStopCompletion { get; private set; }
 
@@ -107,12 +107,12 @@ sealed partial class LocalTessagingEngine
          stoppingFailure is null ? fatalFailures : [..fatalFailures, stoppingFailure]);
       if(failure != null)
       {
-         _stoppingFinished.SetException(failure);
+         _stopCompletion.SetException(failure);
          _stopped.TrySetException(failure);
       }
       else
       {
-         _stoppingFinished.SetResult();
+         _stopCompletion.SetResult();
          _stopped.SetResult();
       }
    }
@@ -120,10 +120,10 @@ sealed partial class LocalTessagingEngine
    internal IEnumerable<Exception> GetUnreportedStopFailures(Task? timedOutAttempt = null)
    {
       if(timedOutAttempt != null)
-         return GetFailures(_stoppingFinished.Task).Except(GetFailures(HasReportedFatalFailureBeforeStopCompletion ? _stopped.Task : timedOutAttempt));
-      if(_stopping._assert().NotNull().Trigger == StopTrigger.Disposal) return _stoppingFinished.Task.Exception?.InnerExceptions ?? [];
+         return GetFailures(_stopCompletion.Task).Except(GetFailures(HasReportedFatalFailureBeforeStopCompletion ? _stopped.Task : timedOutAttempt));
+      if(_stopping._assert().NotNull().Trigger == StopTrigger.Disposal) return _stopCompletion.Task.Exception?.InnerExceptions ?? [];
       if(!HasReportedFatalFailureBeforeStopCompletion) return [];
-      return [..GetFailures(_stoppingFinished.Task).Except(GetFailures(_stopped.Task))];
+      return [..GetFailures(_stopCompletion.Task).Except(GetFailures(_stopped.Task))];
 
       static IEnumerable<Exception> GetFailures(Task task) => task.Exception?.Flatten().InnerExceptions ?? [];
    }
@@ -133,7 +133,7 @@ sealed partial class LocalTessagingEngine
    public void Dispose()
    {
       if(!_disposed.TrySetResult()) return;
-      State.Assert(StoppingFinished.IsCompleted || HasHandoverStarted,
+      State.Assert(StopCompletion.IsCompleted || HasHandoverStarted,
                    $"{StopTargetDescription} was disposed before it had stopped. Its observers run in scopes of its container, which cannot create scopes after its disposal has begun. First stop it with {nameof(ILocalTessagingEngine)}.{nameof(ILocalTessagingEngine.StopAsync)}, and then dispose its container.");
       if(_endpointLifecycle == null) ThrowUnreportedStopFailures();
    }

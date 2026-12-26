@@ -43,7 +43,7 @@ public abstract partial class MovedTommandHandlerSpecification : UniversalTestBa
       await _sender.StartAsync();
    }
 
-   protected async Task AwaitSenderIsConnectedToAsync(params IReadOnlyList<HandlingEndpoint> endpoints)
+   protected async Task AwaitSenderConnectionsAsync(params IReadOnlyList<HandlingEndpoint> endpoints)
    {
       foreach(var endpoint in endpoints) await Sender.AwaitReadinessAsync(ReadinessTypes.From(endpoint.ExclusiveTueryType)).WaitAsync(TestTimeout);
    }
@@ -56,7 +56,7 @@ public abstract partial class MovedTommandHandlerSpecification : UniversalTestBa
    protected Task<WaitingOperation> StartWaitingSynchronousSendAsync(int number) => StartWaitingAsync(() => Task.Run(() => TommandSender.Send(new MovedTommand(number))));
    protected Task<WaitingOperation> StartWaitingForTommandReadinessAsync() => StartWaitingAsync(() => AwaitTommandReadinessAsync());
 
-   protected async Task<UncommittedSend> StartUnitOfWorkThatSendsAsync(int number)
+   protected async Task<UncommittedSend> StartUncommittedSendAsync(int number)
    {
       var sent = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
       var commitAllowed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

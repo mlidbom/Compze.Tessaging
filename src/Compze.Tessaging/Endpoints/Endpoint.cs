@@ -52,7 +52,7 @@ public abstract partial class Endpoint : IEndpoint
 #pragma warning disable CA2213 // The endpoint never requests AvailableWaitHandle, so the semaphore owns no OS handle. Disposing it would break concurrent and later starts and stops.
    readonly SemaphoreSlim _lifecycleGate = new(1, 1);
 #pragma warning restore CA2213
-   internal Task StoppingFinished => _engine.StoppingFinished;
+   internal Task StopCompletion => _engine.StopCompletion;
    internal bool HasReportedFatalFailureBeforeStopCompletion => _engine.HasReportedFatalFailureBeforeStopCompletion;
    TaskCompletionSource? _disposal;
    readonly TaskCompletionSource _containerDisposed = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -342,10 +342,10 @@ public abstract partial class Endpoint : IEndpoint
 
    internal async Task DisposeWithinStopTimeoutAsync(Action<Task>? onTimeout)
    {
-      if(!StoppingFinished.IsCompleted)
+      if(!StopCompletion.IsCompleted)
          _engine.AssertStopAllowed(UnitOfWorkId.Current, nameof(IAsyncDisposable.DisposeAsync), $"endpoint '{_configuration.Name}' ({Id})");
 
-      if(Disposal is {} startedDisposal && (onTimeout == null || StoppingFinished.IsCompleted))
+      if(Disposal is {} startedDisposal && (onTimeout == null || StopCompletion.IsCompleted))
       {
          await startedDisposal.caf();
          return;
@@ -359,7 +359,7 @@ public abstract partial class Endpoint : IEndpoint
       await stopping.caf(ConfigureAwaitOptions.SuppressThrowing);
       var disposal = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
       var previous = Interlocked.CompareExchange(ref _disposal, disposal, null);
-      if(!StoppingFinished.IsCompleted)
+      if(!StopCompletion.IsCompleted)
       {
          if(previous == null) _ = ReleaseAfterTimeoutAsync(disposal, stopping);
          onTimeout?.Invoke((previous ?? disposal).Task);
@@ -381,7 +381,7 @@ public abstract partial class Endpoint : IEndpoint
    {
       var release = Task.Run(() => TransactionScopeBX.SuppressAmbientAsync(async () =>
       {
-         await StoppingFinished.caf(ConfigureAwaitOptions.SuppressThrowing);
+         await StopCompletion.caf(ConfigureAwaitOptions.SuppressThrowing);
          await ReleaseResourcesAsync(timedOutAttempt).caf();
       }));
       await release.caf(ConfigureAwaitOptions.SuppressThrowing);
