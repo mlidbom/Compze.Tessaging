@@ -18,7 +18,7 @@ public class When_an_inbox_handler_outlives_forced_stop() : ExactlyOnceSenderAnd
          await HandlingAttemptsGate.AwaitQueueLengthEqualToAsync(1);
          failure = (await InvokingAsync(() => StopReceiverAsync(new CancellationToken(canceled: true)).WaitAsync(TimeSpan.FromSeconds(15)))
                              .Must().ThrowAsync<TimeoutException>()).Which;
-         failure.Message.Must().Contain("Receiver").Contain("forced stop");
+         failure.Message.Must().Contain("Receiver").Contain("after its stop was forced");
          Receiver.Stopped.IsCompleted.Must().BeFalse();
       }
       finally { HandlingAttemptsGate.Open(); }
