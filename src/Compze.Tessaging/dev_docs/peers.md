@@ -1,295 +1,324 @@
 # Peers: what an endpoint knows about the endpoints it works with
 
-This document takes a developer who is new to the Tessaging code from zero to understanding peers — the
-endpoint's registry of known peers and how the endpoint uses it:
-tevent fan-out membership, tommand receiver binding, queue-while-down, the advertisement lifecycle,
-and handler availability (waiting sends and readiness). It is a companion to
-[Tessaging](tessaging.md), which introduces the communication model, and to
-[the tevent delivery model](tevent-delivery-model.md), which explains the delivery guarantees the peer registry
-feeds.
+This document explains what an endpoint stores about other endpoints, and what it uses this for: which endpoints get a
+tevent, which endpoint a tommand is bound to, queueing for endpoints that are down, and waiting for handlers. Read
+[Tessaging](tessaging.md) first. [The tevent delivery model](tevent-delivery-model.md) explains the delivery guarantees.
+The website describes the same behavior for users, in [Delivery
+guarantees](https://compze.net/docs/tessaging/delivery-guarantees.html) and [Readiness and waiting
+sends](https://compze.net/docs/tessaging/readiness-and-waiting-sends.html).
 
 ## The concepts
 
-- **A peer** is another endpoint, as seen from this one: the unit of identity (`EndpointId`), lifecycle
-  (first contact → advertisement updates), and expectation (`RequirePeers`). An endpoint
-  is never its own peer — its own handler map serves its tessages in-boundary.
-- **`Peers.KnownPeer`** describes one peer: its identity and its last-known
-  **advertisement** — which remotable tessage types it handles and subscribes to, one advertisement
-  covering every tessage kind, typermedia types beside TessageBus ones.
-- **`_internal.IPeerRegistry`** tracks known peers and the types they serve.
-- **`Discovery.IEndpointRegistry`** lists current addresses for discovery.
+- **A peer** is another endpoint, as seen from this one. It is identified by its `EndpointId`, and has a lifecycle: it
+  is discovered, and its advertisement can change. An endpoint can declare that it requires a peer
+  (`EndpointBuilder.RequirePeers`). An endpoint is never its own peer, because its own handler map handles its tessages.
+- **An advertisement** lists all remotable tessage types that an endpoint handles or subscribes to, for both the
+  TessageBus and Typermedia.
+- **`Peers.KnownPeer`** contains a peer's identity and its last known advertisement.
+- **`_internal.IPeerRegistry`** stores the known peers, and finds the peers that handle or subscribe to a type.
+- **`Discovery.IEndpointRegistry`** is something else: it lists the addresses at which endpoints can currently be
+  discovered.
 
-The governing principle, in one line: **do not lose information unless it cannot be avoided. Dropping to a
-lower guarantee is opt-in, never a default.** Two endpoints that converse without exactly-once guarantees
-still depend on each other and know each other; endpoints whose relationships are genuinely disposable are
-the edge case, declared per relationship (`DoNotQueueTeventsFor`), never assumed.
+The principle behind the design is: **don't lose information unless this can't be avoided. A lower guarantee must be
+declared, and is never the default.** Endpoints that communicate without exactly-once guarantees still depend on each
+other, and know each other. If tevents for a peer may be lost whenever it is disconnected, declare this for that peer,
+with `EndpointBuilder.DoNotQueueTeventsFor`.
 
 ## Known peers
 
-- **Written from the discovery flow**: every advertisement fetch records the peer — creating it on first
-  contact, replacing its stored advertisement wholesale on every later fetch
-  (`IPeerRegistry.RecordAdvertisementAsync`). The router records every advertisement *before* it builds
-  routes from it, so a live connection always belongs to a known peer, never the reverse.
-- **Mirrored in memory, loaded at start**: reads (`IPeerRegistry.Peers`, `IPeerRegistry.GetSubscriberIds`, `IPeerRegistry.GetHandlerIds`) are served
-  from memory; the backing store is loaded in the endpoint's listening phase.
-- **Durability follows the tier**: on an exactly-once endpoint the peer registry uses the endpoint's prefixed
-  table-set (`DurablePeerRegistry`) and survives restarts on both sides; on a database-less endpoint it
-  lives for the life of the process (`ProcessLifetimePeerRegistry`), and the `EndpointBuilder.RequirePeers` declaration
-  specifies required peers across restarts.
-- **Known isn't discovered.** A peer loaded from the store is known by what it last advertised to an earlier process. It is
-  *discovered* once its advertisement has been recorded since this endpoint started. `KnownPeerMap` knows which are.
-- **Absence is not a lifecycle event.** Crash, liveness pruning, clean stop with retraction: none of them
-  remove a known peer. They affect connections and delivery timing only.
+- **Discovery records them.** When the router connects to a process of a peer, it first records the peer's advertisement
+  (`IPeerRegistry.RecordAdvertisementAsync`). The first time, this creates the known peer. Each later time, it replaces
+  the whole stored advertisement. The router registers routes only after that. So every connection belongs to a known
+  peer.
+- **They are held in memory, and loaded at the start.** `IPeerRegistry.Peers`, `IPeerRegistry.GetSubscriberIds` and
+  `IPeerRegistry.GetHandlerIds` read from memory. The stored peers are loaded in the endpoint's listening phase.
+- **The kind of endpoint determines how long they are stored.** An exactly-once endpoint stores them in its own tables
+  in the domain database (`_private.DurablePeerRegistry`), so they survive restarts of both endpoints. A best-effort
+  endpoint has them only in memory, until its process ends (`_private.ProcessLifetimePeerRegistry`). It can declare the
+  peers that it needs after a restart with `EndpointBuilder.RequirePeers`.
+- **A known peer may not have been discovered since this start.** A peer that is loaded from the database is known by
+  the advertisement that an earlier process recorded. It counts as discovered when its advertisement has been recorded
+  since this endpoint started. `_private.KnownPeerMap` stores which peers have been.
+- **A peer that is gone stays known.** A crash, a stop, and an address that is removed from the registry affect only
+  connections, and when tessages are delivered. None of them removes a known peer.
 
 ## How known peers affect delivery
 
-### Exactly-once tevent fan-out: membership follows known subscriptions
+### Exactly-once tevents: the receivers are the known subscribers
 
-An exactly-once tevent's receivers are every known peer whose stored advertisement subscribes to it
-(`IPeerRegistry.GetSubscriberIds`, matched by the same wrapper-type assignability the router's routes use) — never the
-connections that happen to be live at publish time. The outbox stores the selected receivers with
-the tevent in the publishing transaction. A disconnected peer's next connection loads the recovery
-backlog for that peer. A subscribing peer that is down at publish time — a routine
-rolling restart — receives the tevent on its return.
+The receivers of an exactly-once tevent are all known peers whose stored advertisement subscribes to it
+(`IPeerRegistry.GetSubscriberIds`). A subscription matches if the type of the published wrapper is assignable to it.
+Whether a peer is connected at that moment makes no difference. The outbox stores the receivers together with the
+tevent, in the publishing transaction. When a peer connects again, its connection loads the peer's undelivered tessages
+from the outbox. So a subscriber that was down when the tevent was published, such as during a normal restart, gets it
+when it returns.
 
-**A required peer that isn't discovered** (`EndpointBuilder.RequirePeers`) has every other exactly-once tevent *held* for
-it: stored like those it is known to subscribe to, and marked. Its advertisement then decides which it gets, and the rest
-are deleted. So a peer that is deployed for the first time, or that comes back in a build that subscribes to more, gets what was
-published since the publisher started:
-[holding exactly-once tevents for required peers](holding-exactly-once-tevents-for-required-peers.md).
+**For a required peer that hasn't been discovered** since this start (`EndpointBuilder.RequirePeers`), the outbox also
+*holds* every other exactly-once tevent. It stores and marks them. When the peer has been discovered, its advertisement
+determines which of them it gets, and the rest are deleted. So a peer that is deployed for the first time, or that
+returns with more subscriptions than before, gets what has been published since the publisher started. See [holding
+exactly-once tevents for required peers](holding-exactly-once-tevents-for-required-peers.md).
 
-### Tommand receiver binding: bind at send, to one specific receiver
+### Exactly-once tommands: bound to one receiver when they are sent
 
-An exactly-once tommand binds to its one specific receiver at send time — the live handler when one is
-connected, otherwise the sole known peer whose advertisement handles the type (`IPeerRegistry.GetHandlerIds`) — and
-every tessage between a sender and a receiver rides that pair's single ordered, receiver-deduped delivery
-stream: **exactly-once in-order holds by construction**. Consequences:
+When an exactly-once tommand is sent, it is bound to one receiver: the connected endpoint that handles its type or, if
+none is connected, the only known peer that handles it (`IPeerRegistry.GetHandlerIds`). All tessages between a sender
+and a receiver go through the one ordered delivery stream of this pair, and the receiver deduplicates them. **This
+structure ensures exactly-once, in-order delivery.** It has these consequences:
 
-- A known-but-down handler receives the tommand on its return; the send never explodes on downtime.
-- A bound tommand never enters another endpoint's stream: when a handler endpoint is replaced by a
-  successor with a new `EndpointId`, in-flight tommands wait for their bound endpoint while new sends bind
-  to the live successor. A tommand stranded by its receiver's permanent departure awaits explicit
-  resolution ([removing known peers](#removing-known-peers-future-design-deliberately-unimplemented)), never redelivery by inference.
-- Several known handlers with none live is a diagnosable condition (a replacement whose retired peer
-  is still known): the send waits — the moment one of them connects, binding to the live one is
-  correct, so waiting legitimately resolves the ambiguity — and only a timeout throws
-  `MultipleHandlersForTessageTypeException`, naming the peers and the remedy: bring the current handler up.
-  The exception is internal on purpose: it reports a deployment to fix, not a condition for callers to catch
-  and recover from.
-- A tommand served by the sender's own handler map executes inline or, for a deferred handler, through
-  the local inbox. Neither path binds to a remote peer.
+- **A known handler that is down gets the tommand when it returns.** The send doesn't fail because the handler is down.
+- **A bound tommand is never moved to another endpoint's stream.** If an endpoint is replaced by one with a new
+  `EndpointId`, the undelivered tommands wait for the endpoint that they are bound to, and new ones are bound to the new
+  endpoint when it is connected. If a receiver never returns, its tommands wait until someone decides explicitly what
+  happens to them: see [removing known peers](#removing-known-peers-not-implemented). Tessaging never delivers them to
+  another endpoint on an assumption.
+- **If several known peers handle the type and none is connected, the send waits.** This happens when an endpoint has
+  been replaced, and the old one is still known. As soon as one of them connects, the tommand can be bound to it. If the
+  timeout expires first, the send throws a `Dispatching.MultipleHandlersForTessageTypeException`. It names the peers,
+  and says to start the current handler. The exception type is internal on purpose: it reports a problem in the
+  deployment that must be fixed, and that callers shouldn't catch.
+- **A tommand that the sending endpoint itself handles isn't bound to a peer.** Its handler runs immediately, within the
+  sender's unit of work or, if it is deferred, through the endpoint's own inbox.
 
-### Best-effort queue-while-down: best effort means best
+### Best-effort tevents: queued while a peer is disconnected
 
-Every known subscriber has an in-memory queue on the publisher (`BestEffortTeventQueues`) that
-outlives connections: tevents published while a known peer is down accumulate in publish order and drain on
-its return. A delivery failure *pauses* the stream whole — the one tevent in flight is dropped, loudly;
-everything behind it stays queued in order; draining resumes when the peer responds to a tessage-free probe
-(the endpoint-information query) or reconnects. The tier's loss surface is exactly: that single in-flight
-tevent, publisher crash (memory is memory), and queue overflow.
+The publisher has a queue in memory for each known subscriber (`BestEffortDelivery.BestEffortTeventQueues`). The queue
+isn't tied to a connection. Tevents that are published while the peer is down are queued in the order of their commits,
+and delivered when it returns. When a delivery fails, the tevent that was in flight is dropped, with a logged warning,
+and the stream pauses. The tevents behind it stay in the queue, in order. Delivery resumes when the peer responds to a
+probe, which is a discovery query and contains no tevent, or when it connects again. So the publisher loses a queued
+tevent only if it was in flight when a delivery failed, or if the publisher's process ends.
 
-- **The bound is size-based and generous: 10,000 tevents per peer.** Overflow fails the publish loud
-  (`BestEffortTeventQueueOverflowException`, naming the peer and the bound) — backpressure loses nothing
-  while shedding does. The reservation is taken inside the caller's transaction; rollback releases it.
-- **`RequirePeers` queues before first contact**: everything published before a required peer's first
-  advertisement is held — in order, within the bound — and the subset matching its subscriptions delivers
-  when it is first discovered. Startup ordering stops mattering: nothing a required peer should see is lost to the
-  discovery race.
-- **`DoNotQueueTeventsFor` is the per-peer opt-down**: ephemerality is a property of the *relationship*,
-  not the endpoint. A declared peer is delivered to only while connected; a delivery failure drops its
-  stream whole. It is about best-effort tevents alone. So an exactly-once endpoint can declare the same peer with
-  `RequirePeers`, which then holds only the exactly-once tevents: the peer has no best-effort queue that awaits first contact.
-  A best-effort endpoint that declares a peer with both is refused as it is built (`BestEffortEndpointBuilder`), since requiring the
-  peer would do nothing there.
-- **Request/response is excluded from queueing**: tueries and typermedia tommands have a caller awaiting a
-  result — they get a timeout (below), never a queue.
+- **At most 10,000 tevents are queued for a peer.** A publish that would exceed this throws a
+  `Exceptions.BestEffortTeventQueueOverflowException`, which names the peer and the limit. The publisher must then slow
+  down or handle the failure, and no tevent is lost silently. The place in the queue is reserved within the publisher's
+  transaction, and released if it rolls back.
+- **`EndpointBuilder.RequirePeers` queues from the start.** All tevents published before the peer has been discovered
+  are held in order, up to the same limit. When it is discovered, those that it subscribes to are delivered, and the
+  rest are dropped. So the order in which the endpoints start doesn't matter.
+- **`EndpointBuilder.DoNotQueueTeventsFor` turns queueing off for one peer.** It applies to the relationship with that
+  peer, not to the whole endpoint. The peer gets tevents only while it is connected. If a delivery to it fails, its
+  whole queue is dropped. This applies only to best-effort tevents. So an exactly-once endpoint can declare the same
+  peer with `EndpointBuilder.RequirePeers` too: then only exactly-once tevents are held for it, and there is no
+  best-effort queue that waits for the discovery. If a best-effort endpoint declares a peer with both, building the
+  endpoint fails (`BestEffort.BestEffortEndpointBuilder`), because requiring the peer would have no effect.
+- **Tueries and typermedia tommands are never queued.** Their callers wait for a result, so they have a timeout instead:
+  see [waiting sends](#waiting-sends).
 
 ## The advertisement lifecycle
 
-- **First contact**: connecting to a newly discovered endpoint creates its peer entry. Everything published
-  before first contact is out of scope by definition — except tevents held under `RequirePeers`, which
-  exist precisely to bridge it. Nothing can be bound to a peer before it is first known — binding requires the
-  peer to be known, and discovery records the peer — so first contact finding rows already bound
-  to the peer's id is an invariant violation. What is held for the peer isn't bound to it, and is resolved once its
-  advertisement is stored.
-- **Update**: every advertisement fetch replaces the stored advertisement wholesale. The peer registries
-  notify the `IPeerLifecycleObserver` component set from inside the recording, consequences-first: the
-  observers reconcile — in transactions of their own — before the advertisement is saved, and the in-memory
-  mirror learns the peer last, so nothing binds to an advertisement that is not yet durable. Always before
-  the peer's connection loads its recovery backlog, so what is stranded never enters a delivery stream. Once the
-  advertisement is in effect, in the store and in memory, the observers are notified once more
-  (`IPeerLifecycleObserver.AdvertisementAppliedAsync`): the outbox then resolves what it holds for the peer. A
-  crash between the steps loses nothing: reconciliation reruns on the peer's every later advertisement, and
-  the next fetch records the advertisement again — the same rerun that covers a publish racing the
-  recording. The one recording that can wait behind an open domain transaction is a replacement with
-  something to strand — stranding writes the domain database; first contact and a growth never do.
-- **Shrink**: a shrunk advertisement is the peer's own explicit declaration — an unsubscribe by the
-  subscription's owner, nothing like absence. The outbox reconciles the peer's undelivered rows against
-  every replaced advertisement: undelivered tessages of types the fresh advertisement no longer serves are
-  **stranded** loudly (`IsStranded` on the dispatching row, excluded from the recovery backlog, never
-  auto-un-stranded), retained and visible, never destroyed, awaiting explicit resolution
-  ([removing known peers](#removing-known-peers-future-design-deliberately-unimplemented)). One the peer had admitted before its
-  acknowledgement was lost is recorded as received once the peer reports admission as it rejects the next delivery (see Ordering in
-  [the tevent delivery model](tevent-delivery-model.md)). Only the stranded rows themselves stay: what is delivered after them is
-  deleted from the outbox like anything else. The warning names the kind:
-  - **Tevents**: the subscriber renounced interest — the tevents lost their audience by that audience's
-    own choice.
-  - **Tommands**: someone commanded an action that now has no handler — almost certainly a deployment
-    error. The tommand is bound to its receiver, so a successor does not automatically receive it.
+- **First discovery.** The peer is recorded. It gets nothing that was published before this, except what was held for it
+  because it is required. Nothing can be bound to a peer before it is known. So if the outbox already has rows that are
+  bound to the peer when it is discovered for the first time, an assertion fails (`Outbox.PeerLifecycleObserver`).
+  Tevents that are held for the peer aren't bound to it.
+- **A later advertisement.** It replaces the stored one completely. The peer registry does this in four steps, and the
+  order matters:
+  1. It notifies the `_private.IPeerLifecycleObserver` components. They reconcile the stored tessages with the new
+     advertisement, in their own transactions.
+  2. It stores the advertisement in the database.
+  3. It updates the peer in memory. So no tessage is bound according to an advertisement that isn't stored yet.
+  4. It notifies the components again (`IPeerLifecycleObserver.AdvertisementAppliedAsync`). The outbox then decides
+     which of the tevents that it holds for the peer are delivered.
 
-## Removing known peers: future design, deliberately unimplemented
+  All of this happens before the connection to the peer loads its undelivered tessages, so a stranded tessage never gets
+  into a delivery stream. A crash between the steps loses nothing: when the peer is discovered again, all steps run
+  again. This also covers a tevent that is published while an advertisement is being recorded. Only a replacement that
+  strands tessages can wait for an application's open transaction, because stranding writes to the outbox tables. A
+  first discovery and an advertisement that only adds types never wait.
+- **An advertisement that lacks earlier types.** With it, the peer itself declares that it no longer handles or
+  subscribes to these types. This differs from a peer that is only down. The outbox compares the peer's undelivered
+  tessages with each new advertisement. Those whose type the peer no longer accepts are **stranded**: the column
+  `IsStranded` is set in the dispatching row. A stranded tessage is never delivered again, also not if a later
+  advertisement contains the type again. It is never deleted, and stays visible until someone decides explicitly what
+  happens to it: see [removing known peers](#removing-known-peers-not-implemented).
+  - If the peer had already admitted the tessage and its acknowledgement was lost, the tessage is recorded as received
+    when the peer rejects the next delivery and reports the last tessage that it admitted. See
+    [Ordering](tevent-delivery-model.md#ordering).
+  - Only the stranded rows remain. Tessages that are delivered later are deleted from the outbox as usual.
+  - The outbox logs a warning, with a separate message for each kind. For **tevents**, the peer has ended its
+    subscription, so nobody needs them. For **tommands**, an action was requested for which there is no handler any
+    more, which is almost certainly a mistake in the deployment. The tommand is bound to its receiver, so an endpoint
+    that takes over the handler doesn't get it.
 
-There is no operation to remove a known peer today. A speculative decommission act existed and was deleted 2026-07-24 — it
-bulk-destroyed exactly-once content, had no reviewed design, no admin surface, and no consumer beyond its
-own tests. What its deletion leaves is safe, since nothing is lost and everything is loud or inert:
+## Removing known peers: not implemented
 
-- **Once discovered, a peer remains known indefinitely.** A retired handler-replacement peer leaves several known handlers
-  for its tommand types until the current handler is live, which `MultipleHandlersForTessageTypeException` names.
-- **A required peer that never arrives** has its first-contact hold grow. Best-effort, until the queue bound fails publishes
-  loudly, with `BestEffortTeventQueueOverflowException`: backpressure, not silent growth. Exactly-once, without a bound, as
-  what waits for any known peer that is down does: the log says at each start how many tevents are held, and warns at 1,000
-  and at each tenfold of that.
-- **Undelivered exactly-once tessages for a peer gone for good** wait in the outbox indefinitely, as inert rows.
-- **Stranded tommands** are retained and visible indefinitely.
+There is no operation that removes a known peer. An earlier version had one. It was deleted on 2026-07-24, because it
+deleted exactly-once tessages in bulk, had no reviewed design and no administration API, and was used only by its own
+tests. Without it, nothing is lost:
 
-The design that will replace it is staged, never big-bang, and the exactly-once tier never destroys content:
+- **A discovered peer stays known.** If it has been replaced by another endpoint, several known peers handle its tommand
+  types until the current handler is connected. A `Dispatching.MultipleHandlersForTessageTypeException` then names them.
+- **For a required peer that never starts,** the held tevents accumulate. For best-effort tevents, publishing fails with
+  a `Exceptions.BestEffortTeventQueueOverflowException` when the queue is full. For exactly-once tevents, there is no
+  limit, as for any known peer that is down. At each start, the endpoint logs how many are held. It also logs a warning
+  when 1,000 are held, and at each tenfold increase.
+- **Undelivered exactly-once tessages for a peer that never returns** stay in the outbox, and have no other effect.
+- **Stranded tommands** stay stored and visible.
 
-1. **Obsolete subscriptions end through the advertisement lifecycle,** as they do today.
-2. **Orphaned tessages are resolved explicitly, per kind.** Tevents that lost their audience may be archived. A tommand is
-   a required domain action: resolving one that will never execute, by executing it elsewhere, cancelling it formally or
-   archiving it with a recorded decision, is a deliberate act per tommand or per type, never a bulk sweep.
-3. **An archive table-set is the destination of every "this will never be delivered" determination:** the rows move there
-   in one transaction of the same database, queryable and never deleted. The report of every resolving act points into it.
-4. **Decommission, if it returns, is the last step:** it rejects the request while anything is owed, then removes the peer
-   from the known peers. That rejection makes rows owed to a never-met peer impossible, which is what makes the
-   first-contact assertion in `Outbox.PeerLifecycleObserver` a true invariant.
-5. **Removing a retired endpoint's storage,** its table-set and catalog entry, rejected while its process lock is held,
-   belongs to the same surface: see the todo at `ITessagingSqlLayer.IEndpointCatalogSqlLayer`.
-6. **All of it surfaces through the administration bus,** as its increments 6 and 7, built when something real consumes
-   it: [the administration bus's design](TODO/tessaging-administration-bus.md).
+The planned design has these steps. The exactly-once tier never deletes the content of a tessage:
+
+1. **Subscriptions that a peer no longer has end through its advertisement,** as they do today.
+2. **Someone decides explicitly about each kind of tessage without a receiver.** Tevents that nobody subscribes to any
+   more can be archived. A tommand is an action that the domain requires. If it will never be executed, someone must
+   decide for each tommand or each type to execute it elsewhere, to cancel it formally, or to archive it with a recorded
+   decision. This is never done in bulk.
+3. **All tessages that will never be delivered are moved to archive tables,** in one transaction in the same database.
+   They can be queried there, and are never deleted. The report of each decision refers to them.
+4. **Only then can a peer be removed.** The operation rejects the request while any tessage for the peer remains. So
+   there can never be rows that are bound to a peer that isn't known, as the assertion in `Outbox.PeerLifecycleObserver`
+   requires.
+5. **Removing the storage of a retired endpoint,** which is its tables and its catalog entry, is part of the same work.
+   It is rejected while the endpoint's process lock is held. See the todo comment at
+   `ITessagingSqlLayer.IEndpointCatalogSqlLayer`.
+6. **The administration bus provides all of this,** as its increments 6 and 7, when an application needs it: see [the
+   design of the administration bus](TODO/tessaging-administration-bus.md).
 
 ## Handler availability: waiting sends and readiness
 
-Request/response cannot defer — a caller is awaiting a response only a live handler can produce — so its
-levers are how long a send waits, what the failure says, and what an application can await up front. Two
-composing mechanisms:
+A tuery or a typermedia tommand can't be stored and delivered later, because its caller waits for the result. So
+Tessaging provides three things for the time when its handler isn't available: a send waits, its exception explains what
+is wrong, and an application can await the handlers before it starts to work.
 
-### Waiting sends — implicit, per-call, a timeout
+### Waiting sends
 
-A send whose type has no live, unambiguous route right now does not explode. It waits — through
-`IHandlerAvailability`, a condition wait on the router's state (the availability condition is re-evaluated
-the moment the routes or the peer registry could have changed, never polled) — for the world to become right:
-a first contact, a known peer's return, an ambiguity resolving. Then it proceeds normally, the instant the
-world does.
-This is what absorbs steady-state churn: a handler endpoint restarting mid-day creates a seconds-wide
-window with no route, and calls in that window wait it out.
+A send waits if there is currently no route to exactly one handler of its type. It continues as soon as the endpoint
+discovers a new peer, a known peer returns, or only one of several handlers remains. The wait uses the router's monitor
+(`HandlerAvailability.IHandlerAvailability`). The condition is evaluated again each time the routes or the known peers
+may have changed, so it isn't polled. The most common reason for a wait is that the handling endpoint restarts, and has
+no route for a few seconds.
 
-A request/response send can also find a route whose endpoint can't execute it any more. When the call certainly wasn't
-executed, `WaitingTypermediaSend` has it wait for another route and sends it again. The transport says which it was, in the
-`PeerExchangeFailedException`:
+**A call can also find a route to an endpoint that can't execute it any more.** If the call certainly wasn't executed,
+`_private.WaitingTypermediaSend` waits for another route, and sends it again. The
+`Transport.PeerExchangeFailedException` shows which case it is:
 
 - **The endpoint rejected the call because it is stopping** (`PeerExchangeFailedException.IsPeerStopping`).
-  `ITypermediaRouter.CloseTypermediaRoute` closes the route for good, since a stop is final.
-- **No process could be reached at the endpoint's address** (`PeerExchangeFailedException.IsPeerUnreachable`), such as
-  during the second it can take until a reconciliation pass notices that a process has crashed.
-  `ITypermediaRouter.SuspendTypermediaRoute` closes the route until the same process answers a question of discovery's that was asked
-  after that.
+  `ITypermediaRouter.CloseTypermediaRoute` closes the route permanently, because an endpoint that is stopping never
+  continues.
+- **No process could be reached at the endpoint's address** (`PeerExchangeFailedException.IsPeerUnreachable`). This
+  happens, for example, in the time of up to a second between the crash of a process and the reconciliation pass that
+  detects it. `ITypermediaRouter.SuspendTypermediaRoute` closes the route until the same process responds to a discovery
+  query that was started after that.
 
-Both close the *connection* for calls, not the address, since the endpoint's next process can listen at the same address:
-while such a connection's address is registered, every reconciliation pass asks who listens there. Neither touches the
-connection's delivery streams, so exactly-once and best-effort delivery don't depend on it.
+Both close the connection for calls, and not the address, because the endpoint's next process can listen at the same
+address. As long as the address of such a connection is registered, each reconciliation pass queries it. The delivery
+streams of the connection aren't affected, so exactly-once and best-effort delivery don't depend on this.
 
-A call whose outcome is unknown is never sent again, except a tuery whose connection was lost
-(`PeerExchangeFailedException.IsConnectionLost`), once for each call. `WaitingTypermediaSend` asks it again at once, and closes no
-route first: a lost connection doesn't say whether the process is gone, and asking again shows it. A process that is gone
-can't be reached, which is the second case above. A stopping process can't use up the one retry: a normal stop
-loses no connection, and when the process does close connections, it accepts no new one
-([how an endpoint stops serving its callers](how-an-endpoint-stops-serving-its-callers.md)). When the call then ends without an answer, it reports an unknown
-outcome, whatever ended it, since the tuery may have been executed the first time.
+**A call whose outcome is unknown is never sent again, with one exception:** a tuery whose connection was lost
+(`PeerExchangeFailedException.IsConnectionLost`) is sent once more. `_private.WaitingTypermediaSend` sends it
+immediately, and closes no route first. A lost connection doesn't show whether the process is gone, but the second
+attempt does: a process that is gone can't be reached, which is the second case above. The endpoint's normal stop can't
+use up this one retry, because it loses no connection. When a stopping process does close connections, it accepts no new
+ones ([how an endpoint stops serving its callers](how-an-endpoint-stops-serving-its-callers.md)). If the call then ends
+without a response, its exception always says that the outcome is unknown, because the first attempt may have executed
+the tuery.
 
-- **The timeout is the endpoint's handler-availability timeout**: a flat 30 seconds unless the
-  composition declares otherwise (`EndpointBuilder.SetHandlerAvailabilityTimeout`). It covers all the waits of one call
-  together. The time an endpoint has the call before it rejects it doesn't count; the time spent failing to connect does
+**The timeout:**
+
+- **It is the endpoint's handler-availability timeout,** 30 seconds unless it is declared with
+  `EndpointBuilder.SetHandlerAvailabilityTimeout`. All waits of one call share it. The time in which an endpoint has the
+  call before it rejects it doesn't count. The time in which connecting fails does count
   (`HandlerAvailabilityTimeout.Countdown`).
-- **When waiting failed, or could not help, the exception says which situation it is.** It is thrown when the timeout expires, and
-  at once when the endpoint is stopping:
+- **It starts only when each registered address has been tried once.** For an endpoint, this has happened when its start
+  completes. A client can be used as soon as it is built, so its first calls wait for this first.
+- **A `Client.TypermediaClient` waits in the same way,** with the same code. It discovers endpoints through a registry
+  as an endpoint does, and has its own handler-availability timeout
+  (`TypermediaClientBuilder.SetHandlerAvailabilityTimeout`, 30 seconds by default). Disposing the client immediately
+  ends its waiting calls. See [what differs between an endpoint and a
+  client](how-endpoints-are-discovered.md#what-differs-between-an-endpoint-and-a-client).
 
-  | What the sender knows then | A tuery or typermedia tommand | An exactly-once tommand |
-  |---|---|---|
-  | An endpoint that it has discovered handles the type, but isn't available | `HandlerUnavailableException` | None: it is bound to that endpoint, and waits in the outbox |
-  | No endpoint that it has discovered handles the type | `NoHandlerForTypermediaTypeException` | `NoHandlerForTessageTypeException` |
-  | Several do, and it can't choose | `MultipleHandlersForTypermediaTypeException` | `MultipleHandlersForTessageTypeException`, internal on purpose |
+**The exception shows what the sender knows.** It is thrown when the timeout expires, or immediately when the endpoint
+is stopping:
 
-  Until 2026-12-24 `NoHandlerForTypermediaTypeException` was both of the first two, which only its message told apart. Magnus: "Us knowing perfectly well
-  which endpoint handles something, but it is currently unavailable, and us not knowing any handler for the tessage is dramatically different".
-- **The `InnerException` of a `HandlerUnavailableException` says why the endpoint isn't available,** as it was last found at its own address. The
-  first of these that there is: what discovery found there since a call failed, such as a process of another protocol version; what a call failed with there
-  (`ITypermediaRouter.FindCallBlockingFailure`), also when another call than this one found it; what this call itself failed with before the connection was
-  dropped; and that a client can't read its registry. Null when nothing has failed, as when the endpoint has left the registry, or is known only
-  from the database.
-- **Known means discovered by this sender,** or remembered in an exactly-once endpoint's database. So a client that was built while its server was down
-  throws `NoHandlerForTypermediaTypeException`: it can't know what the server handles. For a tessage that is addressed to one endpoint, only that endpoint counts.
-- What still throws immediately is *different exception types entirely*: programming-error-shaped failures
-  (a non-remotable type, an unmapped type, a message-type-rule violation — waiting only delays the stack
-  trace) and request/response sends once the endpoint has stopped.
-- **An exactly-once tommand sent during shutdown binds as before it.** The stop drains the inbox after it has stopped the
-  router, so a handler can send one then. It binds to the handler that was connected as the router stopped, otherwise to
-  the sole known one, and is only stored: the next start numbers it, after everything committed to that receiver before
-  it, and delivers it. With no such receiver the send throws at once, since the endpoint can't discover one any more.
-- **A request/response send during shutdown takes the routes that are live, and once the router has stopped, those that were
-  live as it stopped.** The connections that
-  carry it stay open until the container is disposed, so what the stop waits for, such as a tevent observer, can still call
-  other endpoints. The stop closes the routes (`ITessagingRouter.CloseTypermediaRoutes`) when it closes the typermedia
-  loopback: once the last work that it waits for has ended, or has outlived its final join.
-- **No send outwaits its own endpoint's stop.** From the moment the stop is requested
-  (`ITessagingRouter.OnStopRequested`), a send that finds no route or receiver fails at once, also if it was already waiting.
-  A call that was sent in vain before throws a `HandlerUnavailableException` with what it last failed with as the reason, whatever routes there are by then. The stop drains the handlers of the calls it
-  has admitted before it stops the router, so a handler that waited for another endpoint would hold the stop up for as long
-  as the timeout. The cost is that an endpoint that would have connected while the stop drains is not waited for.
-- **The exactly-once cold-start bind waits too**: a tommand sent before its handler was discovered waits for
-  the first contact and *then* binds — the wait strictly precedes the one bind-at-send, so the pair's
-  single ordered receiver-deduped stream is untouched and exactly-once in-order holds unchanged.
-- **A `TypermediaClient` waits in the same way,** with the same code: it finds endpoints through a registry as an endpoint does, and
-  has a handler-availability timeout of its own (`TypermediaClientBuilder.SetHandlerAvailabilityTimeout`, 30 seconds by default). Disposing it
-  ends its waiting calls at once, as stopping an endpoint does. See
-  [how endpoints are discovered](how-endpoints-are-discovered.md#what-differs-between-an-endpoint-and-a-client).
-- **The timeout counts only once every registered address has been tried once.** An endpoint has done that when its start completes. A
-  client is built at once, so its first calls wait for it first.
-- **A `NoHandlerForTypermediaTypeException` contains the registered addresses where no process can be reached,** each with the reason
-  (`NoHandlerForTypermediaTypeException.FailedConnections`), since the handler may be at one of them. A process that was connected, and that a call
-  couldn't reach, is among them: its next process may be the handler.
-- **A call goes out as soon as one connected endpoint handles it.** An ambiguity shows only between endpoints that are connected by then.
+| What the sender knows | Exception for a tuery or typermedia tommand | Exception for an exactly-once tommand |
+|---|---|---|
+| An endpoint that it knows handles the type, but isn't available | `Typermedia.HandlerUnavailableException` | None. The tommand is bound to that endpoint, and waits in the outbox. |
+| No endpoint that it knows handles the type | `Client.NoHandlerForTypermediaTypeException` | `Exceptions.NoHandlerForTessageTypeException` |
+| Several endpoints handle the type, and it can't choose | `Client.MultipleHandlersForTypermediaTypeException` | `Dispatching.MultipleHandlersForTessageTypeException`, which is internal |
 
-### Readiness — an explicit awaitable
+- **The first two are different exception types on purpose.** Magnus: "Us knowing perfectly well which endpoint handles
+  something, but it is currently unavailable, and us not knowing any handler for the tessage is dramatically different".
+- **An endpoint is known if this sender has discovered it,** or if it is stored in an exactly-once endpoint's database.
+  So a client that was built while its server was down throws a `Client.NoHandlerForTypermediaTypeException`, because it
+  can't know what the server handles. For a tessage that is addressed to an endpoint, only that endpoint counts.
+- **`HandlerUnavailableException.InnerException` says why the endpoint isn't available.** It is the first of these that
+  exists:
+  1. What discovery found at the endpoint's address since a call failed there, such as a process with another protocol
+     version.
+  2. The failure of the last call to that address, also if another call than this one had it
+     (`ITypermediaRouter.FindCallBlockingFailure`).
+  3. The last failure of this call, before the connection was dropped.
+  4. The failure to read the registry, in a client.
 
-`IEndpoint.AwaitReadinessAsync(ReadinessTypes, cancellationToken?, timeout?)` completes when the endpoint can reach a handler
-for every named type: its own handler map serves it (in-boundary counts as available), an exactly-once tommand
-type has a bindable receiver, or a request/response type has exactly one live route — precisely the
-availability a send would not have to wait for, so the two mechanisms compose instead of overlapping.
+  It is null if nothing has failed, for example when the endpoint has left the registry, or is known only from the
+  database.
+- **`NoHandlerForTypermediaTypeException.FailedConnections` contains the registered addresses at which no process can be
+  reached,** each with the reason, because the handler may be at one of them. This includes the address of a connected
+  process that a call couldn't reach, because its next process may be the handler.
+- **Several handlers are detected only when more than one of them is connected.** A call is sent as soon as one
+  connected endpoint handles it.
 
-- **Awaited on types, never on peers** — deployment topology stays out of application code. The type sets
-  come from the reflection factories `ReadinessTypes.FromAssemblyContaining` and `ReadinessTypes.FromNamespaceOf`, which admit only the
-  remotable single-handler kinds; a set that is empty or would include anything else fails loud at
-  composition. Tevents are excluded — multi-subscriber, no "available" concept, fully served by the
-  queue/persist machinery above.
-- **What readiness buys that waiting sends cannot**: who pays the wait (front-loaded to startup instead of
-  the first unlucky caller), operations integration (an orchestrator's readiness probe wires to it), and
-  fail-fast policy (a misdeployment surfaces once, at boot, instead of as every call timing out forever).
-- A timeout throws `EndpointNotReadyException`, naming every type still unavailable
-  with the known-but-down vs never-seen wording per type.
+**Some sends fail immediately,** with other exception types. These are programming errors, for which a wait would only
+delay the exception: a type that isn't remotable, an unmapped type, or a type that breaks a design rule. A tuery or
+typermedia tommand also fails immediately when the endpoint has stopped.
 
-### Structurally excluded, by construction
+**An exactly-once tommand that is sent before its handler has been discovered waits too.** The wait comes before the
+tommand is bound. So the tommand is still bound once, to one receiver, and exactly-once, in-order delivery isn't
+affected.
 
-`ILocalTypermediaNavigatorSession` is a different type that never crosses the wire, so in-process
-navigation cannot race discovery; and a "self" send does not exist remotely at all — a locally handled tommand
-executes inline in the sender's execution, so it has nothing to wait for.
+**While the endpoint stops:**
 
-## Where the behavior is pinned
+- **No send waits any longer.** From the moment at which the stop is requested (`ITypermediaRouter.OnStopRequested`), a
+  send that finds no route or receiver fails immediately, also if it was already waiting. The stop waits for the
+  handlers of the admitted calls before it stops the router. So a handler that waited for another endpoint would delay
+  the stop by up to the timeout. The disadvantage is that the send also fails if the other endpoint would have connected
+  during the stop. A call that already failed to reach an endpoint throws a `Typermedia.HandlerUnavailableException`
+  that contains the last failure, whatever routes there are by then.
+- **An exactly-once tommand is still bound, and stored.** The stop drains the inbox after it has stopped the router, so
+  a handler can still send one. It is bound to the handler that was connected when the router stopped, or else to the
+  only known one. After the next start, it is numbered after everything that was committed to that receiver before it,
+  and delivered. If there is no such receiver, the send throws immediately, because the endpoint discovers no more
+  peers.
+- **A tuery or typermedia tommand uses the current routes and, when the router has stopped, those that it had at that
+  moment.** The connections stay open until the container is disposed. So work that the stop waits for, such as a tevent
+  observer, can still call other endpoints. The stop closes the routes (`ITypermediaRouter.CloseTypermediaRoutes`)
+  together with the typermedia loopback. It does so when the last work that it waits for has ended, or when that work is
+  still running five seconds after the stop was forced.
 
-`test/Compze.Tessaging.IntegrationSpecifications/Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler/`
-holds the known peer specifications (`Peer_registry_tests`, `Tevent_delivery_to_peers_that_are_down_tests`,
-`Tommand_receiver_binding_tests`, `Advertisement_shrink_tests`);
-`test/Compze.Tessaging.IntegrationSpecifications/Hosting/` the queue-while-down, best-effort required-peer, and opt-down specs;
-`test/Compze.Tessaging.Specifications/ExactlyOnce/RequiredPeers/` the exactly-once tevents held for required peers;
-`test/Compze.Tessaging.IntegrationSpecifications/` the readiness and exactly-once-bind-wait specs; and
-`test/Compze.Tessaging.Specifications/Typermedia/` the typermedia waiting-send specs.
+### Readiness
+
+`IEndpoint.AwaitReadinessAsync` completes when the endpoint can reach a handler for each given type. This is the case if
+its own handler map handles the type, if an exactly-once tommand could be bound to a receiver, or if there is exactly
+one route for a tuery or typermedia tommand. For a type that is addressed to an endpoint, there must be at least one
+route. So readiness means exactly that a send wouldn't have to wait.
+
+- **It awaits types, not peers.** So application code doesn't contain the topology of the deployment.
+  `ReadinessTypes.FromAssemblyContaining` and `ReadinessTypes.FromNamespaceOf` collect the types by reflection. They
+  include only remotable types with exactly one handler. An empty set, or a type of another kind, throws immediately.
+  Tevents are excluded, because they can have any number of handlers, and are queued or stored if a subscriber isn't
+  available.
+- **What it provides that waiting sends don't:**
+  - The application waits once at its start, instead of in its first calls.
+  - An orchestrator's readiness probe can use it.
+  - A mistake in the deployment is detected once, at the start, instead of by every call that times out.
+- **When the timeout expires,** it throws an `Exceptions.EndpointNotReadyException`. This names each type that isn't
+  available, and says whether a known peer handles it or no peer that has ever been discovered does.
+
+### Calls that never wait
+
+`Typermedia.ILocalTypermediaNavigatorSession` never sends anything to another endpoint, so it doesn't depend on
+discovery. A tommand that the sending endpoint handles itself doesn't either: its handler runs within the sender's unit
+of work.
+
+## Where it is specified
+
+- **Known peers:** `Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler/` in
+  `test/Compze.Tessaging.IntegrationSpecifications`, in the files `Peer_registry_tests.cs`,
+  `Tevent_delivery_to_peers_that_are_down_tests.cs`, `Tommand_receiver_binding_tests.cs` and
+  `Advertisement_shrink_tests.cs`.
+- **Queues for disconnected peers, required peers for best-effort tevents, and unqueued peers:**
+  `test/Compze.Tessaging.IntegrationSpecifications/Hosting/` and `test/Compze.Tessaging.Specifications/BestEffort/`.
+- **Exactly-once tevents that are held for required peers:**
+  `test/Compze.Tessaging.Specifications/ExactlyOnce/RequiredPeers/`.
+- **Readiness, and exactly-once tommands that wait to be bound:**
+  `test/Compze.Tessaging.IntegrationSpecifications/Readiness/`.
+- **Waiting typermedia calls:** `test/Compze.Tessaging.Specifications/Typermedia/`, mainly in `UnavailableEndpoints/`.
