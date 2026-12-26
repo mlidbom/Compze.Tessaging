@@ -1,7 +1,7 @@
 # How endpoints are discovered
 
 An endpoint, or a `Client.TypermediaClient`, has a registry that lists addresses. Discovery queries the process at each
-address for the endpoint that it runs, and updates the connections as processes start, stop and are replaced.
+address to find out which endpoint it runs, and updates the connections as processes start, stop and are replaced.
 
 | Concept | In the code |
 |---|---|
