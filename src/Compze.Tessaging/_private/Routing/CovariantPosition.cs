@@ -50,14 +50,16 @@ abstract partial class CovariantPosition
                            && !arguments[it.GenericParameterPosition].IsValueType);
    }
 
-   ///<summary>Without the types that an array converts to because its element type does: see <see cref="GetPositionsIn"/> and <see cref="GetFrameworkTypesInConversionsOf"/>.</summary>
+   ///<summary>For an array, this doesn't include the types that it can be converted to only because its element type can be converted.<br/>
+   /// <see cref="GetPositionsIn"/> and <see cref="GetFrameworkTypesInConversionsOf"/> lead to the parts of those.</summary>
    internal static IEnumerable<Type> GetTypeAndSupertypes(Type type) =>
       [..type.ClassInheritanceChain(), ..(type.IsInterface ? [typeof(object)] : Type.EmptyTypes), ..type.GetInterfaces()];
 
    static readonly Type[] IntegerTypes = [typeof(sbyte), typeof(byte), typeof(short), typeof(ushort), typeof(int), typeof(uint), typeof(long), typeof(ulong), typeof(nint), typeof(nuint)];
 
-   ///<summary>The .NET types that are parts of the types that <paramref name="arrayType"/> converts to and that no position in it leads to: <c>Derived[]</c> converts to<br/>
-   /// <c>IList&lt;Base&gt;</c> although <see cref="IList{T}"/> is invariant, and <c>int[]</c> to <c>uint[]</c>.</summary>
+   ///<summary><paramref name="arrayType"/> can be converted to types that contain .NET types to which none of its positions leads.<br/>
+   /// This returns those .NET types. For example, <c>Derived[]</c> can be converted to <c>IList&lt;Base&gt;</c>, although <see cref="IList{T}"/> is<br/>
+   /// invariant, and <c>int[]</c> to <c>uint[]</c>.</summary>
    internal static IEnumerable<Type> GetFrameworkTypesInConversionsOf(Type arrayType)
    {
       //review: The runtime also converts an array of integers or enums to an array of any enum with the same underlying type, such as int[] to DayOfWeek[], although

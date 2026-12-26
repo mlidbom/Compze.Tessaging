@@ -81,9 +81,10 @@ structure ensures exactly-once, in-order delivery.** It has these consequences:
 - **If several known peers handle the type and none is connected, the send waits too.** This happens when an endpoint
   has been replaced, and the old one is still known. As soon as exactly one of them is connected, the tommand can be
   bound to it. In both cases, if the timeout expires first, the send throws a
-  `Dispatching.MultipleHandlersForTessageTypeException`, which names the peers. If none of them is connected, the
-  solution is to start the current handler. The exception type is internal on purpose: it reports a problem in the
-  deployment that must be fixed, and that callers shouldn't catch.
+  `Dispatching.MultipleHandlersForTessageTypeException`, which names the peers. If several of them are connected, the
+  solution is to stop the one that should no longer handle the type. If none of them is connected, the solution is to
+  start the current handler. The exception type is internal on purpose: it reports a problem in the deployment that must
+  be fixed, and that callers shouldn't catch.
 - **A tommand that the sending endpoint itself handles isn't bound to a peer.** Its handler runs immediately, within the
   sender's unit of work or, if it is deferred, through the endpoint's own inbox.
 
