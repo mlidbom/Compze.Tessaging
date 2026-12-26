@@ -131,10 +131,15 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
 
    ///<summary>Subscribes the endpoint to tevents compatible with <typeparamref name="TTevent"/>, so that dynamic<br/>
    /// observers can observe them. See <see cref="IDynamicTeventObservers"/>. It registers no observer itself.</summary>
-   ///<remarks>An endpoint subscribes to other endpoints' tevents only when it starts. So in an endpoint, creating<br/>
+   ///<remarks>
+   /// <para>An endpoint subscribes to other endpoints' tevents only when it starts. So in an endpoint, creating<br/>
    /// a dynamic observer throws unless its tevent type is compatible with a type subscribed to here, even if only<br/>
    /// this endpoint publishes it. A tevent that arrives while no dynamic observer observes it is not queued for<br/>
-   /// later ones.</remarks>
+   /// later ones.</para>
+   /// <para>If <typeparamref name="TTevent"/> is not remotable, such as <see cref="ITevent"/>, this does not<br/>
+   /// subscribe the endpoint to other endpoints' tevents. Dynamic observers of remotable types can then be created<br/>
+   /// too, but get other endpoints' tevents only if those arrive because of another subscription.</para>
+   ///</remarks>
    public EndpointBuilder SubscribeForDynamicObservers<TTevent>() where TTevent : ITevent
    {
       AssertCompositionOpen();
