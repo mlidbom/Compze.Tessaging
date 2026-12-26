@@ -1,255 +1,278 @@
 # Delivery guarantees
 
-A tessage's type declares what its delivery guarantees, and the endpoints honor it: neither the code that publishes or
-sends it nor the code that handles it chooses. An endpoint that can't honor what a type declares rejects it, loudly,
-when it is declared or when it is published: a guarantee is never silently weakened.
+The type of a tessage declares its delivery guarantee, and the endpoints honor it. Neither the code that publishes or sends
+the tessage nor the code that handles it chooses the guarantee. If an endpoint can't honor what a type declares, it throws an
+exception when the handler is declared or when the tessage is published. Compze never silently weakens a guarantee.
 
 ## The four ways a tevent reaches a handler
 
-Each way gives up one thing the one above it has:
+Each way lacks one property of the way above it:
 
-| | What it is | Gives up |
+| | What happens | What it lacks |
 |---|---|---|
-| **Participation** | Handlers in the publishing endpoint run within the publisher's transaction, before the publish returns. A failing handler fails the publish. | |
-| **Exactly-once** | The tevent is stored in the publisher's transaction, and each subscribing endpoint handles it in a transaction of its own, which commits exactly once. | Taking part in the publisher's transaction. |
-| **Best-effort** | The tevent is sent to the subscribing endpoints, which handle it in a transaction of their own. Nothing is stored, deduplicated or retried. | The certainty that it arrives. |
-| **Observation** | [Observers](observing-tevents.md) watch committed tevents, outside every transaction. | Transactions. |
+| **Participation** | Handlers in the publishing endpoint run within the publisher's transaction, before the publish returns. If a handler fails, the publish fails. | |
+| **Exactly-once** | The tevent is stored in the publisher's transaction. Each subscribing endpoint handles it in its own transaction, which commits exactly once. | It isn't part of the publisher's transaction. |
+| **Best-effort** | The tevent is sent to the subscribing endpoints, which handle it in their own transactions. It isn't stored, deduplicated or retried. | It isn't certain to arrive. |
+| **Observation** | [Observers](observing-tevents.md) get committed tevents, outside every transaction. | It has no transaction. |
 
-Which way a tevent reaches a handler is decided like this:
+These rules decide how a tevent reaches a handler:
 
 - **Every handler in the publishing endpoint participates,** whatever the tevent's type.
-- **A handler in another endpoint receives it exactly once or best-effort,** as the tevent's type declares:
-  `IExactlyOnceTevent` exactly once, any other `IRemotableTevent` best-effort. An `ITevent` that is not remotable never
+- **A handler in another endpoint gets the tevent exactly once or best-effort,** as the tevent's type declares: exactly once
+  for an `IExactlyOnceTevent`, and best-effort for any other `IRemotableTevent`. An `ITevent` that isn't remotable never
   leaves the endpoint that publishes it.
-- **An observer observes,** wherever it is.
+- **An observer observes,** in any endpoint.
 
-Every way delivers a remote tevent on commit: a tevent whose publisher's transaction rolls back reaches no other
-endpoint.
+A tevent is sent to other endpoints only when the publisher's transaction commits. If the transaction rolls back, no other
+endpoint receives the tevent.
 
-A nontransactional at-least-once tommand uses the same durable admission stream as exactly-once tessages.
-Its outside work is unordered, unless the endpoint's ordering partitioner puts it in a partition
-([Ordering partitions](ordering-partitions.md)). Later ordered tessages can finish while it runs, and its committed result
-takes its place in the output streams when the completion commits.
-[Nontransactional tommand handlers](nontransactional-tommand-handlers.md)
+An at-least-once tommand of a [nontransactional tommand handler](nontransactional-tommand-handlers.md) is stored and delivered
+in the same durable stream as exactly-once tessages. The handler's work outside the database is unordered, unless the endpoint
+assigns the tommand to an [ordering partition](ordering-partitions.md). Later ordered tessages can be handled while it runs. The
+tessages in its result get their place in the outgoing streams when the result commits.
 
 ## Exactly-once delivery
 
-An exactly-once tevent or tommand is written to the sending endpoint's outbox within the sender's transaction, so it is
-sent if, and only if, the sender's change commits. The outbox delivers it until the receiving endpoint has stored it in
-its inbox, through network failures and restarts on either side. The receiving endpoint deduplicates it by its `Id`, and
-handles it in a transaction that also records that it was handled, so its handler's transactional effects commit once.
+An exactly-once tevent or tommand is written to the sending endpoint's outbox within the sender's transaction. So it is sent
+if, and only if, the sender's change commits. The outbox retries the delivery until the receiving endpoint has stored the
+tessage in its inbox, despite network failures and restarts on either side. The receiving endpoint deduplicates it by its
+`Id`, and handles it in a transaction that also records that it was handled. So the transactional effects of its handler
+commit once.
 
-- **A subscriber that is down gets it when it returns.** An exactly-once tevent goes to every endpoint whose
-  subscription the publisher *knows*, not only to those connected when it is published. An endpoint knows every
-  other endpoint it has discovered, connected or not, with what that endpoint handles and subscribes to: its *known peers*.
-  What it publishes before it has discovered a subscriber at all isn't stored for that subscriber, unless it requires it:
-  see [Required endpoints](#required-endpoints).
-- **A tommand is bound to one receiver when it is sent:** the endpoint that handles its type and is connected, or else
-  the one known endpoint that handles it. When that endpoint is down, the tommand waits for it.
-- **In order.** What one endpoint sends another, tevents and tommands alike, the other receives in order, across restarts
-  on either side. What one transaction sends comes in the order it sent it. When a transaction begins to commit after
-  another has committed, what it sends comes after what the other sent. Two transactions that commit at the same time, so
-  that neither could see the other's work, may come in either order, but in the same order to every endpoint they both
-  send to. Transactions that send to the same endpoint don't wait for each other to commit. An endpoint handles its
-  exactly-once tessages one at a time, in the order they arrived, unless their handlers are unordered
-  (below), or the endpoint preserves the order for each key instead: see [Ordering partitions](ordering-partitions.md). An
-  application can take a key's partition offline, and its tessages then wait, unhandled, until it is back online: see
-  [Offline ordering partitions](offline-ordering-partitions.md).
-- **An endpoint doesn't start while it still has to send a tessage whose type is gone from its code,** since it could then
-  neither send that one nor what comes after it. The same goes for what it has yet to handle, and for a scheduled tevent:
-  see [Deleting a tessage type](administration.md#deleting-a-tessage-type).
-- **A failing handler is retried, for 5 minutes unless the endpoint declares otherwise.** When a handler throws, its
-  transaction rolls back and the tessage is retried: a few times at once, then with a delay that grows from a second
-  up to a minute. The ordered tessages behind it wait. When its handling has failed
-  for 5 minutes, the tessage is marked failed, and isn't handled again, not after a restart either, until someone retries
-  it: see [Administering endpoints](administration.md). The endpoint goes on with the next. The time counts while the
-  endpoint runs and can reach its database, across restarts: when the endpoint can't reach its database, it is the
-  endpoint that is failing, not the tessage, and nothing counts.
-- **When to give up, declared on the endpoint:** its `RetryPolicy`, in an exactly-once declaration, or on its builder.
-  `RetryPolicy.GiveUpAfter(...)` gives up after another time, and `RetryPolicy.RetryForever` never gives up on a tessage:
-  the order is preserved, whatever that costs the tessages behind it.
-- **A tessage the endpoint can't deserialize is marked failed at its first handling attempt,** since no attempt can fix that, and the
-  endpoint goes on with the next. Under `RetryPolicy.RetryForever` it stays in the order, for a deployment of the endpoint
-  that can read it to handle it in its turn.
-- **A handler can be unordered:** with `HandlingOrder.Unordered`, an argument of each handler verb, the
-  endpoint handles its tessages as soon as it can, up to 20 at once, at the same time as anything else, whatever arrived
-  before them, and one that keeps failing blocks nothing. Its handler then runs at the same time as the endpoint's
-  other handlers, so what it shares with them in memory needs locking. A tevent is unordered only when every
-  handler it runs in the endpoint is.
-- **A handler can have a longer transaction, or a shorter one:** `transactionTimeout`, an argument of each handler verb,
-  sets how long the transaction in which the endpoint handles one of its tessages may run, where it is 45 seconds by
-  default. So a handler that waits a minute on something outside the database runs as any other. A handling whose
-  transaction times out rolls back, and is retried as any failing handling is. The timeout is at most .NET's
-  `TransactionManager.MaximumTimeout`, 10 minutes unless the process raises it, and a tevent's handling gets the longest
-  of its handlers'. A long transaction holds its locks while it runs.
-- **A handler's transaction holds a connection to the domain database, and its locks, for the handler's whole run.**
-  The endpoint claims the tessage, records it handled and runs the handler in one transaction, which doesn't return its
-  connection to the connection pool until it commits. So a handler mustn't wait, while it runs, for other work that
-  needs a connection to the same database, such as another unit of work, or a call whose handler stores in it: once
-  handlers waiting so hold every connection of the pool, none is left for what they wait for. Slow work outside the
-  database belongs after the commit, in a [nontransactional tommand handler](nontransactional-tommand-handlers.md),
-  which runs outside any transaction.
-- **A handler can be cancelled.** A handler that takes a `CancellationToken`, after the unit of work, is passed the
-  token of the execution it serves: for a tessage the endpoint received, one the endpoint's stop cancels; for a handler
-  run within a send or a publish, the token given to `SendAsync` or `PublishAsync`. A handling attempt that a stop cancels doesn't
-  count toward the retry policy. If stop wins before the inbox records a failed attempt, recovery sees the previous
-  history. If the attempt was recorded and stop wins before the terminal mark, recovery sees that attempt and leaves the
-  tessage at its place in the stream. When a write's acknowledgement is lost, the endpoint waits for the database
-  to settle that row before its successor can take the process lock.
+### Receivers
+
+- **A subscriber that is down gets the tevent when it returns.** An exactly-once tevent is sent to the publisher's *known
+  peers* that subscribe to it. The known peers of an endpoint are all endpoints that it has ever discovered, connected or
+  not. For each, it stores which types the peer handles and subscribes to. A tevent isn't stored for a subscriber that the
+  publisher hasn't discovered yet, unless the publisher requires that endpoint. See [Required endpoints](#required-endpoints).
+- **A tommand is bound to one receiver when it is sent.** This is the connected endpoint that handles its type or, if none is
+  connected, the one known endpoint that handles it. If that endpoint is down, the tommand waits for it.
+
+### Order
+
+- **An endpoint receives tessages from another endpoint in order,** both tevents and tommands, across restarts on either side.
+  - The tessages that one transaction sends arrive in the order in which it sent them.
+  - If a transaction begins to commit after another has committed, its tessages arrive after those of the other.
+  - If two transactions commit at the same time, so that neither could see the other's changes, their tessages can arrive in
+    either order. The order is the same in every endpoint that both send to.
+  - Transactions that send to the same endpoint don't wait for each other to commit.
+- **An endpoint handles its exactly-once tessages one at a time, in the order in which they arrived.** There are two
+  exceptions: tessages with [unordered handlers](#handler-options), and endpoints that preserve the order only within each
+  [ordering partition](ordering-partitions.md). An application can also take a partition
+  [offline](offline-ordering-partitions.md). Its tessages then wait, unhandled, until it is online again.
+- **An endpoint doesn't start while it has unsent tessages whose type no longer exists in its code,** because it could deliver
+  neither them nor the tessages after them. The same applies to tessages that it hasn't handled yet, and to scheduled tevents.
+  See [Deleting a tessage type](administration.md#deleting-a-tessage-type).
+
+### Failures and retries
+
+- **A tessage whose handler fails is retried, by default for 5 minutes.** When a handler throws, its transaction rolls back.
+  The endpoint retries the tessage a few times immediately, and then with a delay that increases from a second to a minute.
+  Meanwhile, the ordered tessages after it wait.
+- **Then the tessage is marked failed.** It isn't handled again, not even after a restart, until someone retries it. See
+  [Administering endpoints](administration.md). The endpoint continues with the next tessage.
+- **Only the time when the endpoint runs and can reach its database counts,** and it is accumulated across restarts. When the
+  database can't be reached, the endpoint is failing, not the tessage.
+- **The endpoint's `RetryPolicy` decides when to give up.** Override it in the declaration of an exactly-once endpoint, or set
+  it on the builder. `RetryPolicy.GiveUpAfter(...)` gives up after another time. `RetryPolicy.RetryForever` never gives up, so
+  the order is always preserved, however long the later tessages must wait.
+- **A tessage that the endpoint can't deserialize is marked failed at its first handling attempt,** because a retry can't fix
+  that. The endpoint continues with the next tessage. With `RetryPolicy.RetryForever`, the tessage keeps its place in the
+  order until a deployment of the endpoint can read and handle it.
 
 [!code-csharp[](delivery-guarantees.cs#declaring_a_retry_policy)]
 
+### Handler options
+
+- **Unordered handling.** Pass `HandlingOrder.Unordered` when you register a handler. The endpoint then handles its tessages as
+  soon as it can, whatever arrived before them, up to 20 at the same time. One that keeps failing doesn't block any other. The
+  handler runs concurrently with the endpoint's other handlers, so use locks for state in memory that they share. A tevent is
+  handled unordered only if all its handlers in the endpoint are unordered.
+- **Transaction timeout.** Pass `transactionTimeout` when you register a handler to change how long the transaction that
+  handles a tessage can run. The default is 45 seconds. Increase it for a handler that waits, for example, a minute for
+  something outside the database. The maximum is .NET's `TransactionManager.MaximumTimeout`, which is 10 minutes unless the
+  process raises it. A tevent gets the longest timeout of its handlers. If the transaction times out, it rolls back, and the
+  tessage is retried as after any failure. A transaction holds its locks while it runs.
+- **Cancellation.** A handler can have a `CancellationToken` as a parameter, after the unit of work. For a tessage that the
+  endpoint received, the endpoint's stop cancels the token. For a handler that runs within a send or a publish, it is the
+  token that was passed to `SendAsync` or `PublishAsync`.
+
+A handling attempt that a stop cancels doesn't count toward the retry policy. The tessage keeps its place in the order, and is
+handled when the endpoint starts again. Failed attempts that were recorded before the stop still count. If the endpoint loses
+the database's response to a write, it holds its process lock until the database has either committed or rolled back that write.
+
+> [!WARNING]
+> A handler must not wait for other work that needs a connection to the same database, such as another unit of work, or a call
+> whose handler writes to the database. The endpoint claims the tessage, runs its handler and records it as handled in one
+> transaction, which holds a database connection and its locks until it commits. If handlers that wait in this way hold all
+> connections in the connection pool, there is none left for the work that they wait for. Do slow work outside the database
+> after the commit, in a [nontransactional tommand handler](nontransactional-tommand-handlers.md), which runs outside any
+> transaction.
+
 ## Best-effort delivery
 
-A best-effort tevent is sent to each endpoint that subscribes to it. Its handlers there run in a transaction of their
-own, so their effects are atomic, but nothing is stored, deduplicated or retried, and a handler that throws is logged
-and not run again.
+A best-effort tevent is sent to each endpoint that subscribes to it. The handlers there run in a transaction, so their effects
+are atomic. The tevent isn't stored, deduplicated or retried. If a handler throws, the exception is logged, and the handler
+isn't run again.
 
-Best-effort is still the best effort the publisher can make: it doesn't drop tevents merely because a subscriber is
-away.
+A publisher doesn't drop tevents just because a subscriber is down:
 
-- **Held while a subscriber is down.** The publisher has, in memory, a queue for each endpoint it knows as a
-  subscriber. Tevents published while that endpoint is down wait in the queue, and are delivered, in order, when it
-  returns.
-- **In order, also across the publisher's restarts.** A subscriber receives a publisher's tevents in the order they
-  were published. Each time the publisher starts, as when its process restarts or hands over to a new process, it is a
-  new instance of the publisher. The subscriber finishes with the old instance before it handles anything of the new
-  one: it handles the one tevent the old instance may still be delivering, or sees the old instance's connection
-  close, or waits for it at most ten seconds on the subscriber's registered `TimeProvider`.
-- **What can be lost:** what was published before a subscriber that the publisher doesn't require was first discovered, the one tevent being delivered when a
-  delivery fails, what is queued when the publisher's process ends, and what an old instance of the publisher still
-  delivers once the subscriber has gone on to a new one. A failed delivery pauses the queue until the subscriber
-  responds again: the tevents behind the lost one are delivered, in order, never skipped.
-- **Bounded.** A queue holds at most 10,000 tevents. A publish that would overflow one fails with
-  `BestEffortTeventQueueOverflowException`, naming the subscriber.
+- **They are queued while a subscriber is down.** The publisher has a queue in memory for each endpoint that it knows as a
+  subscriber. Tevents that are published while that endpoint is down are delivered, in order, when it returns.
+- **They arrive in order, also when the publisher restarts.** A subscriber receives a publisher's tevents in the order in which
+  they were published. Each start of the publisher, such as when its process restarts or hands over to a new process, creates a
+  new instance of it. The subscriber finishes with the old instance before it handles any tevent from the new one. It waits
+  until it has handled the last tevent that the old instance may still be delivering, or until the old instance's connection
+  closes, but for at most ten seconds on the subscriber's registered `TimeProvider`.
+- **A queue holds at most 10,000 tevents.** A publish that would exceed this fails with a
+  `BestEffortTeventQueueOverflowException` that names the subscriber.
 
-Two declarations adjust this for chosen endpoints:
+These tevents can be lost:
 
-- **`RequiredPeers`** lists endpoints that everything published is held for until they are discovered: see
+- those published before the publisher discovered the subscriber for the first time, unless the publisher requires it
+- the one that is being delivered when a delivery fails
+- those that are queued when the publisher's process ends
+- those that an old instance of the publisher still delivers after the subscriber has continued with a new one
+
+After a failed delivery, the queue pauses until the subscriber responds again. The tevents after the lost one are then
+delivered in order. None of them is skipped.
+
+You can change this for individual endpoints:
+
+- **`RequiredPeers`** lists endpoints for which the publisher holds all tevents until it discovers them. See
   [Required endpoints](#required-endpoints).
-- **`UnqueuedPeers`** lists subscribers for which the publisher queues nothing while they are away. A subscriber
-  detached when the publisher reserves queue space misses that publication, even if it reconnects before commit.
-  Detaching discards its unsent queue. A failed send discards the tevent in flight and its queued tail.
+- **`UnqueuedPeers`** lists subscribers for which the publisher queues nothing while they are disconnected. The publish itself
+  decides: if the subscriber is disconnected then, it doesn't get the tevent, even if it reconnects before the transaction
+  commits. When it disconnects, its queue is discarded. When a delivery fails, that tevent and all tevents queued after it are
+  discarded.
 
-The publisher reserves space before serializing. If every candidate declines, it skips serialization. Any number of
-accepting peers share one serialization inside the publishing transaction. Local handlers still participate.
+A tevent is serialized once for all its subscribers, within the publisher's transaction, and not at all if no queue accepts it.
+The handlers in the publishing endpoint participate in either case.
 
 ## Required endpoints
 
-A publisher delivers a tevent to the endpoints that it knows subscribe to it. It knows nothing of an endpoint that it has
-yet to discover, such as one deployed for the first time. And of one that was down when the publisher started, it knows only what that
-endpoint subscribed to before, which its next version may add to. An endpoint names those it can't do without in `RequiredPeers`, in its
-declaration, or with `RequirePeers`, on its builder:
+A publisher delivers a tevent to the endpoints that it knows subscribe to it. It knows nothing about an endpoint that it hasn't
+discovered yet, such as one that is deployed for the first time. If an endpoint is down when the publisher starts, the publisher
+knows only its earlier subscriptions, and the endpoint's next version may add more. To make the publisher hold tevents for
+such an endpoint, list it in `RequiredPeers`, in the publisher's declaration, or pass it to `RequirePeers`, on its builder:
 
 [!code-csharp[](delivery-guarantees.cs#requiring_an_endpoint)]
 
-**Each time the publisher starts, it holds every tevent it publishes for each required endpoint, until it discovers that
-endpoint.** Then it delivers, in order, those that the endpoint subscribes to, and drops the rest. So it doesn't matter
-which of the two starts first. Publishing never waits for a required endpoint, and each required endpoint is on its own: one that is
-missing holds up nothing for the others.
+**Each time the publisher starts, it holds every tevent that it publishes for each required endpoint, until it discovers that
+endpoint.** Then it delivers those that the endpoint subscribes to, in order, and drops the rest. So the two can start in either
+order. Publishing never waits for a required endpoint. If one required endpoint is missing, this doesn't delay the others.
 
 | | Exactly-once tevents | Best-effort tevents |
 |---|---|---|
-| **Held** | in the publisher's outbox, stored in the publishing transaction | in memory |
-| **When the publisher restarts** | stay held | are lost |
-| **When the endpoint is in `UnqueuedPeers` too** | are held all the same | aren't held |
-| **How many** | without a limit. The log warns at 1,000 for an endpoint, and at each tenfold of that | at most 10,000 for an endpoint, as [above](#best-effort-delivery) |
+| **Where they are held** | In the publisher's outbox, stored in the publishing transaction. | In memory. |
+| **When the publisher restarts** | They are still held. | They are lost. |
+| **If the endpoint is also in `UnqueuedPeers`** | They are held. | They aren't held. |
+| **Limit** | None. A warning is logged at 1,000 tevents for an endpoint, and at each tenfold increase. | 10,000 for each endpoint, as [above](#best-effort-delivery). |
 
-- **An exactly-once endpoint can require an endpoint and list it in `UnqueuedPeers` too.** Then only the exactly-once tevents are held
-  for it. Best-effort tevents reach it only while it is connected, from the publisher's start on. That suits an endpoint that must
-  get every exactly-once tevent, and [reads the current state](#refreshing-a-subscriber-after-a-gap) of the rest when it returns.
-  A best-effort endpoint that lists an endpoint in both fails as it is built: it publishes no exactly-once tevents, so nothing would be held.
-- **From the discovery until the publisher restarts,** a required endpoint is a known peer like any other. What it subscribes to is
-  decided when a tevent is published, also while it is down.
-- **The first discovery after the publisher's start settles what the endpoint gets of what was held.** Say that Shop requires
-  Billing, that both are replaced by new versions, one after the other, and that only the new Billing subscribes to
-  `OrderShipped`. If Shop is replaced first, the new Shop discovers the old Billing, which still runs. The old Billing doesn't
-  subscribe to `OrderShipped`, so Shop drops those that it held, and stores no more of them for Billing until it discovers the new one. If Billing is
-  replaced first, it gets every `OrderShipped` that the new Shop publishes.
-- **Require an endpoint that will come.** What is held for one that never does stays stored, and grows. The next version
-  can stop requiring it: then nothing more is held for it. What is held already stays until the endpoint is discovered, or until
-  [you delete it](administration.md#tevents-held-for-a-required-endpoint).
+- **An exactly-once endpoint can list another endpoint in both `RequiredPeers` and `UnqueuedPeers`.** Then only exactly-once
+  tevents are held for it. It gets best-effort tevents only while it is connected. Use this for an endpoint that must get every
+  exactly-once tevent, and that [reads the current state](#refreshing-a-subscriber-after-a-gap) of the rest when it returns. In a
+  best-effort endpoint, this combination throws an exception when the endpoint is built. It publishes no exactly-once tevents, so
+  nothing would be held.
+- **After the discovery, a required endpoint is a known peer like any other,** until the publisher restarts. The subscriptions
+  that the publisher knows when it publishes a tevent decide whether the endpoint gets it, even if the endpoint is down.
+- **The first discovery after the publisher's start decides which of the held tevents the endpoint gets.** For example, Shop
+  requires Billing, both are replaced by new versions, one after the other, and only the new Billing subscribes to
+  `OrderShipped`:
+  - If Shop is replaced first, the new Shop discovers the old Billing, which is still running and doesn't subscribe to
+    `OrderShipped`. Shop drops the ones that it held, and stores no more for Billing until it discovers the new Billing.
+  - If Billing is replaced first, it gets every `OrderShipped` that the new Shop publishes.
+- **Require only an endpoint that will start at some time.** If it never does, the tevents that are held for it accumulate. When
+  a later version of the publisher stops requiring it, no more tevents are held. Those that are already held stay until the
+  endpoint is discovered, or until [you delete them](administration.md#tevents-held-for-a-required-endpoint).
 
 ## The types a publisher must know
 
-A subscription names a type by its [type id](~/docs/type-ids.md). A publisher ignores a subscription to an id that it doesn't
-map, since it could be to a type that it never publishes.
+A subscription identifies a type by its [type id](~/docs/type-ids.md). A publisher ignores a subscription to an id that it
+doesn't map, because the subscription may be to a type that it never publishes.
 
-**So when a type is merged into another, its publishers must go on mapping the old id,** with `ReadRetiredTypeAs`, for as long as
-any subscriber may run a version from before the merge. Such a subscriber still asks for the old id. A publisher that no longer
-maps it sends that subscriber none of the tevents, and says nothing: neither endpoint can tell that something is missing.
+**So if you merge a type into another, its publishers must still map the old id,** with `ReadRetiredTypeAs`, for as long as any
+subscriber may run a version from before the merge. Such a subscriber still subscribes to the old id. A publisher that no longer
+maps it doesn't send the tevents to that subscriber, and reports no error, because neither endpoint can detect that something is
+missing.
 
 ## Refreshing a subscriber after a gap
 
-The subscriber can register a handler for delivery starting or resuming from a particular publisher.
-Its first call confirms that the publisher installed this endpoint instance's advertised subscriptions and can
-deliver to it. Later calls signal that delivery resumed after tevents may have been lost. The publisher can
-report a gap even when its failed send was the last tevent it published. A transaction that selected its
-recipients before attachment and committed afterward can also cause a notification.
+A subscriber can register a handler that runs when best-effort delivery from a specific publisher starts or resumes. The first
+call confirms that the publisher has registered the subscriptions of this instance of the subscriber, and can deliver to it.
+Each later call means that delivery has resumed after tevents may have been lost.
 
-Each registered handler runs in a fresh scope outside a transaction. Compze runs one invocation at a time
-per registration. Several possible gaps can produce one notification. A notification received while the handler
-runs leaves another invocation pending. Compze logs a failed handler invocation and retries it. Each endpoint uses
-its registered `TimeProvider` for retries. The first delay is 100 milliseconds and doubles on each failure up to
-6.4 seconds. A notification exchange with another endpoint gets five seconds per attempt. Endpoint shutdown
-cancels the handler's token and joins active invocations. Handlers must be safe to repeat.
-
-The publisher must discover and reach the subscriber. If the registry reuses an address across restarts without
-exposing the departure, the subscriber must also discover the publisher so it can identify its new instance.
-
-For example, an invoice list can use the notification to read a **baseline**, the billing endpoint's authoritative
-view of its current invoices.
+For example, an invoice list can use this to read a **baseline**, the billing endpoint's authoritative view of its current
+invoices:
 
 [!code-csharp[](delivery-guarantees.cs#reading_a_baseline)]
 
-**Read the state a subscriber holds about a publisher in this handler.** Read the publisher's state there, and apply its
-tevents to it from then on. When a new instance of the publisher starts delivering, the handler runs only once the
-subscriber has handled the old instance's last tevent, and no tevent of the old instance is handled after it. So a read
-in the handler is never overwritten by an older tevent, and it covers whatever the old instance left undelivered.
+**In this handler, read the publisher's state. After that, apply the publisher's tevents to it.** When a new instance of the
+publisher starts to deliver, the handler runs only after the subscriber has handled the old instance's last tevent. No tevent
+from the old instance is handled after that. So an older tevent never overwrites what the handler read, and the state that it
+read includes everything that the old instance didn't deliver.
 
-Ordinary tevents can arrive on either side of a read. If both carry a revision, apply only the newer state,
-including changes in collection membership. For unversioned resources, treat each tevent as a reason to reread and
-serialize those reads with the baseline read. Each application decides how to install its view. Handler failures
-and observer failures are reported by the receiving endpoint independently of these delivery notifications.
+Tevents can arrive both before and after such a read. If the state and the tevents have a version number, apply only the newer
+one, also for changes to which items a collection contains. If they don't, read the state again for each tevent, and don't run
+these reads concurrently with the baseline read. The application decides how to update its view.
+
+How the handler runs:
+
+- **It runs in a new scope, outside a transaction.** Each registered handler runs one call at a time.
+- **It must be safe to repeat.** If it throws, the exception is logged, and the call is retried, first after 100 milliseconds.
+  The delay doubles with each failure, up to 6.4 seconds, on the endpoint's registered `TimeProvider`.
+- **Several possible gaps can cause a single call.** A notification that arrives while the handler runs causes another call.
+- **The endpoint's stop cancels its token,** and waits for calls that are running.
+
+What the notifications cover:
+
+- **The last tevent.** The publisher can report a gap even if the tevent that was lost was the last one that it published.
+- **A tevent published before the connection.** If a transaction published a tevent before the subscriber was connected, and
+  committed afterwards, this can cause a notification too.
+- **Only a subscriber that the publisher can discover and reach.** If the subscriber restarts at the same address, and the
+  registry doesn't show that it was gone, the subscriber must also discover the publisher, to identify itself as a new
+  instance. Each attempt to send a notification times out after five seconds, and is retried.
+- **No failures of handlers or observers.** The receiving endpoint reports those separately.
 
 ## Consistency: the endpoint is the boundary
 
-After each unit of work an endpoint is consistent, not eventually consistent: what one tessage's handling changed in the
-endpoint has been changed in full, by the handlers of every tevent it published there, within the same transaction.
-Where a handler lives decides when it runs:
+After each unit of work, an endpoint is consistent, not eventually consistent. Everything that the handling of a tessage changes
+in the endpoint, including the changes by the handlers of all tevents that it publishes there, commits in one transaction. Where
+a handler is declared decides when it runs:
 
-- **Within the endpoint, at once.** A tevent's handlers in the publishing endpoint participate in the publish, and a
-  tommand whose handler is in the sending endpoint is handled at once, within the sender's unit of work: no outbox, no
-  inbox, and exactly once because it is one transaction.
-- **Within the endpoint, after the sender commits, when the handler is deferred.** A tommand handler registered in an
-  exactly-once declaration's `RegisterDeferredTommandHandlers` is never run within its sender's unit of work. The
-  endpoint stores the tommand in its own inbox within the sender's transaction, and handles it in a unit of work of its
-  own once the sender has committed: exactly once, what the endpoint sends itself in the order the senders committed
-  unless the handler is unordered, and retried while it fails, as the endpoint's retry policy says. The sender neither waits for it nor sees it fail.
-- **In another endpoint, eventually,** with the guarantee its type declares.
+- **In the same endpoint: immediately.** The handlers of a tevent participate in the publish. A tommand whose handler is in the
+  sending endpoint is handled immediately, within the sender's unit of work. It uses neither the outbox nor the inbox, and is
+  handled exactly once because everything happens in one transaction.
+- **In the same endpoint, with a deferred handler: after the sender has committed.** Register such a handler in
+  `RegisterDeferredTommandHandlers` of an exactly-once declaration. It never runs within its sender's unit of work. The endpoint
+  stores the tommand in its own inbox within the sender's transaction. After the commit, it handles the tommand exactly once, in
+  a new unit of work. Tommands that the endpoint sends to itself are handled in the order in which their senders committed, unless
+  the handler is unordered. A failing handler is retried according to the endpoint's retry policy. The sender doesn't wait for the
+  handler, and doesn't get its exceptions.
+- **In another endpoint: eventually,** with the guarantee that the tessage's type declares.
 
-So moving a handler to another endpoint, or deferring it, is a decision about consistency, and it is visible where it is
-made, in the declarations. The price of the boundary is that everything within it runs in one transaction: each participating
-handler adds to the time it holds its locks. When that costs too much, split the endpoint, observe instead of
-participating, or send a tommand to a deferred handler, or to an endpoint, that does the work later.
+So moving a handler to another endpoint, or deferring it, changes consistency, and the declarations show this. The cost of
+consistency within the endpoint is that everything runs in one transaction, and each participating handler makes it hold its
+locks longer. If this costs too much, divide the endpoint, observe instead of participating, or send a tommand to a deferred
+handler, or to another endpoint, that does the work later.
 
-Each sender and publisher has a synchronous form beside its asynchronous one, `Send` beside `SendAsync` and `Publish`
-beside `PublishAsync`, with the same guarantees. The synchronous form runs on the calling thread, and so runs only
-synchronous handlers: a tevent's participating handlers, and the handler of a tommand handled at once. Encountering one that
-returns a `Task`, it fails before any handler runs, saying to call the asynchronous form or make the handler
-synchronous. A deferred handler, or one in another endpoint, runs later in a unit of work of its own, so either form
-sends to it. `Send` waits for a receiver as `SendAsync` does: see [Readiness and waiting sends](readiness-and-waiting-sends.md).
+`Send` and `Publish` have the same guarantees as `SendAsync` and `PublishAsync`. They run on the calling thread, and so can run
+only synchronous participating handlers, and only a synchronous handler of a tommand that is handled immediately. If one of these
+returns a `Task`, the method throws an exception before any handler runs. The message says to call the asynchronous method, or to
+make the handler synchronous. Deferred handlers, and handlers in other endpoints, run later in their own units of work, so both
+kinds of methods can send to them. `Send` waits for a receiver, as `SendAsync` does. See
+[Readiness and waiting sends](readiness-and-waiting-sends.md).
 
-Work of several steps, each of which must be durable, runs on one endpoint as deferred handlers that each send the next
-step to the endpoint itself: once a step's sender has committed, the step is sure to be handled, across crashes and
-restarts. Sending one is rejected before the endpoint has started and once its stop has ended; one sent while the
-endpoint stops is handled when it next starts.
+If work consists of several steps, and each must be durable, use a deferred handler for each step, which sends the next step to
+the endpoint itself. When the sender of a step has committed, the step is certain to be handled, despite crashes and restarts. An
+endpoint rejects such a tommand before it has started, and after its stop has ended. One that is sent while the endpoint stops is
+handled when the endpoint starts again.
 
 [!code-csharp[](delivery-guarantees.cs#deferring_a_tommand_handler)]
 
 ## What isn't there yet
 
-- **Forgetting an endpoint.** An endpoint knows every endpoint it has discovered, and nothing yet makes it forget one. What
-  is owed an endpoint that never returns waits for it: exactly-once tessages in the outbox, and best-effort tevents in
-  memory until the queue's bound fails the publishes. While such tessages wait in the outbox, their types can't be deleted:
-  see [Deleting a tessage type](administration.md#deleting-a-tessage-type).
+- **Removing a known peer.** An endpoint knows every endpoint that it has discovered, and you can't make it forget one. If an
+  endpoint never returns, the tessages for it accumulate: exactly-once tessages in the outbox, and best-effort tevents in memory,
+  until the queue is full and publishing fails. While such tessages are in the outbox, you can't delete their types. See
+  [Deleting a tessage type](administration.md#deleting-a-tessage-type).
