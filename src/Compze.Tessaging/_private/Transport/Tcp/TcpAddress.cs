@@ -10,7 +10,7 @@ static class TcpAddress
 
    public static void AssertValidListenAddress(IPAddress listenAddress) =>
       Argument.Assert(!listenAddress.Equals(IPAddress.Any) && !listenAddress.Equals(IPAddress.IPv6Any),
-                      $"The TCP transport cannot listen on {listenAddress}: that stands for every network interface of this machine, and the address listened on is the address the endpoint announces, which nothing could connect to. Declare the one address of this machine the endpoint is to be reached at.");
+                      $"The TCP transport cannot listen on {listenAddress}, because this address represents all network interfaces of the machine. The endpoint announces the address that it listens on, and other processes could not connect to this one. Specify the IP address of this machine at which the endpoint can be reached.");
 
    public static EndpointAddress CreateServerAddress(IPEndPoint listenAddress) => new(new Uri($"{Scheme}://{listenAddress}"));
 

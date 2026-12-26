@@ -27,8 +27,8 @@ sealed class PeerExchangeFailedException : Exception
       new(new TessageOutcomeUnknownException($"The connection to {address.Uri} was lost before a reply arrived, so the request may have been executed.", cause)) { IsConnectionLost = true };
 
    internal static PeerExchangeFailedException FromInvalidReply(EndpointAddress address, Exception cause) =>
-      FromMissingReply(address, new InvalidDataException($"The process at {address.Uri} gave an invalid answer: {cause.Message}", cause));
+      FromMissingReply(address, new InvalidDataException($"The process at {address.Uri} sent an invalid response: {cause.Message}", cause));
 
    internal static PeerExchangeFailedException FromMissingReply(EndpointAddress address, Exception cause) =>
-      new(new TessageOutcomeUnknownException($"The exchange with {address.Uri} ended without a definitive reply.", cause));
+      new(new TessageOutcomeUnknownException($"The request to {address.Uri} ended without a response that shows whether it was executed.", cause));
 }

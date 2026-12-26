@@ -28,7 +28,7 @@ class EndpointInformationQueryTransport : IEndpointInformationQueryTransport
 
    static TResult DeserializeAnswer<TResult>(string json, EndpointAddress address) where TResult : class
    {
-      try { return EndpointInformationQuerySerializer.DeserializeResult<TResult>(json) ?? throw new JsonException("The answer is null."); }
+      try { return EndpointInformationQuerySerializer.DeserializeResult<TResult>(json) ?? throw new JsonException("The response is null."); }
       catch(Exception invalid) when(invalid is JsonException or ArgumentException) //What the serializer throws, and what the answer's own types throw as their constructors assert what they need.
       {
          throw PeerExchangeFailedException.FromInvalidReply(address, invalid);

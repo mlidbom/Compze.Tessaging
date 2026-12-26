@@ -86,7 +86,7 @@ sealed class ServerConnection
       catch(Exception failure)
 #pragma warning restore CA1031
       {
-         await CloseAfterFailureAsync(failure, "The server could not tell a client that it is stopping.", disconnected).caf();
+         await CloseAfterFailureAsync(failure, "The server could not notify a client that it is stopping.", disconnected).caf();
       }
       finally { _state.Update(() => { _executing--; }); }
    }
@@ -132,7 +132,7 @@ sealed class ServerConnection
          if(!dispatched && !disconnected.IsCancellationRequested)
          {
             await ReplyAsync(_remoteAdmissionClosed.IsCancellationRequested ? TransportResponse.Stopping
-                                : TransportResponse.Failure(TransportOutcome.RejectedBeforeExecution, "Cancelled", "The caller cancelled before dispatch.")).caf();
+                                : TransportResponse.Failure(TransportOutcome.RejectedBeforeExecution, "Cancelled", "The caller cancelled the call before it was executed.")).caf();
          }
       }
 #pragma warning disable CA1031 // An unfinished exchange has no second reply path. Closing the connection settles every still-pending id.

@@ -109,5 +109,5 @@ public class When_an_endpoint_stops_on_a_fatal_failure_while_its_start_waits_in_
         .Must().Satisfy(it => it.StartupInnerMessage != null && it.StartupInnerMessage == it.StopFailureMessage);
 
    [PCT] public void its_inner_exception_says_the_endpoint_has_no_type_mapping_for_the_tevents_type() =>
-      (_startupException.InnerException?.Message).Must().Satisfy(it => it != null && it.Contains("which it has no type mapping for, so it stops", StringComparison.Ordinal));
+      (_startupException.InnerException?.Message).Must().Satisfy(it => it != null && it.Contains("for which it has no type mapping", StringComparison.Ordinal));
 }

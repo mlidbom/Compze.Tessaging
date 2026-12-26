@@ -33,7 +33,7 @@ sealed class TransportRequestHandlerMap : IDisposable
       {
          foreach(var (requestKind, handler) in contribution.RequestHandlers)
          {
-            State.Assert(!handlers.ContainsKey(requestKind), $"Two contributions both claim to handle {requestKind} — every request kind has exactly one handler.");
+            State.Assert(!handlers.ContainsKey(requestKind), $"Two contributions register a handler for {requestKind}. Each request kind must have exactly one handler.");
             handlers.Add(requestKind, handler);
          }
       }
@@ -85,7 +85,7 @@ sealed class TransportRequestHandlerMap : IDisposable
       try
       {
          if(request.Budget is not {} budget) return TransportResponse.Success(handler(request, null, ForcedStop));
-         if(abandoned.IsCancellationRequested) return TransportResponse.Failure(TransportOutcome.RejectedBeforeExecution, "Cancelled", "Call abandoned before execution.");
+         if(abandoned.IsCancellationRequested) return TransportResponse.Failure(TransportOutcome.RejectedBeforeExecution, "Cancelled", "The caller abandoned the call before it was executed.");
          using var lifetime = RemoteCallLifetime.CreateForSynchronousExecution(budget, abandoned, _stopCalls.Token);
          try { return TransportResponse.Success(handler(request, lifetime, ForcedStop)); }
          catch(OperationCanceledException) when(lifetime.DeadlineExpired)
@@ -132,7 +132,7 @@ sealed class TransportRequestHandlerMap : IDisposable
       try
       {
          if(request.Budget is not {} budget) return TransportResponse.Success(await handler(request, null, ForcedStop).caf());
-         if(abandoned.IsCancellationRequested) return TransportResponse.Failure(TransportOutcome.RejectedBeforeExecution, "Cancelled", "Call abandoned before execution.");
+         if(abandoned.IsCancellationRequested) return TransportResponse.Failure(TransportOutcome.RejectedBeforeExecution, "Cancelled", "The caller abandoned the call before it was executed.");
          var lifetime = RemoteCallLifetime.CreateForExecution(budget, abandoned, _stopCalls.Token);
          try { return TransportResponse.Success(await handler(request, lifetime, ForcedStop).caf()); }
          catch(OperationCanceledException) when(lifetime.DeadlineExpired)

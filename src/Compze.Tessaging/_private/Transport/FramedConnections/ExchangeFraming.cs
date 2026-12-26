@@ -99,7 +99,7 @@ static partial class ExchangeFraming
 
    static void ValidatePrefaceByte(byte expected, byte received)
    {
-      if(received != expected) throw new InvalidDataException("The peer does not speak Compze's transport protocol: what it said first is not a preface of it.");
+      if(received != expected) throw new InvalidDataException("The peer does not use Compze's transport protocol: the first data that it sent is not the protocol's preface.");
    }
 
    internal static EncodedFrame EncodeRequest(TransportRequest request)

@@ -53,12 +53,12 @@ public class An_endpoint_declaring_the_TCP_transport : UniversalTestBase
       [PCT] public void building_it_is_rejected_for_the_IPv4_address() =>
          Invoking(() => _host.RegisterEndpoint(new FirstEndpointDeclaration(), new TcpTransportEnvironment(listenAddress: IPAddress.Any)))
            .Must().Throw<ArgumentAssertionFailedException>()
-           .Which.Message.Must().Contain("every network interface");
+           .Which.Message.Must().Contain("all network interfaces");
 
       [PCT] public void building_it_is_rejected_for_the_IPv6_address() =>
          Invoking(() => _host.RegisterEndpoint(new FirstEndpointDeclaration(), new TcpTransportEnvironment(listenAddress: IPAddress.IPv6Any)))
            .Must().Throw<ArgumentAssertionFailedException>()
-           .Which.Message.Must().Contain("every network interface");
+           .Which.Message.Must().Contain("all network interfaces");
    }
 
    class TcpTransportEnvironment : IEndpointEnvironment

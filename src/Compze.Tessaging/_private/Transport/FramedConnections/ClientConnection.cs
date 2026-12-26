@@ -123,7 +123,7 @@ sealed class ClientConnection : IAsyncDisposable
    {
       using var opening = CancellationTokenSource.CreateLinkedTokenSource(_closing.Token);
       using var openingTimer = DedicatedThreadTimer.Schedule(_openAndNegotiateTimeout, opening.Cancel);
-      var stream = RunWithOpeningTimeout(opening, "the connect to complete", OpenStream);
+      var stream = RunWithOpeningTimeout(opening, "the connection to be established", OpenStream);
       var window = RunWithOpeningTimeout(opening, "the endpoint to respond to the negotiation", token => Negotiate(stream, token));
       _state.Update(() => { _window = window; });
       return stream;

@@ -92,7 +92,7 @@ public class When_an_endpoint_receives_a_tevent_of_a_type_it_does_not_map : Univ
 
    [PCT] public void the_fault_says_it_has_no_type_mapping_for_the_tevents_type() =>
       _endpoint.Stopped.Exception!.Flatten().InnerExceptions.Select(it => it.Message)
-               .Must().Satisfy(messages => messages.Any(message => message.Contains("which it has no type mapping for, so it stops", StringComparison.Ordinal)));
+               .Must().Satisfy(messages => messages.Any(message => message.Contains("for which it has no type mapping", StringComparison.Ordinal)));
 
    [PCT] public void the_fault_names_the_tevents_type_and_the_assembly_it_is_declared_in() =>
       _endpoint.Stopped.Exception!.Flatten().InnerExceptions.Select(it => it.Message)

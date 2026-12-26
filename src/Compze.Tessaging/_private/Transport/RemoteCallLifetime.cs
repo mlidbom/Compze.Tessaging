@@ -71,13 +71,13 @@ sealed class RemoteCallLifetime : IDisposable, IAsyncDisposable
       if((CancellationReason)Volatile.Read(ref _cancellationReason) == CancellationReason.Caller)
          return new RemoteCallCanceledException(mayHaveExecuted, _caller);
       var cause = new TimeoutException($"The remote call deadline {Budget.Deadline.Instant:O} expired.");
-      return mayHaveExecuted ? new TessageOutcomeUnknownException("The deadline expired after sending may have begun.", cause)
-                             : new TessageNotExecutedException("The deadline expired before sending.", cause);
+      return mayHaveExecuted ? new TessageOutcomeUnknownException("The deadline expired. The request may already have been sent.", cause)
+                             : new TessageNotExecutedException("The deadline expired before the request was sent.", cause);
    }
 
    public void Dispose()
    {
-      State.Assert(_tokenCancellationMode != TokenCancellationMode.ThreadPool, () => $"The lifetime of an execution may be cancelling on the thread pool: dispose it with {nameof(DisposeAsync)}, which waits for that.");
+      State.Assert(_tokenCancellationMode != TokenCancellationMode.ThreadPool, () => $"This lifetime may still be cancelling its token on the thread pool. Dispose it with {nameof(DisposeAsync)}, which waits for the cancellation to complete.");
       _deadlineTimer.Dispose();
       _callerRegistration.Dispose();
       _stopRegistration.Dispose();
@@ -87,7 +87,7 @@ sealed class RemoteCallLifetime : IDisposable, IAsyncDisposable
 
    public async ValueTask DisposeAsync()
    {
-      State.Assert(_tokenCancellationMode != TokenCancellationMode.DedicatedThread, () => $"The lifetime of a synchronous execution may be cancelling on a thread of its own: dispose it with {nameof(Dispose)}, which waits for that thread.");
+      State.Assert(_tokenCancellationMode != TokenCancellationMode.DedicatedThread, () => $"This lifetime of a synchronous execution may still be cancelling its token on a dedicated thread. Dispose it with {nameof(Dispose)}, which waits for that thread.");
       _deadlineTimer.Dispose();
       await _callerRegistration.DisposeAsync().caf();
       await _stopRegistration.DisposeAsync().caf();

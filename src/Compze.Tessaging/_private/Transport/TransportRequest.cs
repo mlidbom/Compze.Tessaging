@@ -33,7 +33,7 @@ class TransportRequest
       : this(TransportRequestKind.ExactlyOnceTessages, GetFirstTessage(exactlyOnceTessages).TessageId, GetFirstTessage(exactlyOnceTessages).TypeIdString, GetFirstTessage(exactlyOnceTessages).TypeName, body: "")
    {
       if(exactlyOnceTessages.Any(it => it.DeliveryStreamPosition.SenderEndpointId != exactlyOnceTessages[0].DeliveryStreamPosition.SenderEndpointId))
-         throw new InvalidDataException($"{TransportRequestKind.ExactlyOnceTessages} carries the tessages of one sender's delivery stream.");
+         throw new InvalidDataException($"An {TransportRequestKind.ExactlyOnceTessages} request can contain only tessages of one sender's delivery stream.");
       ExactlyOnceTessages = exactlyOnceTessages;
    }
 
@@ -41,7 +41,7 @@ class TransportRequest
       : this(exactlyOnceTessages) => SenderPresence = senderPresence;
 
    static ExactlyOnceTessage GetFirstTessage(IReadOnlyList<ExactlyOnceTessage> exactlyOnceTessages) =>
-      exactlyOnceTessages.Count > 0 ? exactlyOnceTessages[0] : throw new InvalidDataException($"{TransportRequestKind.ExactlyOnceTessages} carries at least one tessage.");
+      exactlyOnceTessages.Count > 0 ? exactlyOnceTessages[0] : throw new InvalidDataException($"An {TransportRequestKind.ExactlyOnceTessages} request must contain at least one tessage.");
 
    internal TransportRequest(TransportRequestKind kind, TessageId tessageId, TypeId payloadType, string body, RemoteCallBudget? budget = null, EndpointInstance? publisher = null)
       : this(kind, tessageId, payloadType.CanonicalString, GetPayloadTypeDescription(payloadType.Type), body, budget, publisher) {}

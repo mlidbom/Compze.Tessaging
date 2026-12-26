@@ -63,7 +63,7 @@ sealed class FramedConnectionServer : IAsyncDisposable
       var allEnded = Task.WhenAll(connections);
       await allEnded.WaitAsync(ClientCloseTimeout, _handlers.Clock).caf(ConfigureAwaitOptions.SuppressThrowing);
       if(connections.Count(it => !it.IsCompleted) is var open and not 0)
-         this.Log().Warning($"The transport server at {Address.Uri} closes {open} connection(s) that the client had not closed {ClientCloseTimeout.TotalSeconds:0} seconds after the server had finished all it executed. Such a client does not know the outcome of a call whose reply it has not read.");
+         this.Log().Warning($"The transport server at {Address.Uri} closes {open} connection(s), because the client did not close them within {ClientCloseTimeout.TotalSeconds:0} seconds after the server had completed all requests. If such a client has not read the response to a call, it does not know the outcome of the call.");
 
       await _clientCloseWaitCancellation.CancelAsync().caf();
       await allEnded.caf();
@@ -140,7 +140,7 @@ sealed class FramedConnectionServer : IAsyncDisposable
 
    async Task RejectIncompatibleClientAsync(byte clientProtocolVersion, Stream connection, CancellationToken token)
    {
-      this.Log().Warning($"Rejected the connection of a client that speaks version {clientProtocolVersion} of Compze's transport protocol: the endpoint listening at {Address.Uri} speaks version {ExchangeFraming.Version}. {ProtocolVersionDifference.GetUpgradeGuidance(localProtocolVersion: ExchangeFraming.Version, peerProtocolVersion: clientProtocolVersion, peerProcessDescription: "the client's process")}");
+      this.Log().Warning($"Rejected the connection of a client that uses version {clientProtocolVersion} of Compze's transport protocol, because the endpoint listening at {Address.Uri} uses version {ExchangeFraming.Version}. {ProtocolVersionDifference.GetUpgradeGuidance(localProtocolVersion: ExchangeFraming.Version, peerProtocolVersion: clientProtocolVersion, peerProcessDescription: "the client's process")}");
       await ExchangeFraming.RejectIncompatibleClientAsync(connection, token).caf();
    }
 }

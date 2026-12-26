@@ -103,7 +103,7 @@ public class When_an_endpoint_of_a_host_stops_on_a_fatal_failure : UniversalTest
 
    [PCT] public void the_fault_holds_the_endpoints_fatal_failure() =>
       _host.Stopped.Exception!.Flatten().InnerExceptions.Select(it => it.Message)
-           .Must().Satisfy(messages => messages.Any(message => message.Contains("which it has no type mapping for, so it stops", StringComparison.Ordinal)));
+           .Must().Satisfy(messages => messages.Any(message => message.Contains("for which it has no type mapping", StringComparison.Ordinal)));
 
    [PCT] public void disposing_the_host_does_not_throw_the_failure_its_Stopped_task_reported() => (_hostDisposalException?.ToString()).Must().BeNull();
 }
