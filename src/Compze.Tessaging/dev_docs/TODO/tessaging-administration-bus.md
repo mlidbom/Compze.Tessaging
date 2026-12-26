@@ -136,7 +136,7 @@ public interface IAdministeredEndpoint
 - **If the endpoint can't be reached, the call fails immediately,** without waiting for the handler-availability timeout. An
   administrator wants to see that it is down.
 - **A handler runs once.** The administration bus has its own executor, without the retries of `TypermediaHandlerExecutor`, which
-  runs a handler that threw up to five times.
+  runs a tommand's handler up to five times if its transaction is a deadlock victim.
 - **A page that only structures the API creates its own result** in the caller's process, without a call (Magnus, 2026-11-28).
   Only a page that shows the endpoint's state is executed by the endpoint.
 - **Each kind of endpoint serves what it has.** A best-effort endpoint serves its identity, its known peers and its best-effort
