@@ -2,12 +2,13 @@ using Compze.Tessaging.Endpoints;
 
 namespace Compze.Tessaging.Hosting.Testing;
 
-///<summary>What only a test declares on an endpoint's builder.</summary>
+///<summary>Configures an endpoint in ways that only tests need.</summary>
 public static class EndpointBuilderTestingExtensions
 {
    extension(EndpointBuilder @this)
    {
-      ///<summary>Bounds each queue for publishing or observing administration tevents to <paramref name="capacity"/> items.</summary>
+      ///<summary>Limits each queue of administration tevents to <paramref name="capacity"/> tevents. Use it to<br/>
+      /// test what happens when tevents are dropped (<see cref="Administration.IAdministrationTeventsDropped"/>).</summary>
       public void LimitAdministrationTeventQueuesTo(int capacity)
       {
          @this.SetAdministrationTeventQueueCapacity(capacity);

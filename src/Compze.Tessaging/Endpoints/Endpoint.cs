@@ -24,21 +24,8 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Endpoints;
 
-///<summary>
-/// An endpoint: a LocalTessagingEngine given identity and a wire — an <see cref="EndpointId"/> (stable identity across
-/// restarts), one transport server with one address, discovery and announcement, the router, its known peers, and the TessageBus
-/// delivery machinery of its tier. There are exactly two endpoint types, differing only in what crossing the endpoint
-/// boundary guarantees: <see cref="BestEffortEndpoint"/> and <see cref="ExactlyOnceEndpoint"/>. Both serve all four tessage
-/// kinds, unconditionally.
-///
-/// The endpoint is first-class: a plain composition root that owns its container and drives its own lifecycle —
-/// <see cref="StartAsync"/> runs the up-phases in order (listen → announce → send), <see cref="StopAsync"/> runs the mirror
-/// (retract → stop sending → stop listening → drain), so an announced address is always one that is actually listening,
-/// and disposal stops the endpoint unless it already stopped, then disposes its container. A fatal failure in the endpoint's
-/// own machinery (<see cref="FatalFailures"/>) stops it at once, without draining, and faults <see cref="Stopped"/>.
-/// An <see cref="IEndpointHost"/> is an optional convenience starting and disposing several endpoints together; it adds
-/// nothing an endpoint cannot do alone.
-///</summary>
+///<summary>The base class of the two kinds of endpoint, <see cref="BestEffortEndpoint"/> and<br/>
+/// <see cref="ExactlyOnceEndpoint"/>. See <see cref="IEndpoint"/>.</summary>
 public abstract partial class Endpoint : IEndpoint
 {
    readonly IDependencyInjectionContainer _container;
@@ -101,9 +88,7 @@ public abstract partial class Endpoint : IEndpoint
 
    public IRootResolver ServiceLocator { get; }
 
-   ///<summary>The address where the endpoint's one transport server listens — serving every remotable capability the endpoint<br/>
-   /// speaks, of every tessage kind. Null until the endpoint is listening, and again once it stops: the transport server clears<br/>
-   /// its address before tearing down, so this is safe to read concurrently with the endpoint starting or stopping.</summary>
+   ///<summary>The address the endpoint listens at. Null while it is not listening.</summary>
    public EndpointAddress? Address => _transportServer.Address;
 
    public bool IsRunning => _isListening && _isSending;
@@ -337,8 +322,8 @@ public abstract partial class Endpoint : IEndpoint
 
    private protected virtual string DescribeProcessLock(IReadOnlyList<Exception> reportedFailures) => "This endpoint has no process lock.";
 
-   ///<summary>Stops the endpoint and releases its resources. If the stop times out, the call throws and the release runs on<br/>
-   /// the thread pool once the stop finishes. A later call awaits that release and throws what it failed on.</summary>
+   ///<summary>Stops the endpoint, unless it has already stopped, and releases its resources. See<br/>
+   /// <see cref="IEndpoint"/>.</summary>
    public ValueTask DisposeAsync() => new(DisposeWithinStopTimeoutAsync(null));
 
    internal Task? Disposal => Volatile.Read(ref _disposal)?.Task;

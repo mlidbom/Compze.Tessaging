@@ -1,13 +1,9 @@
 namespace Compze.Tessaging.Typermedia;
 
-///<summary>The serving endpoint's handler failed or its result could not be prepared. <see cref="Exception.Message"/> is one long<br/>
-/// text for diagnosis: the address, the kind of call, and the exception that failed the call, with its stack trace.<br/>
-/// <see cref="OriginalExceptionMessage"/> and <see cref="OriginalExceptionType"/> give that exception's message and type alone.<br/>
-/// A tommand's unit of work rolled back. Effects outside its transaction may remain.</summary>
-///<remarks>The original exception is the one the handler threw, or, when the handler returned a result that could not be<br/>
-/// serialized, the one that the serialization failed with. When the text of either cannot be encoded as UTF-8, such as when it<br/>
-/// has half a surrogate pair, the caller gets the failure of the encoding instead: an <see cref="System.Text.EncoderFallbackException"/><br/>
-/// and a message that says so.</remarks>
+///<summary>Thrown when the handler of a remotable tuery or typermedia tommand threw, or returned a result that<br/>
+/// could not be serialized. The message contains the original exception with its stack trace.</summary>
+///<remarks>If the handler runs in a unit of work, that has rolled back. What the handler did outside its<br/>
+/// transaction remains.</remarks>
 public sealed class TessageHandlerFailedException : Exception
 {
    internal TessageHandlerFailedException(string details, string originalExceptionType, string originalExceptionMessage) : base(details)
@@ -16,11 +12,11 @@ public sealed class TessageHandlerFailedException : Exception
       OriginalExceptionMessage = originalExceptionMessage;
    }
 
-   ///<summary>The full .NET name of the type of the exception that failed the call. For showing and logging only.</summary>
-   ///<remarks>Code that makes decisions by it breaks when the exception is renamed. A situation that the caller is to act on belongs<br/>
-   /// in the result of the tuery or the tommand.</remarks>
+   ///<summary>The full name of the original exception's type. Use it only for display and logging.</summary>
+   ///<remarks>Do not make decisions by it. If the caller must act on a situation, return that in the result of the<br/>
+   /// tuery or tommand instead.</remarks>
    public string OriginalExceptionType { get; }
 
-   ///<summary>The message of the exception that failed the call, and nothing else. Empty when that exception has none.</summary>
+   ///<summary>The message of the original exception. Empty if it has none.</summary>
    public string OriginalExceptionMessage { get; }
 }

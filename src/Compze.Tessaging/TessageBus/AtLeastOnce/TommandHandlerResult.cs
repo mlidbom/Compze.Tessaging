@@ -3,8 +3,9 @@ using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.TessageBus.AtLeastOnce;
 
-///<summary>The tevents to publish and tommands to send in the transaction that completes a tommand.
-/// Their order is the order in which the completion issues them.</summary>
+///<summary>The tessages that a nontransactional tommand handler returns: exactly-once tevents to publish, and<br/>
+/// at-least-once or exactly-once tommands to send. It can be empty. They are published and sent in the given<br/>
+/// order, in the transaction that completes the tommand.</summary>
 public sealed class TommandHandlerResult
 {
    internal IReadOnlyList<IAtLeastOnceTessage> Tessages { get; }

@@ -7,18 +7,20 @@ using Compze.Tessaging.Typermedia.Client;
 
 namespace Compze.Tessaging.Typermedia;
 
-///<summary>Thrown when the endpoint that handles a typermedia tessage's type is known, since the sender has discovered it, but it wasn't available in time: it has stopped,<br/>
-/// crashed or can't be reached, and no next process of it has come. The sender is an endpoint, or a program with a <see cref="TypermediaClient"/>.</summary>
-///<remarks>An endpoint that restarts doesn't cause it by itself. The call waits for the endpoint's next process, up to the sender's handler-availability timeout, and throws this once<br/>
-/// the timeout has expired. It throws at once when the endpoint that sends is itself stopping, or the client is being disposed.</remarks>
-///<remarks>The <see cref="Exception.InnerException"/> says why the endpoint isn't available, as the sender last found it at the endpoint's address: such as an<br/>
-/// <see cref="EndpointStoppingBeforeExecutionException"/> when it was stopping, an <see cref="IOException"/> when no process could be reached, or a<br/>
-/// <see cref="ProtocolVersionMismatchException"/> when the process there now speaks another version of the transport's protocol. When there is no such failure, and a client can't read its<br/>
-/// registry, it's that failure, since the client then can't look for the next process. It's null when nothing has failed: the endpoint has left the registry, or a sender that<br/>
-/// remembers its peers in its database hasn't found it since the sender's start. The message names the endpoints that are known to handle the type.</remarks>
-///<remarks><b>To handle that a server is down, catch <see cref="NoHandlerForTypermediaTypeException"/> too.</b> A sender that has never discovered the server, such as a client that was<br/>
-/// built while the server was down, can't know what the server handles, and throws that one.</remarks>
-///<remarks>For an <see cref="IEndpointAddressedTypermediaTessage"/> only the endpoint that it is addressed to counts.</remarks>
+///<summary>Thrown when a remotable tuery or typermedia tommand cannot be sent because the endpoint that handles<br/>
+/// its type, which the caller has discovered, is not available: it has stopped, has crashed, or cannot be reached.<br/>
+/// To handle that a server is down, also catch <see cref="NoHandlerForTypermediaTypeException"/>, which is thrown<br/>
+/// if the caller has never discovered the server.</summary>
+///<remarks>
+/// <para>The call first waits for the endpoint, up to the handler-availability timeout of the calling endpoint or<br/>
+/// <see cref="TypermediaClient"/>. So an endpoint that only restarts does not cause it. It is thrown at once if<br/>
+/// the calling endpoint is stopping or the client is being disposed. For an<br/>
+/// <see cref="IEndpointAddressedTypermediaTessage"/>, only the endpoint that it is addressed to counts.</para>
+/// <para>The inner exception says why the endpoint is not available, such as an<br/>
+/// <see cref="EndpointStoppingBeforeExecutionException"/>, an <see cref="IOException"/> or a<br/>
+/// <see cref="ProtocolVersionMismatchException"/>, or why the client cannot read its registry. It is null if<br/>
+/// nothing has failed, such as when the endpoint has left the registry.</para>
+///</remarks>
 public sealed class HandlerUnavailableException : TessageNotExecutedException
 {
    HandlerUnavailableException(string message, Exception? cause) : base(message, cause) {}

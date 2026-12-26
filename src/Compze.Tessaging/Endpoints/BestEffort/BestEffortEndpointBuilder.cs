@@ -6,9 +6,8 @@ using Compze.Tessaging.Engine.HandlerRegistration;
 
 namespace Compze.Tessaging.Endpoints.BestEffort;
 
-///<summary>The <see cref="EndpointBuilder"/> a <see cref="BestEffortEndpoint"/> is built through.<br/>
-/// The best-effort tier declares no database: it persists nothing, which is exactly what makes it the tier with zero<br/>
-/// operational ceremony.</summary>
+///<summary>Configures a <see cref="BestEffortEndpoint"/> while it is being built. See<br/>
+/// <see cref="EndpointBuilder"/>.</summary>
 public sealed class BestEffortEndpointBuilder : EndpointBuilder
 {
    internal BestEffortEndpointBuilder(IContainerBuilder containerBuilder, EndpointConfiguration configuration) : base(containerBuilder, configuration) {}

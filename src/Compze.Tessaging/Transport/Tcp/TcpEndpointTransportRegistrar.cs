@@ -11,18 +11,17 @@ namespace Compze.Tessaging.Transport.Tcp;
 
 public static class TcpEndpointTransportRegistrar
 {
-   ///<summary>Declares the endpoint's transport protocol: TCP — the protocol that reaches other machines with no web stack.<br/>
-   /// Registers the TCP endpoint transport client (<see cref="IEndpointTransportClient"/>), the endpoint-discovery query<br/>
-   /// transport that runs on it, and the endpoint's one transport server (<see cref="IEndpointTransportServer"/>) serving every<br/>
-   /// remotable capability's contributed request handlers.</summary>
-   ///<remarks>The server listens on <paramref name="listenAddress"/>, at a port the operating system picks each time it starts,<br/>
-   /// and that address and port are the endpoint's address, the one it announces. So <paramref name="listenAddress"/> must be an<br/>
-   /// address of this machine that the endpoints it converses with can connect to: <see cref="IPAddress.Loopback"/> for<br/>
-   /// endpoints on this machine only, the machine's address on a network for endpoints on that network. An address that<br/>
-   /// stands for every network interface, such as <see cref="IPAddress.Any"/>, is rejected: nothing can connect to it.</remarks>
-   ///<remarks>The transport authenticates nobody and encrypts nothing: whatever can connect to the address can converse<br/>
-   /// with the endpoint, and whatever sits between two endpoints can read what they say. Listen only on networks where<br/>
-   /// that is acceptable.</remarks>
+   ///<summary>Registers the TCP transport for an endpoint. It connects processes on the same machine or on<br/>
+   /// different machines.</summary>
+   ///<remarks>
+   /// <para>The transport neither authenticates nor encrypts. Anyone who can connect to the address can<br/>
+   /// communicate with the endpoint, and anyone on the network between two endpoints can read what they send. Use<br/>
+   /// it only on networks where that is acceptable.</para>
+   /// <para>The endpoint listens at <paramref name="listenAddress"/> and announces it, with a port that the<br/>
+   /// operating system chooses at each start. It must be an address of this machine that the other endpoints can<br/>
+   /// connect to: <see cref="IPAddress.Loopback"/> if they are all on this machine, or else the machine's address<br/>
+   /// on their network. <see cref="IPAddress.Any"/> is not allowed.</para>
+   ///</remarks>
    public static IComponentRegistrar TcpEndpointTransport(this IComponentRegistrar registrar, IPAddress listenAddress)
    {
       TcpAddress.AssertValidListenAddress(listenAddress);
@@ -34,9 +33,8 @@ public static class TcpEndpointTransportRegistrar
 
    extension(IComponentRegistrar @this)
    {
-      ///<summary>Registers the client side of the TCP transport alone — the transport-client strategy a pure client's<br/>
-      /// composition declares (<see cref="TypermediaClientBuilder.ConfigureTransport"/>): a pure client speaks to endpoints, it<br/>
-      /// never serves, so it listens nowhere and names no address of its own.</summary>
+      ///<summary>Registers the TCP transport for a <see cref="TypermediaClient"/>. See<br/>
+      /// <see cref="TypermediaClientBuilder.ConfigureTransport"/>.</summary>
       public IComponentRegistrar TcpEndpointTransportClient() =>
          @this.IsRegistered<IEndpointTransportClient>()
             ? @this
@@ -45,8 +43,8 @@ public static class TcpEndpointTransportRegistrar
 
    extension(Endpoints.EndpointBuilder @this)
    {
-      ///<summary>Declares the endpoint's transport protocol: TCP — the protocol that reaches other machines with no web stack.<br/>
-      /// See <see cref="TcpEndpointTransport(IComponentRegistrar, IPAddress)"/>, to which this delegates.</summary>
+      ///<summary>Configures the endpoint to use the TCP transport.</summary>
+      ///<inheritdoc cref="TcpEndpointTransport(IComponentRegistrar, IPAddress)"/>
       public Endpoints.EndpointBuilder TcpEndpointTransport(IPAddress listenAddress) => @this.ConfigureTransport(registrar => registrar.TcpEndpointTransport(listenAddress));
    }
 }

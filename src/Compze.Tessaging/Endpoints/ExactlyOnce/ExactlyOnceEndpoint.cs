@@ -16,20 +16,13 @@ using Compze.Tessaging.Typermedia;
 
 namespace Compze.Tessaging.Endpoints.ExactlyOnce;
 
-///<summary>
-/// The exactly-once endpoint: the <see cref="Endpoint"/> whose TessageBus rung is exactly-once. Everything the best-effort
-/// endpoint has, plus the durable vertical in the domain database it joins: the inbox (receiver dedup, transactional retry), the outbox
-/// (durable rows, recovery backlog, per-peer exactly-once in-order delivery streams), durably stored known peers, and the
-/// tommand senders (<see cref="IUnitOfWorkTommandSender"/> /
-/// <see cref="IIndependentTommandSender"/>). Serves all four tessage kinds
-/// unconditionally.
-///
-/// Built from an <see cref="ExactlyOnceEndpointDeclaration{TIdentity}"/>
-/// (<see cref="IExactlyOnceEndpointDeclaration.Build"/>). Which machinery carries a given tessage is decided by the tessage's type and the
-/// consistency law: a send whose handler is in the handler map executes inline, in the sender's execution — exactly-once by
-/// construction, no delivery machinery involved — unless the handler is deferred, when the endpoint's own inbox handles it
-/// once the sender has committed, and a send whose handler lives elsewhere crosses the boundary through the durable vertical.
-///</summary>
+///<summary>An endpoint that sends and receives exactly-once tevents and tommands. It stores its inbox, its outbox<br/>
+/// and the endpoints it knows in a domain database. Declare one by inheriting<br/>
+/// <see cref="ExactlyOnceEndpointDeclaration{TIdentity}"/>.</summary>
+///<remarks>It also does what a <see cref="BestEffort.BestEffortEndpoint"/> does. Its container has an<br/>
+/// <see cref="IUnitOfWorkTommandSender"/> and an <see cref="IIndependentTommandSender"/>. A tommand whose handler<br/>
+/// is in the endpoint itself runs in the sender's unit of work, unless the handler is deferred<br/>
+/// (<see cref="IDeferredTommandHandlerRegistrar"/>).</remarks>
 public class ExactlyOnceEndpoint : Endpoint
 {
    readonly IInbox _inbox;

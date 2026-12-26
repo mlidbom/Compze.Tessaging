@@ -7,70 +7,55 @@ using Compze.Tessaging.Typermedia;
 
 namespace Compze.Tessaging.Endpoints;
 
-///<summary>
-/// The base of the two endpoint-declaration tiers (<see cref="ExactlyOnceEndpointDeclaration{TIdentity}"/> /
-/// <see cref="BestEffortEndpointDeclaration{TIdentity}"/>). An endpoint-declaration is what an endpoint IS — its identity,
-/// its topology stance, and its handlers — declared once, as a class, so that production and tests host the same endpoint
-/// by construction. What varies per deployment — transport, serializer, discovery, the actual
-/// domain database — is the <see cref="IEndpointEnvironment"/>, passed in when the declaration is built.
-///
-/// The declaration is a blueprint, not the running endpoint: instantiable and inspectable with no container and no
-/// lifecycle, and buildable any number of times — one declaration, several endpoint instances across restarts.
-///
-/// Declaring is overriding: scalar aspects are value overrides (<see cref="RequiredPeers"/>,
-/// <see cref="HandlerAvailabilityTimeout"/>), and each tessage-handler kind has its own registration override — a virtual method receiving
-/// the minimal registrar for exactly that kind — so a declaration overrides only the registrations its endpoint actually serves.
-/// Wiring the registration overrides do not cover — store integrations, arbitrary component registration — goes through the tier's
-/// general <c>Declare</c> override, which receives the full <see cref="EndpointBuilder"/> (the tier's subtype).
-///</summary>
-///<typeparam name="TIdentity">The endpoint's identity type — the <see cref="IEndpointIdentity"/> whose compiler-enforced<br/>
-/// static <see cref="IEndpointIdentity.Name"/> and <see cref="IEndpointIdentity.Id"/> this declaration builds under. Usually<br/>
-/// the concrete declaration itself, implementing <see cref="IEndpointIdentity"/> beside inheriting this base; a standalone<br/>
-/// identity type works too, for identities that live apart from their declarations, such as in a tapi that processes share.</typeparam>
+///<summary>The base class of <see cref="ExactlyOnceEndpointDeclaration{TIdentity}"/> and<br/>
+/// <see cref="BestEffortEndpointDeclaration{TIdentity}"/>. A declaration defines an endpoint: its identity, its<br/>
+/// handlers, and how it treats other endpoints. Override the members that the endpoint needs.</summary>
+///<remarks>What differs between deployments, such as the transport and the database, is in the<br/>
+/// <see cref="IEndpointEnvironment"/>. A declaration can be built any number of times, so production and tests can<br/>
+/// run the same endpoint.</remarks>
+///<typeparam name="TIdentity">The type that defines the endpoint's name and id. Usually the declaration itself.<br/>
+/// Use a separate type if processes that do not have the declaration refer to the endpoint.</typeparam>
 public abstract class EndpointDeclaration<TIdentity> where TIdentity : IEndpointIdentity
 {
    private protected EndpointConfiguration Configuration { get; }
 
    protected EndpointDeclaration() => Configuration = new EndpointConfiguration(TIdentity.Name, TIdentity.Id);
 
-   ///<summary>The peers this endpoint requires: what it publishes is held for each until it is discovered, but not best-effort tevents<br/>
-   /// for one that is in <see cref="UnqueuedPeers"/> too. See <see cref="EndpointBuilder.RequirePeers"/>. Empty by default.</summary>
+   ///<summary>The endpoints for which tevents are held until this endpoint has discovered them. See<br/>
+   /// <see cref="EndpointBuilder.RequirePeers"/>. Empty by default.</summary>
    protected virtual IReadOnlyList<EndpointId> RequiredPeers => [];
 
-   ///<summary>The peers this endpoint deliberately queues no best-effort tevents for — see<br/>
-   /// <see cref="EndpointBuilder.DoNotQueueTeventsFor"/>. An exactly-once endpoint can have a peer here and in <see cref="RequiredPeers"/>.<br/>
-   /// Empty by default.</summary>
+   ///<summary>The endpoints for which best-effort tevents are not queued while they are disconnected. See<br/>
+   /// <see cref="EndpointBuilder.DoNotQueueTeventsFor"/>. Empty by default.</summary>
    protected virtual IReadOnlyList<EndpointId> UnqueuedPeers => [];
 
-   ///<summary>The endpoint's handler-availability timeout — see<br/>
-   /// <see cref="EndpointBuilder.SetHandlerAvailabilityTimeout"/>. Null — the default — means the endpoint's<br/>
-   /// standard timeout.</summary>
+   ///<summary>How long a send waits for a handler that cannot be reached. See<br/>
+   /// <see cref="EndpointBuilder.SetHandlerAvailabilityTimeout"/>. Null, the default, means 30 seconds.</summary>
    protected virtual TimeSpan? HandlerAvailabilityTimeout => null;
 
-   ///<summary>Registers the endpoint's components with its container — domain components, query models, and the type-mapping<br/>
-   /// requirements of the assemblies they live in (<c>registrar.RequireMappedTypesFromAssemblyContaining&lt;T&gt;()</c>).</summary>
+   ///<summary>Override to register components in the endpoint's container, and the type mappings the endpoint<br/>
+   /// needs, with <c>registrar.RequireMappedTypesFromAssemblyContaining&lt;T&gt;()</c>.</summary>
    protected virtual void RegisterComponents(IComponentRegistrar registrar) {}
 
-   ///<summary>Override to register tevent subscriptions that do not demand exactly-once delivery — see <see cref="IBestEffortTeventHandlerRegistrar"/>.</summary>
+   ///<summary>Override to register handlers of tevents that are not exactly-once.</summary>
    protected virtual void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) {}
 
-   ///<summary>Override to register handlers for the navigated tommand kinds whose handler runs in a unit of work — see<br/>
-   /// <see cref="ITypermediaTommandHandlerRegistrar"/>.</summary>
+   ///<summary>Override to register handlers of typermedia tommands that run in a unit of work.</summary>
    protected virtual void RegisterTypermediaTommandHandlers(ITypermediaTommandHandlerRegistrar handle) {}
 
-   ///<summary>Override to register handlers for <see cref="TessageTypes.INonTransactionalTypermediaTommand"/>s, which run outside any<br/>
-   /// unit of work — see <see cref="INonTransactionalTypermediaTommandHandlerRegistrar"/>.</summary>
+   ///<summary>Override to register handlers of <see cref="TessageTypes.INonTransactionalTypermediaTommand"/>s,<br/>
+   /// which run outside any transaction.</summary>
    protected virtual void RegisterNonTransactionalTypermediaTommandHandlers(INonTransactionalTypermediaTommandHandlerRegistrar handle) {}
 
-   ///<summary>Override to register tuery handlers — see <see cref="ITueryHandlerRegistrar"/>.</summary>
+   ///<summary>Override to register tuery handlers.</summary>
    protected virtual void RegisterTueryHandlers(ITueryHandlerRegistrar handle) {}
 
-   ///<summary>Override to register tevent observers — observation, the deliberately transaction-ignoring watch surface; see <see cref="ITeventObservationRegistrar"/>.</summary>
+   ///<summary>Override to register observers of committed tevents, which run outside any transaction. See<br/>
+   /// <see cref="ITeventObservationRegistrar"/>.</summary>
    protected virtual void ObserveTevents(ITeventObservationRegistrar observe) {}
 
-   ///<summary>Override to declare observers of the administration tevents the endpoint publishes about itself — see<br/>
-   /// <see cref="IAdministrationTeventObservationRegistrar"/>. Unlike <see cref="ObserveTevents"/>, whose observers watch<br/>
-   /// committed facts only, an administration tevent may report a unit of work that rolled back.</summary>
+   ///<summary>Override to register observers of the tevents that the endpoint publishes about itself, such as a<br/>
+   /// failed handling attempt. See <see cref="IAdministrationTeventObservationRegistrar"/>.</summary>
    protected virtual void ObserveAdministrationTevents(IAdministrationTeventObservationRegistrar observe) {}
 
    private protected void ConfigureSharedAspects(EndpointBuilder builder)

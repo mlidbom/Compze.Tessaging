@@ -13,17 +13,10 @@ using Compze.Threading.Tasks;
 
 namespace Compze.Hosting;
 
-///<summary>
-/// The <see cref="IEndpointHost"/> mechanism: a convenience owning several endpoints' lifecycles in one process. Each
-/// registered endpoint-declaration is built on a fresh container builder from the factory the host was created with
-/// (<see cref="IEndpointHost.RegisterEndpoint(IExactlyOnceEndpointDeclaration)"/>); starting the host starts every endpoint,
-/// each driving its own phase ordering (see <see cref="IEndpoint.StartAsync"/>), and disposing it disposes them. The host
-/// adds nothing an endpoint cannot do alone — endpoints are first-class — and it never knows what an endpoint can do: that
-/// is decided entirely by the endpoint's declaration and environment.
-///
-/// Production hosts are created via <see cref="Production.Create(Func{IContainerBuilder}, IEndpointEnvironment)"/>; tests use the testing host in
-/// Compze.Tessaging.Hosting.Testing, which subclasses this mechanism.
-///</summary>
+///<summary>Builds, starts and disposes several endpoints together, in one process. See<br/>
+/// <see cref="IEndpointHost"/>. Create one with<br/>
+/// <see cref="Production.Create(Func{IContainerBuilder}, IEndpointEnvironment)"/>. In tests, use<br/>
+/// <c>TestingEndpointHost</c>, in Compze.Tessaging.Hosting.Testing.</summary>
 public class EndpointHost : IEndpointHost
 {
    readonly Func<IContainerBuilder> _containerFactory;
@@ -32,11 +25,8 @@ public class EndpointHost : IEndpointHost
 
    protected EndpointHost(Func<IContainerBuilder> containerFactory) => _containerFactory = containerFactory;
 
-   ///<summary>The one <see cref="IEndpointEnvironment"/> every endpoint of this host runs in by default — what<br/>
-   /// <see cref="RegisterEndpoint(IExactlyOnceEndpointDeclaration)"/> builds each declaration in. Public so a composition<br/>
-   /// needing the shared environment plus something extra can wrap it in a decorating <see cref="IEndpointEnvironment"/><br/>
-   /// and register through <see cref="RegisterEndpoint(IExactlyOnceEndpointDeclaration, IEndpointEnvironment)"/>.<br/>
-   /// Reading it on a host created without one fails loud: building an endpoint-declaration takes an environment.</summary>
+   ///<summary>The environment that endpoints are built in, unless they are registered with another.</summary>
+   ///<exception cref="InvalidOperationException">The host was created without an environment.</exception>
    public IEndpointEnvironment Environment
    {
       get
@@ -51,7 +41,9 @@ public class EndpointHost : IEndpointHost
    {
       public static IEndpointHost Create(Func<IContainerBuilder> containerFactory) => new EndpointHost(containerFactory);
 
-      ///<summary>Creates a production host that builds every registered endpoint-declaration (<see cref="EndpointDeclaration{TIdentity}"/>) in <paramref name="environment"/>.</summary>
+      ///<summary>Creates a host that builds its endpoints in <paramref name="environment"/>.</summary>
+      ///<param name="containerFactory">Creates a new container builder for each endpoint.</param>
+      ///<param name="environment">The transport, discovery and domain database of the endpoints.</param>
       public static IEndpointHost Create(Func<IContainerBuilder> containerFactory, IEndpointEnvironment environment) =>
          new EndpointHost(containerFactory) { Environment = environment };
    }

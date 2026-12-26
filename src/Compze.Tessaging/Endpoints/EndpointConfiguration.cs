@@ -1,6 +1,6 @@
 namespace Compze.Tessaging.Endpoints;
 
-///<summary>An endpoint's identity and naming, fixed at registration: the human-readable <see cref="Name"/> and the durable <see cref="Id"/>.</summary>
+///<summary>The identity of an endpoint. Registered in the endpoint's container.</summary>
 public class EndpointConfiguration(string name, EndpointId id)
 {
    internal string Name { get; } = name;

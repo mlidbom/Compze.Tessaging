@@ -4,29 +4,26 @@ using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.Typermedia;
 
-///<summary>The minimal registrar for tuery handlers — what an endpoint-declaration's <c>RegisterTueryHandlers</c><br/>
-/// override receives.</summary>
-///<remarks>A handler that takes a <see cref="CancellationToken"/> receives the token of the call it serves. For a strictly-local<br/>
-/// tuery that is the navigating caller's token, given to <see cref="ILocalTypermediaNavigatorSession"/> or<br/>
-/// <see cref="IIndependentLocalTypermediaNavigator"/>. For a remotable one it is the remote call's token, which<br/>
-/// <see cref="IRemoteTypermediaCall"/> also gives: cancelled at the call's deadline, when its caller cancels or disconnects,<br/>
-/// or when the endpoint is forced to stop.</remarks>
-///<remarks>A handler must only read. That of a remotable tuery can run twice for one call, the second time possibly before the first has<br/>
-/// ended: another endpoint that loses its connection while it waits for the result asks once more.</remarks>
+///<summary>Registers tuery handlers.</summary>
+///<remarks>
+/// <para>A handler must only read. The handler of a remotable tuery can run twice for one call, even at the same<br/>
+/// time: the caller sends the tuery once more if it loses the connection before the result arrives.</para>
+/// <para>For a strictly local tuery, a handler's token is the one that the caller passed to the navigator. For a<br/>
+/// remotable tuery, it is cancelled at the call's deadline, when the caller cancels or disconnects, and when the<br/>
+/// endpoint's stop is forced.</para>
+///</remarks>
 public interface ITueryHandlerRegistrar
 {
-   ///<summary>Registers the handler for <typeparamref name="TTuery"/>. Tuery handlers receive a plain <see cref="IScopeResolver"/>,<br/>
-   /// deliberately: a tuery changes nothing, so its execution is a scope, not a unit of work. The handler also receives the<br/>
-   /// token of the call it serves.</summary>
+   ///<summary>Registers the handler of <typeparamref name="TTuery"/>. The handler runs in a scope, without a<br/>
+   /// transaction. A tuery type can have only one handler.</summary>
    ITueryHandlerRegistrar ForTuery<TTuery, TResult>(Func<TTuery, IScopeResolver, CancellationToken, Task<TResult>> handler) where TTuery : ITuery<TResult> where TResult : class;
 
-   ///<summary>The form of <see cref="ForTuery{TTuery,TResult}(Func{TTuery,IScopeResolver,CancellationToken,Task{TResult}})"/><br/>
-   /// for a handler that waits on nothing it could give up.</summary>
+   ///<summary>Registers a handler that does not need the cancellation token.</summary>
    ITueryHandlerRegistrar ForTuery<TTuery, TResult>(Func<TTuery, IScopeResolver, Task<TResult>> handler) where TTuery : ITuery<TResult> where TResult : class
       => ForTuery<TTuery, TResult>((tuery, scope, _) => handler(tuery, scope));
 
-   ///<summary>Registers a synchronous tuery handler that resolves its dependencies from the tuery's scope. A synchronous call, such<br/>
-   /// as <see cref="ILocalTypermediaNavigatorSession.Execute{TTuery,TResult}"/>, runs only a handler registered in a synchronous form.</summary>
+   ///<summary>Registers a synchronous handler. Synchronous calls in the same process, such as<br/>
+   /// <see cref="ILocalTypermediaNavigatorSession.Execute{TTuery,TResult}"/>, can run only synchronous handlers.</summary>
    ITueryHandlerRegistrar ForTuery<TTuery, TResult>(Func<TTuery, IScopeResolver, TResult> handler) where TTuery : ITuery<TResult> where TResult : class;
 
    internal ITueryHandlerRegistrar Register<TTuery, TResult>(TessageHandlerWithResult<TTuery, IScopeResolver, TResult> handler) where TTuery : ITuery<TResult> where TResult : class;

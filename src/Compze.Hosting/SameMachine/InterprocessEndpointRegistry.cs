@@ -11,20 +11,15 @@ using Compze.Threading.Tasks;
 
 namespace Compze.Hosting.SameMachine;
 
-///<summary>The same-machine <see cref="IEndpointRegistry"/> and <see cref="IEndpointAddressAnnouncer"/>: endpoints announce the<br/>
-/// address they listen on, and every process on the machine that opens the registry — same name, same directory — sees it. Backed by<br/>
-/// an <see cref="IInterprocessObject{T}"/>, so announcements are immediately visible across processes with no server or configuration,<br/>
-/// survive process restarts, and signal every waiting reader the moment they land: a router blocked in<br/>
-/// <see cref="AwaitPossibleMembershipChange"/> — in any process sharing the registry — wakes and reconciles at signal latency<br/>
-/// (tens of milliseconds at most) when an endpoint announces or retracts, instead of waiting out its periodic pass.</summary>
-///<remarks>The backing file outlives crashed processes by design, and a crashed process's addresses must never be routed to — so every<br/>
-/// announcement records the <see cref="ProcessIdentity"/> of its announcing process, addresses whose announcing process is no longer running<br/>
-/// are invisible to readers, and each announcement prunes them from the file.</remarks>
-///<remarks>An endpoint that stops for a successor (<see cref="IEndpoint.HandOverToSuccessorAsync"/>) leaves a mark of its handover in<br/>
-/// place of its address, until the successor announces the endpoint or the time it has for it has passed. A program that looks the endpoint<br/>
-/// up meanwhile, with <see cref="GetAddressAsync"/>, waits for the successor.</remarks>
-///<remarks>Each discovery format has its own registry. During a format-changing upgrade, endpoints using different formats cannot discover<br/>
-/// one another. Once they share the format again, exactly-once delivery resumes from their durable outbox and inbox positions.</remarks>
+///<summary>A registry through which the endpoints of several processes on one machine discover each other. The<br/>
+/// processes share it by opening the same name in the same directory. It needs no server.</summary>
+///<remarks>
+/// <para>The registry is stored in a file. An address is listed only while the process that announced it runs, so<br/>
+/// the addresses of a crashed process disappear.</para>
+/// <para>Processes discover each other only if their versions of Compze store the registry in the same format.<br/>
+/// Endpoints that cannot discover each other during an upgrade do so again once both are upgraded, and<br/>
+/// exactly-once tessages are then delivered.</para>
+///</remarks>
 public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICancellableEndpointRegistry, IHandoverAwareEndpointAddressAnnouncer, IDisposable
 {
    const string FormatVersion = "v3";
@@ -34,18 +29,20 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
    readonly TimeProvider _clock;
    DateTime UtcNow => _clock.GetUtcNow().UtcDateTime;
 
-   ///<summary>Opens — creating it if it does not yet exist — the registry named <paramref name="registryName"/> in <paramref name="directory"/>,<br/>
-   /// shared with every process on the machine that opens the same name and directory. The name and directory ARE the application-suite<br/>
-   /// boundary: processes that should discover each other's endpoints open the same registry; unrelated applications use their own.<br/>
-   /// The name is part of the name of the registry's file, so it must be a file name, with neither <c>/</c> nor <c>\</c> in it.</summary>
+   ///<summary>Opens the registry named <paramref name="registryName"/> in <paramref name="directory"/>, and<br/>
+   /// creates it if it does not exist.</summary>
+   ///<param name="registryName">A valid file name, without <c>/</c> or <c>\</c>. Processes whose endpoints should<br/>
+   /// not discover each other must use different names or directories.</param>
+   ///<param name="directory">The directory of the registry's file.</param>
    public static InterprocessEndpointRegistry OpenOrCreate(string registryName, DirectoryInfo directory) =>
       OpenOrCreate(registryName, directory, TimeProvider.System);
 
-   ///<summary>Opens the registry as <see cref="OpenOrCreate(string, DirectoryInfo)"/> does. The <paramref name="clock"/> times<br/>
-   /// membership waits and the handover to a successor. Every participant opening this registry must agree on UTC and<br/>
-   /// advance time together, because a handover stores the instant at which the successor is due.</summary>
-   ///<remarks>Use a separate directory or registry for each simulation. A stopped clock still lets another participant's<br/>
-   /// announcement wake a waiting client.</remarks>
+   ///<summary>Opens the registry with a clock of its own, such as a fake clock in a test.</summary>
+   ///<param name="registryName">A valid file name, without <c>/</c> or <c>\</c>.</param>
+   ///<param name="directory">The directory of the registry's file.</param>
+   ///<param name="clock">Times the waits, and how long a successor may take to announce itself<br/>
+   /// (<see cref="IEndpoint.HandOverToSuccessorAsync"/>). All processes that open the registry must have the same<br/>
+   /// time, so a test with a fake clock must use a directory of its own.</param>
    public static InterprocessEndpointRegistry OpenOrCreate(string registryName, DirectoryInfo directory, TimeProvider clock) =>
       new(registryName, directory, clock);
 
@@ -63,7 +60,7 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
       static bool IsPortableFileName(string name) => !string.IsNullOrWhiteSpace(name) && name.IndexOfAny([..Path.GetInvalidFileNameChars(), '\\', '/']) < 0;
    }
 
-   ///<summary>The addresses of every announced endpoint whose announcing process is still running.</summary>
+   ///<summary>The addresses of the announced endpoints whose processes are still running.</summary>
    public IEnumerable<EndpointAddress> ServerEndpointAddresses => ReadServerEndpointAddresses(CancellationToken.None);
 
    IEnumerable<EndpointAddress> ICancellableEndpointRegistry.ReadServerEndpointAddresses(CancellationToken cancellationToken) => ReadServerEndpointAddresses(cancellationToken);
@@ -71,11 +68,10 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
    IEnumerable<EndpointAddress> ReadServerEndpointAddresses(CancellationToken cancellationToken) =>
       _sharedState.Read(state => state.LiveAddresses.DistinctBy(address => address.Uri.AbsoluteUri).ToList(), cancellationToken);
 
-   ///<summary>Blocks until the registry's live membership differs from what it is when the wait begins, <paramref name="timeout"/><br/>
-   /// elapses, or <paramref name="cancellationToken"/> is cancelled. Every announcement and retraction — from any process sharing<br/>
-   /// the registry — raises the backing <see cref="IInterprocessObject{T}"/>'s cross-process signal, and the membership condition is<br/>
-   /// re-read on each signal; a write that leaves membership unchanged (an endpoint re-announcing its existing address) keeps waiting.<br/>
-   /// A crashed process raises no signal — its addresses just stop being listed — which is one reason the caller's periodic pass exists.</summary>
+   ///<summary>Blocks until the listed addresses have changed, <paramref name="timeout"/> has passed, or<br/>
+   /// <paramref name="cancellationToken"/> is cancelled.</summary>
+   ///<remarks>It returns as soon as an endpoint is announced or retracted, in any process. A crash of an<br/>
+   /// endpoint's process does not end the wait.</remarks>
    public void AwaitPossibleMembershipChange(TimeSpan timeout, CancellationToken cancellationToken)
    {
       try
@@ -91,25 +87,21 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
    static HashSet<string> GetLiveAddressUris(RegistryState state) =>
       [..state.LiveAddresses.Select(address => address.Uri.AbsoluteUri)];
 
-   ///<summary>Announces <paramref name="address"/> as where the endpoint listens, on behalf of this process.</summary>
+   ///<summary>Announces that the endpoint listens at <paramref name="address"/>, in this process. Replaces the<br/>
+   /// address announced for the endpoint before.</summary>
    public void AnnounceEndpointAddress(EndpointId endpointId, EndpointAddress address) => AnnounceEndpointAddress(endpointId, address, ProcessIdentity.Current);
 
-   ///<summary>Announces <paramref name="address"/> as where the endpoint listens, replacing any address the endpoint announced before,<br/>
-   /// and ending a handover of the endpoint to this, its successor. Also prunes every announcement whose announcing process has exited,<br/>
-   /// and every handover whose time has passed — announcement is the registry's self-cleaning moment.</summary>
+   ///<summary>Announces that the endpoint listens at <paramref name="address"/>, in<br/>
+   /// <paramref name="announcingProcess"/>. Replaces the address announced for the endpoint before.</summary>
    public void AnnounceEndpointAddress(EndpointId endpointId, EndpointAddress address, ProcessIdentity announcingProcess) =>
       _sharedState.Update(state => state.Announce(endpointId.Value, address, announcingProcess, UtcNow));
 
-   ///<summary>Retracts <paramref name="address"/>, which this process announced for the endpoint — what an endpoint does when it stops<br/>
-   /// listening. An address announced for the endpoint since stays, in this process or another.</summary>
+   ///<summary>Retracts <paramref name="address"/>, which this process has announced for the endpoint. Does nothing<br/>
+   /// if another address has been announced for the endpoint since.</summary>
    public void RetractEndpointAddress(EndpointId endpointId, EndpointAddress address) => RetractEndpointAddress(endpointId, address, ProcessIdentity.Current);
 
-   ///<summary>Retracts <paramref name="address"/>, which <paramref name="announcingProcess"/> announced for the endpoint. An address<br/>
-   /// announced for the endpoint since stays, in this process or another.</summary>
-   ///<remarks>A handover of an endpoint starts its new instance before it stops the old one, in a new process or in the same one. The<br/>
-   /// new instance announces the endpoint under the same id, replacing the old instance's address, and the old one then stops,<br/>
-   /// retracting its own address. Its retraction must leave the new instance's address, or nothing would list the endpoint until the<br/>
-   /// new instance announced again.</remarks>
+   ///<summary>Retracts <paramref name="address"/>, which <paramref name="announcingProcess"/> has announced for<br/>
+   /// the endpoint. Does nothing if another address has been announced for the endpoint since.</summary>
    public void RetractEndpointAddress(EndpointId endpointId, EndpointAddress address, ProcessIdentity announcingProcess) =>
       _sharedState.Update(state => state.Retract(endpointId.Value, address, announcingProcess));
 
@@ -120,15 +112,19 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
       _sharedState.Update(state => state.RetractForSuccessor(endpointId.Value, address, ProcessIdentity.Current, successorAnnouncementDeadline, now));
    }
 
-   ///<summary>The address <paramref name="endpoint"/> is announced at, for a program that needs to know whether that endpoint runs, such as one that starts it<br/>
-   /// when it doesn't. While the endpoint is handed over to a successor (<see cref="IEndpoint.HandOverToSuccessorAsync"/>), it waits for the successor<br/>
-   /// to announce it, and returns the successor's address. Null when the endpoint isn't announced and isn't handed over, at once, or<br/>
-   /// when the successor hasn't announced it by the time the handover was to end by.</summary>
-   ///<remarks>To call the endpoint, a program needs no address: a <see cref="Compze.Tessaging.Typermedia.Client.TypermediaClient"/> that is given this registry finds<br/>
-   /// the endpoint, and waits for its successor.</remarks>
-   ///<param name="endpoint">The endpoint to look up.</param>
-   ///<param name="cancellationToken">Ends the wait for a successor.</param>
-   ///<exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled while it waited for a successor.</exception>
+   ///<summary>Returns the address of <paramref name="endpoint"/>, or null if it is not running. Use it in a<br/>
+   /// program that needs to know whether the endpoint runs, such as one that starts it if it does not.</summary>
+   ///<remarks>
+   /// <para>If the endpoint is being handed over to a new instance<br/>
+   /// (<see cref="IEndpoint.HandOverToSuccessorAsync"/>), it waits for the new instance to announce itself, and<br/>
+   /// returns its address. If that takes longer than the time allowed for the handover, it returns null.</para>
+   /// <para>To call the endpoint, you do not need its address: use a<br/>
+   /// <see cref="Compze.Tessaging.Typermedia.Client.TypermediaClient"/> with this registry.</para>
+   ///</remarks>
+   ///<param name="endpoint">The id of the endpoint.</param>
+   ///<param name="cancellationToken">Cancels the wait for a new instance.</param>
+   ///<exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled during the<br/>
+   /// wait.</exception>
    public async Task<EndpointAddress?> GetAddressAsync(EndpointId endpoint, CancellationToken cancellationToken = default)
    {
       while(true)
@@ -143,7 +139,7 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
       }
    }
 
-   ///<summary>Deletes the backing file from disk, destroying the registry for every process sharing it.</summary>
+   ///<summary>Deletes the registry's file, for all processes that share the registry.</summary>
    public void Delete() => _sharedState.Delete();
 
    public void Dispose() => _sharedState.Dispose();

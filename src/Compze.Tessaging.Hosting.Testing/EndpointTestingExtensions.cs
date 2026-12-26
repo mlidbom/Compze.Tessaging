@@ -2,13 +2,13 @@ using Compze.Tessaging.Endpoints;
 
 namespace Compze.Tessaging.Hosting.Testing;
 
-///<summary>Controls an <see cref="Endpoint"/> so a test can observe its peers during downtime.</summary>
+///<summary>Simulates failures of an <see cref="Endpoint"/> in a test.</summary>
 public static class EndpointTestingExtensions
 {
    extension(Endpoint endpoint)
    {
-      ///<summary>Stops <paramref name="endpoint"/> from listening while leaving its address announced. Its peers still know<br/>
-      /// where to send, so a test can observe what happens while delivery is unavailable and after a restart.</summary>
+      ///<summary>Makes the endpoint stop listening, but leaves its address announced. Other endpoints then cannot<br/>
+      /// deliver to it until it is started again as a new instance.</summary>
       public Task SimulateDowntimeAsync()
       {
          return endpoint.StopListeningAsync();

@@ -6,21 +6,16 @@ using Microsoft.CodeAnalysis.Diagnostics;
 
 namespace Compze.Tessaging.Abstractions.Analyzers;
 
-/// <summary>
-/// Suppresses the .NET SDK's warnings that tevents break on purpose, where they do, and nowhere else:<br/>
-/// - CA1040, that an interface should not be empty, on a tevent interface, whose type alone may say all there is to say:<br/>
-///   <c>IConfigurationChanged : ITevent</c>;<br/>
-/// - CA1715, that an interface's name should start with I, on a level of a tevent hierarchy, which may drop it:<br/>
-///   <c>IUserTevent.Profile.Renamed</c>;<br/>
-/// - CA1034, that a nested type should not be visible, on a level, and on a tevent class nested in the tevent class it derives from,<br/>
-///   as the tevent classes mirror the levels they implement.
-/// </summary>
-/// <remarks>
-/// It recognizes each by what the type is, not by the name of its file: a consumer needs no .editorconfig section and no<br/>
-/// <c>#pragma</c> for them. Each other warning of these kinds stands. The levels and tevent classes are those of every tevent<br/>
-/// hierarchy, a taggregate's, a shared tomponent's or a plain one's, as each is named by nesting its interfaces, and a tevent<br/>
-/// interface needs no hierarchy. Compze.Teventive's package suppresses the warnings that only a taggregate's tevents break.
-/// </remarks>
+///<summary>
+/// <para>Suppresses warnings of the .NET SDK for tevent types that are declared as Compze recommends:</para>
+/// <list type="bullet">
+/// <item><description>CA1040 (avoid empty interfaces) for tevent interfaces.</description></item>
+/// <item><description>CA1715 (interface names should start with I) for a tevent interface that is nested<br/>
+/// in the tevent interface it extends.</description></item>
+/// <item><description>CA1034 (nested types should not be visible) for such an interface, and for a<br/>
+/// tevent class that is nested in the tevent class it derives from.</description></item>
+/// </list>
+///</summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class TeventWarningSuppressor : DiagnosticSuppressor
 {
@@ -49,11 +44,11 @@ public sealed class TeventWarningSuppressor : DiagnosticSuppressor
       EmptyInterface,
       "A tevent interface needs no members: its type says what happened, and subscribers subscribe to that type, which no attribute could replace.");
 
-   /// <inheritdoc/>
+   ///<inheritdoc/>
    public override ImmutableArray<SuppressionDescriptor> SupportedSuppressions { get; } =
       [OptionalInterfacePrefix, NestedTeventInterface, NestedTeventClass, TeventInterfaceWithoutMembers];
 
-   /// <inheritdoc/>
+   ///<inheritdoc/>
    public override void ReportSuppressions(SuppressionAnalysisContext context)
    {
       if(TeventHierarchies.FromCompilation(context.Compilation) is not {} hierarchies) return;

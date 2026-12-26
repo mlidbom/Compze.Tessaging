@@ -4,45 +4,39 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Typermedia;
 
-///<summary>The minimal registrar for Typermedia tommand handlers that run in a unit of work — what an endpoint-declaration's<br/>
-/// <c>RegisterTypermediaTommandHandlers</c> override receives: <see cref="IAtMostOnceTypermediaTommand"/>s and strictly-local<br/>
-/// tommands, with and without a declared result. The one tommand kind that is sent rather than navigated — the exactly-once<br/>
-/// tommand — explodes here at registration, pointing at <c>RegisterExactlyOnceTommandHandlers</c>, and so does an<br/>
-/// <see cref="INonTransactionalTypermediaTommand"/>, whose handler <see cref="INonTransactionalTypermediaTommandHandlerRegistrar"/><br/>
-/// registers.</summary>
-///<remarks>A handler that takes a <see cref="CancellationToken"/> receives the token of the call it serves. For a strictly-local<br/>
-/// tommand that is the navigating caller's token, given to <see cref="ILocalTypermediaNavigatorSession"/> or<br/>
-/// <see cref="IIndependentLocalTypermediaNavigator"/>. For a remotable one it is the remote call's token, which<br/>
-/// <see cref="IRemoteTypermediaCall"/> also gives: cancelled at the call's deadline, when its caller cancels or disconnects,<br/>
-/// or when the endpoint is forced to stop.</remarks>
+///<summary>Registers handlers of tommands that run in a unit of work: <see cref="IAtMostOnceTypermediaTommand"/>s<br/>
+/// and strictly local tommands. Registering a handler of another kind of tommand throws. Use<br/>
+/// <see cref="INonTransactionalTypermediaTommandHandlerRegistrar"/> for<br/>
+/// <see cref="INonTransactionalTypermediaTommand"/>s, and<br/>
+/// <see cref="TessageBus.IExactlyOnceTommandHandlerRegistrar"/> for exactly-once tommands.</summary>
+///<remarks>For a strictly local tommand, a handler's token is the one that the caller passed to the navigator. For<br/>
+/// a remotable tommand, it is cancelled at the call's deadline, when the caller cancels or disconnects, and when<br/>
+/// the endpoint's stop is forced.</remarks>
 public interface ITypermediaTommandHandlerRegistrar
 {
-   ///<summary>Registers the handler for <typeparamref name="TTommand"/> — a navigated tommand whose type declares no result.<br/>
-   /// The handler receives the <see cref="IUnitOfWorkResolver"/> of the unit of work its execution IS — a tommand mutates<br/>
-   /// state, so its effects commit or roll back as a whole — and the token of the call it serves.</summary>
+   ///<summary>Registers the handler of <typeparamref name="TTommand"/>, a tommand without a result. The handler<br/>
+   /// runs in a unit of work. A tommand type can have only one handler.</summary>
    ITypermediaTommandHandlerRegistrar ForTommand<TTommand>(Func<TTommand, IUnitOfWorkResolver, CancellationToken, Task> handler) where TTommand : ITommand;
 
-   ///<summary>The form of <see cref="ForTommand{TTommand}(Func{TTommand,IUnitOfWorkResolver,CancellationToken,Task})"/> for a<br/>
-   /// handler that waits on nothing it could give up.</summary>
+   ///<summary>Registers a handler that does not need the cancellation token.</summary>
    ITypermediaTommandHandlerRegistrar ForTommand<TTommand>(Func<TTommand, IUnitOfWorkResolver, Task> handler) where TTommand : ITommand
       => ForTommand<TTommand>((tommand, unitOfWork, _) => handler(tommand, unitOfWork));
 
-   ///<summary>Registers a synchronous tommand handler that resolves its dependencies from the tommand's unit of work. A synchronous<br/>
-   /// call, such as <see cref="ILocalTypermediaNavigatorSession.Execute(IStrictlyLocalTommand,CancellationToken)"/>, runs only a<br/>
-   /// handler registered in a synchronous form.</summary>
+   ///<summary>Registers a synchronous handler. Synchronous calls in the same process, such as<br/>
+   /// <see cref="ILocalTypermediaNavigatorSession.Execute(IStrictlyLocalTommand,CancellationToken)"/>, can run<br/>
+   /// only synchronous handlers.</summary>
    ITypermediaTommandHandlerRegistrar ForTommand<TTommand>(Action<TTommand, IUnitOfWorkResolver> handler) where TTommand : ITommand;
 
-   ///<summary>Registers the handler for <typeparamref name="TTommand"/>, whose result is returned to the caller. The handler receives<br/>
-   /// the tommand's unit of work and the token of the call it serves.</summary>
+   ///<summary>Registers the handler of <typeparamref name="TTommand"/>, a tommand with a result. The handler runs<br/>
+   /// in a unit of work. A tommand type can have only one handler.</summary>
    ITypermediaTommandHandlerRegistrar ForTommand<TTommand, TResult>(Func<TTommand, IUnitOfWorkResolver, CancellationToken, Task<TResult>> handler) where TTommand : ITommand<TResult> where TResult : class;
 
-   ///<summary>The form of <see cref="ForTommand{TTommand,TResult}(Func{TTommand,IUnitOfWorkResolver,CancellationToken,Task{TResult}})"/><br/>
-   /// for a handler that waits on nothing it could give up.</summary>
+   ///<summary>Registers a handler that does not need the cancellation token.</summary>
    ITypermediaTommandHandlerRegistrar ForTommand<TTommand, TResult>(Func<TTommand, IUnitOfWorkResolver, Task<TResult>> handler) where TTommand : ITommand<TResult> where TResult : class
       => ForTommand<TTommand, TResult>((tommand, unitOfWork, _) => handler(tommand, unitOfWork));
 
-   ///<summary>Registers a synchronous handler whose tommand declares a result and whose dependencies come from its unit of work. A<br/>
-   /// synchronous call runs only a handler registered in a synchronous form.</summary>
+   ///<summary>Registers a synchronous handler. Synchronous calls in the same process can run only synchronous<br/>
+   /// handlers.</summary>
    ITypermediaTommandHandlerRegistrar ForTommand<TTommand, TResult>(Func<TTommand, IUnitOfWorkResolver, TResult> handler) where TTommand : ITommand<TResult> where TResult : class;
 
    internal ITypermediaTommandHandlerRegistrar Register<TTommand>(TessageHandler<TTommand, IUnitOfWorkResolver> handler) where TTommand : ITommand;

@@ -3,19 +3,16 @@ using Compze.Tessaging.Endpoints.Discovery;
 
 namespace Compze.Tessaging.Endpoints.BestEffort;
 
-///<summary>
-/// The best-effort endpoint: the <see cref="Endpoint"/> whose TessageBus rung is best-effort. No database. Process-lifetime
-/// known peers; per-peer best-effort tevent queues that outlive connections (queue-while-down,
-/// <see cref="EndpointBuilder.RequirePeers"/> pens for peers that must be discovered before anything is dropped, a bound per peer,
-/// <see cref="EndpointBuilder.DoNotQueueTeventsFor"/> opt-down); arriving tessages dispatch through the engine's executor.
-/// Serves all four tessage kinds unconditionally — but a handler for a tessage type whose declared contract demands
-/// exactly-once delivery fails at composition: this endpoint has no inbox to persist, dedup, and retry with, and an endpoint
-/// that cannot honor a guarantee must not advertise for it.
-///
-/// Built from a <see cref="BestEffortEndpointDeclaration{TIdentity}"/>
-/// (<see cref="IBestEffortEndpointDeclaration.Build"/>); with no durable state, the consistency law holds for it
-/// trivially — inline handling <em>is</em> its consistency.
-///</summary>
+///<summary>An endpoint without a database. The tevents it sends to other endpoints are delivered best-effort: they<br/>
+/// are held in memory while the receiver is disconnected, and can be lost. Declare one by inheriting<br/>
+/// <see cref="BestEffortEndpointDeclaration{TIdentity}"/>.</summary>
+///<remarks>
+/// <para>It serves tueries and typermedia tommands as an <see cref="ExactlyOnce.ExactlyOnceEndpoint"/> does.</para>
+/// <para>It does not support exactly-once tessages. Publishing an exactly-once tevent throws, and so does building<br/>
+/// an endpoint that registers a handler of an exactly-once tommand, or a handler or observer of an exactly-once<br/>
+/// tevent type. If the endpoint subscribes to a base type of exactly-once tevents, it rejects those that other<br/>
+/// endpoints publish, and they stay undelivered in the publisher's outbox.</para>
+///</remarks>
 public class BestEffortEndpoint : Endpoint
 {
    internal BestEffortEndpoint(IDependencyInjectionContainer container,

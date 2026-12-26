@@ -16,13 +16,12 @@ using Compze.Internals.TypeIdentifiers.Interning.MySql.Wiring;
 
 namespace Compze.Tessaging.MySql.Wiring;
 
-///<summary>Registers the MySQL backend for Tessaging.</summary>
+///<summary>Registers MySQL storage for exactly-once endpoints.</summary>
 public static class MySqlTessagingRegistrar
 {
-   ///<summary>Contributes the inbox, outbox, peer registry and endpoint catalog tables to the domain database's schema, and migrates the<br/>
-   /// inboxes and outboxes of its endpoints in a migration of the database's serialized data.<br/>
-   /// Declare the database first with <c>MySqlDomainDatabaseRegistrar.MySqlDomainDatabase</c>.<br/>
-   /// Registers the database's <see cref="ITypeIdInterner"/> unless one is already registered.</summary>
+   ///<summary>Stores an exactly-once endpoint's inbox, outbox and known endpoints in its domain database. First<br/>
+   /// declare the database with <c>MySqlDomainDatabase</c>. It adds the tables to the database's schema. A<br/>
+   /// migration of the database's serialized data includes the tessages in them.</summary>
    public static IComponentRegistrar MySqlTessagingSqlLayer(this IComponentRegistrar registrar) =>
       registrar.MySqlTypeIdInterner()
                .MySqlDatabaseProcessLocks()

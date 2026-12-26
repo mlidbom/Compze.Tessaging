@@ -7,13 +7,8 @@ using Compze.Threading.Tasks;
 
 namespace Compze.Tessaging.Typermedia.Client;
 
-///<summary>The pure client: for a program that calls endpoints' typermedia and is no endpoint itself, such as a user interface or a command. It serves nothing, and<br/>
-/// no endpoint discovers it. Its <see cref="Navigator"/> is all it does.</summary>
-///<remarks>It finds the endpoints that it calls through an <see cref="IEndpointRegistry"/>, as an endpoint does, and its navigator behaves as an endpoint's: a call waits<br/>
-/// until the endpoint that it goes to is found, also while a new process replaces that endpoint's current one. For endpoints at addresses that the<br/>
-/// program knows, use the registry <see cref="IEndpointRegistry.FromAddresses"/>.</remarks>
-///<remarks>It has a container of its own, as an endpoint has. In it, the program declares the transport that the endpoints use, and the type mappings that it shares with<br/>
-/// them.</remarks>
+///<summary>Calls the typermedia APIs of endpoints from a program that has no endpoint itself, such as a user<br/>
+/// interface or a command-line tool.</summary>
 public class TypermediaClient : IAsyncDisposable
 {
    readonly IDependencyInjectionContainer _container;
@@ -21,7 +16,7 @@ public class TypermediaClient : IAsyncDisposable
    readonly TypermediaClientRouter _router;
 #pragma warning restore CA2213
 
-   ///<summary>Calls the typermedia of the endpoints that the client's registry lists.</summary>
+   ///<summary>Calls the endpoints that the client's registry lists.</summary>
    public IRemotableTypermediaNavigator Navigator { get; }
 
    internal TypermediaClient(IDependencyInjectionContainer container)
@@ -32,12 +27,13 @@ public class TypermediaClient : IAsyncDisposable
       _router.Start();
    }
 
-   ///<summary>Builds a client that finds endpoints through <paramref name="registry"/>, and returns at once: it finds them in the background, and a call waits for the<br/>
-   /// endpoint that it goes to.</summary>
+   ///<summary>Builds a client. The client discovers endpoints in the background, and a call waits until the<br/>
+   /// endpoint that it goes to has been discovered.</summary>
    ///<param name="containerBuilder">Builds the client's own container.</param>
-   ///<param name="registry">Lists the endpoints that the client calls: such as the registry they announce themselves in, or<br/>
-   /// <see cref="IEndpointRegistry.FromAddresses"/> for endpoints at known addresses. The client doesn't dispose it, and uses it until the client itself is disposed.</param>
-   ///<param name="build">Declares the client's transport, and what else it needs.</param>
+   ///<param name="registry">Lists the endpoints to call, such as the registry that they announce themselves in, or<br/>
+   /// one from <see cref="IEndpointRegistry.FromAddresses"/>. Do not dispose it before the client. The client does<br/>
+   /// not dispose it.</param>
+   ///<param name="build">Configures the client, including its transport.</param>
    public static TypermediaClient Build(IContainerBuilder containerBuilder, IEndpointRegistry registry, Action<TypermediaClientBuilder> build)
    {
       var builder = new TypermediaClientBuilder(containerBuilder, registry);
@@ -45,8 +41,9 @@ public class TypermediaClient : IAsyncDisposable
       return builder.Build();
    }
 
-   ///<summary>Disposes the client. A call that waits for an endpoint to be found fails at once with a <see cref="TessageNotExecutedException"/>, and one that an endpoint<br/>
-   /// is executing with a <see cref="TessageOutcomeUnknownException"/>.</summary>
+   ///<summary>Disposes the client, without waiting for its calls. A call that waits for an endpoint throws a<br/>
+   /// <see cref="TessageNotExecutedException"/>, and one that is being executed throws a<br/>
+   /// <see cref="TessageOutcomeUnknownException"/>.</summary>
    public async ValueTask DisposeAsync()
    {
       await _router.DisposeAsync().caf(); //First, since it uses the transport, which the container disposes.

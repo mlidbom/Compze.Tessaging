@@ -2,7 +2,7 @@ using Compze.Internals.Contracts;
 
 namespace Compze.Tessaging.Endpoints.Discovery;
 
-///<summary>Where a transport listens, as a value: the URI another endpoint or client connects to. Which transport an address belongs to is the holding component's business — see the address extension properties on <see cref="IEndpoint"/>.</summary>
+///<summary>The address that an endpoint listens at. Two addresses are equal if their URIs are equal.</summary>
 public class EndpointAddress : IEquatable<EndpointAddress>
 {
    public Uri Uri { get; }

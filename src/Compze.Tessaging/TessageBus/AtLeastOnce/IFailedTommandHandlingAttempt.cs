@@ -2,7 +2,8 @@ using Compze.Tessaging.Administration;
 
 namespace Compze.Tessaging.TessageBus.AtLeastOnce;
 
-///<summary>The committed failure on which the retry policy decides, including failures from before a restart.</summary>
+///<summary>The failed handling attempt that an <see cref="IRetryPolicy{TTommand}"/> decides on. Its counts include<br/>
+/// attempts from before a restart of the endpoint.</summary>
 public interface IFailedTommandHandlingAttempt
 {
    TommandHandlingAttemptId Id { get; }

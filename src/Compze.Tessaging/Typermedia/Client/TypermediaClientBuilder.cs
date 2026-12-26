@@ -11,7 +11,8 @@ using Compze.TypeIdentifiers;
 
 namespace Compze.Tessaging.Typermedia.Client;
 
-///<summary>Builds a <see cref="TypermediaClient"/>. What <see cref="TypermediaClient.Build"/> passes to its build callback.</summary>
+///<summary>Configures a <see cref="TypermediaClient"/> while it is being built. Passed to the callback of<br/>
+/// <see cref="TypermediaClient.Build"/>.</summary>
 public sealed class TypermediaClientBuilder
 {
    readonly IContainerBuilder _containerBuilder;
@@ -30,7 +31,9 @@ public sealed class TypermediaClientBuilder
    internal IComponentRegistrar Registrar => _containerBuilder.Registrar;
 
    //todo: This just taking an IComponentRegistrar feels iffy. Can we make setting up the transport easier and safer to do?
-   ///<summary>Declares the transport over which the client calls endpoints: the one that they listen on. Only its client side, since a client runs no server.</summary>
+   ///<summary>Configures the transport of the endpoints that the client calls, with<br/>
+   /// <c>registrar.NamedPipeEndpointTransportClient()</c> or <c>registrar.TcpEndpointTransportClient()</c>. Must<br/>
+   /// be called exactly once.</summary>
    public TypermediaClientBuilder ConfigureTransport(Action<IComponentRegistrar> configure)
    {
       AssertCompositionOpen();
@@ -39,8 +42,8 @@ public sealed class TypermediaClientBuilder
       return this;
    }
 
-   ///<summary>Declares the type mappings that the client requires: those of every assembly that has types that it sends or receives, with<br/>
-   /// <c>registrar.RequireMappedTypesFromAssemblyContaining&lt;T&gt;()</c>.</summary>
+   ///<summary>Registers the type mappings of the tueries and tommands that the client sends, with<br/>
+   /// <c>registrar.RequireMappedTypesFromAssemblyContaining&lt;T&gt;()</c>. Can be called only once.</summary>
    public TypermediaClientBuilder DeclareRequiredTypeMappings(Action<IComponentRegistrar> declare)
    {
       AssertCompositionOpen();
@@ -49,12 +52,15 @@ public sealed class TypermediaClientBuilder
       return this;
    }
 
-   ///<summary>Declares how long a call waits at most for the endpoint that it goes to: until that endpoint is found, until its next process replaces one that stops,<br/>
-   /// and until only one endpoint handles the type, if two do. A call that has waited that long throws a <see cref="HandlerUnavailableException"/>, a<br/>
-   /// <see cref="NoHandlerForTypermediaTypeException"/> if the client has discovered no endpoint that handles the type, or a <see cref="MultipleHandlersForTypermediaTypeException"/>. Declared at most once. The default is 30 seconds, as for an endpoint.</summary>
-   ///<remarks>The time begins to count once the client has tried to connect to every endpoint that its registry lists as the client is built. So with<br/>
-   /// <see cref="TimeSpan.Zero"/>, a call goes to an endpoint that is there, and otherwise fails at once.</remarks>
-   ///<remarks>It doesn't limit how long an endpoint takes to execute the call: the call's <see cref="RemoteCallDeadline"/> does.</remarks>
+   ///<summary>Sets how long a call waits when the endpoint that handles its type cannot be reached, or several<br/>
+   /// endpoints handle it, before it throws. The default is 30 seconds. Can be called only once.</summary>
+   ///<remarks>
+   /// <para>The time is counted from when the client has tried to connect to every endpoint that its registry<br/>
+   /// listed when the client was built. So with <see cref="TimeSpan.Zero"/>, a call to an endpoint that was<br/>
+   /// running then still succeeds.</para>
+   /// <para>It does not limit how long the endpoint takes to execute the call. Use a<br/>
+   /// <see cref="RemoteCallDeadline"/> for that.</para>
+   ///</remarks>
    public TypermediaClientBuilder SetHandlerAvailabilityTimeout(TimeSpan timeout)
    {
       AssertCompositionOpen();

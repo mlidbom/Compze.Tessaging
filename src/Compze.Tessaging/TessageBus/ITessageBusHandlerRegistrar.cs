@@ -2,10 +2,9 @@ using Compze.Tessaging.Engine;
 
 namespace Compze.Tessaging.TessageBus;
 
-///<summary>The tommand and tevent handler registrars available inside
-/// <see cref="ILocalTessagingEngineBuilder.RegisterTessageBusHandlers"/> and
-/// <see cref="Endpoints.EndpointBuilder.RegisterTessageBusHandlers"/>.
-/// Matching tevent handlers run in registration order across both tevent registrars.</summary>
+///<summary>Registers handlers of tevents and exactly-once tommands. Can be used only until the callback it is<br/>
+/// passed to returns.</summary>
+///<remarks>The handlers of a tevent run in the order they were registered, across both tevent registrars.</remarks>
 public interface ITessageBusHandlerRegistrar
 {
    IExactlyOnceTommandHandlerRegistrar ExactlyOnceTommands { get; }

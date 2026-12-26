@@ -1,7 +1,7 @@
 namespace Compze.Tessaging.Typermedia;
 
-///<summary>The caller cancelled its own navigation. A false <see cref="MayHaveExecuted"/> means that repeating this<br/>
-/// attempt cannot duplicate its handler's work.</summary>
+///<summary>Thrown when the caller cancels a remotable tuery or typermedia tommand. If<br/>
+/// <see cref="MayHaveExecuted"/> is false, the call can safely be made again.</summary>
 public sealed class RemoteCallCanceledException : OperationCanceledException
 {
    public bool MayHaveExecuted { get; }

@@ -6,15 +6,8 @@ using Microsoft.CodeAnalysis.Diagnostics;
 
 namespace Compze.Tessaging.Abstractions.Analyzers;
 
-/// <summary>
-/// Warns of what breaks the nesting of every tevent hierarchy, a taggregate's or any other: a tevent interface nested in a type<br/>
-/// that is no tevent interface, and an interface that is no tevent nested in a tevent interface.
-/// </summary>
-/// <remarks>
-/// A tevent hierarchy is named by nesting its interfaces, each in the tevent interface it is a kind of, as compze.net's page on<br/>
-/// tevent naming shows: read from its root down, a tevent's name says what it is, and everything nested in a tevent interface is a<br/>
-/// kind of it, which a subscriber to it gets.
-/// </remarks>
+///<summary>Warns when a tevent interface is nested in a type that is not a tevent interface, and when an interface<br/>
+/// that is not a tevent is nested in a tevent interface.</summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class TeventInterfaceNestingAnalyzer : DiagnosticAnalyzer
 {
@@ -31,10 +24,10 @@ public sealed class TeventInterfaceNestingAnalyzer : DiagnosticAnalyzer
       "An interface that is no tevent is nested in a tevent interface",
       "'{0}' is nested in '{1}', a tevent interface, without being a tevent. Everything nested in a tevent interface reads as a kind of that tevent. If '{0}' says what several tevents of '{1}' have in common, make it a tevent interface that extends '{1}', nest those tevents in it, extending it, and a subscriber to it gets them all. If it is no tevent, move it out of '{1}'.");
 
-   /// <inheritdoc/>
+   ///<inheritdoc/>
    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = [InvalidTeventInterfaceContainer, NestedNonTeventInterface];
 
-   /// <inheritdoc/>
+   ///<inheritdoc/>
    public override void Initialize(AnalysisContext context)
    {
       context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
