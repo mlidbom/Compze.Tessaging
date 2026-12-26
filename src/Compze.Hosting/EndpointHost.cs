@@ -21,8 +21,11 @@ public class EndpointHost : IEndpointHost
 {
    readonly Func<IContainerBuilder> _containerFactory;
    readonly List<Endpoint> _endpoints = [];
+   ///<inheritdoc/>
    public IReadOnlyList<IEndpoint> Endpoints => _endpoints;
 
+   ///<summary>Creates a host. It has no <see cref="Environment"/> until a derived class sets one.</summary>
+   ///<param name="containerFactory">Creates a new container builder for each endpoint.</param>
    protected EndpointHost(Func<IContainerBuilder> containerFactory) => _containerFactory = containerFactory;
 
    ///<summary>The environment that endpoints are built in, unless they are registered with another.</summary>
@@ -37,8 +40,12 @@ public class EndpointHost : IEndpointHost
       protected set;
    }
 
+   ///<summary>Creates hosts for production.</summary>
    public static class Production
    {
+      ///<summary>Creates a host without an environment. Each endpoint must be registered with an environment of<br/>
+      /// its own.</summary>
+      ///<param name="containerFactory">Creates a new container builder for each endpoint.</param>
       public static IEndpointHost Create(Func<IContainerBuilder> containerFactory) => new EndpointHost(containerFactory);
 
       ///<summary>Creates a host that builds its endpoints in <paramref name="environment"/>.</summary>
@@ -55,13 +62,17 @@ public class EndpointHost : IEndpointHost
       return endpoint;
    }
 
+   ///<inheritdoc/>
    public ExactlyOnceEndpoint RegisterEndpoint(IExactlyOnceEndpointDeclaration declaration) => RegisterEndpoint(declaration, Environment);
 
+   ///<inheritdoc/>
    public BestEffortEndpoint RegisterEndpoint(IBestEffortEndpointDeclaration declaration) => RegisterEndpoint(declaration, Environment);
 
+   ///<inheritdoc/>
    public ExactlyOnceEndpoint RegisterEndpoint(IExactlyOnceEndpointDeclaration declaration, IEndpointEnvironment environment) =>
       RegisterEndpoint(containerBuilder => declaration.Build(containerBuilder, GetBuildEnvironment(environment)));
 
+   ///<inheritdoc/>
    public BestEffortEndpoint RegisterEndpoint(IBestEffortEndpointDeclaration declaration, IEndpointEnvironment environment) =>
       RegisterEndpoint(containerBuilder => declaration.Build(containerBuilder, GetBuildEnvironment(environment)));
 
@@ -71,8 +82,10 @@ public class EndpointHost : IEndpointHost
    readonly TaskCompletionSource _stopped = new(TaskCreationOptions.RunContinuationsAsynchronously);
    Task? _fatalStopMonitor;
 
+   ///<inheritdoc/>
    public Task Stopped => _stopped.Task;
 
+   ///<inheritdoc/>
    public async Task StartAsync(CancellationToken cancellationToken = default)
    {
       State.Assert(Transaction.Current == null,
@@ -138,6 +151,8 @@ public class EndpointHost : IEndpointHost
    readonly SemaphoreSlim _disposalGate = new(1, 1);
 #pragma warning restore CA2213
 
+   ///<summary>Disposes the endpoints and the host. Called by <see cref="DisposeAsync()"/>.</summary>
+   ///<param name="disposing">Always true.</param>
    protected virtual ValueTask DisposeAsync(bool disposing) => new(DisposeEndpointsAndHostAsync());
 
    internal async Task DisposeEndpointsAndHostAsync(Func<Task>? beforeStopping = null)
@@ -198,5 +213,6 @@ public class EndpointHost : IEndpointHost
 
    internal virtual Task ReleaseHostResourcesAsync() => Task.CompletedTask;
 
+   ///<summary>Disposes the endpoints and the host. See <see cref="IEndpointHost"/>.</summary>
    public async ValueTask DisposeAsync() => await DisposeAsync(true).WithAggregateExceptionsAsync().caf();
 }

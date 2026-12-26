@@ -6,6 +6,8 @@ namespace Compze.Tessaging.Typermedia;
 /// disconnects, and when the endpoint's stop is forced.</remarks>
 public interface IRemoteTypermediaCall
 {
+   ///<summary>The deadline of the call. The handler can pass it to the calls that it makes itself.</summary>
    RemoteCallDeadline Deadline { get; }
+   ///<summary>The cancellation token of the call.</summary>
    CancellationToken CancellationToken { get; }
 }

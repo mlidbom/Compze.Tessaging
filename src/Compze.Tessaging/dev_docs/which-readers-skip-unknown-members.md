@@ -53,6 +53,6 @@ A publisher rejects unknown members when it reads its own tevents, because skipp
 - **A scheduled tevent.** `Inbox.ScheduledTeventPublication` is an internal tommand in the publisher's own inbox, and
   contains the tevent. When it is due, the publisher deserializes the tevent and publishes it.
 - **The result of a nontransactional tommand handler.** If the transaction that delivers the result is rolled back and
-  retried, `AtLeastOnce.PendingTommandResult` deserializes the returned tessages from the JSON that it made of them.
+  retried, `AtLeastOnce.ReturnedTessages` deserializes the returned tessages from the JSON that it made of them.
 - **A tevent store.** When a taggregate both stores and publishes a tevent, its tevent store rejects unknown members in
   what it reads. Only a subscriber that reads the published copy skips them.

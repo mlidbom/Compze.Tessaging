@@ -24,10 +24,10 @@ sealed partial class InboxTessageTypes(StoredTypes storedTypes)
    internal void Include(int storedId, TypeId storedType, int? wrappedId, TypeId? wrappedType) =>
       _knownTypes.Locked(it => it[(storedId, wrappedId)] = TessageType.Create(storedType, wrappedType));
 
-   internal static void ConfigureInternedTypeIdQuery(DbCommand command, EndpointTableSet tables, bool includeUnhandledTypes)
+   internal static void ConfigureFailedTessageTypeIdQuery(DbCommand command, EndpointTableSet tables, bool includeUnhandledTessageTypes)
    {
       //A recovered unhandled row may still hold an older interned ID for its type when it is marked failed.
-      var statuses = includeUnhandledTypes ? $"{(int)InboxTessageStatus.Failed}, {(int)InboxTessageStatus.UnHandled}" : $"{(int)InboxTessageStatus.Failed}";
+      var statuses = includeUnhandledTessageTypes ? $"{(int)InboxTessageStatus.Failed}, {(int)InboxTessageStatus.UnHandled}" : $"{(int)InboxTessageStatus.Failed}";
 #pragma warning disable CA2100 //review: The endpoint's table name, which EndpointTableSet asserts is an identifier, and the integers of two statuses.
       command.CommandText = $"SELECT DISTINCT {Tessage.TypeId}, {Tessage.FailedWrappedTeventTypeId} FROM {tables.InboxTessages} WHERE {Tessage.Status} IN ({statuses})";
 #pragma warning restore CA2100

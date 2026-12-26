@@ -125,10 +125,10 @@ endpoint then ran in two processes.
   the process, its machine, and since when. This record is only for messages and administration. The lock alone decides.
   So the record of a crashed process blocks nothing.
 - **The lock is released when the endpoint is disposed,** after its container has been disposed
-  (`Endpoint.DisposeContainerOnceAsync`). Before that, the stop rejects units of work that would begin to publish or
-  send. It waits for those that have begun, and for the observers. So no outbox row is written after the endpoint's next
-  process has loaded its backlog. If the stop can't wait for all work that writes to the database, the lock is held
-  until the process ends.
+  (`Endpoint.DisposeContainerAndReleaseProcessLockOnceAsync`). Before that, the stop rejects units of work that would
+  begin to publish or send. It waits for those that have begun, and for the observers. So no outbox row is written after
+  the endpoint's next process has loaded its backlog. If the stop can't wait for all work that writes to the database,
+  the lock is held until the process ends.
 - **Work on the catalog and the lock never runs in an ambient transaction.** It is independent of any business
   transaction. No clocks have to be synchronized, because nothing about the lock is a time.
 

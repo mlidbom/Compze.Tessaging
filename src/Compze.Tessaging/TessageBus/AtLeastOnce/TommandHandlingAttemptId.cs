@@ -5,7 +5,9 @@ namespace Compze.Tessaging.TessageBus.AtLeastOnce;
 public sealed class TommandHandlingAttemptId : IEquatable<TommandHandlingAttemptId>
 {
    internal TommandHandlingAttemptId(TessageId tommandId, int number) => (TommandId, Number) = (tommandId, number);
+   ///<summary>The id of the tommand.</summary>
    public TessageId TommandId { get; }
+   ///<summary>The number of the attempt. The first is 1.</summary>
    public int Number { get; }
 
    public bool Equals(TommandHandlingAttemptId? other) => other != null && Number == other.Number && TommandId == other.TommandId;

@@ -188,7 +188,7 @@ public class ExactlyOnceEndpoint : Endpoint
    {
       if(!_areWritersStopped) return;
       reportStopPhase("disposing its container, to hand the endpoint over");
-      await DisposeContainerOnceAsync(reportStopPhase).caf();
+      await DisposeContainerAndReleaseProcessLockOnceAsync(reportStopPhase).caf();
    }
 
    private protected override async Task ReleaseProcessLockAsync(Action<string> reportStep)

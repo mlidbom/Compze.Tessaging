@@ -21,6 +21,7 @@ public sealed class EndpointId : IEquatable<EndpointId>
    /// longer than its process, such as in a test.</summary>
    public static EndpointId New() => new(Guid.NewGuid());
 
+   ///<summary>The id as a <see cref="Guid"/>.</summary>
    public Guid Value { get; }
 
    public bool Equals(EndpointId? other) => other is not null && other.Value == Value;

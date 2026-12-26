@@ -13,7 +13,9 @@ interface ITaskRunner
 {
    void Run(string taskName, Action action);
    void Run(string taskName, Func<Task> asyncAction, Action? afterReportingFailure = null) => _ = RunAsync(taskName, asyncAction, afterReportingFailure);
+   ///<summary>Reports an exception as a fatal failure, which stops the endpoint. The returned task then still completes successfully.</summary>
    Task RunAsync(string taskName, Func<Task> asyncAction, Action? afterReportingFailure = null);
+   ///<summary>Reports an exception as a fatal failure, which stops the endpoint. The returned task then still completes successfully.</summary>
    Task RunOnNamedThreadAsync(string threadName, ThreadStart threadLoop, ThreadPriority priority = ThreadPriority.Normal);
 }
 

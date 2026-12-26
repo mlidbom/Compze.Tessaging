@@ -14,5 +14,6 @@ public interface ITypermediaHandlerRegistrar
    /// outside any transaction.</summary>
    INonTransactionalTypermediaTommandHandlerRegistrar NonTransactionalTommands { get; }
 
+   ///<summary>Registers handlers of tueries.</summary>
    ITueryHandlerRegistrar Tueries { get; }
 }

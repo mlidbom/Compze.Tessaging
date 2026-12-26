@@ -60,6 +60,7 @@ partial class TessagingConnection
          _sendLoop = _connection._taskRunner.RunOnNamedThreadAsync($"BestEffortDelivery-{_connection.EndpointInformation.Id.Value:N}", SendLoop);
       }
 
+      ///<summary>Drops the queued tessages if offline queueing is disabled for the peer.</summary>
       internal void DetachFromPeerQueue()
       {
          _attachments.Detach(_connection.EndpointInformation.Id);

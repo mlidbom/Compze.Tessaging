@@ -150,7 +150,7 @@ process's advertisement would then be recorded last, and tessages would be stran
 
 `TessagingRouter.ConnectAsync` performs these steps. The loop awaits all of them before it does anything else:
 
-1. **`TessagingConnection.StartInstallation`** counts the installation as work in flight, for the testing host.
+1. **`TessagingConnection.ReportInstallationStarted`** counts the installation as work in flight, for the testing host.
 2. **`IPeerRegistry.RecordAdvertisementAsync`** strands the tessages of the types that the new advertisement lacks,
    stores the advertisement, puts it into effect in memory, and decides what to do with the tevents that are held for
    the peer.
