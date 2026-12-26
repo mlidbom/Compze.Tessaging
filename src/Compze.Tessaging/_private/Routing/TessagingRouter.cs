@@ -131,7 +131,7 @@ class TessagingRouter : TypermediaRouter<TessagingConnection>, ITessagingRouter
       //advertisement (see src/Compze.Tessaging/dev_docs/peers.md).
       try
       {
-         connection.StartInstallation(); //Before the recording, from which what this endpoint publishes fans out to the peer.
+         connection.ReportInstallationStarted(); //Before the recording, from which what this endpoint publishes fans out to the peer.
          await _peerRegistry.RecordAdvertisementAsync(connection.EndpointInformation, cancellationToken).caf();
          if(connectionAtAddress != null) await DropConnectionAsync(connectionAtAddress).caf();
 

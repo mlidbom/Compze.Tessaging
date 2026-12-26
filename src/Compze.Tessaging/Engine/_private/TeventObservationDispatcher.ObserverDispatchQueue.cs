@@ -134,6 +134,7 @@ sealed partial class TeventObservationDispatcher
          if(isFinalCallCompleted) callback();
       }
 
+      ///<returns>Whether the queue was busy when this was called. A timeout throws.</returns>
       internal async Task<bool> AwaitDrainedAsync(WaitTimeout timeout, CancellationToken cancellationToken)
       {
          var wasBusy = IsBusy;

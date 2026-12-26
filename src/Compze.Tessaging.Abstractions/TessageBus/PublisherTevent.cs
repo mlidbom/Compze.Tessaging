@@ -31,5 +31,6 @@ public static class PublisherTevent
 public class PublisherTevent<TTevent>(TTevent tevent) : IPublisherTevent<TTevent>
    where TTevent : ITevent
 {
+   ///<inheritdoc/>
    public TTevent Tevent { get; } = tevent;
 }

@@ -37,7 +37,7 @@ partial class Inbox
 
       async Task WriteRowsAsync()
       {
-         foreach(var (admission, tessage) in GetPendingAdmissions())
+         foreach(var (admission, tessage) in CloseAndGetPendingAdmissions())
          {
             await _inbox._storage.SaveSelfSentTessageAsync(tessage).caf();
             admission.EnqueuePendingSenderCommit(tessage);
@@ -46,14 +46,14 @@ partial class Inbox
 
       protected override void OnPrepare()
       {
-         foreach(var (admission, tessage) in GetPendingAdmissions())
+         foreach(var (admission, tessage) in CloseAndGetPendingAdmissions())
          {
             _inbox._storage.SaveSelfSentTessage(tessage);
             admission.EnqueuePendingSenderCommit(tessage);
          }
       }
 
-      IReadOnlyList<(HandlerExecutionEngine.Coordinator.SelfSendAdmission Admission, TransportTessage.Incoming Tessage)> GetPendingAdmissions() =>
+      IReadOnlyList<(HandlerExecutionEngine.Coordinator.SelfSendAdmission Admission, TransportTessage.Incoming Tessage)> CloseAndGetPendingAdmissions() =>
          _inbox._batchesByTransactionId.Locked(_ =>
          {
             if(_hasStartedWriting) return (IReadOnlyList<(HandlerExecutionEngine.Coordinator.SelfSendAdmission, TransportTessage.Incoming)>)[];

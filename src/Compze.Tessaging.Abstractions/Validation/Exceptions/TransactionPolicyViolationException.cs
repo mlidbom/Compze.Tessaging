@@ -3,6 +3,10 @@ using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.Validation.Exceptions;
 
+///<summary>Thrown when a tessage is sent or executed in violation of its transaction requirement: an<br/>
+/// <see cref="TessageTypes.IMustBeSentTransactionally"/> without an ambient transaction, or an<br/>
+/// <see cref="TessageTypes.ICannotBeSentRemotelyFromWithinTransaction"/> inside one.</summary>
+///<param name="message">Describes the violation.</param>
 public class TransactionPolicyViolationException(string message) : Exception(message + TransactionPolicyRationale)
 {
    static readonly string TransactionPolicyRationale = $"""

@@ -20,6 +20,7 @@ sealed class DedicatedThreadTimer
 
    DedicatedThreadTimer() {}
 
+   ///<returns>Disposing it cancels the callback, or waits for the callback to finish if it is already running.</returns>
    internal static IDisposable Schedule(TimeSpan delay, Action callback) => Shared.Add(delay, callback);
 
    ScheduledCallback Add(TimeSpan delay, Action callback) => _monitor.Update(() =>

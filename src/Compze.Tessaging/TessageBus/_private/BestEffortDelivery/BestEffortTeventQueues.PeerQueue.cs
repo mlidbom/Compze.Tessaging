@@ -71,6 +71,8 @@ partial class BestEffortTeventQueues
          foreach(var it in discarded) tessagesInFlightTracker.BestEffortDeliveryEnded(it, PeerId);
       }
 
+      ///<returns>False only if no stream is attached and <see cref="IsOfflineQueueingDisabled"/> is true.</returns>
+      ///<exception cref="BestEffortTeventQueueOverflowException">The queue is full.</exception>
       internal bool TryReserveSlot() => _monitor.Locked(() =>
       {
          if(IsDetachedWithQueueingDisabled) return false;

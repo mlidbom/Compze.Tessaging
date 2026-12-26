@@ -54,13 +54,13 @@ partial class TessagingConnection : EndpointConnection, ITessagingInboxConnectio
       _exactlyOnceStream!.Enqueue([tessage]);
    }
 
-   internal void StartInstallation()
+   internal void ReportInstallationStarted()
    {
       State.Assert(!Interlocked.Exchange(ref _isInstalling, true), () => "The installation of this connection has already started. A connection can be installed only once.");
       _tessagesInFlightTracker.ConnectionInstallationStarted(EndpointInformation.Id);
    }
 
-   void FinishInstallation()
+   void ReportInstallationFinished()
    {
       if(Interlocked.Exchange(ref _isInstalling, false)) _tessagesInFlightTracker.ConnectionInstallationFinished(EndpointInformation.Id);
    }
@@ -70,7 +70,7 @@ partial class TessagingConnection : EndpointConnection, ITessagingInboxConnectio
       _deliveryRunning = true;
       _bestEffortStream.Start();
       _exactlyOnceStream?.Start();
-      FinishInstallation();
+      ReportInstallationFinished();
    }
 
    public void RequestDeliveryStop()
@@ -102,7 +102,7 @@ partial class TessagingConnection : EndpointConnection, ITessagingInboxConnectio
 
    public async ValueTask DisposeAsync()
    {
-      FinishInstallation();
+      ReportInstallationFinished();
       RequestDeliveryStop();
       await AwaitDeliveryStoppedAsync().caf();
       _cancellationSource.Dispose();

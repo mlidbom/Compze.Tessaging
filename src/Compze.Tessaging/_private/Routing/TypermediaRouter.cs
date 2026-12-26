@@ -99,6 +99,7 @@ abstract class TypermediaRouter<TConnection> : ITypermediaRouter, IDiscoveredEnd
 
    private protected abstract Task DropConnectionAsync(TConnection connection);
 
+   ///<summary>Must be called within an update of <see cref="Monitor"/>.</summary>
    private protected void AddConnection(TConnection connection)
    {
       _connections.Add(connection.EndpointInformation.Id, connection);
@@ -107,6 +108,7 @@ abstract class TypermediaRouter<TConnection> : ITypermediaRouter, IDiscoveredEnd
 
    private protected bool IsInstalled(TConnection connection) => _connections.GetValueOrDefault(connection.EndpointInformation.Id) == connection;
 
+   ///<summary>Must be called within an update of <see cref="Monitor"/>.</summary>
    private protected void RemoveConnection(TConnection connection)
    {
       _connections.Remove(connection.EndpointInformation.Id);

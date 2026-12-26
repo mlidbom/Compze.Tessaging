@@ -43,19 +43,19 @@ partial class Outbox
 
       async Task WriteRowsAsync()
       {
-         foreach(var write in GetPendingWrites()) await write.WriteAsync(_outbox._storage).caf();
+         foreach(var write in CloseAndGetPendingWrites()) await write.WriteAsync(_outbox._storage).caf();
       }
 
       protected override void OnPrepare()
       {
-         foreach(var write in GetPendingWrites()) write.Write(_outbox._storage);
+         foreach(var write in CloseAndGetPendingWrites()) write.Write(_outbox._storage);
       }
 
-      IReadOnlyList<PendingWrite> GetPendingWrites() => _outbox._batchesByTransactionId.Locked(_ =>
+      IReadOnlyList<PendingWrite> CloseAndGetPendingWrites() => _outbox._batchesByTransactionId.Locked(_ =>
       {
          if(_hasStartedWriting) return (IReadOnlyList<PendingWrite>)[];
          _hasStartedWriting = true;
-         return _pendingWrites.Where(it => it.HasReceivers).ToList();
+         return _pendingWrites.Where(it => it.HasDeliveries).ToList();
       });
 
       protected override void OnCommit() {}
@@ -65,7 +65,7 @@ partial class Outbox
       {
          try
          {
-            if(_pendingWrites.Any(it => it.HasReceivers)) _outbox._numbering.OnCommitted();
+            if(_pendingWrites.Any(it => it.HasDeliveries)) _outbox._numbering.OnCommitted();
             foreach(var peerHeldDeliveries in _pendingWrites.SelectMany(it => it.HeldDeliveryPeerIds).GroupBy(it => it)) _outbox._heldTeventLog.ReportHeldTevents(peerHeldDeliveries.Key, peerHeldDeliveries.Count());
          }
          finally { RemoveBatch(); }
@@ -89,7 +89,7 @@ partial class Outbox
 
       internal TransportTessage.Outgoing Tessage { get; }
 
-      internal bool HasReceivers => _receivers.Count > 0 || _heldDeliveries != null;
+      internal bool HasDeliveries => _receivers.Count > 0 || _heldDeliveries != null;
 
       internal IReadOnlyList<EndpointId> HeldDeliveryPeerIds => _heldDeliveries?.PeerIds ?? [];
 

@@ -12,6 +12,7 @@ interface ITypermediaRouter
 
    bool IsStopRequested { get; }
 
+   ///<summary>Becomes true when each endpoint that was registered at the start has been connected to or has failed, and then stays true.</summary>
    bool HasConnectedToRegisteredEndpoints { get; }
 
    void CloseTypermediaRoutes();
@@ -30,6 +31,7 @@ interface ITypermediaRouter
 
    Exception? FindCallBlockingFailure(EndpointId endpointId);
 
+   ///<summary>Always null for the router of an endpoint, where a failure of the registry is fatal.</summary>
    Exception? RegistryFailure { get; }
 
    Task<bool> TryAwaitRoutingConditionAsync(Func<bool> condition, WaitTimeout timeout, CancellationToken cancellationToken = default);

@@ -95,6 +95,7 @@ partial class Inbox
                   left == null ? right : right == null || left.Position < right.Position ? left : right;
             }
 
+            ///<summary>Also true when the queue is empty.</summary>
             internal bool IsDispatchBlockedUntilExecutionEnds(Func<HandlerExecutionTask, bool> hasCapacity) =>
                FindFirstDispatchable(hasCapacity) == null
             && _pendingSelfSends.All(it => !hasCapacity(it.Tessage) || _handlingOrderBlockers.Blocks(it.Tessage.OrderScope));

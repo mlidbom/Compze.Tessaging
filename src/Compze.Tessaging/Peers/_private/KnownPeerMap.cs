@@ -17,6 +17,7 @@ class KnownPeerMap
       _advertisedPeerIds.Add(peer.Id);
    });
 
+   ///<returns>Null also for a known peer that has not advertised since this endpoint started.</returns>
    internal KnownPeer? FindAdvertisedPeer(EndpointId peerId) => _monitor.Locked(() => _advertisedPeerIds.Contains(peerId) ? _peers[peerId] : null);
 
    internal KnownPeer? Find(EndpointId peerId) => _monitor.Locked(() => _peers.GetValueOrDefault(peerId));

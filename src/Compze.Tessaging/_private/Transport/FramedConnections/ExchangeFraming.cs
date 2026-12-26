@@ -25,6 +25,7 @@ static partial class ExchangeFraming
    static readonly TimeSpan RejectedClientCloseTimeout = TimeSpan.FromSeconds(2);
    static Encoding Utf8 => TransportText.Utf8;
 
+   ///<returns>The maximum number of requests that may be in flight at once.</returns>
    internal static int NegotiateAsClient(Stream stream, ClientIntroduction introduction)
    {
       stream.Write(Preface);

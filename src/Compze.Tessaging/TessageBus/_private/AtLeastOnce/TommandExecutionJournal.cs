@@ -21,6 +21,8 @@ sealed class TommandExecutionJournal(ITessagingSqlLayer.IInboxSqlLayer sql, Tomm
       internal int? PreviousAttemptWithoutOutcome { get; } = previousAttemptWithoutOutcome;
    }
 
+   ///<returns>Null if the tommand is no longer unhandled. A claim in phase <see cref="Phase.AwaitingPolicy"/> or <see cref="Phase.Retry"/><br/>
+   /// grants no handling attempt, and only contains the stored state.</returns>
    internal async Task<Claim?> ClaimAsync(TessageId id, DateTime now, CancellationToken stopping)
    {
       Claim? granted = null;
@@ -55,10 +57,10 @@ sealed class TommandExecutionJournal(ITessagingSqlLayer.IInboxSqlLayer sql, Tomm
 
    internal Task CompleteAsync(TransportTessage.Incoming input, AttemptState expected, TommandHandlerResult result, DateTime? markedFailedUtc)
    {
-      var outputs = new PendingTommandResult(result, _serializer);
+      var outputs = new ReturnedTessages(result, _serializer);
       return TransitionAsync(input.TessageId, expected, null, async scope =>
       {
-         await outputs.DeliverAsync(scope).caf();
+         await outputs.PublishAndSendAsync(scope).caf();
          var count = markedFailedUtc is {} utc
             ? await _sql.MarkAsFailedAsync(input.TessageId, input.TessageTypeId, null, utc, CancellationToken.None).caf()
             : await _sql.DeleteHandledAsync(input.TessageId, CancellationToken.None).caf();

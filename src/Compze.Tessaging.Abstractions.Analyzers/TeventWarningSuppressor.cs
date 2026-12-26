@@ -64,8 +64,8 @@ public sealed class TeventWarningSuppressor : DiagnosticSuppressor
    static SuppressionDescriptor? FindSuppression(Diagnostic warning, INamedTypeSymbol type, TeventHierarchies hierarchies) => warning.Id switch
    {
       EmptyInterface when hierarchies.IsTeventInterface(type) => TeventInterfaceWithoutMembers,
-      MissingInterfacePrefix when hierarchies.IsHierarchyLevel(type) => OptionalInterfacePrefix,
-      VisibleNestedType when hierarchies.IsHierarchyLevel(type) => NestedTeventInterface,
+      MissingInterfacePrefix when hierarchies.IsNestedHierarchyLevel(type) => OptionalInterfacePrefix,
+      VisibleNestedType when hierarchies.IsNestedHierarchyLevel(type) => NestedTeventInterface,
       VisibleNestedType when IsNestedInBaseTeventClass(type, hierarchies) => NestedTeventClass,
       _ => null
    };

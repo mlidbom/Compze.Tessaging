@@ -20,6 +20,7 @@ public sealed class TessageId : IEquatable<TessageId>
    ///<summary>Creates an id from a new version 7 <see cref="Guid"/>, which is ordered by time.</summary>
    public static TessageId New() => new(Guid.CreateVersion7());
 
+   ///<summary>The id as a <see cref="Guid"/>.</summary>
    public Guid Value { get; }
 
    public bool Equals(TessageId? other) => other is not null && other.Value == Value;

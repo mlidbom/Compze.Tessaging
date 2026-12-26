@@ -78,6 +78,7 @@ interface ITessagingSqlLayer
 
       Task SaveSelfSentTessageAsync(TessageId tessageId, TypeId typeId, string serializedTessage, EndpointId endpointId, CancellationToken cancellationToken);
 
+      ///<summary>Waits while another transaction has claimed the tessage. The claim lasts until the ambient transaction ends.</summary>
       Task<bool> TryClaimForHandlingAsync(TessageId tessageId, CancellationToken cancellationToken);
 
       Task<IReadOnlyList<UnhandledTessage>> GetUnhandledTessagesAsync(CancellationToken cancellationToken);
@@ -92,7 +93,7 @@ interface ITessagingSqlLayer
 
       Task<UnhandledTessage?> TryMarkForRetryAsync(TessageId tessageId, CancellationToken cancellationToken);
 
-      Task InitAsync(bool includeUnhandledTypes = true);
+      Task InitAsync(bool includeUnhandledTessageTypes = true);
    }
 
    public interface IPeerRegistrySqlLayer
@@ -118,6 +119,7 @@ interface ITessagingSqlLayer
       internal TypeId TypeId { get; } = typeId;
       internal TessageId TessageId { get; } = tessageId;
 
+      ///<summary>Includes the peers of <see cref="HeldDeliveries"/>.</summary>
       internal IReadOnlyList<EndpointId> ReceiverEndpointIds { get; } = [.. receiverEndpointIds, ..heldDeliveries?.PeerIds ?? []];
 
       internal HeldDeliveries? HeldDeliveries { get; } = heldDeliveries;

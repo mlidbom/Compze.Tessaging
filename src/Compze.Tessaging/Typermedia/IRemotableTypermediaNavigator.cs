@@ -35,10 +35,14 @@ public interface IRemotableTypermediaNavigator
 {
    internal TimeProvider Clock => TimeProvider.System;
 
+   ///<summary>Posts <paramref name="tommand"/>. Completes when its handler has completed.</summary>
    Task PostAsync(IRemotableTypermediaTommand tommand, CancellationToken cancellationToken = default, RemoteCallDeadline? deadline = null);
+   ///<summary>Posts <paramref name="tommand"/> synchronously. Returns when its handler has completed.</summary>
    void Post(IRemotableTypermediaTommand tommand, CancellationToken cancellationToken = default, RemoteCallDeadline? deadline = null);
 
+   ///<summary>Posts <paramref name="typermediaTommand"/>, and returns its result.</summary>
    Task<TResult> PostAsync<TResult>(IRemotableTypermediaTommand<TResult> typermediaTommand, CancellationToken cancellationToken = default, RemoteCallDeadline? deadline = null) where TResult : class;
+   ///<summary>Posts <paramref name="typermediaTommand"/> synchronously, and returns its result.</summary>
    TResult Post<TResult>(IRemotableTypermediaTommand<TResult> typermediaTommand, CancellationToken cancellationToken = default, RemoteCallDeadline? deadline = null) where TResult : class;
 
    ///<summary>Gets the result of <paramref name="tuery"/>.</summary>

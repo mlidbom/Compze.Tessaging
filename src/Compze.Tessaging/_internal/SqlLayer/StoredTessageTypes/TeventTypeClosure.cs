@@ -9,6 +9,8 @@ class TeventTypeClosure
 {
    internal Guid Id { get; }
 
+   ///<summary>Contains a constructed generic type as the ids of its definition and its type arguments,<br/>
+   /// and an array as the id of its element type.</summary>
    internal IReadOnlySet<string> TypeIds { get; }
 
    internal TeventTypeClosure(IEnumerable<string> typeIds)

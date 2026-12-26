@@ -12,7 +12,7 @@ sealed class TeventHierarchies
    internal static TeventHierarchies? FromCompilation(Compilation compilation) =>
       compilation.GetTypeByMetadataName("Compze.Tessaging.TessageTypes.ITevent") is {} teventInterface ? new TeventHierarchies(teventInterface) : null;
 
-   internal bool IsHierarchyLevel(INamedTypeSymbol type) =>
+   internal bool IsNestedHierarchyLevel(INamedTypeSymbol type) =>
       type.ContainingType is { TypeKind: TypeKind.Interface } container
       && IsTevent(container)
       && IsSubinterface(type, container);
