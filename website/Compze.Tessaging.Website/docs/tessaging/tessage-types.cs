@@ -87,7 +87,7 @@ public class AccountEmailChanged(Guid accountId, string email) : IAccountEmailCh
 #endregion
 
 #region delivery_contracts
-//Delivered only in the process that publishes it.
+//Delivered only in the container that publishes it.
 public interface IAccountCacheInvalidated : ITevent;
 
 //Also delivered to other endpoints, best-effort: not stored, deduplicated or retried.

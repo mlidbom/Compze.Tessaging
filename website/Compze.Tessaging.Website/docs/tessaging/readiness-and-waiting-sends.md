@@ -169,7 +169,7 @@ another kind passed to `From(...)`, throws an exception immediately.
 throws an `EndpointNotReadyException` that names every type that can't be reached, and why. Its `cancellationToken` ends the wait sooner, such
 as when an orchestrator's readiness probe times out. The endpoint continues to run, and you can await its readiness again.
 
-It doesn't tell you whether another endpoint can already deliver its tevents to this one. For that, register
+Readiness doesn't show whether another endpoint can already deliver its tevents to this one. For that, register
 `BestEffortSubscriptionNotifications.OnDeliveryStartedOrResumedFrom` in the subscriber. The first call confirms that the publisher has
 registered the subscriber's subscriptions, and has started its best-effort delivery to it. A tuery in the other direction can succeed before
 that. The same handler is called after a later gap. See

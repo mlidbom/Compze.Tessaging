@@ -42,21 +42,21 @@ commit once.
 ### Receivers
 
 - **A subscriber that is down gets the tevent when it returns.** An exactly-once tevent is sent to the publisher's *known
-  peers* that subscribe to it. The known peers of an endpoint are all endpoints that it has ever discovered, connected or
-  not. For each, it stores which types the peer handles and subscribes to. A tevent isn't stored for a subscriber that the
-  publisher hasn't discovered yet, unless the publisher requires that endpoint. See [Required endpoints](#required-endpoints).
+  peers* that subscribe to it. The known peers of an endpoint are all endpoints that it has discovered, connected or not, with
+  the types that each of them handles and subscribes to. A tevent isn't stored for a subscriber that the publisher hasn't
+  discovered yet, unless the publisher requires that endpoint. See [Required endpoints](#required-endpoints).
 - **A tommand is bound to one receiver when it is sent.** This is the connected endpoint that handles its type or, if none is
   connected, the one known endpoint that handles it. If that endpoint is down, the tommand waits for it.
 
 ### Order
 
 - **An endpoint receives tessages from another endpoint in order,** both tevents and tommands, across restarts on either side.
-  - The tessages that one transaction sends arrive in the order in which it sent them.
+  - The tessages that one transaction sends arrive in the order it sent them.
   - If a transaction begins to commit after another has committed, its tessages arrive after those of the other.
   - If two transactions commit at the same time, so that neither could see the other's changes, their tessages can arrive in
     either order. The order is the same in every endpoint that both send to.
   - Transactions that send to the same endpoint don't wait for each other to commit.
-- **An endpoint handles its exactly-once tessages one at a time, in the order in which they arrived.** There are two
+- **An endpoint handles its exactly-once tessages one at a time, in the order they arrived.** There are two
   exceptions: tessages with [unordered handlers](#handler-options), and endpoints that preserve the order only within each
   [ordering partition](ordering-partitions.md). An application can also take a partition
   [offline](offline-ordering-partitions.md). Its tessages then wait, unhandled, until it is online again.
@@ -77,7 +77,7 @@ commit once.
   it on the builder. `RetryPolicy.GiveUpAfter(...)` gives up after another time. `RetryPolicy.RetryForever` never gives up, so
   the order is always preserved, however long the later tessages must wait.
 - **A tessage that the endpoint can't deserialize is marked failed at its first handling attempt,** because a retry can't fix
-  that. The endpoint continues with the next tessage. With `RetryPolicy.RetryForever`, the tessage keeps its place in the
+  that. The endpoint continues with the next tessage. With `RetryPolicy.RetryForever`, the tessage retains its place in the
   order until a deployment of the endpoint can read and handle it.
 
 [!code-csharp[](delivery-guarantees.cs#declaring_a_retry_policy)]
@@ -94,10 +94,10 @@ commit once.
   process raises it. A tevent gets the longest timeout of its handlers. If the transaction times out, it rolls back, and the
   tessage is retried as after any failure. A transaction holds its locks while it runs.
 - **Cancellation.** A handler can have a `CancellationToken` as a parameter, after the unit of work. For a tessage that the
-  endpoint received, the endpoint's stop cancels the token. For a handler that runs within a send or a publish, it is the
-  token that was passed to `SendAsync` or `PublishAsync`.
+  endpoint received, a [forced stop](endpoints.md#stopping) of the endpoint cancels the token. For a handler that runs within a
+  send or a publish, it is the token that was passed to `SendAsync` or `PublishAsync`.
 
-A handling attempt that a stop cancels doesn't count toward the retry policy. The tessage keeps its place in the order, and is
+A handling attempt that a stop cancels doesn't count toward the retry policy. The tessage retains its place in the order, and is
 handled when the endpoint starts again. Failed attempts that were recorded before the stop still count. If the endpoint loses
 the database's response to a write, it holds its process lock until the database has either committed or rolled back that write.
 
@@ -119,8 +119,8 @@ A publisher doesn't drop tevents just because a subscriber is down:
 
 - **They are queued while a subscriber is down.** The publisher has a queue in memory for each endpoint that it knows as a
   subscriber. Tevents that are published while that endpoint is down are delivered, in order, when it returns.
-- **They arrive in order, also when the publisher restarts.** A subscriber receives a publisher's tevents in the order in which
-  they were published. Each start of the publisher, such as when its process restarts or hands over to a new process, creates a
+- **They arrive in order, also when the publisher restarts.** A subscriber receives a publisher's tevents in the order they
+  were published. Each start of the publisher, such as when its process restarts or hands over to a new process, creates a
   new instance of it. The subscriber finishes with the old instance before it handles any tevent from the new one. It waits
   until it has handled the last tevent that the old instance may still be delivering, or until the old instance's connection
   closes, but for at most ten seconds on the subscriber's registered `TimeProvider`.
@@ -246,7 +246,7 @@ a handler is declared decides when it runs:
 - **In the same endpoint, with a deferred handler: after the sender has committed.** Register such a handler in
   `RegisterDeferredTommandHandlers` of an exactly-once declaration. It never runs within its sender's unit of work. The endpoint
   stores the tommand in its own inbox within the sender's transaction. After the commit, it handles the tommand exactly once, in
-  a new unit of work. Tommands that the endpoint sends to itself are handled in the order in which their senders committed, unless
+  a new unit of work. Tommands that the endpoint sends to itself are handled in the order their senders committed, unless
   the handler is unordered. A failing handler is retried according to the endpoint's retry policy. The sender doesn't wait for the
   handler, and doesn't get its exceptions.
 - **In another endpoint: eventually,** with the guarantee that the tessage's type declares.

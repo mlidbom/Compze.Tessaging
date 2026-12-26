@@ -82,7 +82,7 @@ configure this:
 
 | The tevent implements | It is delivered | Guarantee |
 |---|---|---|
-| `ITevent` | Only in the process that publishes it. | Its handlers there run within the publisher's transaction. |
+| `ITevent` | Only in the container that publishes it. | Its handlers there run within the publisher's transaction. |
 | `IRemotableTevent` | Also to the endpoints that subscribe to it. | Best-effort: not stored, deduplicated or retried. |
 | `IExactlyOnceTevent` | Also to the endpoints that subscribe to it. | Exactly once: stored in the publisher's transaction, deduplicated by its `Id`, and retried when its handling fails. |
 

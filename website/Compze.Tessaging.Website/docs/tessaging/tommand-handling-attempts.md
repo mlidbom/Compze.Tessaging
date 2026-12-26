@@ -8,8 +8,8 @@ check work that a previous process left unfinished.
 - `Id.Number` starts at one.
 - `PreviousAttemptWithoutOutcome` is the id of the previous attempt, if that attempt started but its outcome was never committed. Its
   work may already have taken effect.
-- `CancellationToken` is cancelled when the endpoint stops the attempt or when the attempt times out. End all work that the handler
-  has started before it returns.
+- `CancellationToken` is cancelled when the endpoint begins to stop, and when the attempt times out. End all work that the handler has
+  started before it returns.
 - `CommitRecord` and `CommitRecordAsync` execute a strictly local tommand in a separate unit of work, which has committed when the
   call returns. The record survives a crash that occurs before the handler's result commits.
 

@@ -3,7 +3,7 @@
 A [nontransactional tommand handler](nontransactional-tommand-handlers.md) returns a `TommandHandlerResult`, which contains the
 tessages for the inbox to publish and send. `OnGivingUp`, in the [execution policy](tommand-execution-policies.md), returns one too. A
 result can contain any number of exactly-once tevents, without a publisher wrapper, and at-least-once tommands, including
-exactly-once ones. The inbox issues them in the order in which you pass them. An empty result only completes the original tommand.
+exactly-once ones. The inbox issues them in the order you pass them. An empty result only completes the original tommand.
 
 The inbox publishes the tevents and sends the tommands through the ordinary publisher and sender, in one short transaction. The same
 transaction marks the original tommand as succeeded or failed. So local participating handlers are part of the same commit, and each

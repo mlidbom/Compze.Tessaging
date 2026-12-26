@@ -207,7 +207,8 @@ During a stop, the endpoint accepts no new work from other endpoints, retracts i
 accepted. Its inbox handlers and observers can still call the endpoint itself while they finish. The stop has a grace period
 of 30 seconds in total. After that, the stop is *forced*: the cancellation tokens of running calls and inbox handling
 attempts are cancelled. Cancelling the token passed to `StopAsync` forces the stop immediately, and so does a fatal failure
-of the endpoint.
+of the endpoint. The handling attempts of [nontransactional tommand handlers](nontransactional-tommand-handlers.md) are
+cancelled as soon as any stop begins.
 
 The time limits of a stop use the endpoint's clock, the `TimeProvider` that is registered in its container. A test that
 registers a `FakeTimeProvider` ends them by advancing it.
@@ -240,7 +241,7 @@ registers a `FakeTimeProvider` ends them by advancing it.
 - **`StopAsync` can time out.** If work still uses the endpoint's resources five seconds after the stop was forced,
   `StopAsync` throws a `TimeoutException`. It names the current phase of the stop, and when each phase began. If the stop
   waits for units of work that the application itself runs, it also names the first tessage that each published or sent.
-- **The stop then continues in the background.** The work that is still running keeps its scopes. An exactly-once endpoint
+- **The stop then continues in the background.** The work that is still running retains its scopes. An exactly-once endpoint
   holds its process lock until all work that writes to its database has finished. `IEndpoint.Stopped` completes when the stop
   has finished. If waiting for that work fails, the endpoint holds the lock until its process exits.
 - **A fatal failure is reported even if work is still running.** `IEndpoint.Stopped` and `IEndpointHost.Stopped` then fault
@@ -316,7 +317,7 @@ publish or send:
   timed out, and when a stop of the endpoint that began meanwhile is forced.
 - **The handover always continues** when the work has ended, even if it was cancelled or threw. `Stopped` reports what it
   threw.
-- **You can declare several,** which run in the order in which they were declared. They require `EnableProcessHandover` on the
+- **You can declare several,** which run in the order they were declared. They require `EnableProcessHandover` on the
   same endpoint.
 
 ### Two instances of a best-effort endpoint

@@ -74,10 +74,10 @@ database within the transaction, when the unit of work commits.
 
 ## What publishing does
 
-In the publishing process, the handlers of a tevent *participate* in the publish:
+The handlers of a tevent in the container that publishes it *participate* in the publish:
 
 - **They run before `Publish` returns,** on the publisher's thread, within the publisher's transaction.
-- **They run in the order in which they were declared,** whichever types they subscribe to. So a handler can rely on what
+- **They run in the order they were declared,** whichever types they subscribe to. So a handler can rely on what
   the handlers declared before it did.
 - **If a handler throws, the publish fails.** The publisher gets the exception, and the unit of work rolls back, including
   the effects of the handlers that ran before.
@@ -88,7 +88,7 @@ In the publishing process, the handlers of a tevent *participate* in the publish
   on the calling thread would require a free thread-pool thread, which a busy process may not have. `PublishAsync` runs both
   kinds of handlers.
 - **A [taggregate](~/docs/concepts.md#taggregate) publishes its tevents with `Publish`,** so all handlers of its tevents in
-  its own process must be synchronous. The compiler treats a lambda that only throws as one that returns a `Task`. Declare
+  the same container must be synchronous. The compiler treats a lambda that only throws as one that returns a `Task`. Declare
   such a handler as a method instead.
 
 So a handler is part of the publisher's change: the publisher and its handlers commit together, or not at all. If something

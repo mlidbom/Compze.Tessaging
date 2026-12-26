@@ -11,7 +11,7 @@ observer gets tevents after they have been committed, and runs outside every tra
   unit of work rolls back, the tevent is never observed.
 - **Separate threads.** Observers don't run on the publisher's thread. A slow observer never delays the publisher, and the
   publisher never gets an observer's exception.
-- **In order.** Each observer has its own queue, and gets tevents in the order in which they were committed. A slow
+- **In order.** Each observer has its own queue, and gets tevents in the order they were committed. A slow
   observer delays only itself.
 - **Once.** An observer never gets the same tevent twice.
 - **No transaction.** Each call runs in a new scope of the container, without a transaction.
@@ -26,7 +26,7 @@ Declare observers that live as long as the container next to the handlers, with 
 
 [!code-csharp[](observing-tevents.cs#composed_observers)]
 
-`ForTeventsPerUnitOfWork` gets all tevents of a committed unit of work in one list, in the order in which they were
+`ForTeventsPerUnitOfWork` gets all tevents of a committed unit of work in one list, in the order they were
 published. Use it when each call is expensive, such as refreshing a view or writing a read model to a database. The list is
 never empty. A tevent that was published through `IIndependentTeventPublisher`, or that arrived from another endpoint, comes
 in a list of its own, because no unit of work is known for it.
@@ -69,8 +69,8 @@ wait may or may not be included. So use it only where you control what else runs
 ## Observers in an endpoint
 
 An [endpoint](endpoints.md) declares composed observers by overriding `ObserveTevents`. They get both the tevents that are
-committed in the endpoint's own process and those that arrive from other endpoints. A tevent from another endpoint was
-committed by its publisher, so it is queued for its observers when it arrives.
+committed in the endpoint itself and those that arrive from other endpoints. A tevent from another endpoint was committed by
+its publisher, so it is queued for its observers when it arrives.
 
 An endpoint subscribes to other endpoints' tevents when it starts. A dynamic observer in an endpoint can therefore observe
 only types that the endpoint's declaration subscribed to for it, in its `Declare` override:
