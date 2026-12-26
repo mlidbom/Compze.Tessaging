@@ -18,7 +18,13 @@ public static class PublisherTevent
                                                    .Invoke(tevent);
    }
 
-   internal static IPublisherTevent<ITevent> WrapIfNeeded(ITevent tevent) => tevent as IPublisherTevent<ITevent> ?? WrapTevent(tevent);
+   internal static IPublisherTevent<ITevent> WrapIfNeeded(ITevent tevent)
+   {
+      //review: The tevent that wraps a tevent of a shared tomponent in Compze.Teventive, such as an IShippingAddressTevent<IAddressChanged>,
+      //   is both a tevent of a taggregate and an IPublisherTevent. If it is published without the wrapper of its taggregate, it passes
+      //   here as if it already identified its publisher, and is routed without it. Decide whether that can't happen, or needs an assertion.
+      return tevent as IPublisherTevent<ITevent> ?? WrapTevent(tevent);
+   }
 
    ///<summary><see cref="IPublisherTevent{TTevent}"/> of <paramref name="teventType"/>, or<br/>
    /// <paramref name="teventType"/> itself if it is a wrapper type. Every wrapped tevent of<br/>

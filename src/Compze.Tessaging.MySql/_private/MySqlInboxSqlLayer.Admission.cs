@@ -46,6 +46,10 @@ partial class MySqlInboxSqlLayer
 
    string AdmissionSql(int count)
    {
+      //performance: On MySQL, a delivery from another endpoint can wait here while a unit of work that sent the endpoint itself a tommand
+      //   commits. That unit of work holds a gap lock at the row of the endpoint's own stream in the admissions table. The first delivery of
+      //   a new sender waits for it, and later ones sometimes do (observed 2026-12-18). PostgreSQL and SQL Server don't wait. In production,
+      //   the wait is as long as one commit. A specification that blocks such a commit also blocks these deliveries.
       var rows = Enumerable.Range(0, count).Select(index => $"SELECT @Id_{index} AS id, @Type_{index} AS type_id, @Position_{index} AS sequence_number, @Body_{index} AS body");
       var canAdvance = $"({Admissions.LastAdmittedSequenceNumber} = @Predecessor OR ({Admissions.LastAdmittedSequenceNumber} >= @First AND {Admissions.LastAdmittedSequenceNumber} < @Last))";
       return $"""

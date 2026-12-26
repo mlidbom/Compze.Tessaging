@@ -19,6 +19,11 @@ namespace Compze.Tessaging.TessageBus;
 ///</remarks>
 public interface IDeferredTommandHandlerRegistrar
 {
+   //todo: Tevent handlers can't be deferred. A design for it was postponed until a consumer needs it: when the endpoint itself publishes an
+   //   exactly-once tevent, it would admit the tevent to its own inbox in the publisher's transaction. The inbox would then run only the
+   //   deferred handlers, since the others have run in the publisher's unit of work. A tevent from another endpoint would still run all its
+   //   handlers in the inbox's unit of work.
+
    ///<summary>Registers the deferred handler of <typeparamref name="TTommand"/>. A tommand type can have only one<br/>
    /// handler, deferred or not.</summary>
    ///<param name="handler">Gets the tommand, a resolver for the components it needs, and a token that is cancelled<br/>
