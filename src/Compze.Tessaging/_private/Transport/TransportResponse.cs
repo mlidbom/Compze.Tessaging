@@ -44,7 +44,7 @@ sealed class TransportResponse
 
    const string DeadlineExpired = "Compze.DeadlineExpiredDuringExecution";
    internal static TransportResponse DeadlineExpiredDuringExecution() =>
-      Failure(TransportOutcome.OutcomeUnknown, DeadlineExpired, "The deadline expired while the request was being executed.");
+      Failure(TransportOutcome.OutcomeUnknown, DeadlineExpired, "The deadline expired after admission.");
 
    internal static TransportResponse Failure(TransportOutcome outcome, Exception exception) =>
       Failure(outcome, exception.GetType().FullName!, exception.ToString());
