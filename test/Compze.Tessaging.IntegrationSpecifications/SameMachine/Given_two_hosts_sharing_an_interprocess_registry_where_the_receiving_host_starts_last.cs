@@ -97,24 +97,7 @@ public class Given_two_hosts_sharing_an_interprocess_registry_where_the_receivin
 
    [PCT] public async Task a_tommand_sent_by_the_sender_reaches_the_receivers_handler_once_reconciliation_has_discovered_it()
    {
-      //The send waits until the sender's reconciliation loop has discovered the receiver. It throws if that takes longer than the
-      //sender's handler-availability timeout, which is 30 seconds by default. This loop retries a send that throws earlier.
-      var retryDeadline = DateTime.UtcNow + TimeSpan.FromSeconds(15);
-      while(true)
-      {
-         try
-         {
-            await _senderEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new ReconciliationTommand());
-            break;
-         }
-#pragma warning disable CA1031 //Retries until the deadline. After that the filter is false, and the exception propagates.
-         catch(Exception) when(DateTime.UtcNow < retryDeadline)
-#pragma warning restore CA1031
-         {
-            await Task.Delay(100);
-         }
-      }
-
+      await _senderEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new ReconciliationTommand());
       await _receivedTommandGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
    }
 
