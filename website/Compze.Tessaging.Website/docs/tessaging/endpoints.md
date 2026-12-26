@@ -62,7 +62,7 @@ registrar that accepts only that kind, so you can't register a handler of the wr
 | `RegisterNonTransactionalAtLeastOnceTommandHandlers` | [nontransactional tommand handlers](nontransactional-tommand-handlers.md) | exactly-once |
 | `RegisterExactlyOnceTeventHandlers` | handlers of exactly-once tevents | exactly-once |
 | `RegisterBestEffortTeventHandlers` | handlers of all other tevents | both |
-| `ObserveTevents`, `ObserveAdministrationTevents` | [observers](observing-tevents.md), and observers of [administration tevents](administration.md) | both |
+| `ObserveTevents`, `ObserveAdministrationTevents` | [observers](observing-tevents.md), and observers of [administration tevents](administration.md#observing-failures-administration-tevents) | both |
 | `RegisterTueryHandlers`, `RegisterTypermediaTommandHandlers`, `RegisterNonTransactionalTypermediaTommandHandlers` | [Typermedia](~/docs/typermedia/declaring-an-api.md)'s handlers | both |
 | `RegisterComponents` | the endpoint's other components, and the type mappings that it requires | both |
 | `RequiredPeers`, `UnqueuedPeers`, `HandlerAvailabilityTimeout` | how it treats other endpoints: see [Delivery guarantees](delivery-guarantees.md) and [Readiness and waiting sends](readiness-and-waiting-sends.md) | both |
