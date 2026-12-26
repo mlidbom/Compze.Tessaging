@@ -41,7 +41,7 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
    {
       _registryName = registryName;
       _serverAddress = serverAddress;
-      _connectionFailures = IDeduplicatingFailureReporter.New(failure => this.Log().Warning($"The registry '{_registryName}' has no connection to its registry server at {_serverAddress}: {DescribeConnectionFailure(failure)}. It lists no endpoints until it has one, and tries to connect every {ReconnectInterval.TotalSeconds} s; the log reports again only an attempt that fails another way."));
+      _connectionFailures = IDeduplicatingFailureReporter.New(failure => this.Log().Warning($"The registry '{_registryName}' is not connected to its registry server at {_serverAddress}: {DescribeConnectionFailure(failure)}. It lists no endpoints until it is connected. It tries to connect every {ReconnectInterval.TotalSeconds} s. Consecutive identical failures are logged only once."));
       _participating = Task.RunOnDedicatedThreadAsync(ParticipateUntilDisposed);
    }
 
@@ -170,7 +170,7 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
    {
       SocketException => $"no connection could be made: {failure.Message}",
       IOException => $"the connection ended: {failure.Message}",
-      TimeoutException => $"nothing responded to a connect within {VanishedMachineDetection.ConnectionTimeout.TotalSeconds:0} seconds",
+      TimeoutException => $"the server did not respond to a connection attempt within {VanishedMachineDetection.ConnectionTimeout.TotalSeconds:0} seconds",
       _ => throw new UnreachableException($"Unexpected registry connection failure of type {failure.GetType()}.")
    };
 

@@ -22,7 +22,7 @@ public class When_a_database_process_lock_keepalive_is_blocked() : ExactlyOnceSe
       Sender.Stopped.IsCompletedSuccessfully.Must().BeTrue();
       await receiverKeepaliveBlocker.DisconnectBlockedSessionAsync();
       var fatalStop = await AwaitFatalReceiverStopAsync(TimeSpan.FromSeconds(15));
-      fatalStop.ToString().Must().Contain("database session holding the process lock");
+      fatalStop.ToString().Must().Contain("database session that held the process lock");
       //The receiver's Stopped task reported the lost session, and the specification awaited it, so disposing the host doesn't throw it.
       ((await DisposeHostWithoutAwaitingTessagesInFlightAsync())?.ToString()).Must().BeNull();
    }

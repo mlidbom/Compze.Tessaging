@@ -47,6 +47,6 @@ sealed class ConnectionFailingEndpoint : IConnectionFailingEndpoint
       _stopping.Dispose();
 
       List<Exception> failures = [.._listener.FatalAcceptFailures, ..connectionFailureTasks.SelectMany(it => it.Exception?.InnerExceptions ?? [])];
-      if(failures.Count != 0) throw new AggregateException($"The endpoint that fails its connections at {Address.Uri} failed itself.", failures);
+      if(failures.Count != 0) throw new AggregateException($"The test endpoint at {Address.Uri}, which deliberately fails all connections, failed in an unexpected way.", failures);
    }
 }

@@ -47,7 +47,7 @@ public partial class Given_a_running_instance_of_an_exactly_once_endpoint
          }
 
          [PCT] public void its_Stopped_faults_saying_the_session_holding_its_process_lock_died() =>
-            _firstStopFailure.Must().Contain($"The database session holding the process lock for endpoint '{VocabEndpoint.Name}'");
+            _firstStopFailure.Must().Contain($"The database session that held the process lock of endpoint '{VocabEndpoint.Name}'");
 
          [PCT] public void the_disposal_throws_nothing() => (FirstDisposalException?.ToString()).Must().BeNull();
       }

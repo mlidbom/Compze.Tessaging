@@ -125,7 +125,7 @@ public class Given_a_testing_host_whose_subscriber_cannot_deserialize_the_tevent
          }
 
          [PCT] public void awaiting_it_throws_saying_the_publisher_did_not_stop_on_a_fatal_failure_of_its_own() =>
-            _fatalStopError.Message.Must().Contain(Publisher.Name).Contain("not on a fatal failure of its own");
+            _fatalStopError.Message.Must().Contain(Publisher.Name).Contain("not because of a fatal failure of its own");
       }
    }
 

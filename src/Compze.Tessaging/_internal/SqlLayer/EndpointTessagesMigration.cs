@@ -45,8 +45,8 @@ sealed class EndpointTessagesMigration
             var lockName = EndpointProcessLock.GetLockName(endpoint.Name);
             holds.Add(await _catalog.TryTakeProcessLockAsync(lockName, Purpose, onLockLost: _ => {}).caf()
                    ?? throw new InvalidOperationException(
-                         $"The endpoint {endpoint.Name} runs, so the migration of the serialized data of the domain database {await _catalog.GetDatabaseDescriptionAsync().caf()} rewrote nothing: "
-                       + $"its process lock is held {await _catalog.FindProcessLockHolderAsync(lockName).caf() ?? "by a process that hasn't recorded itself as its holder"}. "
+                         $"The endpoint {endpoint.Name} is running, so the serialized data of the domain database {await _catalog.GetDatabaseDescriptionAsync().caf()} was not migrated. "
+                       + $"The endpoint's process lock is held {await _catalog.FindProcessLockHolderAsync(lockName).caf() ?? "by a process that is not recorded as its holder"}. "
                        + "Stop every process that uses the database, and run the migration again."));
          }
 
@@ -64,10 +64,10 @@ sealed class EndpointTessagesMigration
       var unmapped = tables.SelectMany(table => table.Types.Where(it => _resolveTypeId(it.InternedId) is null).Select(type => (table, type))).ToList();
       if(unmapped.Count > 0)
          throw new InvalidOperationException(
-            $"Tessages of types that the type map doesn't map are stored, so the migration of the domain database's serialized data rewrote nothing:{Environment.NewLine}"
+            $"The serialized data of the domain database was not migrated, because the database contains tessages of types that the type map does not map:{Environment.NewLine}"
           + string.Join(Environment.NewLine, unmapped.Select(it => $"The {it.table.Description}: {it.type.LastKnownName ?? $"the type interned as {it.type.InternedId}"}"
-                                                                 + (it.type.AllDelivered ? ", every tessage of which there is delivered, so that they may be deleted instead." : ".")))
-          + $"{Environment.NewLine}Map the types in the container that runs the migration, as the application's containers map them.");
+                                                                 + (it.type.AllDelivered ? ". All tessages of this type there have been delivered, so you can delete them instead of mapping the type." : ".")))
+          + $"{Environment.NewLine}Map the types in the container that runs the migration, in the same way as in the application's containers.");
    }
 
    internal TessageRewriter CreateRewriter(SerializedDataVersions from, VerifyRewrittenValue verifyRewrittenValue) => new(this, from, verifyRewrittenValue);
@@ -164,7 +164,7 @@ sealed class EndpointTessagesMigration
       }
 
       Type GetTessageType(int internedTypeId) =>
-         (_migration._resolveTypeId(internedTypeId) ?? throw new InvalidOperationException($"The type interned as {internedTypeId} is not mapped: the migration checks that every stored type is, before it rewrites anything.")).Type;
+         (_migration._resolveTypeId(internedTypeId) ?? throw new InvalidOperationException($"The type interned as {internedTypeId} is not mapped. The migration should have detected this before it rewrote any tessage.")).Type;
    }
 
    sealed class ProcessLockHolds : IAsyncDisposable

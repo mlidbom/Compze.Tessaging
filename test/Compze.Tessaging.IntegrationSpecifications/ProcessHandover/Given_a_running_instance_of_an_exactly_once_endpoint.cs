@@ -308,7 +308,7 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
          }
 
          [PCT] public void the_seconds_start_fails_saying_another_process_requested_the_endpoint_during_it_so_it_hands_itself_over_instead_of_starting() =>
-            _secondStartupException.Message.Must().Contain("was interrupted: another process requested the endpoint during the start, so the endpoint hands itself over to that process instead of starting");
+            _secondStartupException.Message.Must().Contain("was interrupted, because another process requested the endpoint. The endpoint hands over to that process instead of starting");
 
          [PCT] public void the_seconds_start_fails_with_no_OperationCanceledException() =>
             _secondStartupException.GetType().Must().Satisfy(it => !it.IsAssignableTo(typeof(OperationCanceledException)));
@@ -412,7 +412,7 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
          }
 
          [PCT] public void the_seconds_start_fails_saying_the_process_running_the_endpoint_did_not_respond_to_its_handover_request() =>
-            _rejection.Message.Must().Contain("is still running in another process, which didn't respond to this process's request to hand the endpoint over");
+            _rejection.Message.Must().Contain("is still running in another process, which did not hand over the endpoint within 1 seconds of this process's request");
 
          [PCT] public void the_rejection_names_the_process_running_the_endpoint() =>
             _rejection.Message.Must().Contain($"held for running the endpoint {nameof(VocabEndpoint)}, by process {Environment.ProcessId}");
@@ -511,13 +511,13 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
          }
 
          [PCT] public void the_thirds_start_fails_saying_it_never_requested_handover_because_another_process_requested_it_for_the_entire_two_seconds() =>
-            _thirdStartupRejection.Message.Must().Contain("which this process never requested to hand the endpoint over: another process requested it all the 2 seconds this one waits");
+            _thirdStartupRejection.Message.Must().Contain("This process could not request the endpoint within its timeout of 2 seconds: only one process can request it at a time, and the request of another process was in progress the whole time");
 
          [PCT] public void the_thirds_rejection_names_the_process_running_the_endpoint() =>
             _thirdStartupRejection.Message.Must().Contain($"held for running the endpoint {nameof(VocabEndpoint)}, by process {Environment.ProcessId}");
 
          [PCT] public void the_thirds_rejection_names_the_domain_database_holding_the_endpoints_process_lock_and_its_server_as_a_connection_to_it_names_them() =>
-            _thirdStartupRejection.Message.Must().Contain($"Its process lock in the domain database {DomainDatabase.GetDatabaseDescription()} is held for running the endpoint");
+            _thirdStartupRejection.Message.Must().Contain($"The endpoint's process lock in the domain database {DomainDatabase.GetDatabaseDescription()} is held for running the endpoint");
       }
    }
 }

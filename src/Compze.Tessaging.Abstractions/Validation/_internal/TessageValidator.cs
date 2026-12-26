@@ -52,7 +52,7 @@ static class TessageValidator
       TransactionPolicyViolationException($"{tessage.GetType().FullName} is {typeof(IMustBeSentTransactionally).FullName} but there is no transaction.");
 
    class UnaddressedTessageException(ITessage tessage) :
-      Exception($"{tessage.GetType().FullName} is {typeof(IEndpointAddressedTypermediaTessage).FullName} but its {nameof(IEndpointAddressedTypermediaTessage.Endpoint)} is null. Whatever creates the tessage must set the endpoint it is addressed to.");
+      Exception($"{tessage.GetType().FullName} is {typeof(IEndpointAddressedTypermediaTessage).FullName} but its {nameof(IEndpointAddressedTypermediaTessage.Endpoint)} is null. The code that creates the tessage must set it to the id of the endpoint that the tessage is addressed to.");
 
    class TransactionPresentException(ITessage tessage) :
       TransactionPolicyViolationException($"{tessage.GetType().FullName} is {typeof(ICannotBeSentRemotelyFromWithinTransaction).FullName} but there is a transaction.");
@@ -63,10 +63,7 @@ static class TessageValidator
 
 
                                                                                                {tessage.GetType().FullName} cannot be sent remotely because it implements {typeof(IStrictlyLocalTessage)}.
-
-                                                                                               Rationale: 
-                                                                                               {typeof(IStrictlyLocalTessage)} implementations are designed explicitly to be used locally.
-                                                                                               The result of sending them off remotely is unclear to say the least and very unlikely to end up doing what you want. 
+                                                                                               Tessages that implement this interface are designed to be used only locally.
 
                                                                                                """;
    }

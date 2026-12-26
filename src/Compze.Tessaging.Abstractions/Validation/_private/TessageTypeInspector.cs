@@ -29,7 +29,7 @@ static class TessageTypeInspector
       Monitor.Locked(() =>
       {
          if(!type.Is<ITevent>()) throw new Exception($"You can only subscribe to subtypes of {typeof(ITevent).GetFullNameCompilable()}");
-         if(!type.IsInterface) throw new Exception($"{type.GetFullNameCompilable()} is not an interface. You can only subscribe to tevent interfaces because as soon as you subscribe to classes you lose the guarantees of semantic routing since classes do not support multiple inheritance.");
+         if(!type.IsInterface) throw new Exception($"{type.GetFullNameCompilable()} is not an interface. You can subscribe only to tevent interfaces, not to classes. Classes do not support multiple inheritance, so semantic routing could not be guaranteed.");
          AssertDesignRules(type);
          Interlocked.Exchange(ref _successfullyInspectedSubscribableTypes, _successfullyInspectedSubscribableTypes.AddToCopy(type));
       });
@@ -103,7 +103,7 @@ static class TessageTypeInspector
                                                    && !type.Is<IStrictlyLocalTessage>();
 
       protected override string GetViolationMessage(Type type) =>
-         $"{type.GetFullNameCompilable()} implements both {typeof(IMustBeSentTransactionally).GetFullNameCompilable()} and {typeof(ICannotBeSentRemotelyFromWithinTransaction).GetFullNameCompilable()} without implementing {typeof(IStrictlyLocalTessage).GetFullNameCompilable()}. For a tessage that may be sent remotely that is a contradiction: it must be sent from within a transaction, yet may never be sent remotely from within one. Declare the tessage {typeof(IStrictlyLocalTessage).GetFullNameCompilable()} if it never travels remotely, or drop one of the two transactional markers.";
+         $"{type.GetFullNameCompilable()} implements both {typeof(IMustBeSentTransactionally).GetFullNameCompilable()} and {typeof(ICannotBeSentRemotelyFromWithinTransaction).GetFullNameCompilable()}, but not {typeof(IStrictlyLocalTessage).GetFullNameCompilable()}. For a tessage that can be sent remotely, the first two interfaces contradict each other: one requires that the tessage is sent from within a transaction, and the other forbids this. If the tessage is never sent remotely, make it implement {typeof(IStrictlyLocalTessage).GetFullNameCompilable()}. Otherwise, remove one of the two transactional interfaces.";
    }
 
    class GenericWrapperTeventCovarianceRule : TessageTypeDesignRule
@@ -117,10 +117,10 @@ static class TessageTypeInspector
 
             var wrapperInterfaces = allInterfaces.Where(@interface => @interface.Is<IPublisherTevent<ITevent>>()).ToArray();
             var nonGeneric = wrapperInterfaces.FirstOrDefault(@interface => !@interface.IsGenericType);
-            if(nonGeneric != null) throw new TessageTypeDesignViolationException($"{nonGeneric.GetFullNameCompilable()} implements {typeof(IPublisherTevent<>).GetFullNameCompilable()} but is not generic. This means that routing based on the covariance of the wrapping type is impossible and thus semantic routing breaks down.");
+            if(nonGeneric != null) throw new TessageTypeDesignViolationException($"{nonGeneric.GetFullNameCompilable()} implements {typeof(IPublisherTevent<>).GetFullNameCompilable()} but is not generic. Tevents are routed through the covariant type parameter of their wrapper interface, so a wrapper interface must be generic.");
 
             var nonCovariantWrapper = wrapperInterfaces.FirstOrDefault(@interface => !@interface.GetGenericTypeDefinition().GetGenericArguments()[0].GenericParameterAttributes.HasFlag(GenericParameterAttributes.Covariant));
-            if(nonCovariantWrapper != null) throw new TessageTypeDesignViolationException($"{nonCovariantWrapper.GetFullNameCompilable()} implements {typeof(IPublisherTevent<>).GetFullNameCompilable()} but does not declare the type parameter as covariant(out). If the type parameter is not covariant routing to derived types does not work because they are not assignable to the base interface type");
+            if(nonCovariantWrapper != null) throw new TessageTypeDesignViolationException($"{nonCovariantWrapper.GetFullNameCompilable()} implements {typeof(IPublisherTevent<>).GetFullNameCompilable()} but its type parameter is not covariant. Declare the type parameter as covariant (out). Otherwise, a wrapper of a derived tevent type cannot be assigned to a wrapper of its base type, and tevents of the derived type are not routed to subscribers to the base type.");
          }
       }
    }

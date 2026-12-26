@@ -115,7 +115,8 @@ public class Given_two_exactly_once_endpoints_joined_to_one_domain_database : Un
       var startFailure = (await InvokingAsync(async () => await otherHost.StartAsync()).Must().ThrowAsync<AggregateException>()).Which;
       startFailure.Flatten().InnerExceptions.Single().Message.Must()
                   .Contain(FirstNeighborEndpointDeclaration.Name)
-                  .Contain("taken in this domain database's endpoint catalog");
+                  .Contain("is already used by another endpoint")
+                  .Contain("in the endpoint catalog of this domain database");
 
       await otherHost.DisposeAsync();
    }
@@ -127,7 +128,7 @@ public class Given_two_exactly_once_endpoints_joined_to_one_domain_database : Un
 
       var startFailure = (await InvokingAsync(async () => await otherHost.StartAsync()).Must().ThrowAsync<AggregateException>()).Which;
       startFailure.Flatten().InnerExceptions.Single().Message.Must()
-                  .Contain($"registered in this domain database's endpoint catalog under the name '{FirstNeighborEndpointDeclaration.Name}'")
+                  .Contain($"is registered in the endpoint catalog of this domain database with the name '{FirstNeighborEndpointDeclaration.Name}'")
                   .Contain(RenamedNeighborDeclaration.Name);
 
       await otherHost.DisposeAsync();

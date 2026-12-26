@@ -22,7 +22,7 @@ static class TcpConnection
       catch(Exception exception) when(exception is SocketException or ObjectDisposedException or OperationCanceledException && timeoutOrCancellation.IsCancellationRequested)
       {
          cancellationToken.ThrowIfCancellationRequested();
-         throw new TimeoutException($"Nothing responded to a connect to {serverAddress} within {timeout.TotalSeconds:0.#} seconds.", exception);
+         throw new TimeoutException($"There was no response to the attempt to connect to {serverAddress} within {timeout.TotalSeconds:0.#} seconds.", exception);
       }
    }
 

@@ -52,9 +52,9 @@ class EndpointTableSet
    static void AssertValidTablePrefix(string name)
    {
       State.Assert(IsValidTablePrefixSyntax(name),
-                   $"Endpoint name '{name}' cannot prefix the endpoint's table-set in the domain database it joins: an exactly-once endpoint's name is identifier material — a letter followed by letters, digits, or underscores.");
+                   $"The endpoint name '{name}' cannot be used as the prefix of the endpoint's tables in the domain database. The name of an exactly-once endpoint must be an ASCII letter followed by ASCII letters, digits or underscores.");
       State.Assert(name.Length <= MaximumEndpointNameLength,
-                   $"Endpoint name '{name}' is {name.Length} characters; the cap is {MaximumEndpointNameLength}, so that every identifier the endpoint's table-set generates fits PostgreSQL's 63-byte identifier limit.");
+                   $"The endpoint name '{name}' has {name.Length} characters, but the maximum is {MaximumEndpointNameLength}. With a longer name, the identifiers of the endpoint's tables could exceed PostgreSQL's limit of 63 bytes.");
    }
 
    static bool IsValidTablePrefixSyntax(string name) =>

@@ -16,13 +16,13 @@ public sealed class TeventInterfaceNestingAnalyzer : DiagnosticAnalyzer
 
    static readonly DiagnosticDescriptor InvalidTeventInterfaceContainer = Warning(
       "CompzeTeventive0013",
-      "A tevent interface is nested in a type that is no tevent interface",
-      "'{0}' is a tevent interface nested in '{1}', which is no tevent interface. A tevent interface nests only in the tevent interface it is a kind of, so that its name, read from its root down, says what it is, and a subscriber to that tevent interface gets it. If '{0}' is a kind of another tevent, nest it in that tevent's interface, and have it extend that interface. If it roots tevents of its own, declare it in a namespace, not in '{1}'.");
+      "A tevent interface is nested in a type that is not a tevent interface",
+      "'{0}' is a tevent interface, but it is nested in '{1}', which is not a tevent interface. Nest a tevent interface only in the tevent interface that it extends. If '{0}' is a kind of another tevent, nest it in that tevent's interface, and make it extend that interface. If '{0}' is the root of a tevent hierarchy, declare it in a namespace, not in '{1}'.");
 
    static readonly DiagnosticDescriptor NestedNonTeventInterface = Warning(
       "CompzeTeventive0014",
-      "An interface that is no tevent is nested in a tevent interface",
-      "'{0}' is nested in '{1}', a tevent interface, without being a tevent. Everything nested in a tevent interface reads as a kind of that tevent. If '{0}' says what several tevents of '{1}' have in common, make it a tevent interface that extends '{1}', nest those tevents in it, extending it, and a subscriber to it gets them all. If it is no tevent, move it out of '{1}'.");
+      "An interface that is not a tevent interface is nested in a tevent interface",
+      "'{0}' is nested in the tevent interface '{1}', but it is not a tevent interface. Nest only tevent interfaces that extend '{1}' in '{1}'. If '{0}' represents what several tevents of '{1}' have in common, make it extend '{1}', nest those tevents in it, and make them extend it. A subscriber to '{0}' then receives all of them. Otherwise, move '{0}' out of '{1}'.");
 
    ///<inheritdoc/>
    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = [InvalidTeventInterfaceContainer, NestedNonTeventInterface];

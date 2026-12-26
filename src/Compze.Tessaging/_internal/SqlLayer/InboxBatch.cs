@@ -43,7 +43,7 @@ sealed class InboxBatch
          admitted++;
       }
 
-      State.Assert(inserted == admitted, $"The inbox registered {inserted} of {Rows.Count} tessages from {Sender}, expected {admitted} after position {previousMark}.");
+      State.Assert(inserted == admitted, $"The inbox stored {inserted} of the {Rows.Count} tessages in a batch from the sender {Sender}, but it should have stored {admitted}: those after sequence number {previousMark}.");
       return new Admission(admitted, rejectedAt: null);
    }
 

@@ -39,5 +39,5 @@ public class A_migration_of_tessages_of_a_type_its_program_doesnt_map : Applicat
       _rejection!.Message.Must().Contain($"The inbox of the endpoint Archive: {LastKnownTypeName}.");
 
    [PCT] public void the_rejection_names_the_type_in_the_clerks_outbox_saying_that_its_delivered_tessages_may_be_deleted() =>
-      _rejection!.Message.Must().Contain($"The outbox of the endpoint Clerk: {LastKnownTypeName}, every tessage of which there is delivered, so that they may be deleted instead.");
+      _rejection!.Message.Must().Contain($"The outbox of the endpoint Clerk: {LastKnownTypeName}. All tessages of this type there have been delivered, so you can delete them instead of mapping the type.");
 }

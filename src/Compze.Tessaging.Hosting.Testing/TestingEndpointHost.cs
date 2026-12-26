@@ -173,12 +173,12 @@ public class TestingEndpointHost : EndpointHost
    public async Task<AggregateException> AwaitFatalStopAsync(IEndpoint endpoint, TimeSpan? timeout = null)
    {
       var hostedEndpoint = Endpoints.OfType<Endpoint>().SingleOrDefault(it => ReferenceEquals(it, endpoint));
-      Contract.Argument.Assert(hostedEndpoint != null, () => "Only the stop of an endpoint of this host can be awaited.");
+      Contract.Argument.Assert(hostedEndpoint != null, () => "The endpoint does not belong to this host. Only the stop of the host's own endpoints can be awaited.");
       var effectiveTimeout = timeout ?? FatalStopTimeout;
       await endpoint.Stopped.WaitAsync(effectiveTimeout).caf(ConfigureAwaitOptions.SuppressThrowing);
       if(!endpoint.Stopped.IsCompleted) throw new TimeoutException($"Endpoint '{hostedEndpoint.Name}' ({hostedEndpoint.Id}) has not stopped within {effectiveTimeout}.");
       Contract.State.Assert(hostedEndpoint.HasStoppedOnInternalFatalFailure,
-                            $"Endpoint '{hostedEndpoint.Name}' ({hostedEndpoint.Id}) stopped, but not on a fatal failure of its own. Its Stopped task ended {endpoint.Stopped.Status}: {endpoint.Stopped.Exception}");
+                            $"Endpoint '{hostedEndpoint.Name}' ({hostedEndpoint.Id}) stopped, but not because of a fatal failure of its own. The status of its Stopped task is {endpoint.Stopped.Status}: {endpoint.Stopped.Exception}");
       _observedFatalStops.Locked(it => it.Add(hostedEndpoint));
       return (AggregateException)endpoint.Stopped.Exception!.InnerExceptions.Single();
    }

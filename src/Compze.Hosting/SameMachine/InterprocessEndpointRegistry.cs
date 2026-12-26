@@ -50,7 +50,7 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
    {
       Argument.NotNull(clock);
       _clock = clock;
-      Argument.Assert(IsPortableFileName(registryName), $@"A registry's name is part of its file's name, so it must be a file name, with neither '/' nor '\' in it: '{registryName}'.");
+      Argument.Assert(IsPortableFileName(registryName), $@"'{registryName}' is not a valid registry name. The name becomes part of a file name, so it must be a valid file name that contains neither '/' nor '\'.");
       _sharedState = IInterprocessObject.NewGlobal(directory.CreateSubdirectory(RegistryFilesFolderName).File($"{registryName}_{FormatVersion}_f{IInterprocessObject.FileFormatVersion}.mmf"),
                                                    new RegistryState.Serializer(),
                                                    createDefault: () => new RegistryState(),

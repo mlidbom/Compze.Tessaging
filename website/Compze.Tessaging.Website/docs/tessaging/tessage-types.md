@@ -51,7 +51,7 @@ section of your `.editorconfig`, such as `dotnet_diagnostic.CompzeTeventive0013.
 
 <a id="CompzeTeventive0013"></a>
 
-#### CompzeTeventive0013: A tevent interface is nested in a type that is no tevent interface
+#### CompzeTeventive0013: A tevent interface is nested in a type that is not a tevent interface
 
 [!code-csharp[](tevent-nesting.cs#CompzeTeventive0013)]
 
@@ -61,7 +61,7 @@ tevent is the root of a hierarchy, declare it directly in a namespace.
 
 <a id="CompzeTeventive0014"></a>
 
-#### CompzeTeventive0014: An interface that is no tevent is nested in a tevent interface
+#### CompzeTeventive0014: An interface that is not a tevent interface is nested in a tevent interface
 
 [!code-csharp[](tevent-nesting.cs#CompzeTeventive0014)]
 

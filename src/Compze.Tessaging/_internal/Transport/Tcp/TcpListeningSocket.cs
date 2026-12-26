@@ -32,7 +32,7 @@ static class TcpListeningSocket
          //hack: Windows' port tracker (fse.sys, on with Hyper-V) fails a bind to port 0 whose random pick is 65535, which wraps
          //   to 0, with WSAENOBUFS. See windows-port-tracker-fails-a-random-port in dev_docs/hacks-and-fragile-ways.md, and
          //   topic 11e2ab9ec1e248e89d998b015f8566a4.
-         CompzeLogger.For(typeof(TcpListeningSocket)).Info($"Windows failed a bind to a free port of {address.Address} with WSAENOBUFS, which its port tracker's defect does about once in 16,000 such binds. Binding once more.");
+         CompzeLogger.For(typeof(TcpListeningSocket)).Info($"Binding a socket to a free port of {address.Address} failed with WSAENOBUFS. A defect in Windows' port tracker causes about 1 in 16,000 such binds to fail. Retrying once.");
          return CreateBoundSocket(address);
       }
 

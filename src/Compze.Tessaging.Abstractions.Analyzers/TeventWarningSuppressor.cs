@@ -27,22 +27,22 @@ public sealed class TeventWarningSuppressor : DiagnosticSuppressor
    static readonly SuppressionDescriptor OptionalInterfacePrefix = new(
       "CompzeTeventive1001",
       MissingInterfacePrefix,
-      "A level of a tevent hierarchy may drop the I from its name: read from the root down, IUserTevent.Profile.Renamed says what it is.");
+      "The name of a tevent interface that is nested in the tevent interface it extends does not need the prefix I. Its full name, such as IUserTevent.Profile.Renamed, shows that it is a tevent interface.");
 
    static readonly SuppressionDescriptor NestedTeventInterface = new(
       "CompzeTeventive1002",
       VisibleNestedType,
-      "Each level of a tevent hierarchy is nested in a level it is, so that the hierarchy shows in one place every tevent of it.");
+      "A tevent interface is nested in the tevent interface it extends, so that all tevents of a hierarchy are declared in one place.");
 
    static readonly SuppressionDescriptor NestedTeventClass = new(
       "CompzeTeventive1004",
       VisibleNestedType,
-      "Tevent classes mirror the levels of their tevent hierarchy: each is nested in the tevent class it derives from.");
+      "Tevent classes are nested in the same way as the interfaces of their tevent hierarchy: each class is nested in the tevent class it derives from.");
 
    static readonly SuppressionDescriptor TeventInterfaceWithoutMembers = new(
       "CompzeTeventive1006",
       EmptyInterface,
-      "A tevent interface needs no members: its type says what happened, and subscribers subscribe to that type, which no attribute could replace.");
+      "A tevent interface does not need members. Its type identifies what happened, and subscribers subscribe to that type, so an attribute cannot replace it.");
 
    ///<inheritdoc/>
    public override ImmutableArray<SuppressionDescriptor> SupportedSuppressions { get; } =

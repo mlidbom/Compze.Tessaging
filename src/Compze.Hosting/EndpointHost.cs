@@ -31,7 +31,7 @@ public class EndpointHost : IEndpointHost
    {
       get
       {
-         State.Assert(field is not null, () => $"This host was created without an {nameof(IEndpointEnvironment)}, and building an endpoint-declaration takes one: create the host with EndpointHost.Production.Create(containerFactory, environment).");
+         State.Assert(field is not null, () => $"This host was created without an {nameof(IEndpointEnvironment)}, which is required to build an endpoint declaration. Create the host with EndpointHost.Production.Create(containerFactory, environment).");
          return field!;
       }
       protected set;
@@ -76,7 +76,7 @@ public class EndpointHost : IEndpointHost
    public async Task StartAsync(CancellationToken cancellationToken = default)
    {
       State.Assert(Transaction.Current == null,
-                   () => "The host was started inside a transaction, and starting its endpoints can't take part in one: it claims each endpoint, announces it and begins to handle tessages, none of which a rollback would undo. Nothing has started. Start it outside the transaction.");
+                   () => "The host cannot be started inside a transaction, because a rollback could not undo the start of its endpoints. No endpoint has been started. Start the host outside the transaction.");
       State.Assert(!_isStarted, Endpoints.None(endpoint => endpoint.IsRunning));
       this.Log().Info($"Starting with {Endpoints.Count} endpoint(s)");
 

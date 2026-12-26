@@ -81,7 +81,7 @@ partial class PgSqlInboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSq
              .AddParameter(Admissions.SenderEndpointId, endpointId.Value);
 
    void AssertSelfSendStreamAdvanced(int advanced) =>
-      Contract.State.Assert(advanced == 1, $"The endpoint's stream to itself has no row in {_tables.InboxDeliveryStreamAdmissions}: the inbox opens it at its start, before it admits anything the endpoint sends itself.");
+      Contract.State.Assert(advanced == 1, $"The table {_tables.InboxDeliveryStreamAdmissions} has no row for the endpoint's delivery stream to itself. The inbox should have created the row when it started, before it admitted any tessage that the endpoint sends to itself.");
 
    void InsertTessage(TessageId tessageId, int internedTypeId, EndpointId senderEndpointId, long sequenceNumber, string serializedTessage) =>
       _connectionFactory.UseCommand(command => ConfigureTessageInsertCommand(command, tessageId, internedTypeId, senderEndpointId, sequenceNumber, serializedTessage).PrepareStatement().ExecuteNonQuery());

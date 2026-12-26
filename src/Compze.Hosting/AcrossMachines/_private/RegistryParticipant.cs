@@ -31,7 +31,7 @@ sealed class RegistryParticipant : IAsyncDisposable
       }
       catch(IOException exception) //The connection ended, which is how a participant leaves: its registry was disposed or its process ended, and the connection closed with it, or its machine vanished and the operating system gave the connection up.
       {
-         if(!ConnectionErrors.IsDisconnect(exception)) this.Log().Warning(exception, "The connection to a participant of a registry failed, although neither end closed it, and is closed. The participant is out of the registry until it has connected again.");
+         if(!ConnectionErrors.IsDisconnect(exception)) this.Log().Warning(exception, "The connection to a participant of the registry failed with an error that is not a normal disconnect, and has been closed. The registry does not list the participant's endpoints until the participant has connected again.");
       }
       catch(OperationCanceledException) when(serverStopping.IsCancellationRequested) //The server stops, and its participants with it.
       {

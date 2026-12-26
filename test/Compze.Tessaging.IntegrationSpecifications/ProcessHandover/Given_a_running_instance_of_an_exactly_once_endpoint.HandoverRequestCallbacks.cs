@@ -199,7 +199,7 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
          }
 
          [PCT] public void the_seconds_start_fails_saying_the_first_did_not_respond_to_its_handover_request() =>
-            _secondStartupRejection.Message.Must().Contain("is still running in another process, which didn't respond to this process's request to hand the endpoint over");
+            _secondStartupRejection.Message.Must().Contain("is still running in another process, which did not hand over the endpoint within");
 
          [PCT] public void the_firsts_works_token_is_cancelled_no_sooner_than_the_two_seconds_of_the_second_instances_request() =>
             _callbackCancellationDelay.Must().Satisfy(it => it >= TimeSpan.FromSeconds(2));

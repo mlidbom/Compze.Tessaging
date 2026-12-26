@@ -19,7 +19,7 @@ public class Given_an_exactly_once_endpoint_declaration : UniversalTestBase
       Invoking(() => host.RegisterEndpoint(new DottedNameEndpointDeclaration()))
          .Must().Throw<Exception>()
          .Which.Message.Must().Contain(DottedNameEndpointDeclaration.Name)
-         .Contain("identifier material");
+         .Contain("must be an ASCII letter followed by ASCII letters, digits or underscores");
    }
 
    [PCT] public async Task whose_name_starts_with_a_digit_building_fails_loud_naming_the_identifier_material_rule()
@@ -27,7 +27,7 @@ public class Given_an_exactly_once_endpoint_declaration : UniversalTestBase
       await using var host = MatrixEndpointHost.Create();
       Invoking(() => host.RegisterEndpoint(new DigitPrefixedNameEndpointDeclaration()))
          .Must().Throw<Exception>()
-         .Which.Message.Must().Contain("identifier material");
+         .Which.Message.Must().Contain("must be an ASCII letter followed by ASCII letters, digits or underscores");
    }
 
    [PCT] public async Task whose_name_exceeds_the_28_character_cap_building_fails_loud_naming_the_cap()
