@@ -6,16 +6,18 @@ using Compze.Internals.SystemBX.ReflectionBX;
 
 namespace Compze.Tessaging.Typermedia.Client;
 
-///<summary>Thrown when no endpoint that the sender has discovered handles a typermedia tessage's type: the sender is an endpoint, or a program with a<br/>
-/// <see cref="TypermediaClient"/>. The send first waits for a handler to be discovered, up to the sender's handler-availability timeout. It throws this<br/>
-/// once the timeout has expired, or at once when the endpoint is stopping or the client is being disposed, since it then waits for no other endpoint to connect.</summary>
-///<remarks>Almost certainly a deployment or configuration error, unless the endpoint that handles the type is only starting, or was down when the sender started: the sender can't know what<br/>
-/// an endpoint handles that it has never discovered. When a handler has been discovered and isn't available, the send throws a <see cref="HandlerUnavailableException"/>.<br/>
-/// <b>So to handle that a server is down, catch both.</b></remarks>
-///<remarks>For an <see cref="IEndpointAddressedTypermediaTessage"/> only a handler in the endpoint it is addressed to counts, and the message names that endpoint.</remarks>
-///<remarks>When the registry that the sender finds endpoints through can't be read, the <see cref="Exception.InnerException"/> says why: the sender then<br/>
-/// couldn't look for the handler. Without one, it looked, and no handler was there. An endpoint stops when it can't read its registry, so only the<br/>
-/// exception of a <see cref="TypermediaClient"/> can have one.</remarks>
+///<summary>Thrown when a remotable tuery or typermedia tommand cannot be sent because the caller has discovered no<br/>
+/// endpoint that handles its type. To handle that a server is down, also catch<br/>
+/// <see cref="HandlerUnavailableException"/>, which is thrown if the caller has discovered the server before.</summary>
+///<remarks>
+/// <para>The call first waits for such an endpoint, up to the handler-availability timeout of the calling endpoint<br/>
+/// or <see cref="TypermediaClient"/>. It is thrown at once if the calling endpoint is stopping or the client is<br/>
+/// being disposed. For an <see cref="IEndpointAddressedTypermediaTessage"/>, only the endpoint that it is<br/>
+/// addressed to counts.</para>
+/// <para>If the endpoint is running, it probably does not announce itself in the registry that the caller uses, or<br/>
+/// does not handle the type.</para>
+/// <para>If a client cannot read its registry, the inner exception says why. Otherwise it is null.</para>
+///</remarks>
 public class NoHandlerForTypermediaTypeException : TessageNotExecutedException
 {
    NoHandlerForTypermediaTypeException(string message) : base(message) {}
@@ -24,13 +26,14 @@ public class NoHandlerForTypermediaTypeException : TessageNotExecutedException
       : base(message + ConnectionFailures.Describe(failedConnections, registryFailure, possibleTargetDescription: "the handler"), registryFailure) =>
       FailedConnections = failedConnections;
 
-   ///<summary>The addresses that the sender's registry lists, and where it could reach no process when it last tried, each with the reason: connecting to it failed, the process<br/>
-   /// didn't answer in time which endpoint it is, or a call couldn't reach the process that was there before. The handler may be at one of them.</summary>
-   ///<remarks>Each address that was registered as the sender started has been tried, unless the sender was stopped or disposed before. An address that was registered later may not<br/>
-   /// have been tried yet as the call's time ran out, and is then not among these.</remarks>
-   ///<remarks>A program that starts the endpoint it calls can act on a reason. With a <see cref="ProtocolVersionMismatchException"/>, the process there runs, and speaks<br/>
-   /// another version of the transport's protocol: replace it with one that runs the same Compze packages. With an <see cref="IOException"/> or a<br/>
-   /// <see cref="TimeoutException"/>, no process could be reached there.</remarks>
+   ///<summary>The registered addresses at which the caller could reach no endpoint when it last tried, each with<br/>
+   /// the reason. The endpoint that handles the type may be at one of them.</summary>
+   ///<remarks>
+   /// <para>With a <see cref="ProtocolVersionMismatchException"/>, the endpoint runs, but uses another version of<br/>
+   /// Compze. With an <see cref="IOException"/> or a <see cref="TimeoutException"/>, no process could be reached.</para>
+   /// <para>The caller has tried every address that was registered when it started. An address that was registered<br/>
+   /// later may not have been tried yet, and is then missing here.</para>
+   ///</remarks>
    public IReadOnlyDictionary<EndpointAddress, Exception> FailedConnections { get; } = new Dictionary<EndpointAddress, Exception>();
 
    internal static NoHandlerForTypermediaTypeException FromUnknownHandler(Type tessageType, HandlerWaitEndReason waitEndReason,

@@ -1,11 +1,10 @@
 namespace Compze.Tessaging.Administration;
 
-///<summary>The administration of the endpoint it is resolved from: seeing what its inbox holds, such as the tessages it marked<br/>
-/// failed, and acting on it, such as retrying one. Every endpoint's container has one, as a singleton.</summary>
-///<remarks>The administration API is a typermedia API of its own: its resources are reached with the tueries on<br/>
-/// <see cref="EndpointAdministration"/>, and with those the resources hold, on <see cref="Navigator"/>.</remarks>
+///<summary>Administers an endpoint, such as listing and retrying the tessages that it has marked failed. A<br/>
+/// singleton in the container of every endpoint.</summary>
 public interface ITessagingAdministration
 {
-   ///<summary>Navigates this endpoint's own administration API, in its own process.</summary>
+   ///<summary>Navigates the administration API of this endpoint. Begin with the tueries of<br/>
+   /// <see cref="EndpointAdministration"/>.</summary>
    IAdministrationNavigator Navigator { get; }
 }

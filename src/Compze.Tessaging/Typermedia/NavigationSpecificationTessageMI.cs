@@ -20,15 +20,15 @@ public static class NavigationSpecificationTessageMI
 
    extension(NavigationSpecification @this)
    {
-      ///<summary>Navigates synchronously, on the calling thread, each step a synchronous call on <paramref name="navigator"/>.</summary>
+      ///<summary>Runs the navigation synchronously, on the calling thread. One deadline applies to all its steps.</summary>
       public void NavigateOn(IRemotableTypermediaNavigator navigator, CancellationToken cancellationToken = default, RemoteCallDeadline? deadline = null) =>
          @this.Navigate(new OngoingNavigation(navigator, cancellationToken, deadline));
    }
 
    extension<TResult>(NavigationSpecification<TResult> @this)
    {
-      ///<summary>Navigates synchronously, on the calling thread, each step a synchronous call on <paramref name="navigator"/>, and<br/>
-      /// returns the last step's result.</summary>
+      ///<summary>Runs the navigation synchronously, on the calling thread, and returns its result. One deadline<br/>
+      /// applies to all its steps.</summary>
       public TResult NavigateOn(IRemotableTypermediaNavigator navigator, CancellationToken cancellationToken = default, RemoteCallDeadline? deadline = null) =>
          @this.Navigate(new OngoingNavigation(navigator, cancellationToken, deadline));
    }

@@ -5,36 +5,41 @@ using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.Administration;
 
-///<summary>Where an endpoint's administration API starts: a tuery of each part of it, for an <see cref="IAdministrationNavigator"/>.<br/>
-/// They hold nothing of any endpoint's state, so the same ones navigate every endpoint's administration.</summary>
+///<summary>The tueries that an endpoint's administration API begins with. Get their results through an<br/>
+/// <see cref="IAdministrationNavigator"/>. They can be used for any endpoint.</summary>
 public static class EndpointAdministration
 {
-   ///<summary>The first page of the tessages the endpoint's inbox marked failed. Empty on a best-effort endpoint, which has no<br/>
-   /// inbox.</summary>
+   ///<summary>Gets the first page of the tessages that the endpoint has marked failed, the earliest first. Empty<br/>
+   /// for a best-effort endpoint, which has no inbox.</summary>
    public static IAdministrationTuery<FailedTessagesPage> FailedTessages { get; } = new ListFailedTessagesTuery(FailedTessagesCursor.First);
 
-   ///<summary>The first page of tessages marked failed at or after <paramref name="time"/>, oldest mark first.</summary>
-   ///<remarks>The inbox timestamps a mark before its transaction commits. Polling from the last mark seen can miss a mark<br/>
-   /// with an earlier timestamp that commits later. Observe <see cref="ITessageMarkedFailed"/> and recover from<br/>
-   /// <see cref="IAdministrationTeventsDropped.EarliestDroppedAt"/> when notified of a drop.</remarks>
+   ///<summary>Gets the first page of the tessages that were marked failed at or after <paramref name="time"/>, the<br/>
+   /// earliest first.</summary>
+   ///<remarks>Do not use it to poll for new failures from the last one seen: a mark with an earlier time can be<br/>
+   /// committed later, and would be missed. Observe <see cref="ITessageMarkedFailed"/> instead, and read from<br/>
+   /// <see cref="IAdministrationTeventsDropped.EarliestDroppedAt"/> when tevents have been dropped.</remarks>
    public static IAdministrationTuery<FailedTessagesPage> FailedTessagesMarkedSince(DateTimeOffset time) =>
       new ListFailedTessagesTuery(FailedTessagesCursor.StartAtMarkedTime(time.UtcDateTime));
 
-   ///<summary>The first page of failed tessages assignable to <typeparamref name="TTessage"/>, marked at or after<br/>
-   /// <paramref name="markedSince"/> when supplied. Each is deserialized by the endpoint. For a tevent the filter applies to the wrapped tevent.</summary>
-   ///<remarks>Mark times precede commit. Polling from the last mark seen can skip an earlier timestamp that commits later.<br/>
-   /// Observe <see cref="ITessageMarkedFailed{TTessage}"/> and use <see cref="IAdministrationTeventsDropped.EarliestDroppedAt"/> to recover missed marks.</remarks>
-   ///<remarks>While this endpoint does not own its inbox, each typed page refreshes its type catalog to include failures marked by the running owner.<br/>
-   /// If a matching tessage cannot be deserialized, reading its page fails. <see cref="FailedTessages"/> still provides its stored body and retry tommand.<br/>
-   /// A tessage whose type has gone from the endpoint's code since it was marked failed matches no type, and is only in untyped reads such as <see cref="FailedTessages"/>.</remarks>
+   ///<summary>Gets the first page of the failed tessages of type <typeparamref name="TTessage"/> or a derived<br/>
+   /// type, each with the deserialized tessage. For a tevent, the type is that of the tevent itself, not of its<br/>
+   /// wrapper.</summary>
+   ///<remarks>If the endpoint cannot deserialize a matching tessage, the page cannot be read.<br/>
+   /// <see cref="FailedTessages"/> still returns that tessage. A tessage whose type no longer exists in the<br/>
+   /// endpoint's code is returned only by <see cref="FailedTessages"/>, <see cref="FailedTessagesMarkedSince"/><br/>
+   /// and <see cref="FailedTessageWithId"/>.</remarks>
+   ///<param name="markedSince">Returns only tessages that were marked failed at or after this time. Null returns<br/>
+   /// all. Do not use it to poll: see <see cref="FailedTessagesMarkedSince"/>.</param>
    public static IAdministrationTuery<FailedTessagesPage<TTessage>> FailedTessagesOf<TTessage>(DateTimeOffset? markedSince = null) where TTessage : ITessage =>
       new ListFailedTessagesTuery<TTessage>(markedSince is {} time ? FailedTessagesCursor.StartAtMarkedTime(time.UtcDateTime) : FailedTessagesCursor.First);
 
-   ///<summary>The tessage with <paramref name="id"/> if it is currently marked failed.</summary>
+   ///<summary>Gets the tessage with the id <paramref name="id"/>. The result is <c>None</c> if it is not marked<br/>
+   /// failed.</summary>
    public static IAdministrationTuery<Option<FailedTessageResource>> FailedTessageWithId(TessageId id) => new TryGetFailedTessageTuery(id);
 
-   ///<summary>The tessage with <paramref name="id"/>, deserialized, if it is currently marked failed and is assignable to<br/>
-   /// <typeparamref name="TTessage"/>. As with <see cref="FailedTessagesOf{TTessage}"/>, a publisher's tevent is unwrapped.</summary>
+   ///<summary>Gets the tessage with the id <paramref name="id"/>, deserialized. The result is <c>None</c> if it is<br/>
+   /// not marked failed, or is not of type <typeparamref name="TTessage"/> or a derived type. For a tevent, the<br/>
+   /// type is that of the tevent itself, not of its wrapper.</summary>
    public static IAdministrationTuery<Option<FailedTessageResource<TTessage>>> FailedTessageWithId<TTessage>(TessageId id) where TTessage : ITessage =>
       new TryGetFailedTessageTuery<TTessage>(id);
 }

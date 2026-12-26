@@ -2,16 +2,16 @@ using Compze.Tessaging.Engine;
 
 namespace Compze.Tessaging.Typermedia;
 
-///<summary>The tommand and tuery handler registrars available inside
-/// <see cref="ILocalTessagingEngineBuilder.RegisterTypermediaHandlers"/> and
-/// <see cref="Endpoints.EndpointBuilder.RegisterTypermediaHandlers"/>: one for each kind of handler.</summary>
+///<summary>Registers handlers of tueries and typermedia tommands. Can be used only until the callback it is passed<br/>
+/// to returns.</summary>
 public interface ITypermediaHandlerRegistrar
 {
-   ///<summary>Registers the handlers of the tommands whose handler runs in a unit of work: <see cref="TessageTypes.IAtMostOnceTypermediaTommand"/>s<br/>
-   /// and strictly-local tommands.</summary>
+   ///<summary>Registers handlers of tommands that run in a unit of work:<br/>
+   /// <see cref="TessageTypes.IAtMostOnceTypermediaTommand"/>s and strictly local tommands.</summary>
    ITypermediaTommandHandlerRegistrar Tommands { get; }
 
-   ///<summary>Registers the handlers of <see cref="TessageTypes.INonTransactionalTypermediaTommand"/>s, which run outside any unit of work.</summary>
+   ///<summary>Registers handlers of <see cref="TessageTypes.INonTransactionalTypermediaTommand"/>s, which run<br/>
+   /// outside any transaction.</summary>
    INonTransactionalTypermediaTommandHandlerRegistrar NonTransactionalTommands { get; }
 
    ITueryHandlerRegistrar Tueries { get; }

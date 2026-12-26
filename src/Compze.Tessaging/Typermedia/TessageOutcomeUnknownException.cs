@@ -2,13 +2,16 @@ using Compze.Tessaging.Typermedia.Client;
 
 namespace Compze.Tessaging.Typermedia;
 
-///<summary>The receiver could have executed the request. Repeating a post could repeat committed work.</summary>
-///<remarks>An endpoint that stops normally doesn't cause it, whenever the request is sent. What does: its process crashes or is killed, its stop is forced,<br/>
-/// such as when a handler still runs after 30 seconds, or the connection is lost.</remarks>
-///<remarks>When a tuery's connection is lost, the endpoint or <see cref="TypermediaClient"/> that sent it has already tried to ask it once more before it throws this,<br/>
-/// unless that endpoint is stopping, or the client is being disposed. If no process of the receiving endpoint could be reached in time, the<br/>
-/// <see cref="Exception.InnerException"/> is the <see cref="HandlerUnavailableException"/> that says so. A tommand is never sent<br/>
-/// again.</remarks>
+///<summary>Thrown when a remotable tuery or typermedia tommand may have been executed, but the caller does not<br/>
+/// know. Posting a tommand again may repeat its work.</summary>
+///<remarks>
+/// <para>It is caused by a lost connection, a crash or a forced stop of the receiving endpoint, a failure to<br/>
+/// commit the handler's unit of work, or the call's deadline, in which case the inner exception is a<br/>
+/// <see cref="TimeoutException"/>. An endpoint that stops without being forced does not cause it.</para>
+/// <para>A tuery whose connection is lost is first sent once more, unless the calling endpoint is stopping or the<br/>
+/// calling <see cref="TypermediaClient"/> is being disposed. If that fails, the inner exception says why. A<br/>
+/// tommand is never sent again.</para>
+///</remarks>
 public sealed class TessageOutcomeUnknownException : Exception
 {
    internal TessageOutcomeUnknownException(string details, Exception? cause = null) : base(details, cause) {}

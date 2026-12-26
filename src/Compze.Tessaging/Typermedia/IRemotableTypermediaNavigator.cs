@@ -3,32 +3,33 @@ using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.Typermedia;
 
-///<summary>Navigates remotable typermedia APIs wherever they are served: posts remotable typermedia tommands (<see cref="IRemotableTypermediaTommand"/>) and gets<br/>
-/// remotable tueries' results, each from the one endpoint that serves its type. An <see cref="IEndpointAddressedTypermediaTessage"/><br/>
-/// goes to the endpoint it is addressed to, when several serve its type. When that is the navigating endpoint itself,<br/>
-/// it executes them there, as another endpoint would execute them, only without the wire. The remotable sibling of<br/>
-/// <see cref="ILocalTypermediaNavigatorSession"/> and <see cref="IIndependentLocalTypermediaNavigator"/>, which execute this<br/>
-/// endpoint's strictly-local tueries and tommands.</summary>
-///<remarks>Independent by nature, with no unit-of-work flavor to pair with: a typermedia tessage cannot be sent remotely from<br/>
-/// within a transaction (<see cref="ICannotBeSentRemotelyFromWithinTransaction"/>, asserted on every call, its own endpoint's<br/>
-/// types included), so navigating through it never has a caller's unit of work to join. A singleton, resolvable from the<br/>
-/// root — plain application classes take it as an ordinary constructor dependency.</remarks>
-///<remarks>Each call accepts the caller's cancellation token and a deadline fixed when constructed. Omitting the deadline<br/>
-/// gives the call five minutes. Caller cancellation throws <see cref="RemoteCallCanceledException"/>. Deadline expiry<br/>
-/// throws an execution outcome whose inner exception is a <see cref="TimeoutException"/>.</remarks>
-///<remarks>The navigator of an endpoint and that of a <see cref="Client.TypermediaClient"/> behave the same. A call waits until an endpoint that handles its type is<br/>
-/// connected, also while a new process replaces that endpoint's current one, for as long as the handler-availability timeout of the endpoint or client allows. Then it<br/>
-/// throws a <see cref="HandlerUnavailableException"/> when it has discovered an endpoint that handles the type, and a <see cref="Client.NoHandlerForTypermediaTypeException"/> when it hasn't. A call that certainly wasn't executed, since the endpoint was stopping or couldn't be reached, is<br/>
-/// sent again within the same time.</remarks>
-///<remarks>A call goes out as soon as one connected endpoint handles its type. So that several endpoints handle it, which throws a<br/>
-/// <see cref="Client.MultipleHandlersForTypermediaTypeException"/>, is noticed only once more than one of them is connected.</remarks>
-///<remarks>When the connection to another endpoint is lost before a tuery's result arrives, the navigator asks the tuery once<br/>
-/// more, of that endpoint's next process if the current one is gone, since a tuery only reads. It never sends a tommand again that may<br/>
-/// have been executed: the call throws a <see cref="TessageOutcomeUnknownException"/>.</remarks>
-///<remarks>The synchronous members are synchronous throughout, not waits on the asynchronous ones: a call needs no thread-pool<br/>
-/// thread, so it isn't blocked while every pool thread is busy. A call to a type this endpoint serves itself runs its handler on<br/>
-/// the calling thread, and so runs only a handler registered in its synchronous form: on encountering one registered in its asynchronous<br/>
-/// form, it fails at once, before the handler runs, saying to call <see cref="GetAsync{TResult}"/> or <see cref="PostAsync(IRemotableTypermediaTommand, CancellationToken, RemoteCallDeadline?)"/>.</remarks>
+///<summary>Gets the results of remotable tueries, and posts remotable typermedia tommands. Each is executed by the<br/>
+/// endpoint that handles its type, which can be the calling endpoint itself. A singleton, so an application's<br/>
+/// classes can take it as a constructor dependency.</summary>
+///<remarks>
+/// <para>A call waits until an endpoint that handles its type is connected, also while a restarted endpoint is<br/>
+/// away. When the handler-availability timeout of the calling endpoint or client expires, the call throws:</para>
+/// <list type="bullet">
+/// <item><description>a <see cref="HandlerUnavailableException"/>, if the endpoint that handles the type<br/>
+/// is known but not available;</description></item>
+/// <item><description>a <see cref="Client.NoHandlerForTypermediaTypeException"/>, if no endpoint that<br/>
+/// handles the type has been discovered;</description></item>
+/// <item><description>a <see cref="Client.MultipleHandlersForTypermediaTypeException"/>, if several<br/>
+/// connected endpoints handle the type, and the tessage is not an<br/>
+/// <see cref="IEndpointAddressedTypermediaTessage"/>.</description></item>
+/// </list>
+/// <para>A call also has a deadline, which includes that wait: five minutes, unless you pass another. When it<br/>
+/// expires, the call throws a <see cref="TessageNotExecutedException"/> or a<br/>
+/// <see cref="TessageOutcomeUnknownException"/>, with a <see cref="TimeoutException"/> as its inner exception.<br/>
+/// Cancelling the token throws a <see cref="RemoteCallCanceledException"/>. A handler that throws causes a<br/>
+/// <see cref="TessageHandlerFailedException"/>.</para>
+/// <para>If the connection is lost before the result arrives, a tuery is sent once more. A tommand that may have<br/>
+/// been executed is never sent again: the call throws a <see cref="TessageOutcomeUnknownException"/>.</para>
+/// <para>A call inside a transaction throws, since what it does could not be part of the transaction.</para>
+/// <para>The synchronous methods block the calling thread, and need no thread-pool thread. If the calling endpoint<br/>
+/// handles the type itself, they run its handler on the calling thread, and throw an<br/>
+/// <see cref="InvalidOperationException"/> if the handler is asynchronous.</para>
+///</remarks>
 #pragma warning disable CA1068 // The caller's token precedes the optional deadline, as in Compze.Threading.
 public interface IRemotableTypermediaNavigator
 {
@@ -40,9 +41,9 @@ public interface IRemotableTypermediaNavigator
    Task<TResult> PostAsync<TResult>(IRemotableTypermediaTommand<TResult> typermediaTommand, CancellationToken cancellationToken = default, RemoteCallDeadline? deadline = null) where TResult : class;
    TResult Post<TResult>(IRemotableTypermediaTommand<TResult> typermediaTommand, CancellationToken cancellationToken = default, RemoteCallDeadline? deadline = null) where TResult : class;
 
-   ///<summary>Gets the result of a handler somewhere on the bus handling the <paramref name="tuery"/></summary>
+   ///<summary>Gets the result of <paramref name="tuery"/>.</summary>
    Task<TResult> GetAsync<TResult>(IRemotableTuery<TResult> tuery, CancellationToken cancellationToken = default, RemoteCallDeadline? deadline = null) where TResult : class;
 
-   ///<summary>Gets the result of a handler somewhere on the bus handling the <paramref name="tuery"/>, synchronously.</summary>
+   ///<summary>Gets the result of <paramref name="tuery"/> synchronously.</summary>
    TResult Get<TResult>(IRemotableTuery<TResult> tuery, CancellationToken cancellationToken = default, RemoteCallDeadline? deadline = null) where TResult : class;
 }
