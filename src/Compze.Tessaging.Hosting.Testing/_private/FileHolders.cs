@@ -20,7 +20,7 @@ static partial class FileHolders
          var processIds = GetFileHolderProcessIds(file);
          return processIds.Count == 0 ? "no process" : string.Join(", ", processIds.Select(DescribeProcess));
       }
-      catch(IOException exception) //The description goes into the message of the failure it explains, which must not be lost to a failure to describe it.
+      catch(IOException exception) //The description is part of another failure's message. That failure must be reported even if the description can't be created.
       {
          return $"(couldn't identify file holders: {exception.Message})";
       }
@@ -34,7 +34,8 @@ static partial class FileHolders
          using var process = Process.GetProcessById(processId);
          return $"{processId} ({process.ProcessName})";
       }
-      //Process.GetProcessById throws the first if no process with the id is running, and Process.ProcessName the second if it has exited since.
+      //Process.GetProcessById throws an ArgumentException if no process with the id is running. Process.ProcessName throws an
+      //InvalidOperationException if the process has exited since.
       catch(Exception exception) when(exception is ArgumentException or InvalidOperationException)
       {
          return $"{processId} (exited since)";

@@ -12,43 +12,47 @@ public class Advertisement_shrink_tests : EndpointHostTestBase
 {
    [PCT] public async Task A_tevent_published_while_its_subscriber_is_down_is_not_delivered_when_the_subscriber_returns_having_renounced_its_subscription_while_the_retained_tommand_is()
    {
-      //The Backend discovered the Remote endpoint when the host started; rebuild the host without it: the subscriber is now down.
+      //The Backend discovered the Remote endpoint when the host started. The host is rebuilt without it, so the subscriber is now
+      //down.
       await Host.DisposeAsync();
       await StartBackendOnlyHostAsync();
 
-      //Published while Remote is down: its known subscription makes the outbox owe it the tevent.
+      //Published while Remote is down. Its subscription is known, so the outbox stores the tevent for it.
       await Navigator.PostAsync(ReceivePaymentTommand.Create());
-      //Bound at send to the known Remote endpoint - the control proving recovery delivery runs when it returns.
+      //Bound to the known Remote endpoint when it is sent. This tommand is the control: it proves that undelivered tessages are
+      //delivered when Remote returns.
       await BackendEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new RemoteExactlyOnceTommand());
 
-      await Host.DisposeWithoutAwaitingTessagesInFlightAsync(); //Both tessages are undelivered: waiting for no tessages in flight would wait for Remote's return.
+      await Host.DisposeWithoutAwaitingTessagesInFlightAsync(); //Both tessages are undelivered, so a wait until no tessages are in flight would last until Remote returns.
       await StartHostWithoutRemoteTeventSubscriptionsAsync();
 
-      //The retained tommand delivers...
+      //The retained tommand is delivered...
       await RemoteExactlyOnceTommandHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
-      //...while the tevent, whose subscription the returned advertisement renounced, is not delivered to an endpoint that no
-      //longer subscribes.
+      //...but the tevent is not delivered, because the advertisement of the returned endpoint no longer contains the
+      //subscription.
       (await RemoteExactlyOnceTeventHandlerThreadGate.TryAwaitPassedThroughCountEqualToAsync(1, WaitTimeout.Seconds(2))).Must().BeFalse();
    }
 
    [PCT] public async Task A_tommand_bound_to_a_down_handler_that_returns_no_longer_handling_its_type_is_not_delivered_to_it_while_its_retained_tevent_subscriptions_are()
    {
-      //The Backend discovered the Remote endpoint - the handler of the tommand's type - when the host started; rebuild the host without it: the handler is now down.
+      //The Backend discovered the Remote endpoint, which handles the tommand's type, when the host started. The host is rebuilt
+      //without it, so the handler is now down.
       await Host.DisposeAsync();
       await StartBackendOnlyHostAsync();
 
-      //Bound at send to the known Remote endpoint - the sole known handler of the type.
+      //Bound to the known Remote endpoint when it is sent, because that is the only known handler of the type.
       await BackendEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new RemoteExactlyOnceTommand());
-      //Published while Remote is down: its retained subscription must still deliver on its return - the control proving recovery delivery runs.
+      //Published while Remote is down. Remote retains this subscription, so the tevent must be delivered when it returns. It is
+      //the control: it proves that undelivered tessages are delivered then.
       await Navigator.PostAsync(ReceivePaymentTommand.Create());
 
-      await Host.DisposeWithoutAwaitingTessagesInFlightAsync(); //Both tessages are undelivered: waiting for no tessages in flight would wait for Remote's return.
+      await Host.DisposeWithoutAwaitingTessagesInFlightAsync(); //Both tessages are undelivered, so a wait until no tessages are in flight would last until Remote returns.
       await StartHostWithoutRemoteTommandHandlerAsync();
 
-      //The retained subscription's tevent delivers...
+      //The tevent of the retained subscription is delivered...
       await RemoteExactlyOnceTeventHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
-      //...while the tommand, whose type the returned advertisement no longer handles, is stranded rather than delivered to an
-      //endpoint that would fail it - were it delivered, the failed handling would surface when the host disposes.
+      //...but the tommand is not delivered. The advertisement of the returned endpoint no longer contains its type, so the
+      //tommand is stranded. If it were delivered, its handling would fail, and disposing the host would throw.
       (await RemoteExactlyOnceTommandHandlerThreadGate.TryAwaitPassedThroughCountEqualToAsync(1, WaitTimeout.Seconds(2))).Must().BeFalse();
    }
 }

@@ -66,7 +66,8 @@ public class When_discovery_or_delivery_is_blocked_on_the_database_server() : Ex
 
       BuildHost();
       var backlogReads = 0;
-      //The advertisement observer reads the bound rows first. Hold the delivery stream's subsequent backlog read.
+      //The advertisement observer reads the bound rows first. This blocks the read that follows, with which the delivery stream
+      //loads its backlog.
       await using(var blocked = await ServerDatabaseCommandBlocker.BlockNextCommandAsync(SenderDatabase, sql =>
                  sql.ContainsOrdinal("ORDER BY d.DeliveryStreamSequenceNumber") && Interlocked.Increment(ref backlogReads) == 2))
       {

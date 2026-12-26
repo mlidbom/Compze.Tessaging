@@ -38,7 +38,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
 
          var stopTask = Container.RootResolver.Resolve<ILocalTessagingEngine>().StopAsync();
          var observationsAtStopCompletion = stopTask.ContinueWith(_ => _observedSequenceNumbers.ToArray(), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
-         //Time enough for a stop that didn't wait for the unit of work to complete.
+         //Long enough for the stop to complete if it didn't wait for the unit of work.
          _wasStopCompletedBeforeUnitOfWorkRelease = await stopTask.TryAwaitCompletionWithinAsync(TimeSpan.FromMilliseconds(500));
          try { Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new NumberedTevent(2))); }
          catch(InvalidOperationException rejection) { _publicationRejectionDuringStop = rejection; }

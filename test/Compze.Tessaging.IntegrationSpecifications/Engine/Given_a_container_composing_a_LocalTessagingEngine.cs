@@ -240,8 +240,8 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
 
       public after_publishing_five_numbered_tevents_to_an_async_observer_that_awaits_longer_the_earlier_the_tevent()
       {
-         //The earlier the tevent, the longer the observer awaits before recording it, so observations that ran side by side
-         //would record the tevents in reverse.
+         //The earlier the tevent, the longer the observer waits before it records it. So if observations ran concurrently, the
+         //tevents would be recorded in reverse order.
          ComposeContainerWithEngine(engine => engine
             .ObserveTevents(observe => observe.ForTevent(async (INumberTevent.Published tevent) =>
              {

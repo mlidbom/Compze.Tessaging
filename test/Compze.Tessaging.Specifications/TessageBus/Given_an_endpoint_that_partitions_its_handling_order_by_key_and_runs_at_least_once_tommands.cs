@@ -56,7 +56,7 @@ public abstract class Given_an_endpoint_that_partitions_its_handling_order_by_ke
          await SendInUnitOfWorkAsync(new KeyedOutsideStep(1, "A"));
          await AwaitFailedHandlingAttemptAsync();
          await SendInUnitOfWorkAsync(new KeyedOutsideStep(2, "A"), new KeyedOutsideStep(3, "B"));
-         //Handled once the first waits to be retried: handling attempts run sequentially.
+         //Handling attempts run one at a time, so once a tommand has been handled, the first one is waiting to be retried.
          await AwaitHandledCountAsync(1);
          _handledNumbersDuringFirstRetryDelay = HandledNumbers;
          AllowSuccessfulHandling(1);
@@ -136,7 +136,7 @@ public abstract class Given_an_endpoint_that_partitions_its_handling_order_by_ke
          await StopEndpointAsync();
          await RestartEndpointAsync();
          await SendInUnitOfWorkAsync(new KeyedOutsideStep(3, "B"));
-         //Handled once the first waits to be retried: handling attempts run sequentially.
+         //Handling attempts run one at a time, so once a tommand has been handled, the first one is waiting to be retried.
          await AwaitHandledCountAsync(1);
          _handledNumbersDuringFirstRetryDelay = HandledNumbers;
          AllowSuccessfulHandling(1);

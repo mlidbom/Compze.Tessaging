@@ -15,7 +15,7 @@ using Compze.Tessaging.Peers._private;
 
 namespace Compze.Tessaging.TessageBus._private.Outbox;
 
-// ReSharper disable once ClassCannotBeInstantiated rider is plain confused
+// ReSharper disable once ClassCannotBeInstantiated False positive: Outbox..cs creates the instance.
 partial class Outbox
 {
    partial class TessageStorage : ITessageStorage
@@ -129,14 +129,15 @@ partial class Outbox
             var numbered = new List<(EndpointId ReceiverId, TransportTessage.Outgoing Tessage)>();
             var unresolvedHeldTevents = new HashSet<(EndpointId ReceiverId, TessageId TessageId)>();
             var resolutions = new List<HeldTeventResolution>();
-            //Each receiver's counter in the order of the receivers' ids: the one order every round locks them in.
+            //The receivers' counters are locked in the order of the receivers' ids. Every numbering round uses the same order.
             foreach(var receiverTessages in unnumbered.GroupBy(it => it.ReceiverId).OrderBy(it => it.Key.Value))
             {
                IReadOnlyList<ITessagingSqlLayer.UnnumberedTessage> rows = [..receiverTessages];
                if(await FindHeldTeventsInRowsAsync(receiverTessages.Key, rows, cancellationToken).caf() is { Count: > 0 } held)
                {
-                  //Looked up while the round holds the numbering's lock, which ResolveHeldTeventsAsync relies on. What is held for a peer
-                  //that hasn't advertised is numbered with the rest, and resolved when it has.
+                  //The peer is looked up while this round holds the lock on the numbering. ResolveHeldTeventsAsync relies on
+                  //that. If the peer hasn't advertised yet, the tevents held for it are numbered with the others, and resolved
+                  //once it has.
                   if(_knownPeers.FindAdvertisedPeer(receiverTessages.Key) is {} advertisedPeer)
                   {
                      var resolution = await ResolveAsync(advertisedPeer, held, cancellationToken).caf();

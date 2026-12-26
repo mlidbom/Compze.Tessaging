@@ -21,7 +21,7 @@ static class PeerLifecycleObserverMI
          {
             if(previous == null) await observer.PeerDiscoveredAsync(current, cancellationToken).caf();
             else if(await observer.PeerAdvertisementReplacedAsync(previous, current, cancellationToken).caf())
-               cancellationToken = CancellationToken.None; //Finish recording the advertisement whose consequences have already committed.
+               cancellationToken = CancellationToken.None; //The consequences of the advertisement have already been committed, so storing it must not be cancelled.
          }
          return cancellationToken;
       }

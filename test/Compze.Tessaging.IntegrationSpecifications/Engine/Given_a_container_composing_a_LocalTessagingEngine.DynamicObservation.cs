@@ -114,7 +114,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
          _observation = DynamicTeventObservers.ObserveTevents(observe => observe.ForTevent((INumberTevent.Published tevent) =>
          {
             _observedSequenceNumbers.Enqueue(tevent.SequenceNumber);
-            _observation!.Dispose(); //Assigned before the tevent it observes is published.
+            _observation!.Dispose(); //Already assigned, because the tevent is published only after the assignment.
             _hasSelfDisposalReturned = true;
          }));
          PublishInUnitOfWork(new NumberedTevent(1));
@@ -141,7 +141,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
          ComposeContainerWithEngine(_ => {});
          _observation = DynamicTeventObservers.ObserveTevents(observe => observe.ForTevent(async (INumberTevent.Published _) =>
          {
-            _observation!.Dispose(); //Assigned before the tevent it observes is published.
+            _observation!.Dispose(); //Already assigned, because the tevent is published only after the assignment.
             await _postDisposalGate.AwaitPassThroughAsync();
          }));
          PublishInUnitOfWork(new NumberedTevent(1));

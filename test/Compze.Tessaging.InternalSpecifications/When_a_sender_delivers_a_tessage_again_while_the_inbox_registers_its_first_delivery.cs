@@ -59,11 +59,12 @@ public abstract class When_a_sender_delivers_a_tessage_again_while_the_inbox_reg
       (FirstId, SuccessorId) = (firstId, successorId);
       await OpenReceiverInboxAsync();
 
-      //Off this thread: the first delivery may run synchronously all the way into its commit, where the hold of an observed
-      //tevent blocks the thread it runs on, and this thread must go on to wait for it there.
+      //Runs on another thread. The first delivery may run synchronously up to its commit, and for an observed tevent the gate
+      //then blocks the thread that it runs on. This thread must not be blocked, because it waits below for the delivery to reach
+      //the gate.
       var firstDelivery = Task.Run(() => DeliverAsync(first, firstId, sequenceNumber: 1));
       await _firstAdmissionCommitGate.AwaitQueueLengthEqualToAsync(1);
-      //After confirmation that the inbox already has the tessage, the sender goes on to the next.
+      //Once the inbox has confirmed that it already has the tessage, the sender delivers the next one.
       var redeliveryAndSuccessor = Task.Run(async () =>
       {
          await DeliverAsync(first, firstId, sequenceNumber: 1);
@@ -160,8 +161,8 @@ public abstract class When_a_sender_delivers_a_tessage_again_while_the_inbox_reg
       {
          if(tessages[0].TessageId != _gatedTessageId || Interlocked.Increment(ref _gatedTessageDeliveryCount) != 1) return await _inner.SaveIncomingTessagesAsync(tessages);
 
-         //The inbox admits a tevent it observes in a transaction of its own, which commits after this returns, and on whose
-         //thread the completion callback runs.
+         //The inbox uses a separate transaction to admit a tevent that it observes. The transaction commits after this method
+         //returns, and the callback for its completion runs on the thread that commits it.
          if(Transaction.Current is {} inboxTransaction)
          {
             inboxTransaction.TransactionCompleted += (_, _) => _gate.AwaitPassThrough();

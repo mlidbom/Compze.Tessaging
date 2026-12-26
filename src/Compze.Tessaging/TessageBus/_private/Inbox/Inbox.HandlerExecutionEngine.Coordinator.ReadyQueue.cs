@@ -211,6 +211,9 @@ partial class Inbox
 
             sealed class OfflinePartitionQueue
             {
+               //todo: Each held tessage's body stays in memory for as long as its partition is offline. That is acceptable for the few tessages
+               //   that a partition holds today. If an endpoint must hold many of them for a long time, drop their bodies here, and read
+               //   them from their inbox rows again when the partition is brought online.
                HandlerExecutionTask? _interruptedTessage;
                readonly SortedSet<QueueEntry> _queuedEntries = new(QueueEntry.PositionComparer);
 

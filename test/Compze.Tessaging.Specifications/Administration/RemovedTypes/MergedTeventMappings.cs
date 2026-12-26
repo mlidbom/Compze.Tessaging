@@ -8,7 +8,8 @@ namespace Compze.Tessaging.Specifications.Administration.RemovedTypes;
 
 static class MergedTeventMappings
 {
-   //An assembly has one mapper, which runs synchronously as a type map is built: only a map built here has the merged mapping.
+   //An assembly has only one mapper, which runs synchronously while a type map is built. With this field, only a type map that is
+   //built here gets the merged mapping.
    [ThreadStatic] static bool _isMerged;
 
    internal static ITypeMap BuildMerged()

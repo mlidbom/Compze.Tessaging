@@ -134,7 +134,7 @@ public abstract partial class EndpointHostTestBase : UniversalTestBase
    protected async Task StartHostWithBackendAndRemoteSuccessorAsync()
    {
       CreateHostAndRegisterBackendEndpoint();
-      RemoteEndpoint = null!; //There is no Remote endpoint in this host either: the successor replaces it under its own, new identity.
+      RemoteEndpoint = null!; //There is no Remote endpoint in this host either. The successor replaces it, with a new identity of its own.
       Host.RegisterEndpoint(new RemoteSuccessorEndpointDeclaration(this));
       await StartHostAndConnectClientAsync();
    }

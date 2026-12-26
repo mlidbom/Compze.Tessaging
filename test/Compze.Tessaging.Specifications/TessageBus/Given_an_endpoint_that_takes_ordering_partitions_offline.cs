@@ -79,7 +79,7 @@ public abstract class Given_an_endpoint_that_takes_ordering_partitions_offline :
          await Host.AwaitNoTessagesInFlightAsync();
          _handledNumbersWhileOffline = HandledNumbers;
          _handlingAttemptCountWhileOffline = GetHandlingAttemptCount(1);
-         //Longer than the retry timeout: the time a step is held offline doesn't count.
+         //Longer than the retry timeout. That has no effect, because the time that a step is held offline doesn't count.
          AdvanceClock(TimeSpan.FromMinutes(10));
          BringOnline("A");
          await AwaitHandledCountAsync(2);
@@ -103,8 +103,9 @@ public abstract class Given_an_endpoint_that_takes_ordering_partitions_offline :
 
       protected override async Task InitializeAsyncInternal()
       {
-         //The inbox makes three immediate handling attempts, and then waits a second, which the endpoint's clock never passes here. The
-         //partition goes offline as the third handling attempt's failure is recorded, or as the step waits.
+         //The inbox makes three immediate handling attempts and then waits for a second, which never passes on the endpoint's
+         //clock here. The partition goes offline while the failure of the third handling attempt is recorded, or while the step
+         //waits.
          FailInitialHandlingAttempts(1, failureCount: 3);
          await base.InitializeAsyncInternal();
          await SendInUnitOfWorkAsync(new KeyedStep(1, "A"), new KeyedStep(2, key: null));
@@ -135,7 +136,7 @@ public abstract class Given_an_endpoint_that_takes_ordering_partitions_offline :
          FailInitialHandlingAttempts(1, failureCount: 1);
          await base.InitializeAsyncInternal();
          await SendInUnitOfWorkAsync(new KeyedOutsideStep(1, "A"), new KeyedOutsideStep(2, "B"), new KeyedStep(3, key: null));
-         //Handled once the first waits to be retried: handling attempts run sequentially.
+         //Handling attempts run one at a time, so once a tommand has been handled, the first one is waiting to be retried.
          await AwaitHandledCountAsync(1);
          TakeOffline("A");
          await Host.AwaitNoTessagesInFlightAsync();

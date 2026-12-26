@@ -217,7 +217,7 @@ public class Given_a_testing_host_whose_receiving_endpoint_marks_failed_each_tom
       public FailingHandlerTommand() {}
       public FailingHandlerTommand(int number) => Number = number;
 
-      // ReSharper disable once PropertyCanBeMadeInitOnly.Global serialization...
+      // ReSharper disable once PropertyCanBeMadeInitOnly.Global Used by the serializer.
       public int Number { get; set; }
    }
 
@@ -234,7 +234,7 @@ public class Given_a_testing_host_whose_receiving_endpoint_marks_failed_each_tom
       public FailingHandlerTevent() {}
       public FailingHandlerTevent(int number) => Number = number;
 
-      // ReSharper disable PropertyCanBeMadeInitOnly.Global serialization...
+      // ReSharper disable PropertyCanBeMadeInitOnly.Global Used by the serializer.
       public TessageId Id { get; set; } = TessageId.New();
       public int Number { get; set; }
       // ReSharper restore PropertyCanBeMadeInitOnly.Global

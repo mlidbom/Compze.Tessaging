@@ -33,9 +33,9 @@ public class Given_a_domain_database_storing_a_crashed_process_catalog_entry : U
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingInternalSpecificationTypeMappings();
    }
 
-   //The crash is scripted through the catalog sql layer: a predecessor took the process lock - which records its holder -
-   //and then vanished. Disposing its hold reproduces exactly what a killed process leaves behind: the lock released by
-   //the infrastructure, but its catalog entry and its record as the lock's holder still in place.
+   //The crash is simulated through the catalog's SQL layer. A previous process took the process lock, which records its holder,
+   //and then disappeared. Disposing its hold leaves the same state as a killed process: the infrastructure has released the lock,
+   //but the catalog entry and the record of the lock's holder remain.
    protected override async Task InitializeAsyncInternal()
    {
       var catalog = _restartedEndpoint.ServiceLocator.Resolve<ITessagingSqlLayer.IEndpointCatalogSqlLayer>();

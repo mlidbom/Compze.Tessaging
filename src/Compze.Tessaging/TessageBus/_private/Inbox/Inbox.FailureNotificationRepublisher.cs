@@ -53,14 +53,14 @@ partial class Inbox
          {
             await RepublishAllAsync().caf();
          }
-         catch(OperationCanceledException) when(_stopping.IsCancellationRequested) {} //The endpoint's stop ended it.
+         catch(OperationCanceledException) when(_stopping.IsCancellationRequested) {} //The endpoint is stopping.
          finally
          {
             _state.Update(it => it.IsRunning = false);
          }
       }
 
-      //Read the same order as the administration pages.
+      //Reads the failed tessages in the same order as the administration's pages.
       async Task RepublishAllAsync()
       {
          var cursor = FailedTessagesCursor.First;
@@ -97,7 +97,7 @@ partial class Inbox
          {
             return failed.DeserializeApplicationTessage(_typeMap, _serializer);
          }
-#pragma warning disable CA1031 //One tessage of the walk: whatever its deserialization fails with, it is republished untyped, the failure logged, and the walk goes on.
+#pragma warning disable CA1031 //This is one tessage of many. Whatever its deserialization throws is logged, its failure is republished untyped, and the loop continues with the next tessage.
          catch(Exception deserializationFailure)
 #pragma warning restore CA1031
          {

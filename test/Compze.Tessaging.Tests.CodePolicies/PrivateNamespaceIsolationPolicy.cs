@@ -54,7 +54,7 @@ public static class PrivateNamespaceIsolationPolicy
       foreach(var handle in metadata.TypeReferences)
       {
          var typeReference = metadata.GetTypeReference(handle);
-         while(typeReference.ResolutionScope.Kind == HandleKind.TypeReference) // a nested type's namespace lives on its outermost declaring type
+         while(typeReference.ResolutionScope.Kind == HandleKind.TypeReference) // the metadata has a nested type's namespace only on its outermost declaring type
             typeReference = metadata.GetTypeReference((TypeReferenceHandle)typeReference.ResolutionScope);
          if(typeReference.ResolutionScope.Kind != HandleKind.AssemblyReference) continue;
 

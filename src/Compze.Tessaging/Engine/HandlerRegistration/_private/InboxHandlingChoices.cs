@@ -28,7 +28,7 @@ sealed class InboxHandlingChoices
                       $"A handler's transaction timeout of {timeout} is longer than {nameof(TransactionManager)}.{nameof(TransactionManager.MaximumTimeout)}, {TransactionManager.MaximumTimeout}, which would silently shorten it. Raise {nameof(TransactionManager)}.{nameof(TransactionManager.MaximumTimeout)}, process-wide, before declaring the handler.");
       return new InboxHandlingChoices(order, timeout);
 
-      //A maximum of zero is no maximum.
+      //TransactionManager.MaximumTimeout is zero when there is no maximum.
       static bool IsWithinMaximumTimeout(TimeSpan timeout) => TransactionManager.MaximumTimeout == TimeSpan.Zero || timeout <= TransactionManager.MaximumTimeout;
    }
 

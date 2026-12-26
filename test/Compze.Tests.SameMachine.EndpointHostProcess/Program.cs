@@ -127,8 +127,9 @@ public static class Program
       var configureTransport = GetTransportConfiguration(args[4]);
 
       using var registry = InterprocessEndpointRegistry.OpenOrCreate(registryName, workDirectory);
-      //The shared database's pool on a root that outlives the endpoint, as the test databases' packages say: an exactly-once endpoint
-      //releases its process lock after its container's disposal, on a session the pool opened.
+      //The pool of the shared database is registered in a root container that outlives the endpoint, as the documentation of the
+      //test databases' packages requires. An exactly-once endpoint releases its process lock after its container has been
+      //disposed, on a database session that the pool opened.
       var rootBuilder = new MicrosoftContainerBuilder();
       if(composition is ExactlyOnceTessagingComposition or ExactlyOnceDelayedAnnouncementComposition or ExternalWorkComposition) SharedDatabase.JoinPool(rootBuilder.Registrar);
       await using IDependencyInjectionContainer root = rootBuilder.Build();
@@ -153,8 +154,8 @@ public static class Program
                                      ? await EndpointHostProcessAnnouncement.PublishWhenRequestedAsync(registry, workDirectory, endpoint.Address._assert().NotNull())
                                      : null;
 
-         //The specification process owns this process's lifetime: it exits (or is killed) when the specifications are done,
-         //and we follow — so a crashed test run leaves no orphaned endpoint host processes behind.
+         //This process ends when the specification process does, whether that exits or is killed. So a crashed test run leaves no
+         //endpoint host process behind.
          using var specificationProcess = Process.GetProcessById(specificationProcessId);
          if(composition == BestEffortPublisherComposition) await PublishOnRequestAsync(endpoint);
          else if(composition == StopOnRequestComposition) await StopOnRequestAsync(endpoint);
@@ -162,7 +163,8 @@ public static class Program
          else
          {
             await Console.Out.WriteLineAsync(ExternalWorkerStarted);
-            //An application can outlive a reported fatal endpoint stop while a handler is joining.
+            //The application can keep running after its endpoint has reported a fatal stop, while the stop still waits for a
+            //handler.
             Task? stopTask = null;
             while(await Console.In.ReadLineAsync() == "begin-stop") stopTask ??= endpoint.StopAsync();
             if(stopTask != null) await stopTask;
@@ -228,7 +230,7 @@ public static class Program
       using var specificationProcess = Process.GetProcessById(specificationProcessId);
       var specificationExit = specificationProcess.WaitForExitAsync();
       var server = EndpointRegistryServer.StartListeningAt(new IPEndPoint(IPAddress.Loopback, port: 0));
-      //Written whole under another name and then renamed, so that the specification never reads half of it.
+      //Written to a file with another name, which is then renamed, so that the specification never reads an incomplete file.
       var temporaryAddressFile = Path.Combine(workDirectory.FullName, RegistryServerAddressFileName + ".being-written");
       await File.WriteAllTextAsync(temporaryAddressFile, server.Address.ToString());
       File.Move(temporaryAddressFile, Path.Combine(workDirectory.FullName, RegistryServerAddressFileName));
@@ -240,7 +242,7 @@ public static class Program
          await Console.Out.WriteLineAsync(RegistryServerFailure + failure.InnerException?.GetType().FullName);
          await Console.Error.WriteLineAsync(failure.ToString());
          await specificationExit;
-         return 0; //The server has stopped, and its disposal would throw the failure again.
+         return 0; //The server has already stopped, and disposing it would throw its failure again.
       }
 
       await specificationExit;

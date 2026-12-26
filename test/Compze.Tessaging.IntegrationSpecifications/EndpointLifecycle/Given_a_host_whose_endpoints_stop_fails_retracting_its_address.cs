@@ -38,7 +38,7 @@ public class Given_a_host_whose_endpoints_stop_fails_retracting_its_address : Un
 
    protected override async Task DisposeAsyncInternal()
    {
-      if(Host != null) await Host.DisposeAsync(); //Only when the specification failed before its disposal: a second disposal does nothing.
+      if(Host != null) await Host.DisposeAsync(); //Has an effect only if the specification failed before it disposed the host. A second disposal does nothing.
       await base.DisposeAsyncInternal();
    }
 

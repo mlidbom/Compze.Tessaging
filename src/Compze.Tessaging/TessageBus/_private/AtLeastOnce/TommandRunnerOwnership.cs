@@ -16,7 +16,8 @@ sealed class TommandRunnerOwnership(ITessagingSqlLayer.IInboxSqlLayer storage, E
    readonly EndpointId _endpointId = endpointId;
    readonly Guid _generation = Guid.NewGuid();
    IProcessLockHold? _runnerLock;
-   //A failed stop can leave a writer alive. Only a joined close or process death releases its OS hold.
+   //After a failed stop, a writer may still be running. These references prevent the operating system's locks from being released
+   //before the writers have ended or the process ends.
    static readonly IThreadShared<HashSet<IProcessLockHold>> ProcessRunnerLocks = IThreadShared.New(new HashSet<IProcessLockHold>());
 
    internal Guid Generation => _generation;
@@ -47,7 +48,8 @@ sealed class TommandRunnerOwnership(ITessagingSqlLayer.IInboxSqlLayer storage, E
          {
             var owner = (await ReadLockedAsync(forUpdate: true, cancellationToken).caf())._assert().NotNull();
             State.Assert(owner.StoreId == initial.StoreId);
-            //An earlier version's generation on this machine is its process's: while this one holds that version's runner lock, the process is dead.
+            //A generation that an earlier version left open on this machine belongs to a process of that version. If this process
+            //holds that version's runner lock, that process has ended.
             var isAbandonedLegacyGeneration = legacyRunnerLock != null && owner.IsOpenIn(legacyDomainId, machine);
             State.Assert(owner.Generation == null || owner.IsOwnedBy(domain, machine) || isAbandonedLegacyGeneration, () =>
                $"The tommand runner of endpoint {_endpointId} has not been closed normally on {owner.Location} (generation {owner.Generation}). " +

@@ -50,7 +50,7 @@ public class When_saving_a_tommand_to_the_outbox() : ExactlyOnceSenderAndReceive
       var previouslySentTommand = new NumberedExactlyOnceTommand(1);
       await Sender.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(previouslySentTommand);
 
-      //The outbox has a row for this tommand already: writing another for it fails, as the unit of work prepares to commit.
+      //The outbox already has a row for this tommand. Writing another one fails when the unit of work prepares to commit.
       await InvokingAsync(() => Sender.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(async unitOfWork =>
       {
          await unitOfWork.Resolve<IUnitOfWorkTommandSender>().SendAsync(new NumberedExactlyOnceTommand(2));

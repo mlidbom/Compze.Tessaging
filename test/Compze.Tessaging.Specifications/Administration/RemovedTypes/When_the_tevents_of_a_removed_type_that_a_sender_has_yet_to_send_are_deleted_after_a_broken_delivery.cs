@@ -48,7 +48,7 @@ public abstract class When_the_tevents_of_a_removed_type_that_a_sender_has_yet_t
       await using var relay = await DeliveryRelay.StartAsync(receiver.Address!);
 
       await BreakDeliveryOfThreeTeventsAsync(receiver, relay);
-      await receiver.DisposeAsync(); //Handles what it has admitted before it stops.
+      await receiver.DisposeAsync(); //Before the receiver stops, it handles what it has admitted.
       _handledBeforeDeletion = DrainHandled();
 
       await DeleteTeventsOfRemovedTypeAsync();

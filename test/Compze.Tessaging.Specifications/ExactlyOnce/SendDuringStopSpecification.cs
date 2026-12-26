@@ -92,7 +92,7 @@ public abstract class SendDuringStopSpecification : UniversalTestBase
    protected override async Task DisposeAsyncInternal()
    {
       SendingGate.Open();
-      if(_host != null) await _host.DisposeWithoutAwaitingTessagesInFlightAsync(); //A step that the Worker has not handled as it stops stays in flight.
+      if(_host != null) await _host.DisposeWithoutAwaitingTessagesInFlightAsync(); //A step that the Worker has not handled when it stops remains in flight.
       await _rootContainer.DisposeAsync();
    }
 

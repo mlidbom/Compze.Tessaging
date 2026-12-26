@@ -56,14 +56,15 @@ public abstract partial class Endpoint
          var callCancellationRegistration = stop.ForcedStopToken.Register(() => callCancellation = handlers.CancelAdmittedCallsAsync());
          var inboxStopRegistration = endpoint.RegisterInboxStopOnCancellation(stop.ForcedStopToken);
          await stop.RunPhaseAsync("interrupting startup", endpoint._startupCancellation.CancelAsync).caf();
-         //An earlier start still owns every resource it acquired. Even if the bounded attempt times out,
-         //only that start leaving the gate permits teardown to touch those resources.
+         //A start that is still running owns every resource it has acquired. The stop must not touch them until that start has
+         //released the lifecycle gate, even if the stop attempt times out first.
          stop.ReportPhase("waiting for startup");
          await endpoint._lifecycleGate.WaitAsync().caf();
          endpoint._lifecycleGate.Release();
          await stop.RunPhaseAsync("stopping its polling for handover requests, and waiting for the work that it runs on such a request to end", () => endpoint.StopHandoverMonitoringAsync(stop)).caf();
          await stop.RunPhaseAsync("retracting its address", () => endpoint.RetractAddressAsync(stop.ReportPhase)).caf();
-         //An announcement failure is reported but says nothing about the lifetime of a writer.
+         //Only a failure in the phases below can mean that a writer is still running. A failure to retract the address is
+         //reported, but says nothing about the writers.
          var failureCountBeforeStoppingWriters = stop.FailureCount;
          try
          {
@@ -78,15 +79,18 @@ public abstract partial class Endpoint
             await stop.RunPhaseAsync("stopping its outbox", endpoint.StopOutboxAsync).caf();
             await stop.RunPhaseAsync("stopping its transport, and waiting for its callers to close their connections", endpoint.StopListeningAsync).caf();
             await stop.RunPhaseAsync("draining its inbox", () => endpoint.DrainInboxAsync(stop.ForcedStopToken)).caf();
-            //After the inbox, which publishes them, and before the engine's tevent observation, since an observer of administration
-            //tevents may publish application tevents. What a handling attempt that outlived the inbox's drain publishes after this is dropped.
+            //This phase comes after the inbox has drained, because the inbox publishes these tevents. It comes before the
+            //engine's tevent observation stops, because an observer of administration tevents may publish application tevents.
+            //Administration tevents that are published after this phase, by a handling attempt that outlived the draining of the
+            //inbox, are dropped.
             await stop.RunPhaseAsync("draining administration tevents", () => endpoint.ServiceLocator.Resolve<AdministrationTeventDispatcher>().StopAsync()).caf();
             await runEngineStopPhasesAsync(unitsOfWork => stop.ReportPhase(DescribePendingUnitsOfWork(unitsOfWork))).caf();
          }
          finally
          {
             await stop.RunPhaseAsync("draining admitted loopback executions", handlers.CloseLoopbackAndDrainAsync).caf();
-            //Last of the work that can call other endpoints. Such calls went through until here.
+            //The typermedia routes are closed only now, because the work that has ended above, the loopback executions last,
+            //could still call other endpoints.
             endpoint._router.CloseTypermediaRoutes();
             stop.ReportPhase("unregistering cancellation for admitted calls");
             await callCancellationRegistration.DisposeAsync().caf();

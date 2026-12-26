@@ -24,8 +24,9 @@ public partial class When_delivery_is_interrupted
    static TaskCompletionSource NewSignal() => new(TaskCreationOptions.RunContinuationsAsynchronously);
    enum InterruptionPoint { BeforeReceipt, AfterReceipt, BeforeSenderMark, AfterSenderMark }
 
-   //The first connection delivers the first and the second tommand in one batch, and is interrupted at the interruption point. The third is
-   //saved once it has stopped, so the next connection's first batch holds whatever of the three the first left undelivered.
+   //The first connection delivers the first and the second tommand in one batch, and is interrupted at the interruption point.
+   //The third is saved after that connection has stopped. So the next connection's first batch contains all of the three that are
+   //still undelivered.
    [PCT] public Task before_receipt_recovery_delivers_the_batch_again_together_with_what_was_saved_since() => InterruptAsync(InterruptionPoint.BeforeReceipt);
    [PCT] public Task after_receipt_a_lost_reply_delivers_the_batch_again_together_with_what_was_saved_since_without_running_any_of_it_twice() => InterruptAsync(InterruptionPoint.AfterReceipt);
    [PCT] public Task after_acknowledgement_stop_joins_the_senders_mark_of_the_batch_before_handover() => InterruptAsync(InterruptionPoint.BeforeSenderMark);
@@ -113,15 +114,16 @@ public partial class When_delivery_is_interrupted
       exchanges.Must().SequenceEqual(interruptionPoint is InterruptionPoint.BeforeReceipt or InterruptionPoint.AfterReceipt ? ["first second", "first second third"] : ["first second", "third"]);
       (await storage.GetUndeliveredTessagesForEndpointAsync(Receiver.Id, CancellationToken.None)).Must().BeEmpty();
 
-      //Numbered before a stream starts, so that the stream loads them as its backlog, and its first exchange carries them all.
+      //The tommands are numbered before a stream starts, so that the stream loads them as its backlog and sends all of them in
+      //its first exchange.
       async Task SaveAndNumberAsync(params PersistentlyFailingTommand[] tommands)
       {
          foreach(var tommand in tommands) TransactionScopeBX.Execute(() => storage.SaveTessage(storage.CreateWireRepresentation(tommand, tommand.Id), [Receiver.Id]));
          await storage.NumberCommittedTessagesAsync(maxCount: tommands.Length, CancellationToken.None);
       }
 
-      //Starting the first stream schedules a numbering round that can number the third tommand even after that stream stops.
-      //What recovery loads is the committed backlog, whichever round assigned each number.
+      //The start of the first stream schedules a numbering round, which may number the third tommand even after that stream has
+      //stopped. Recovery loads the committed backlog, whichever round assigned the numbers.
       async Task AssertBacklogAsync(params (TessageId Id, long? SequenceNumber)[] expected)
       {
          var backlog = await storage.GetUndeliveredTessagesForEndpointAsync(Receiver.Id, CancellationToken.None);

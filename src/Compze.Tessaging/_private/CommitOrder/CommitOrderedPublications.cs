@@ -9,11 +9,11 @@ abstract class CommitOrderedPublications : VolatileTransactionParticipant
    internal void EnlistInUnitOfWork()
    {
       var unitOfWork = Transaction.Current._assert().NotNull();
-      //An ordinary volatile participant, enlisted with no options, prepares after the participants that enlist during prepare,
-      //which write as they prepare, and before the database commits. A probe of System.Transactions in .NET 11 showed that
-      //order, with the database's enlistment durable and with it promotable, as the database drivers' is: the participants that
-      //enlist during prepare run first, then ordinary participants, then the database commits. Participants receive
-      //commit notifications before transaction completion (2026-12-14).
+      //This participant must prepare after the participants that enlist during prepare, because they write then, and before the
+      //database commits. That is when an ordinary volatile participant prepares, which is enlisted without options. An experiment
+      //with System.Transactions in .NET 11 showed this order, both with a durable database enlistment and with a promotable one,
+      //which the database drivers use: first the participants that enlist during prepare, then the ordinary participants, and
+      //then the database commits. The participants are notified of the commit before the transaction completes (2026-12-14).
       EnsureEnlistedInAnyAmbientTransaction();
       unitOfWork.TransactionCompleted += (_, completion) =>
       {

@@ -1,8 +1,8 @@
 using System.Collections.Concurrent;
 using Compze.Tessaging.TessageTypes;
 
-// ReSharper disable PropertyCanBeMadeInitOnly.Global serialization...
-// ReSharper disable MemberCanBeInternal serialization...
+// ReSharper disable PropertyCanBeMadeInitOnly.Global Used by the serializer.
+// ReSharper disable MemberCanBeInternal Used by the serializer.
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce;
 

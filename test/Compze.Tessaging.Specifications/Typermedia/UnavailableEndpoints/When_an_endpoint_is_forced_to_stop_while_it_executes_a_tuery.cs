@@ -9,7 +9,7 @@ namespace Compze.Tessaging.Specifications.Typermedia.UnavailableEndpoints;
 
 public class When_an_endpoint_is_forced_to_stop_while_it_executes_a_tuery : ReplacedServerSpecification
 {
-   protected override TimeProvider ServerClock { get; } = new FakeTimeProvider(); //The Server's stop never gives up waiting for the handler.
+   protected override TimeProvider ServerClock { get; } = new FakeTimeProvider(); //This clock never advances, so the Server's stop never times out while it waits for the handler.
 
    async Task AssertSuccessorRespondsAsync(Func<IRemotableTypermediaNavigator, Task<Greeting>> call)
    {

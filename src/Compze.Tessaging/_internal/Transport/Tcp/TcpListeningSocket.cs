@@ -14,7 +14,7 @@ static class TcpListeningSocket
          socket.Listen();
          return socket;
       }
-      catch //Resource cleanup, not handling: no caller came to own the socket, so nothing else will close it.
+      catch //This only releases the socket and rethrows. No caller has received the socket, so nothing else would close it.
       {
          socket.Dispose();
          throw;
@@ -48,7 +48,7 @@ static class TcpListeningSocket
          socket.Bind(address);
          return socket;
       }
-      catch //Resource cleanup, not handling: no caller came to own the socket, so nothing else will close it.
+      catch //This only releases the socket and rethrows. No caller has received the socket, so nothing else would close it.
       {
          socket.Dispose();
          throw;

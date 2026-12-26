@@ -35,7 +35,7 @@ public static class MySqlTessagingRegistrar
          Singleton.ForSet<ITessagingSqlLayer.IDomainDatabaseFailures>().CreatedBy(() => new MySqlDomainDatabaseFailures()),
          Singleton.For<ITessagingSqlLayer.IEndpointCatalogSqlLayer>()
                   .CreatedBy((IMySqlConnectionPool endpointSqlConnection, MySqlSqlLayerSchemaManager schemaManager, IDatabaseProcessLocks processLocks) => new MySqlEndpointCatalogSqlLayer(endpointSqlConnection, schemaManager, processLocks)),
-         //MySQL Workbench connects with safe updates on, which reject a deletion that no key limits.
+         //MySQL Workbench enables safe updates when it connects. MySQL then rejects a deletion that isn't restricted by a key.
          Singleton.For<DeletionSqlDialect>().Instance(new DeletionSqlDialect(falseLiteral: "0", sessionSettings: ["SET SQL_SAFE_UPDATES = 0;"])),
          Singleton.For<StoredTypes>()
                   .CreatedBy((ITypeIdInterner interner, ITypeIdInternerPersistence interned) => new StoredTypes(interner.TryGetTypeId, interner.FindLastKnownName, interner.GetOrInternId, interned.FindIdBySpelling)),

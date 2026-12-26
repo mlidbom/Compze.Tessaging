@@ -66,7 +66,7 @@ partial class BestEffortTeventDeliveryLeg
       {
          try
          {
-            //Clearing a queue already reported any dropped positions.
+            //If a queue has been cleared, the positions that it dropped have already been reported.
             foreach(var (queue, position) in _positions) queue.Commit(position);
             foreach(var publication in _publications) _leg._attachments.CheckNewSubscribersOnCommit(publication.AttachmentNumber, publication.WrapperType);
          }

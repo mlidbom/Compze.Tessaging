@@ -11,18 +11,18 @@ static class ConnectionErrors
 
    internal static bool IsDisconnect(IOException failure) =>
       failure is ServerClosedConnectionException
-      || failure is EndOfStreamException //The client closed its end: the read found no more bytes. Seen.
+      || failure is EndOfStreamException //The client closed its end, so the read found no more bytes. Observed on Windows.
       || failure.HResult is BrokenPipeHResult or NoDataHResult
       || failure.InnerException is SocketException socket && IsClientDisconnect(socket.SocketErrorCode);
 
    static bool IsClientDisconnect(SocketError error) => error is
-      SocketError.ConnectionReset     //The client's process ended, or reset the connection. Seen.
-      or SocketError.ConnectionAborted //The client's operating system, or this one, gave the connection up. Documented.
-      or SocketError.TimedOut         //Keepalive received no response: the client's machine or the network to it vanished. Documented.
-      or SocketError.NetworkReset     //Windows' keepalive gave the connection up. Documented.
-      or SocketError.Shutdown         //EPIPE on Linux: the client is gone, over a socket or a named pipe. Documented.
-      or SocketError.HostUnreachable  //Linux: nothing responds at the client's address on the server's own network, or a router or a firewall says that the client can't be reached. From its source.
-      or SocketError.NetworkUnreachable //Linux: a router has no way to the client's network. From its source.
-      or SocketError.HostDown         //Linux: a router doesn't know the client's machine. From its source.
-      or SocketError.ConnectionRefused; //Linux: a firewall on the way rejects the packets as if the client's port were closed. From its source.
+      SocketError.ConnectionReset     //The client's process ended, or the client reset the connection. Observed on Windows.
+      or SocketError.ConnectionAborted //The operating system of the client or of this machine dropped the connection. Documented.
+      or SocketError.TimedOut         //Keepalive got no response: the client's machine, or the network to it, disappeared. Documented.
+      or SocketError.NetworkReset     //Keepalive on Windows dropped the connection. Documented.
+      or SocketError.Shutdown         //EPIPE on Linux: the client has closed its socket or named pipe. Documented.
+      or SocketError.HostUnreachable  //Linux: nothing responds at the client's address on the server's own network, or a router or a firewall reports that the client is unreachable. Found in Linux's source.
+      or SocketError.NetworkUnreachable //Linux: a router has no route to the client's network. Found in Linux's source.
+      or SocketError.HostDown         //Linux: a router doesn't know the client's machine. Found in Linux's source.
+      or SocketError.ConnectionRefused; //Linux: a firewall between the machines rejects the packets as if the client's port were closed. Found in Linux's source.
 }

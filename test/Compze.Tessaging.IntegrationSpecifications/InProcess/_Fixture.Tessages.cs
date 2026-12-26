@@ -4,7 +4,7 @@ using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.IntegrationSpecifications.InProcess;
 
-#pragma warning disable CA1040 // Marker interfaces used for type-routing — a tevent's interface hierarchy IS its routing
+#pragma warning disable CA1040 // Deliberate marker interfaces: a tevent is routed by its interfaces alone
 public interface IGreetingTevent : ITevent
 {
    interface Requested : IGreetingTevent;

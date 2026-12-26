@@ -159,7 +159,8 @@ class EndpointProcessLock
       catch(Exception failure)
 #pragma warning restore CA1031
       {
-         //A driver may report a statement its token cut short as a failure of its own, as SqlClient does with a SqlException.
+         //When the token cancels a statement, a database driver may throw an exception of its own, as SqlClient does with a
+         //SqlException.
          cancellationToken.ThrowIfCancellationRequested();
          pollFailures.Report(failure);
          return HandoverRequestPollResult.Failure;
@@ -188,8 +189,9 @@ class EndpointProcessLock
          onFailure: failure => this.Log().Error(failure, $"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) failed to check whether another process requests the endpoint. It checks this every {HandoverRequestPollInterval}. Consecutive identical failures are logged only once. The next successful check is logged too."),
          onRecovery: () => this.Log().Info($"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) can check again whether another process requests the endpoint."));
 
-   //Ownership belongs to the process until explicit release. If a stopping phase cannot join its writers,
-   //collecting a disposed endpoint must not finalize its lock file or database connection under those writers.
+   //The process owns the lock until it is explicitly released. If a stop can't wait for its writers to end, the endpoint may be
+   //garbage collected while they still run. These references prevent its lock file or database connection from being finalized
+   //then.
    static readonly ConcurrentDictionary<IAsyncDisposable, byte> ProcessLockHandles = new(ReferenceEqualityComparer.Instance);
 
    public async Task ReleaseAsync()
@@ -210,7 +212,7 @@ class EndpointProcessLock
       {
          await AssertEndpointIdAvailableAsync().caf();
          if(await _catalog.TryInsertEntryAsync(_endpoint.Name, _endpoint.Id, _clock.GetUtcNow().UtcDateTime).caf()) return;
-         //A racing process created the entry this instant; the identity asserts below still apply to it.
+         //Another process created the entry at the same time. The assertion below still checks its endpoint id.
          entry = (await _catalog.GetEntryByNameAsync(_endpoint.Name).caf())._assert().NotNull();
       }
 

@@ -1,33 +1,39 @@
 # Hacks and fragile ways
 
-Where the code here depends on something that may change without notice, such as an operating system's interface that
-its documentation reserves for itself. Each entry's code carries a `hack:` comment naming it, so that one search finds
-every place: `grep -rn "hack:" src test Directory.Build.targets`.
+This document lists the places where our code depends on something that can change without notice, such as an interface
+of an operating system that isn't documented for our use. The code of each entry has a `hack:` comment with the name of
+the entry. So one search finds all of them: `grep -rn "hack:" src test Directory.Build.targets`.
 
 ### `msbuild-compile-inputs-hash`: compiling again when the compiler's features change
 
-- **Does:** adds `$(Features)` to the item `CoreCompileCache` before the SDK's target `_GenerateCompileDependencyCache`
-  hashes it into `obj/<project>.CoreCompileInputs.cache`, which decides whether an incremental build compiles again.
-  `Directory.Build.targets`, target `CompzeCompileAgainWhenTheCompilerFeaturesChange`.
-- **Depends on:** the names of that target and that item, both private to the SDK (`Microsoft.Common.CurrentVersion.targets`).
-- **Fails:** loudly. `CompzeStopWhenTheCompilerFeaturesAreOutsideTheHash` stops the build before `CoreCompile` when
-  `CoreCompileCache` lacks the features or holds none of the compiled files. Without it, a rename would leave each assembly compiled as
-  it was after a build with `/p:CompzeRuntimeAsync=false`, or the reverse, silently.
-- **Could replace it:** nothing documented, as of the .NET 11 SDK: the SDK hashes the defines and the language version,
-  not the features.
+- **What it does:** it adds `$(Features)` to the item `CoreCompileCache` before the SDK's target
+  `_GenerateCompileDependencyCache` runs. That target computes a hash of the item, and writes it to
+  `obj/<project>.CoreCompileInputs.cache`. The hash determines whether an incremental build compiles again. This is the
+  target `CompzeCompileAgainWhenTheCompilerFeaturesChange` in `Directory.Build.targets`.
+- **What it depends on:** the names of that target and that item. Both are internal to the SDK
+  (`Microsoft.Common.CurrentVersion.targets`).
+- **How it fails:** with an error. If `CoreCompileCache` doesn't contain the features, or contains none of the compiled
+  files, `CompzeStopWhenTheCompilerFeaturesAreOutsideTheHash` stops the build before `CoreCompile`. Without this check,
+  a change of these names in the SDK would have no visible effect. After a build with `/p:CompzeRuntimeAsync=false`, a
+  build without it would then silently use the old assemblies, and the other way round.
+- **What could replace it:** nothing that is documented, as of the .NET 11 SDK. The SDK includes the defined constants
+  and the language version in the hash, but not the features.
 
-### `windows-port-tracker-fails-a-random-port`: binding a listener to a random port once more
+### `windows-port-tracker-fails-a-random-port`: binding a listener to a random port a second time
 
-- **Does:** when a bind to port 0 fails with `SocketError.NoBufferSpaceAvailable` (WSAENOBUFS, 10055), binds a new socket
-  once more. `src/Compze.Tessaging/_internal/Transport/Tcp/TcpListeningSocket.cs`, which the TCP transport's listener and
-  Compze.Hosting's `EndpointRegistryServer` start listening with. The specifications' stand-ins retry the same way, since
-  they can't reach Compze's internals: `test/Compze.Tests.Infrastructure/Net/EphemeralPortTcpListener.cs`.
-- **Works around:** a defect in Windows' flow steering engine (`fse.sys`) when its port tracker is on
-  (`PortTrackerEnabledMode=2`), as it is with Hyper-V. When Windows picks the random port 65535, the number wraps to 0, the
-  tracker rejects it, and the bind fails as if the ports had run out. Measured on Magnus's machine, 2026-12-08: 13 failures
-  in about 290,000 binds to port 0, about the 1 in 16,384 the wrap predicts, while 15,000 ports were free. The analysis is
-  on topic 234f21448098458793ffdcbd0790bdeb, the fix on topic 11e2ab9ec1e248e89d998b015f8566a4.
-- **Depends on:** the defect failing one random pick, not the next: the second bind picks another port.
-- **Fails:** a real shortage of ports fails the second bind too, and the start fails with that bind's exception, as
-  without the workaround. Each retry logs a line at the information level.
-- **Could replace it:** nothing on our side; Windows fixing the defect makes the retry never fire.
+- **What it does:** if binding a socket to port 0 fails with `SocketError.NoBufferSpaceAvailable` (WSAENOBUFS, 10055),
+  it binds a new socket once more. This is in `src/Compze.Tessaging/_internal/Transport/Tcp/TcpListeningSocket.cs`. The
+  listener of the TCP transport and `AcrossMachines.EndpointRegistryServer`, in Compze.Hosting, use it to start
+  listening. The test doubles in the specifications can't access Compze's internals, so they do the same in
+  `test/Compze.Tests.Infrastructure/Net/EphemeralPortTcpListener.cs`.
+- **What it works around:** a defect in the flow steering engine of Windows (`fse.sys`), when its port tracker is on
+  (`PortTrackerEnabledMode=2`), as it is with Hyper-V. If Windows randomly selects port 65535, the number overflows to 0.
+  The port tracker rejects this, and the bind fails as if no ports were available. On Magnus's machine, 13 of about
+  290,000 binds to port 0 failed on 2026-12-08, while 15,000 ports were available. The overflow predicts about 1 in
+  16,384. The analysis is on the topic [Why Windows says the ports ran
+  out](cloyt:topic?id=234f21448098458793ffdcbd0790bdeb), and the fix on [Compze: retry a listener's bind that Windows'
+  port tracker fails](cloyt:topic?id=11e2ab9ec1e248e89d998b015f8566a4).
+- **What it depends on:** that the defect affects only the one random selection. The second bind selects another port.
+- **How it fails:** if there really are no available ports, the second bind fails too. The start then fails with its
+  exception, as it would without the workaround. Each retry is logged at the information level.
+- **What could replace it:** nothing in our code. If Windows fixes the defect, the retry never runs.

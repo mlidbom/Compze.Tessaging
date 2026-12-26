@@ -58,7 +58,7 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
       {
          _participation.TryAwait(it => !it.Membership.SetEquals(initialMembership), cancellationToken, new WaitTimeout(timeout));
       }
-      catch(OperationCanceledException) //Cancellation is the caller stopping its reconciliation — one of this method's three return conditions, not a failure.
+      catch(OperationCanceledException) //The caller cancels the token when it stops reconciling. That is one of this method's three reasons to return, not a failure.
       {
       }
    }
@@ -75,8 +75,8 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
    ///<summary>Closes the connection to the server, which removes the addresses that this process has announced.</summary>
    public async ValueTask DisposeAsync()
    {
-      if(_disposing.IsCancellationRequested) return; //Disposed before.
-      await _disposing.CancelAsync().caf(); //Closes the connection, or the socket being connected: the registry's threads may be blocked in either.
+      if(_disposing.IsCancellationRequested) return;
+      await _disposing.CancelAsync().caf(); //Closes the connection, or the socket that is still connecting, because the registry's threads may be blocked on either.
       await _participating.caf();
       _disposing.Dispose();
    }
@@ -93,15 +93,15 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
          {
             return;
          }
-         catch(ObjectDisposedException) when(_disposing.IsCancellationRequested) //Disposing this registry closed the connection under a send or a receive.
+         catch(ObjectDisposedException) when(_disposing.IsCancellationRequested) //Disposing this registry closed the connection during a send or a receive.
          {
             return;
          }
-         catch(SocketException exception) //Nothing listens at the address, or the network has no way to it.
+         catch(SocketException exception) //Nothing listens at the address, or the network has no route to it.
          {
             ReportConnectionFailure(exception);
          }
-         catch(IOException exception) //The server stopped or its process ended, or its machine vanished and the operating system gave the connection up.
+         catch(IOException exception) //The server stopped, its process ended, or its machine disappeared from the network and the operating system dropped the connection.
          {
             ReportConnectionFailure(exception);
          }
@@ -117,7 +117,7 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
    void RunConnection()
    {
       using var connection = new RegistryConnection(ConnectToServer());
-      using var closeOnDisposal = _disposing.Token.Register(connection.Dispose); //Ends a blocking read or write under way.
+      using var closeOnDisposal = _disposing.Token.Register(connection.Dispose); //Cancels a blocking read or write that is in progress.
       try
       {
          connection.SendRegistryName(_registryName);

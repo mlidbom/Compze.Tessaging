@@ -28,7 +28,7 @@ public class ReadinessTypes_specification
 
       types.Must().Contain(typeof(LateEndpointExactlyOnceTommand));
       types.Must().Contain(typeof(LateEndpointTuery));
-      //A tevent in the same assembly is filtered out, never an error: it is simply not a readiness concern.
+      //A tevent in the same assembly is ignored and causes no error, because readiness doesn't concern tevents.
       types.Contains(typeof(Given_an_exactly_once_endpoint_whose_placed_orders_are_observed.OrderPlaced)).Must().BeFalse();
    }
 

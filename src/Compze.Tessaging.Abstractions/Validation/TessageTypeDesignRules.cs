@@ -43,7 +43,7 @@ public static class TessageTypeDesignRules
          AssertFulfilledBy(tessageType);
          return null;
       }
-      catch(TessageTypeDesignViolationException designViolation) //Narrow catch for aggregation only: every violation in the swept assemblies is reported in one failure instead of one per run.
+      catch(TessageTypeDesignViolationException designViolation) //Catches only this exception, so that all violations in the checked assemblies are reported together and not one per run.
       {
          return designViolation.Violation;
       }

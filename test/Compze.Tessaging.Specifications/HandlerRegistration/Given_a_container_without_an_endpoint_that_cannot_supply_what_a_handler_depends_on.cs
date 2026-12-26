@@ -97,7 +97,7 @@ public class Given_a_container_without_an_endpoint_that_cannot_supply_what_a_han
 
    public class but_only_what_no_handler_depends_on_lacks_something : Given_a_container_without_an_endpoint_that_cannot_supply_what_a_handler_depends_on
    {
-      //The container registers UnresolvableComponent too, which no handler takes.
+      //The container also registers UnresolvableComponent, but no handler depends on it.
       readonly IDependencyInjectionContainer _container = BuildContainer(RegisterHandlersWithAvailableDependencies);
 
       protected override async Task DisposeAsyncInternal() => await StopEngineAndDisposeAsync(_container);

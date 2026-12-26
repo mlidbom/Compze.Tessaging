@@ -55,7 +55,7 @@ public class When_an_endpoints_fake_clock_advances_as_the_endpoint_sets_a_timer 
 
    protected override async Task DisposeAsyncInternal()
    {
-      _clock.Advance(TimeSpan.FromDays(1)); //Disposing the host would wait for what a failed fact left waiting for the clock.
+      _clock.Advance(TimeSpan.FromDays(1)); //If a fact fails, something may still wait for the clock, and disposing the host would wait for it.
       try { await _host.DisposeAsync(); }
       finally { await _root.DisposeAsync(); }
    }
@@ -179,7 +179,7 @@ public class When_an_endpoints_fake_clock_advances_as_the_endpoint_sets_a_timer 
    async Task AssertPublishedAtDueTickAsync()
    {
       _clock.SetUtcNow(Start + SchedulingDelay - OneTick);
-      await _host.AwaitNoTessagesInFlightAsync(); //Had the tevent been taken as due, its publication would be in flight.
+      await _host.AwaitNoTessagesInFlightAsync(); //If the tevent had been considered due, its publication would now be in flight.
       _teventHandled.Passed.Must().Be(0);
       _clock.SetUtcNow(Start + SchedulingDelay);
       await AwaitPassedAsync(_teventHandled);

@@ -1,31 +1,30 @@
-# Addressing one endpoint among several: todo (done for typermedia; the TessageBus's tommands remain)
+# Addressing one of several endpoints with a TessageBus tommand: not designed
 
-## Status
+For typermedia, this is built. A tuery or typermedia tommand contains the endpoint that it goes to, by implementing
+`IEndpointAddressedTypermediaTessage`. The published page [An API that several endpoints
+serve](https://compze.net/docs/typermedia/endpoint-addressed-tessages.html) describes it.
 
-**Done for typermedia, 2026-12-21.** A tuery or typermedia tommand carries the endpoint it goes to, by implementing
-`IEndpointAddressedTypermediaTessage`, and the navigators send it there. The published page
-[An API that several endpoints serve](https://compze.net/docs/typermedia/endpoint-addressed-tessages.html) describes it.
-
-**Not designed: the same for tommands sent on the TessageBus.** Build it when a consumer needs it.
+For tommands that are sent on the TessageBus, it isn't designed. Build it when a consumer needs it.
 
 ## Decided by Magnus, 2026-12-21
 
-- **The tessage carries its endpoint. The caller never names one.** Typermedia is hypermedia: a caller follows the links
-  and forms a resource holds, and a link says where it leads. An earlier idea here, a navigator for one endpoint,
-  `navigator.At(endpointId)`, made every caller know where to send each call, and one navigation could not lead from one
-  endpoint to another: "Absolutely 100% wrong."
-- **The value is read-only and never changes for an existing tessage.** The code that creates the tessage sets it. Nothing
-  in Compze fills it in or alters it, such as from the endpoint that responded: "Absolutely not."
+- **The tessage contains its endpoint, and the caller never names one.** Typermedia is hypermedia: a caller follows the links and
+  forms of a resource, and a link knows where it leads. An earlier idea was a navigator for one endpoint,
+  `navigator.At(endpointId)`. Every caller would then have had to know where to send each call, and one navigation couldn't have
+  led from one endpoint to another. Magnus: "Absolutely 100% wrong."
+- **The value never changes for an existing tessage.** The code that creates the tessage sets it. Compze never sets or changes it,
+  not even from the endpoint that responded. Magnus: "Absolutely not."
 
-## What remains
+## What is missing
 
-- **A tommand sent on the TessageBus binds to one receiver,** the live handler or the sole known one
-  (`IHandlerAvailability.AwaitBindableReceiverAsync`). With several known handlers and none live, it throws
-  `MultipleHandlersForTessageTypeException`. A sender can't choose one of several endpoints that handle the type.
-  `IEndpointAddressedTypermediaTessage` can't be used for it: a tommand sent on the bus must be sent within a transaction,
-  and a typermedia tessage never is, so the design rules reject the combination.
-- **Discovery says only who an endpoint is and what it serves.** `EndpointInformation` holds its name, its id and the types
-  it handles, and nothing the application chooses, such as the workspace an instance has open. For typermedia this is no
-  gap: an endpoint that knows the instances returns resources that lead to them.
-- **Known peers accumulate.** An instance that creates a new `EndpointId` at each start leaves another known peer behind in
-  every exactly-once endpoint that discovers it: see [Peers](../peers.md).
+- **A sender can't choose between several endpoints that handle a tommand's type.** A tommand on the TessageBus is bound to one
+  receiver: the connected endpoint that handles it, or otherwise the only known one
+  (`IHandlerAvailability.AwaitBindableReceiverAsync`). If several are known and none is connected, the send fails with a
+  `MultipleHandlersForTessageTypeException` when its timeout expires.
+- **`IEndpointAddressedTypermediaTessage` can't be used for it.** A tommand on the TessageBus must be sent in a transaction, and a
+  typermedia tessage never is, so the rules for tessage types reject the combination.
+- **Discovery tells only which endpoint it is and what it handles.** `EndpointInformation` contains nothing that the application
+  chooses, such as which workspace an instance has open. Typermedia doesn't need it: an endpoint that knows the instances returns
+  resources that lead to them.
+- **Known peers accumulate.** If an instance creates a new `EndpointId` at each start, every exactly-once endpoint that discovers
+  it stores another known peer. See [Peers](../peers.md).

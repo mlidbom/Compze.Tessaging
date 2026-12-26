@@ -29,11 +29,11 @@ sealed class RegistryParticipant : IAsyncDisposable
                                                                          receiving: cancellationToken => ReceiveAnnouncementsAsync(registry, cancellationToken),
                                                                          serverStopping).caf();
       }
-      catch(IOException exception) //The connection ended, which is how a participant leaves: its registry was disposed or its process ended, and the connection closed with it, or its machine vanished and the operating system gave the connection up.
+      catch(IOException exception) //A participant leaves when its connection ends: its registry was disposed, its process ended, or its machine disappeared from the network and the operating system dropped the connection.
       {
          if(!ConnectionErrors.IsDisconnect(exception)) this.Log().Warning(exception, "The connection to a participant of a registry failed with an error that is not a normal disconnect, and has been closed. The registry does not list the participant's endpoints until the participant has connected again.");
       }
-      catch(OperationCanceledException) when(serverStopping.IsCancellationRequested) //The server stops, and its participants with it.
+      catch(OperationCanceledException) when(serverStopping.IsCancellationRequested) //The server is stopping, which ends the connection to each of its participants.
       {
       }
       finally

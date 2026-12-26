@@ -34,7 +34,8 @@ public class Given_an_endpoint_whose_registry_lists_an_endpoint_that_speaks_a_la
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationSpecificationTypeMappings();
 
-      //Short deliberately: the specification pins what the failure says after the timeout, so waiting out the default would only slow the suite.
+      //Deliberately short: the specification asserts on what the failure says after the timeout, so waiting for the default
+      //timeout would only slow the suite.
       protected override TimeSpan? HandlerAvailabilityTimeout => TimeSpan.FromMilliseconds(100);
    }
 

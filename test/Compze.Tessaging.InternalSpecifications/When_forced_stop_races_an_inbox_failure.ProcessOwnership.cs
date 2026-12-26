@@ -30,14 +30,15 @@ public partial class When_forced_stop_races_an_inbox_failure
          //Force the real durable-sending phase to fail its state assertion on its second stop.
          await endpoint.ServiceLocator.Resolve<IOutbox>().StopAsync();
          await InvokingAsync(() => endpoint.StopAsync()).Must().ThrowAsync<StateAssertionFailedException>();
-         await endpoint.DisposeAsync(); //Throws nothing: the stop threw what it failed on.
+         await endpoint.DisposeAsync(); //Throws nothing, because the stop already threw the failure.
          await using var competingHost = MatrixEndpointHost.Create(root);
          var competingEndpoint = competingHost.RegisterEndpoint(new Receiver());
          await InvokingAsync(() => competingEndpoint.StartAsync()).Must().ThrowAsync<EndpointAlreadyRunningInAnotherProcessException>();
       }
       finally
       {
-         //The specification stopped the outbox itself and sent no work. Release its own hold after verifying rejection.
+         //The specification stopped the outbox itself and sent nothing, so nothing can still be writing. The process lock can be
+         //released now that the rejection has been verified.
          await processLock.ReleaseAsync();
       }
    }

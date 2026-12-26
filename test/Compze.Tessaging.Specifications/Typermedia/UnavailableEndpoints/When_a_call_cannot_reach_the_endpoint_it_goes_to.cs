@@ -177,7 +177,7 @@ public abstract class When_a_call_cannot_reach_the_endpoint_it_goes_to : Replace
          var outcome = await StartWaitingCallAsync(navigator => navigator.PostAsync(RecordNumberTommand.Create(1)));
          Relay.Destination = _next.Address;
          Relay.Unblock();
-         //By the second time the Caller has asked who listens there, it has recorded the first response.
+         //When the Caller has queried the address for the second time, it has recorded the first response.
          await ReconcileUntilAsync(() => _next.ConnectionCount >= 2);
 
          await AdvanceToEndOfTimeoutAsync(outcome, remaining: HandlerTimeout);

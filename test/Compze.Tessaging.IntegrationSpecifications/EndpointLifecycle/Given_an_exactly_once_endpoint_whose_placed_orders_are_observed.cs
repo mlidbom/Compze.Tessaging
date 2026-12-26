@@ -104,7 +104,7 @@ public class Given_an_exactly_once_endpoint_whose_placed_orders_are_observed : U
 
          var stopTask = _endpoint.StopAsync();
          var observationCountAtStop = stopTask.ContinueWith(_ => _observerGate.Passed, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
-         //Time enough for a stop that didn't wait for the unit of work to complete.
+         //Long enough for the stop to complete if it didn't wait for the unit of work.
          _wasStopCompletedDuringUnitOfWork = await stopTask.TryAwaitCompletionWithinAsync(TimeSpan.FromMilliseconds(500));
          _orderPlacementGate.Open();
 

@@ -20,4 +20,4 @@ metadata:
 **Why:** on 2026-07-23 Magnus read a summary of a refactoring and could not understand his own codebase, because of words I had coined.
 
 **How to apply:** in names, documentation comments, documents and what I write to him. Where the code or a document still has one of these, reword it
-when working there. The older changelog entries and `dev_docs/DONE` stay as they were written.
+when working there. The older changelog entries stay as they were written.

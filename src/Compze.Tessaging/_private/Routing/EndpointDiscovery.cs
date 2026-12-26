@@ -102,7 +102,7 @@ sealed partial class EndpointDiscovery : IAsyncDisposable
    {
       try { await run().caf(); }
       catch(OperationCanceledException) when(_stopping.IsCancellationRequested) {}
-#pragma warning disable CA1031 //The boundary where the loop's failure is surfaced: the router decides what it means.
+#pragma warning disable CA1031 //Any failure of the loop is passed to the router, which determines what to do about it.
       catch(Exception failure)
 #pragma warning restore CA1031
       {
@@ -131,7 +131,7 @@ sealed partial class EndpointDiscovery : IAsyncDisposable
       //   passed, since our registries compare with what they list as the wait begins. To notice it at once, the wait must be given what was read last, which
       //   IEndpointRegistry.AwaitPossibleMembershipChange can't be, and an interface of our own registries, such as ICancellableEndpointRegistry, could.
       try { _registry.AwaitPossibleMembershipChange(RegistryReadInterval, wakeCancellation.Token); }
-      catch(OperationCanceledException) when(wakeCancellation.IsCancellationRequested) {} //A registry that throws when its token is cancelled, rather than return, has been woken all the same.
+      catch(OperationCanceledException) when(wakeCancellation.IsCancellationRequested) {} //A registry may throw when its token is cancelled, instead of returning. The wait has ended in either case.
       if(!_pendingQueries.Values.Any(it => it.IsOutcomeAvailable)) _recentlyQueriedAddresses.Clear();
    }
 

@@ -22,5 +22,5 @@ be handled again by the successor. The design preserved the order only because t
   guarantee depends on such a thing anyway, say so in a comment there.
 - Flexibility, such as a successor that takes over automatically, never overrides the guarantee. It becomes an explicit administrative action.
 
-The retraction is recorded in `src/Compze.Tessaging/dev_docs/DONE/durable-peer-topology.md`. For how the numbering preserves the guarantee today, see
+`src/Compze.Tessaging/dev_docs/peers.md` describes the retraction too, under "Tommand receiver binding". For how the numbering preserves the guarantee today, see
 `src/Compze.Tessaging/dev_docs/how-the-outbox-numbers-each-pairs-tessages.md`.

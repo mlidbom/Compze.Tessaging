@@ -61,11 +61,11 @@ public class When_an_endpoint_receives_a_tevent_of_a_type_it_does_not_map : Univ
 
    protected override async Task InitializeAsyncInternal()
    {
-      //Started one by one rather than through the host, which would stop the publisher too when the endpoint stops.
+      //Each is started separately and not by the host, which would also stop the publisher when the endpoint stops.
       await _endpoint.StartAsync();
       await _publisher.StartAsync();
-      //A best-effort tevent published before the publisher has discovered the subscriber reaches no one, so the publisher publishes
-      //until one arrives.
+      //A best-effort tevent that is published before the publisher has discovered the subscriber reaches nobody. So the publisher
+      //publishes repeatedly, until a tevent arrives.
       var publishingDeadline = DateTime.UtcNow + StopTimeout;
       while(!_endpoint.Stopped.IsCompleted && DateTime.UtcNow < publishingDeadline)
       {

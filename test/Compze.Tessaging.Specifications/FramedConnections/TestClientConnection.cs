@@ -59,7 +59,7 @@ sealed class TestClientConnection : IAsyncDisposable
       {
          while(await Stream.ReadAsync(buffer, token) is var count and not 0) bytesRead += count;
       }
-      catch(IOException) {} //A connection the endpoint closed with bytes of ours unread ends in an error, not in an orderly end of stream.
+      catch(IOException) {} //If the endpoint closes a connection without having read everything that this client sent, the read ends with an exception and not with the end of the stream.
       return bytesRead;
    }
 
@@ -67,7 +67,7 @@ sealed class TestClientConnection : IAsyncDisposable
 
    static async Task<Stream> ConnectSocketAsync(EndpointAddress address, CancellationToken token)
    {
-#pragma warning disable CA2000 // The stream returned owns the socket and closes it when disposed, and the catch closes a socket that never connected: an ownership the analyzer cannot follow into NetworkStream.
+#pragma warning disable CA2000 // The returned stream owns the socket and closes it when it is disposed. The catch closes a socket that never connected. The analyzer can't follow this ownership.
       var socket = new Socket(SocketType.Stream, ProtocolType.Tcp);
 #pragma warning restore CA2000
       try

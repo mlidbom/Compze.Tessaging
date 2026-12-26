@@ -20,7 +20,7 @@ public class When_a_registered_process_accepts_a_connection_and_then_hangs : Cal
       using var timeout = new CancellationTokenSource(WaitTimeout);
       await ReconcileUntilCompletedAsync(_hangingProcess.AcceptConnectionAndReadIntroductionAsync(timeout.Token));
       await _hangingProcess.AwaitConnectionClosedByClientAsync(timeout.Token);
-      await _hangingProcess.AcceptConnectionAndReadIntroductionAsync(timeout.Token); //The Caller has logged what it logs of the first before it opens this one.
+      await _hangingProcess.AcceptConnectionAndReadIntroductionAsync(timeout.Token); //When the Caller opens this second connection, it has already logged everything that it logs about the first one.
 
       log.GetLinesAboveDebugLevel(address: _hangingProcess.Address).Any().Must().Be(Caller is CallingEndpoint);
    }

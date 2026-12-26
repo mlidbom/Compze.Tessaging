@@ -28,7 +28,8 @@ public class An_async_tevent_observer_at_host_disposal : UniversalTestBase
 #pragma warning restore CA2213
    ExactlyOnceEndpoint _endpoint = null!;
 
-   //TestingEndpointHost.DisposeAsync is idempotent, so the specifications that dispose the host themselves are not disturbed by this second call.
+   //TestingEndpointHost.DisposeAsync is idempotent, so this second call doesn't affect the specifications that dispose the host
+   //themselves.
    protected override async Task DisposeAsyncInternal() => await Host.DisposeAsync();
 
    private protected async Task StartHostWithObservingEndpointAsync(Func<IGreetingTevent.Requested, Task> observer)
@@ -98,7 +99,7 @@ public class An_async_tevent_observer_at_host_disposal : UniversalTestBase
 
          var disposalTask = Host.DisposeAsync().AsTask();
          await _observerGate.AwaitQueueLengthEqualToAsync(1);
-         //Time enough for a disposal that did not wait for the observation to complete.
+         //Long enough for the disposal to complete if it didn't wait for the observation.
          _wasDisposalCompletedBeforeObserverRelease = await disposalTask.TryAwaitCompletionWithinAsync(TimeSpan.FromMilliseconds(500));
          _observerGate.Open();
          await disposalTask;

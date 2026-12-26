@@ -40,7 +40,7 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
       var laterCall = client.Navigator.PostAsync(RegisterGreeterTommand.Create("made later"), token);
       await ReplyAsync(peer, secondId, "answered too", token);
       (await second.WaitAsync(token)).Name.Must().Be("answered too");
-      await peer.AwaitConnectionClosedByClientAsync(token); //Having sent neither of the other two.
+      await peer.AwaitConnectionClosedByClientAsync(token); //The client closes the connection without having sent the other two calls.
 
       await AcceptConnectionAndReplyToDiscoveryAsync(peer, window: 2, token, instance: Guid.CreateVersion7());
       for(var call = 0; call < 2; call++) await ReplyAsync(peer, await peer.ReadRequestIdAsync(token), "answered by the next process", token);

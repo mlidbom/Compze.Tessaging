@@ -98,7 +98,7 @@ public abstract class PartitionedHandlingOrderFixture : UniversalTestBase
    {
       await _endpoint.StopAsync();
       var host = DetachHost();
-      //What the endpoint left unhandled is in flight still.
+      //The tessages that the endpoint left unhandled are still in flight.
       await host.DisposeWithoutAwaitingTessagesInFlightAsync();
    }
 

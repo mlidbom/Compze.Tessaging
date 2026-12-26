@@ -36,7 +36,8 @@ public class Given_an_endpoint_navigating_a_typermedia_type_two_live_endpoints_a
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
 
-      //Short deliberately: this specification pins the timeout message, so waiting out the full default would only slow the suite.
+      //Deliberately short: the specification asserts on what the failure says after the timeout, so waiting for the default
+      //timeout would only slow the suite.
       protected override TimeSpan? HandlerAvailabilityTimeout => TimeSpan.FromMilliseconds(100);
    }
 
@@ -63,8 +64,8 @@ public class Given_an_endpoint_navigating_a_typermedia_type_two_live_endpoints_a
    protected override async Task InitializeAsyncInternal()
    {
       await _host.StartAsync().caf();
-      //The ambiguity pin needs BOTH advertising handlers visible to the navigator endpoint before it navigates - with only one
-      //discovered, the navigation would succeed instead of failing loud naming both.
+      //The navigator endpoint must have discovered both handlers before it navigates. If it had discovered only one, the
+      //navigation would succeed instead of throwing an exception that names both.
       await _host.AwaitEndpointsHaveDiscoveredEachOtherAsync().caf();
    }
 

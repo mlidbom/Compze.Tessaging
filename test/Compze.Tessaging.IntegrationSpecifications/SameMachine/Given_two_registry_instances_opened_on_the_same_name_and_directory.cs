@@ -50,7 +50,8 @@ public class Given_two_registry_instances_opened_on_the_same_name_and_directory 
 
       public class and_then_the_endpoint_is_retracted_on_behalf_of_a_process_that_announced_it_before_this_one : after_the_announcing_instance_announces_an_endpoint_address
       {
-         //A process with our id but started a minute earlier: another process, as the one an endpoint is handed over from is.
+         //The same process id as this process, but started a minute earlier: that identifies another process, like the one that
+         //hands an endpoint over.
          static readonly ProcessIdentity PreviousProcess = new(Environment.ProcessId, ProcessIdentity.Current.StartTime - TimeSpan.FromMinutes(1));
 
          public and_then_the_endpoint_is_retracted_on_behalf_of_a_process_that_announced_it_before_this_one() =>
@@ -79,7 +80,10 @@ public class Given_two_registry_instances_opened_on_the_same_name_and_directory 
 
    public class after_an_address_is_announced_whose_announcing_process_is_no_longer_running : Given_two_registry_instances_opened_on_the_same_name_and_directory
    {
-      //A process with our id but started a minute earlier identifies a process that has exited and whose id the OS has since reused — the reuse case the start-time disambiguator exists for. The minute is well beyond the reader-skew tolerance that lets two readers agree they see the same live process.
+      //The same process id as this process, but started a minute earlier: that identifies a process that has exited and whose id
+      //the operating system has reused. The start time is part of the identity to detect exactly that. Two readers may see
+      //slightly different start times for the same live process, so the comparison tolerates a small difference. A minute is far
+      //more than that.
       public after_an_address_is_announced_whose_announcing_process_is_no_longer_running() =>
          AnnouncingRegistry.AnnounceEndpointAddress(_endpointId, _address, new ProcessIdentity(Environment.ProcessId, ProcessIdentity.Current.StartTime - TimeSpan.FromMinutes(1)));
 

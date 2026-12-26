@@ -34,7 +34,7 @@ sealed class NamedPipeConnectionOpener : IConnectionOpener
             catch(TimeoutException) { cancellationToken.ThrowIfCancellationRequested(); }
          }
       }
-      catch //Resource cleanup, not handling: the pipe was never returned to the caller, so nothing else will dispose it.
+      catch //This only releases the pipe and rethrows. The pipe was never returned to the caller, so nothing else would dispose it.
       {
          pipe.Dispose();
          throw;

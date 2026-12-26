@@ -39,7 +39,7 @@ public abstract class CallerSpecification : UniversalTestBase
    protected override async Task DisposeAsyncInternal()
    {
       if(Caller is CallingEndpoint) AllowCallerHandlerToCallServer();
-      Clock.Advance(TimeSpan.FromDays(1)); //Disposing the Caller would wait for a call that a failed fact left waiting for the clock.
+      Clock.Advance(TimeSpan.FromDays(1)); //If a fact fails, a call may still wait for the clock, and disposing the Caller would wait for it.
       await Caller.DisposeAsync();
       foreach(var disposable in Disposables) await disposable.DisposeAsync();
       Discovery.Dispose();

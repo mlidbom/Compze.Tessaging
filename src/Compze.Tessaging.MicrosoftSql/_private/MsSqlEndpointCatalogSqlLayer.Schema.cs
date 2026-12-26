@@ -4,7 +4,8 @@ namespace Compze.Tessaging.MicrosoftSql._private;
 
 partial class MsSqlEndpointCatalogSqlLayer
 {
-   //Deliberately unprefixed: the endpoint catalog is the domain database's one shared Tessaging table.
+   //The table has no endpoint's prefix, because the endpoint catalog is the only Tessaging table that all endpoints of the domain
+   //database share.
    public const string SchemaCreationSql =
       $"""
 

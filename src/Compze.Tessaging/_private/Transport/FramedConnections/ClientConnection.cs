@@ -103,7 +103,7 @@ sealed class ClientConnection : IAsyncDisposable
    void StartThread(Action work, string role) =>
       new Thread(() => RunUntilClosed(work)) { IsBackground = true, Name = $"Compze.Tessaging connection to {_address}: {role}" }.Start();
 
-#pragma warning disable CA1031 // A thread's entry point: what ends its work ends the connection, and every exchange on the connection reports it to its caller.
+#pragma warning disable CA1031 // A thread's entry point. Any exception that ends the thread's work closes the connection, and every exchange on the connection reports it to its caller.
    void RunUntilClosed(Action work)
    {
       try { work(); }

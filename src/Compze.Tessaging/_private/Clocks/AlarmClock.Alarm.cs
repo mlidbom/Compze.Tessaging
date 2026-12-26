@@ -76,7 +76,7 @@ partial class AlarmClock
          }
          return false;
 
-         //To the tick, and never zero, which would have the timer elapse at once.
+         //Rounds up to a whole tick, so that the result is never zero. With zero, the timer would elapse at once.
          static TimeSpan HalveAndRoundUp(TimeSpan time) => TimeSpan.FromTicks((time.Ticks + 1) / 2);
       }
 

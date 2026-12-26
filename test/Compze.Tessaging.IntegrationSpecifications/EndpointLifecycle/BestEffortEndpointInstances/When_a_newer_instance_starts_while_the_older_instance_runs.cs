@@ -71,7 +71,7 @@ public class When_a_newer_instance_starts_while_the_older_instance_runs : Univer
 
    protected override async Task DisposeAsyncInternal()
    {
-      foreach(var endpoint in _endpoints) await endpoint.DisposeAsync().AsTask().ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing); //The older instance's disposal throws what stopped it.
+      foreach(var endpoint in _endpoints) await endpoint.DisposeAsync().AsTask().ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing); //Disposing the older instance throws the failure that stopped it.
       foreach(var registry in _registries) await registry.DisposeAsync();
       await _server.DisposeAsync();
    }

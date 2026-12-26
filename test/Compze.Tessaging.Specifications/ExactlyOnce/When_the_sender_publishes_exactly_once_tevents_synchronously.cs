@@ -15,7 +15,8 @@ public class When_the_sender_publishes_exactly_once_tevents_synchronously() : Ex
       PublishInUnitOfWork(new NumberedExactlyOnceTevent(4));
       PublishInUnitOfWork(new NumberedExactlyOnceTevent(5));
       await HandledTeventsGate.AwaitPassedThroughCountEqualToAsync(5, timeout: WaitTimeout.Seconds(30));
-      //Disposed once no tessages are in flight, so that a tevent delivered again is seen if it is handled again.
+      //Disposes the host only when no tessages are in flight, so that a tevent that is delivered again and handled twice is
+      //detected.
       await DisposeHostAsync();
    }
 

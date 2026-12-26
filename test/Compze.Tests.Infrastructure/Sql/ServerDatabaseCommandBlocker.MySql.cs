@@ -24,7 +24,8 @@ public sealed partial class ServerDatabaseCommandBlocker
       internal override int GetSessionId(DbConnection connection) => ((MySqlConnection)connection).ServerThread;
       internal override string TakeLockSql => $"SELECT GET_LOCK('{_lock}', 0)";
 
-      //Give back a lock acquired when the blocker is released before cancellation. DO contributes no result set.
+      //If the blocker is released before the command is cancelled, the command gets the lock. This then releases it again. DO
+      //returns no result set.
       internal override string WaitForLockSql => $"DO RELEASE_LOCK(IF(GET_LOCK('{_lock}', -1) = 1, '{_lock}', NULL)); ";
 
       string SelectBlockedSession(int waiter) =>
@@ -33,8 +34,8 @@ public sealed partial class ServerDatabaseCommandBlocker
 
       internal override async Task DisconnectAsync(int waiter)
       {
-         //KILL takes a session id but does not permit a subquery. Select the proven waiter on the lock holder's
-         //own session. An absent waiter gives NULL and cannot disconnect another session.
+         //KILL requires a session id and doesn't permit a subquery. So the holder's own session first selects the session that is
+         //proven to wait for the lock. If there is none, the value is NULL, and no other session can be disconnected.
          await ScalarAsync(Holder, $"SET @compze_waiter = ({SelectBlockedSession(waiter)}); KILL CONNECTION @compze_waiter;").ConfigureAwait(false);
       }
    }

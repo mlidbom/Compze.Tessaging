@@ -54,7 +54,8 @@ partial class Inbox
          var registration = await RegisterInStorageAsync(tessages).caf();
          if(registration.RejectedAt is {} mark) throw new TessageRejectedAwaitingPredecessorException(tessages[0], mark);
 
-         //The dedup shields observers too: observation is dispatched only on a tessage's first registration, never for a redelivery.
+         //Deduplication applies to the observers too: a tessage is enqueued for observation when it is first registered, and
+         //never when it is redelivered.
          foreach(var (tessage, observerTevent) in registration.NewTessages) EnqueueForObservationAndHandling(tessage, observerTevent);
       }
 
@@ -63,8 +64,9 @@ partial class Inbox
          var saving = tessages[0];
          try
          {
-            //One transaction: the high-water mark's advances and the tessages' rows commit together, or none of them do. A body
-            //read for the observers that fails rolls them all back, and the sender can deliver them again after the receiver restarts.
+            //One transaction, so that the high-water mark's advance and the tessages' rows commit together or not at all. If a
+            //body can't be read for the observers, everything is rolled back, and the sender can deliver the tessages again after
+            //the receiver has restarted.
             return await TransactionScopeBX.ExecuteAsync(async () =>
             {
                var admission = await _storage.SaveIncomingTessagesAsync(tessages).caf();
@@ -77,7 +79,7 @@ partial class Inbox
                return registration;
             }).caf();
          }
-#pragma warning disable CA1031 //The boundary where a failure to register an arriving tessage is surfaced: as a fatal failure, which stops the endpoint.
+#pragma warning disable CA1031 //Any failure to register an arriving tessage is reported here as a fatal failure, which stops the endpoint.
          catch(Exception failure)
 #pragma warning restore CA1031
          {
@@ -104,7 +106,7 @@ partial class Inbox
 
             _handlerExecutionEngine.Enqueue(tessage, tessage.DeliveryStreamPosition._assert().NotNull().SenderEndpointId, HandlingFailureHistory.None);
          }
-#pragma warning disable CA1031 //The boundary where a failure to register an arriving tessage is surfaced: as a fatal failure, which stops the endpoint.
+#pragma warning disable CA1031 //Any failure to register an arriving tessage is reported here as a fatal failure, which stops the endpoint.
          catch(Exception failure)
 #pragma warning restore CA1031
          {

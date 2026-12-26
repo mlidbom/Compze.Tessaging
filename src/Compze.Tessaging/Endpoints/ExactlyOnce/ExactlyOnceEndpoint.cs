@@ -69,7 +69,8 @@ public class ExactlyOnceEndpoint : Endpoint
       _handoverMonitoringCancellation = new CancellationTokenSource();
       _handoverCallbackCancellation = new CancellationTokenSource();
       var monitoringCancellation = _handoverMonitoringCancellation.Token;
-      //Never cancelled before it runs, which would fault the stop's join of it: it ends by its own token.
+      //The task itself gets no cancellation token. If it were cancelled before it ran, the stop would throw when it waits for the
+      //task. The method observes the token and ends by itself.
       _handoverMonitor = Task.RunOutsideTransactionScopeAsync(() => HandOverOnRequestAsync(monitoringCancellation));
    }
 

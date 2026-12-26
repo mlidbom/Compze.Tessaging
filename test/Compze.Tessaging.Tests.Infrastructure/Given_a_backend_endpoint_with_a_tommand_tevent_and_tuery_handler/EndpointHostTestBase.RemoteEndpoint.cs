@@ -23,9 +23,9 @@ public abstract partial class EndpointHostTestBase
          _subscribeToTevents = subscribeToTevents;
       }
 
-      //Marked failed at the first failure: the specifications that make this endpoint's exactly-once handlers throw pin how
-      //a tessage marked failed surfaces through the testing host, and none of them expects a later handling attempt to succeed. The
-      //retries themselves are specified in Compze.Tessaging.Specifications.
+      //A tessage is marked failed at its first failure. The specifications in which this endpoint's exactly-once handlers throw
+      //assert how the testing host reports a tessage that was marked failed, and none of them expects a later handling attempt to
+      //succeed. Compze.Tessaging.Specifications specifies the retries themselves.
       protected override RetryPolicy? RetryPolicy => RetryPolicy.GiveUpAfter(TimeSpan.Zero);
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingTestTypeMappings();
@@ -42,7 +42,8 @@ public abstract partial class EndpointHostTestBase
          if(!_subscribeToTevents) return;
 
          handle.ForTevent((IPaymentTevent.Received _) => _fixture.RemoteExactlyOnceTeventHandlerThreadGate.AwaitPassThroughAsync())
-               //Publisher-conscious subscription: subscribing to the publisher's wrapper type receives the wrapped tevent as the Backend published it.
+               //Subscribes to the wrapper type of the publisher, and so receives the tevent with the wrapper with which the
+               //Backend published it.
                .ForTevent((IShopTevent<IPaymentTevent> _) => _fixture.RemotePublisherConsciousTeventHandlerThreadGate.AwaitPassThroughAsync());
       }
 
@@ -57,8 +58,8 @@ public abstract partial class EndpointHostTestBase
          });
       }
 
-      //Observation - the transaction-ignoring subscription kind: an arriving tevent is queued for these observers on
-      //arrival (it is already a committed fact on its publisher), before and outside the transactional handling above.
+      //An observer doesn't participate in the transaction of the handlers above. An arriving tevent is enqueued for these
+      //observers at once, before the handlers run, because its publisher has already committed it.
       protected override void ObserveTevents(ITeventObservationRegistrar observe)
       {
          if(!_subscribeToTevents) return;

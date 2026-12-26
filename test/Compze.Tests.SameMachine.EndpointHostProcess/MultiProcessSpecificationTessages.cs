@@ -4,7 +4,7 @@ using Compze.TypeIdentifiers;
 
 [assembly: AssemblyTypeMapper(typeof(Compze.Tests.SameMachine.EndpointHostProcess.AssemblyTypeMapper))]
 
-#pragma warning disable CA1040 //The best-effort tevents are empty marker interfaces by design: their type IS the routed contract.
+#pragma warning disable CA1040 //The best-effort tevents are deliberately empty marker interfaces, because they are routed by their types alone.
 
 namespace Compze.Tests.SameMachine.EndpointHostProcess;
 

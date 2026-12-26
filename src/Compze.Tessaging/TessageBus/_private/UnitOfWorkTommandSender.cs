@@ -53,7 +53,7 @@ static class UnitOfWorkTommandSenderRegistrar
       _contextGuard.EnsureAccessValid();
       AssertCanSend(tommand);
       cancellationToken.ThrowIfCancellationRequested();
-      //The consistency law, as for SendAsync.
+      //The same rule as in SendAsync.
       if(_handlerMap.IsTommandHandlingDeferred(tommand.GetType()))
       {
          TessageInspector.AssertValidToExecuteLocally(tommand);
@@ -78,9 +78,9 @@ static class UnitOfWorkTommandSenderRegistrar
       Argument.NotNull(tommand);
       _contextGuard.EnsureAccessValid();
       AssertCanSend(tommand);
-      //The consistency law: in-boundary is immediate and transactional, unless the handler's registration defers it. Because
-      //the handler map is fixed per endpoint instance, a given tommand type is always-inline or never-inline for this endpoint -
-      //there is no per-send lottery.
+      //If this endpoint handles the tommand, the handler runs at once, in the sender's transaction, unless its registration
+      //defers it. The handler map never changes while the endpoint exists, so tommands of a given type are either always or never
+      //executed inline. It doesn't vary from send to send.
       if(_handlerMap.IsTommandHandlingDeferred(tommand.GetType()))
       {
          TessageInspector.AssertValidToExecuteLocally(tommand);

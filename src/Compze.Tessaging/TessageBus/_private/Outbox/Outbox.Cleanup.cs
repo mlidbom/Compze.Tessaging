@@ -11,10 +11,14 @@ partial class Outbox
    internal sealed class Cleanup : IDisposable
    {
       //performance: On threadripper's durable MySQL, delivery with cleanup measured up to a fifth slower than without it
-      //   in two of the seven throughput scenarios: one tevent after another, and ten at once in order per key. Not explained:
-      //   a guess is that deleting a tessage row has InnoDB check the dispatching rows' foreign key, and lock where such rows
-      //   would be, which inserts of new rows wait for. dev_docs/measurements/deleting-handled-tessages-at-once-or-keeping-them.md,
-      //   section 6, has the numbers. Magnus, 2026-12-20: "Fine tuning performance on MySql can wait."
+      //   in two of the seven throughput scenarios:
+      //   - Ten at once in order per key: in each run, one or two cleanup statements (MySqlOutboxSqlLayer.DeleteTessagesAsync) took
+      //     8 to 9 seconds in all. Each time, the update that numbers the outbox's rows took as long, and ended with it. So they
+      //     probably blocked each other. Why isn't known.
+      //   - One tevent after another: not explained. A guess is that deleting a tessage row has InnoDB check the dispatching rows'
+      //     foreign key, and lock where such rows would be, which inserts of new rows wait for.
+      //   dev_docs/measurements/deleting-handled-tessages-at-once-or-keeping-them.md, section 6, has the numbers.
+      //   Magnus, 2026-12-20: "Fine tuning performance on MySql can wait."
 
       const int MaxTessagesPerReceiverPerPass = 500;
 

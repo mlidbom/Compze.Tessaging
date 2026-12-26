@@ -48,29 +48,30 @@ sealed class NamedPipeConnectionListener : IConnectionListener
 
    async Task ListenerLoopAsync(NamedPipeServerStream instance, Action<Stream> serveConnection)
    {
-      //The instance not yet passed to serveConnection is the loop's to close, also when the loop ends on a failure.
+      //The loop must close the instance that it hasn't yet passed to serveConnection, also when a failure ends the loop.
       try
       {
          while(!_cancellationSource.IsCancellationRequested)
          {
             try
             {
-               //Windows documents one failure of this wait that concerns one client alone: a client that connects to an instance
-               //and closes its end before the instance waits, here between CreateListeningInstance and this call, fails
-               //ConnectNamedPipe with ERROR_NO_DATA, which .NET throws as an IOException. It stops the endpoint, as every failure
-               //that ends the loop does. Never seen. If it is, skip it as the TCP listener skips its counterpart, a connection
-               //reset before it was accepted (TcpConnection.AcceptSkippingResetConnectionsAsync).
+               //Windows documents one failure of this wait that concerns only a single client. If a client connects to an
+               //instance and closes its end before the instance starts to wait, that is, between CreateListeningInstance and this
+               //call, ConnectNamedPipe fails with ERROR_NO_DATA, and .NET throws an IOException. Like every failure that ends the
+               //loop, that stops the endpoint. It has never been observed. If it is, skip the client, as the TCP listener skips a
+               //connection that was reset before it was accepted (TcpConnection.AcceptSkippingResetConnectionsAsync).
                await instance.WaitForConnectionAsync(_cancellationSource.Token).caf();
             }
-#pragma warning disable CA1031 //The filter makes this narrow: only while stopping — the canceled wait / disposed listener is the shutdown signal itself, not a failure.
+#pragma warning disable CA1031 //The filter limits this to when the listener is stopping. The cancelled wait or the disposed listener is then how the stop ends the loop, and not a failure.
             catch(Exception) when(_cancellationSource.IsCancellationRequested)
 #pragma warning restore CA1031
             {
                return;
             }
 
-            //Pass the accepted connection to the callback to be served on its own task and loop back at once to accept the next: this
-            //instance never blocks on a handler, so every listening instance stays ready to accept even under a burst of clients.
+            //The callback serves the accepted connection in a task of its own, and the loop continues at once with the next one.
+            //This instance never waits for a handler, so every listening instance can accept, even when many clients connect at
+            //the same time.
             var accepted = instance;
             instance = CreateListeningInstance();
             serveConnection(accepted);

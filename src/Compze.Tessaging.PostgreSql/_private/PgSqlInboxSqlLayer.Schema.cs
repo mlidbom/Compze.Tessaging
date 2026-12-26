@@ -56,8 +56,9 @@ partial class PgSqlInboxSqlLayer
        )
        """,
       $"CREATE INDEX IF NOT EXISTS IX_{tables.Prefix}_InboxFailedMarks ON {tables.InboxTessages} ({Tessage.Status}, {Tessage.MarkedFailedUtc}, {Tessage.GeneratedId})",
-      //One row per sender peer: the pair's admission high-water mark. The inbox admits only the next sequence number, first contact
-      //starting at 1 - what makes exactly-once in-order admission hold by construction.
+      //One row for each sending peer: its admission high-water mark, which is the last sequence number that the inbox admitted
+      //from it. The inbox admits only the next sequence number, starting at 1. This guarantees by construction that tessages are
+      //admitted exactly once and in order.
       $"""
        CREATE TABLE IF NOT EXISTS {tables.InboxDeliveryStreamAdmissions}
        (

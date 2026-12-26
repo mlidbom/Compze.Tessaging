@@ -70,7 +70,7 @@ public class When_running_a_bound_tommand_method : UniversalTestBase
       stopped.ToString().Must().Contain("Cannot construct the outside method's dependency.");
       var host = _host!;
       _host = null;
-      await host.DisposeWithoutAwaitingTessagesInFlightAsync(); //Throws nothing: the specification awaited the worker's fatal stop.
+      await host.DisposeWithoutAwaitingTessagesInFlightAsync(); //Throws nothing, because the specification has awaited the worker's fatal stop.
       _domainCalls.ToArray().Must().BeEmpty();
       _failed.Task.IsCompleted.Must().BeFalse();
       _committed.Task.IsCompleted.Must().BeFalse();

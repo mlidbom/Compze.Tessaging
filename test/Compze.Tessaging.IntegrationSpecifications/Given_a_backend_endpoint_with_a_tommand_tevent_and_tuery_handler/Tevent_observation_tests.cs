@@ -24,8 +24,8 @@ public class Tevent_observation_tests : EndpointHostTestBase
       Invoking(() => Navigator.Post(ReceivePaymentTommand.Create()))
                     .Must().Throw<TessageOutcomeUnknownException>();
 
-      //Deterministic without any waiting: a tevent is queued for its observers only when its publishing unit of work commits,
-      //and every server-side retry of the tommand's transaction rolled back - no attempt's publish was ever a committed fact.
+      //No wait is needed. A tevent is enqueued for its observers only when the unit of work that published it commits. The server
+      //retried the tommand's transaction, and it was rolled back each time.
       BackendExactlyOnceTeventObserverThreadGate.Passed.Must().Be(0);
    }
 

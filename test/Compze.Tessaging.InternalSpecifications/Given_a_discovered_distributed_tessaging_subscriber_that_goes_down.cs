@@ -37,8 +37,8 @@ public class Given_a_discovered_distributed_tessaging_subscriber_that_goes_down 
    IEndpointHost _subscriberHost;
    BestEffortEndpoint _subscriberEndpoint = null!;
 
-   //Shared across the subscriber's incarnations: whichever incarnation receives a tevent records it here, so the assertion reads
-   //one uninterrupted sequence across the downtime.
+   //Shared by all instances of the subscriber. Whichever instance receives a tevent records it here, so the assertion reads one
+   //sequence that spans the downtime.
    readonly IThreadGate _subscriberTeventHandlerGate = IThreadGate.NewOpen(HandlerTimeout, "subscriberBestEffortTeventHandler");
    readonly ConcurrentQueue<INumberTevent.Published> _handledSubscriberTevents = new();
 
@@ -103,7 +103,8 @@ public class Given_a_discovered_distributed_tessaging_subscriber_that_goes_down 
 
       2.Through(4).ForEach(PublishTransactionally);
 
-      //Return: a new incarnation of the subscriber - same EndpointId, new process-equivalent host - and the queue drains to it.
+      //The subscriber returns as a new instance, with the same EndpointId, in a new host that is equivalent to a new process. The
+      //queued tevents are delivered to it.
       _subscriberHost = CreateSubscriberHost();
       await _subscriberHost.StartAsync();
 
@@ -118,11 +119,11 @@ public class Given_a_discovered_distributed_tessaging_subscriber_that_goes_down 
       _publisherEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
       {
          var publisher = unitOfWork.Resolve<IUnitOfWorkTeventPublisher>();
-         //Slots are reserved at publish, inside the transaction, so the bound is hit before anything commits: these
-         //10,000 publishes fill the subscriber's queue bound exactly...
+         //Capacity is reserved when a tevent is published, within the transaction, so the limit is reached before anything
+         //commits. These 10,000 publications fill the subscriber's queue exactly...
          2.Through(10_001).ForEach(sequenceNumber => publisher.Publish(new SequencedBestEffortTevent { SequenceNumber = sequenceNumber }));
 
-         //...and the publish that would exceed it fails loud - backpressure naming the peer and the bound, never silent shedding.
+         //...and the next publication throws an exception that names the peer and the limit. No tevent is dropped silently.
          var message = Invoking(() => publisher.Publish(new SequencedBestEffortTevent { SequenceNumber = 10_002 }))
                       .Must().Throw<BestEffortTeventQueueOverflowException>()
                       .Which.Message;
@@ -135,7 +136,7 @@ public class Given_a_discovered_distributed_tessaging_subscriber_that_goes_down 
    {
       await DiscoverSubscriberDeliverFirstTeventAndStopSubscriberAsync();
 
-      //A unit of work reserving the subscriber's entire queue bound rolls back...
+      //A unit of work that reserves the subscriber's entire queue capacity is rolled back...
       Invoking(() => _publisherEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
                     {
                        Transaction.Current!.FailOnPrepare();
@@ -144,7 +145,7 @@ public class Given_a_discovered_distributed_tessaging_subscriber_that_goes_down 
                     }))
                    .Must().Throw<TransactionAbortedException>();
 
-      //...and its reservations die with it: a fresh unit of work can fill the whole bound again.
+      //...and its reservations are released, so a new unit of work can fill the entire queue again.
       _publisherEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
       {
          var publisher = unitOfWork.Resolve<IUnitOfWorkTeventPublisher>();

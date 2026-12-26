@@ -39,7 +39,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
          using var cancellation = new CancellationTokenSource();
          var waitTask = wait(cancellation.Token);
          await cancellation.CancelAsync();
-         //Its status shows a wait still running as well as one that ended.
+         //The exceptions can be ignored, because the returned status shows whether the wait has ended or is still running.
          try { await waitTask.WaitAsync(CancellationCheckTimeout); }
          catch(Exception exception) when(exception is OperationCanceledException or TimeoutException) {}
          return waitTask.Status;

@@ -48,9 +48,9 @@ public class Given_a_domain_database_storing_an_admitted_but_unhandled_inbox_tes
          .ForTommand((PreCrashTommand _) => _specification._tommandHandlerThreadGate.AwaitPassThroughAsync());
    }
 
-   //The crash is scripted through the inbox sql layer: the tessage is admitted exactly as an arriving
-   //delivery would be - acknowledged to its sender, registered UnHandled - and then no handler ever runs, which is
-   //precisely what a process killed between admission and handler-commit leaves behind.
+   //The crash is simulated through the inbox's SQL layer. The tessage is admitted exactly as an arriving delivery is:
+   //acknowledged to its sender and registered as UnHandled. Then no handler runs. A process that is killed after the admission
+   //and before the handler's commit leaves exactly the same state.
    protected override async Task InitializeAsyncInternal()
    {
       var inbox = _restartedEndpoint.ServiceLocator.Resolve<ITessagingSqlLayer.IInboxSqlLayer>();

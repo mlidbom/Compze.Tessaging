@@ -21,7 +21,8 @@ static class RemotableTypermediaNavigatorRegistrar
 #pragma warning disable CA1068 // The public navigator accepts the caller's token before its optional deadline.
 [UsedImplicitly] class RemotableTypermediaNavigator(ITypermediaRouting typermediaRouting, TimeProvider clock) : IRemotableTypermediaNavigator
 {
-   //Singleton, deliberately: remote navigation has no unit-of-work relationship to be scoped to - a typermedia tessage cannot be sent remotely from within a transaction, and routing is a singleton - so there is nothing a scope would give it.
+   //A singleton, because a scope would add nothing. Remote navigation never belongs to a unit of work, since a typermedia tessage
+   //can't be sent to another endpoint within a transaction, and routing is a singleton too.
    public static void RegisterWith(IComponentRegistrar registrar)
       => registrar.Register(Singleton.For<IRemotableTypermediaNavigator>()
                                      .CreatedBy((ITypermediaRouting typermediaRouting, TimeProvider clock) => new RemotableTypermediaNavigator(typermediaRouting, clock)));

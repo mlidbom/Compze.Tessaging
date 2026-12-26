@@ -63,9 +63,10 @@ public abstract class Given_two_exactly_once_tommands_sent_in_order_whose_first_
    {
       [PCT] public void only_the_second_tommand_is_handled() => HandledTommandNumbers.Must().SequenceEqual([2]);
 
-      //Measured from the first tommand's send, which comes before the endpoint begins counting its handling's failing duration. The
-      //first handling attempt's own start comes later, after the handling attempt has claimed the tommand in the database, which took over 50 milliseconds
-      //on MySql in CI. The margin is for the last handling attempt, which is decided, not measured, and may end a little early by the stopwatch.
+      //The time is measured from the first tommand's send, which comes before the endpoint starts to count the failing duration.
+      //The start of the first handling attempt would be too late: the endpoint first claims the tommand in the database, which
+      //took over 50 milliseconds on MySql in CI. The margin is for the last handling attempt. Its time is calculated and not
+      //measured, so it may end slightly early by the stopwatch.
       [PCT] public void the_second_tommand_waits_until_the_first_tommands_handling_has_failed_for_a_second() =>
          TimeFromFirstSendToSecondHandling.Must().BeGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(950));
 

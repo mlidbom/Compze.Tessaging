@@ -12,7 +12,7 @@ sealed class TcpConnectionOpener : IConnectionOpener
    {
       try
       {
-#pragma warning disable CA2000 // The socket is owned from here on by the stream TcpConnection.CreateNetworkStream returns, which closes it when disposed, and TcpConnection.CreateNetworkStream closes it itself if it fails: an ownership the analyzer cannot follow into NetworkStream.
+#pragma warning disable CA2000 // The stream that TcpConnection.CreateNetworkStream returns owns the socket, and closes it when it is disposed. If CreateNetworkStream fails, it closes the socket itself. The analyzer can't follow this ownership.
          return TcpConnection.CreateNetworkStream(ConnectSocket(address, cancellationToken));
 #pragma warning restore CA2000
       }

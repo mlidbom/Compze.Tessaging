@@ -117,7 +117,8 @@ public class Given_an_endpoint_serving_non_transactional_typermedia_tommands : U
          await ExternalSystem.HandlerEntered.Task.WaitAsync(HandlerTimeout);
          _callerFailure = (await InvokingAsync(() => call.WaitAsync(HandlerTimeout)).Must().ThrowAsync<TessageOutcomeUnknownException>()).Which;
          _hasHandlerReturnedBeforeTimeout = ExternalSystem.HasHandlerReturned;
-         //The handler's deadline is a little later than its caller's, by the time the call took to arrive: it is held until then.
+         //The handler's deadline is slightly later than its caller's: the difference is the time that the call took to arrive. So
+         //the handler is held until its token has been cancelled.
          await ExternalSystem.HandlerCancellationObserved.Task.WaitAsync(HandlerTimeout).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
          ExternalSystem.ReleaseHandler();
       }
@@ -222,7 +223,8 @@ public class Given_an_endpoint_serving_non_transactional_typermedia_tommands : U
       {
          await using var observer = cancellationToken.Register(() => HandlerCancellationObserved.TrySetResult());
          HandlerEntered.TrySetResult();
-         //The specification releases the handler itself, once it has seen what the caller got while the handler still ran.
+         //The specification releases the handler itself, after it has seen what the caller got while the handler was still
+         //running.
          await _handlerRelease.Task.WaitAsync(HandlerTimeout, CancellationToken.None);
          Volatile.Write(ref _handlerReturned, 1);
          return new ExternalActionResult { Action = "acted until cancelled" };

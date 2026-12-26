@@ -1,87 +1,87 @@
 # Compze hosting
 
-This document takes a developer who is new to Compze from zero to understanding how hosting works — what is
-actually running when a Compze application runs, how the pieces relate, and how the same machinery hosts both
-production applications and the test suite.
+This document explains hosting: what runs when a Compze application runs, how its parts work together, and how the same
+code hosts production applications and tests. The website describes it for users, in
+[Endpoints](https://compze.net/docs/tessaging/endpoints.html).
 
-## The big picture
+## Overview
 
 ### What a running Compze application is
 
-A Compze application is built as one or more **endpoints**. An endpoint is the unit of isolation and
-deployment — think of it as a service: it has its own dependency injection container, its own connection
-string and storage, its own registered message handlers, and its own transport listening on the network.
-Endpoints do not call each other's code; they converse by sending messages. Several endpoints can run in one
-process, or each in its own — the model is the same.
+A Compze application consists of one or more **endpoints**. An endpoint is the unit of isolation and deployment, similar
+to a service. It has its own dependency injection container, its own tessage handlers, and its own transport server. An
+exactly-once endpoint also has its own tables in a database. Endpoints don't call each other's code. They communicate by
+sending tessages. Several endpoints can run in one process, or each in its own process, and this makes no difference to
+how they communicate.
 
-**Hosting** is everything between "here are my handlers and domain logic" and "a running system serving
-them": building each endpoint's container, wiring its message pipelines, starting its transport in a safe
-order, letting endpoints discover each other, and tearing it all down cleanly. An endpoint is
-**first-class**: compose it, start it, dispose it — it drives its own lifecycle. A **host** is an optional
-convenience owning several endpoints' lifecycles in one process; it adds nothing an endpoint cannot do
-alone.
+**Hosting** is everything between the handlers and the domain logic of an application, and a running system. It builds
+the container of each endpoint, registers what is needed to deliver tessages, starts the transport in a safe order, lets
+the endpoints discover each other, and stops everything cleanly. An endpoint controls its own lifecycle: you can build,
+start and dispose it yourself. A **host** is optional. It controls the lifecycles of several endpoints in one process,
+and does nothing that an endpoint can't do alone.
 
-### Two ways to converse: Tessaging's two siblings
+### Two communication styles
 
-Compze gives application code two **communication styles** — two different ways for endpoints and clients to
-converse, both built on Tessaging: conversation through *tessages*, messages routed by their
-.NET type. (Compze names its message concepts with a leading *t*: a *tessage* is a message, a *tevent* an
-event, a *tommand* a command, a *tuery* a query.)
+Compze has two communication styles. Both are built on Tessaging, in which endpoints communicate through *tessages*,
+messages that are routed by their .NET type. The names of Compze's message types begin with a *t*: a *tevent* is an
+event, a *tommand* a command, and a *tuery* a query.
 
-- **TessageBus** is the asynchronous style — the message bus re-founded on tessages. Handlers publish tevents
-  and send tommands; subscribers receive every tevent whose type they are compatible with; an inbox/outbox
-  provides transactional, exactly-once delivery. TessageBus is for *telling the world what happened* and
-  trusting it arrives.
-- **Typermedia** is the request/response style — hypermedia principles ("navigate an API by following
-  links") extended with .NET types. A client navigates an endpoint's API by executing tueries and tommands
-  and following the typed results to the next step. Typermedia is for *asking questions and getting answers,
-  now*.
+- **TessageBus** is asynchronous messaging. Handlers publish tevents and send tommands. A subscriber receives every
+  tevent whose type is compatible with its subscription. An inbox and an outbox provide transactional, exactly-once
+  delivery. Use it to notify others of what has happened, without waiting for them.
+- **Typermedia** is request and response. It applies the principle of hypermedia, to navigate an API by following links,
+  to .NET types. A client executes tueries and tommands, and follows the typed results to the next step. Use it when the
+  caller needs the result.
 
-A tessage's type is its whole contract: its kind, its delivery guarantee, its transactionality, its
-remotability, and its synchrony are all declared by the interfaces the type extends, and the machinery that
-carries a tessage is chosen by reading its type.
+The type of a tessage determines everything about it: its kind, its delivery guarantee, whether it is handled in a
+transaction, whether it can be sent to other endpoints, and whether the sender waits for it. The interfaces that the
+type implements declare this, and they determine how the tessage is delivered.
 
-### The three composed shapes
+### What an application can build
 
-There are exactly three things an application composes, all in `Compze.Tessaging` (the model itself —
-tessage kinds, the consistency law, the engine — is
-[Tessaging](../../Compze.Tessaging/dev_docs/tessaging.md)):
+An application can build three things, all from Compze.Tessaging.
+[Tessaging](../../Compze.Tessaging/dev_docs/tessaging.md) explains the kinds of tessages, the consistency model and the
+engine.
 
-1. **The LocalTessagingEngine** — the tessage-conversing heart of one container, for the application that
-   converses only with itself (see "The engine" below). Not an endpoint: no identity, no address, no wire.
-2. **An endpoint** — an engine given identity and a wire. There are exactly two endpoint types, differing
-   only in what crossing the endpoint boundary guarantees: `BestEffortEndpoint` (no database; per-peer
-   best-effort tevent queues) and `ExactlyOnceEndpoint` (everything the best-effort endpoint has, plus the
-   durable vertical: inbox, outbox, durable peer registry, and the tommand senders). **Both serve all
-   four tessage kinds, unconditionally.**
-3. **The pure client** — `TypermediaClient`: a navigator and a transport client with no server, for an
-   external application that calls endpoints' typermedia. It finds them through a registry, as an endpoint does. For known
-   addresses, `IEndpointRegistry.FromAddresses` is one.
+1. **The LocalTessagingEngine,** for an application whose tessages never leave one container: see [the
+   engine](#the-engine-tessaging-without-endpoints). It isn't an endpoint. It has no identity, no address and no
+   transport.
+2. **An endpoint.** This is an engine with an identity and a transport. There are two kinds, which differ in the
+   guarantees of what they send to and receive from other endpoints:
+   - `BestEffort.BestEffortEndpoint` has no database. It publishes and receives best-effort tevents, with a queue in
+     memory for each peer.
+   - `ExactlyOnce.ExactlyOnceEndpoint` can also publish and receive exactly-once tevents, and send and handle TessageBus
+     tommands. For this, it has an inbox, an outbox, and a peer registry in its domain database, and provides the
+     interfaces that send tommands.
 
-An endpoint is a plain composition root: its choices are parameters, not plugins. Its declaration
-surface takes the transport protocol, the database (exactly-once tier), the topology
-declarations, and the same engine declaration block every endpoint and plain container speaks — and a missing
-declaration fails loud at build, naming what is missing.
+   Both handle tueries and typermedia tommands.
+3. **A client that isn't an endpoint,** `Client.TypermediaClient`. It has a navigator and a transport client, and no
+   server. Use it in an application that only calls the typermedia of endpoints. It discovers them through a registry,
+   as an endpoint does. If the addresses are known, `IEndpointRegistry.FromAddresses` creates such a registry.
 
-## The shape of the code
+What an endpoint consists of is declared with parameters: its transport, its domain database if it is exactly-once, its
+registry, how it treats other endpoints, and its handlers. The handlers are registered in the same way for an endpoint
+and for a container without endpoints. If the transport or the database is missing, building the endpoint throws an
+exception that names it.
 
-| Layer | Home | Knows about the styles? |
+## The structure of the code
+
+| Layer | Where it is | Does it depend on the communication styles? |
 |---|---|---|
-| **Contracts** | `Compze.Tessaging` → `Compze.Tessaging.Endpoints` (+ `.Discovery`) | No — `IEndpointHost`, `IEndpoint`, the endpoint value types (`EndpointId`, `EndpointConfiguration`), and in `.Discovery` the address `EndpointAddress` with `IEndpointRegistry`/`IEndpointAddressAnnouncer` |
-| **The host mechanism** | `Compze.Hosting` | No — `EndpointHost` starts and disposes `IEndpoint`s it never looks inside |
-| **The composed shapes** | `Compze.Tessaging` (`Compze.Tessaging.Endpoints`, `Compze.Tessaging.Engine`, the Typermedia namespaces) | Yes — the endpoint types compose both siblings, always |
+| **Contracts** | The namespace `Compze.Tessaging.Endpoints`: `Endpoints.IEndpointHost`, `Endpoints.IEndpoint`, `Endpoints.EndpointId` and `Endpoints.EndpointConfiguration`. Its child namespace `Discovery` contains `Discovery.EndpointAddress`, `Discovery.IEndpointRegistry` and `Discovery.IEndpointAddressAnnouncer`. | No. |
+| **The host** | Compze.Hosting | No. `Compze.Hosting.EndpointHost` starts, stops and disposes endpoints, whatever they do. |
+| **The engine, the endpoints and the client** | Compze.Tessaging: the namespaces `Compze.Tessaging.Endpoints`, `Compze.Tessaging.Engine` and `Compze.Tessaging.Typermedia` | Yes. Every endpoint contains both styles. |
 
-The host mechanism implements the contracts without referencing what an endpoint speaks: it passes each
-registered declaration a fresh container builder from its factory and receives the built `IEndpoint` back
-(`RegisterEndpoint(declaration)` — the declaration's `Build` runs in the host's environment). What each
-endpoint actually is — is declared at the outermost layer: the application or the test.
+The host doesn't know what an endpoint contains. For each declaration that is registered, it passes a new container
+builder from its factory, and its environment, to the declaration's `Build` method, and gets the endpoint
+(`EndpointHost.RegisterEndpoint`). Only the outermost layer, which is the application or the test, defines what each
+endpoint is.
 
 ## Endpoints and hosts
 
-An endpoint is declared as a class — an endpoint-declaration — and the same declaration builds under every
-host. (This section shows the shape; the full model — identity types, environments and their decoration, the
-build template, and the reasoning behind the design — is
-[endpoint-declarations](../../Compze.Tessaging/dev_docs/endpoint-declarations.md).)
+An endpoint is declared as a class, and the same declaration can be built in every host. This is an example. [Endpoint
+declarations](../../Compze.Tessaging/dev_docs/endpoint-declarations.md) explains identities, environments, the steps of
+the build, and the reasons for this design.
 
 ```csharp
 class AccountManagementEndpointDeclaration : ExactlyOnceEndpointDeclaration<AccountManagementEndpointDeclaration>, IEndpointIdentity
@@ -114,121 +114,103 @@ var endpoint = host.RegisterEndpoint(new AccountManagementEndpointDeclaration())
 await host.StartAsync();
 ```
 
-The declaration is what the endpoint IS — its compiler-enforced identity (the
-`IEndpointIdentity` statics the `TIdentity` type parameter reaches; usually the declaration is its own
-identity), its handler registrations, its topology stance — while the `IEndpointEnvironment` is everything a
-deployment decides: the transport protocol, discovery participation, and — on the
-exactly-once tier — the actual domain database. Building runs one template (`Build`): the environment
-configures first, the declaration's scalar aspects and registration overrides follow, and the tier's general
-`Declare` override receives the full `EndpointBuilder` (its tier subtype) last — store integrations (a
-tevent store's `HandleTaggregate`, a document db's `HandleDocumentType`) plug in there, handler contributors
-like any other. The build closes the handler map: the builder exists only inside the build, and any attempt to
-declare afterward explodes. The named environment declarations come from the implementation packages, each
-filling the one parameter it names: the transport protocol (`NamedPipeEndpointTransport()` /
-`TcpEndpointTransport(listenAddress)`), and the domain
-database, declared through `ConfigurePersistence`: the named domain database (`MsSqlDomainDatabase(...)`,
-`PgSqlDomainDatabase(...)` or `MySqlDomainDatabase(...)`) registers that engine's connection pool, and each sql
-layer the endpoint uses for that engine (`PgSqlTessagingSqlLayer()` and kin) registers itself on it.
+- **The declaration defines what the endpoint is:** its identity, its handlers, and how it treats other endpoints. The
+  compiler checks the identity: it consists of the static members of `Endpoints.IEndpointIdentity`, and usually the
+  declaration implements this interface itself.
+- **The environment contains everything that depends on the deployment:** the transport, discovery and, for an
+  exactly-once endpoint, the domain database.
+- **The order of the build:** first the environment, then the properties and the registration methods of the
+  declaration, and last its general method `Declare`, which gets the whole builder. Stores are registered there, for
+  example with the tevent store's `HandleTaggregate` or the document db's `HandleDocumentType`. After the build, the
+  handler map can't change, and all methods of the builder throw exceptions.
+- **Other packages provide the methods for the environment.** `NamedPipeEndpointTransport()` or
+  `TcpEndpointTransport(listenAddress)` declares the transport. Within
+  `ExactlyOnceEndpointBuilder.ConfigurePersistence`, `MsSqlDomainDatabase(...)`, `PgSqlDomainDatabase(...)` or
+  `MySqlDomainDatabase(...)` registers the connection pool of the engine. Then each SQL layer that the endpoint uses is
+  registered, such as `PgSqlTessagingSqlLayer()`.
 
 ## The lifecycle phases
 
-Each endpoint drives its own lifecycle: `StartAsync` runs the up-phases in order — listen → announce →
-send — and `StopAsync` runs the mirror — retract → stop sending → stop listening, then the drain. Disposal
-stops an endpoint not yet stopped, then disposes its container, then releases the process lock; a caller
-whose components are bound to one thread stops first, so the container's disposal begins on the thread it
-disposes from. A stopped endpoint never starts again. The per-endpoint ordering is
-what makes "an announced address is always one that is actually listening" true in every process topology,
-and the mirror prevents advertising an address after the endpoint stops listening. There is deliberately
-**no ordering between endpoints** — a host starting several starts them in parallel, each running its own
-phases — because any cross-endpoint ordering could only ever hold inside one process: whether endpoints have
-discovered each other is topology convergence, identical for co-hosted and separated endpoints, covered by
-readiness, waiting sends, queue-while-down, and `RequirePeers` (below).
+Each endpoint controls its own lifecycle:
 
-What each phase does inside an endpoint: the exactly-once tier claims its process lock in the domain
-database's endpoint catalog (the first act — whether this process may run the endpoint at all is decided
-before anything else touches the database), the peer registry loads known peers, the durable vertical initializes, and the
-one transport server starts in the listening phase; the address is announced to every
-declared `IEndpointAddressAnnouncer` in the announcing phase; and in the sending phase the router converges
-on the registry's membership — minus the endpoint's own announced address: routes lead only to *other*
-endpoints — and the connections' delivery streams start, loading their recovery backlogs from the storage
-the listening phase initialized.
+- **`IEndpoint.StartAsync` has three phases:** the endpoint listens, then announces its address, and then starts to
+  send.
+- **`IEndpoint.StopAsync` does the reverse:** the endpoint retracts its address, stops sending, and stops listening. It
+  then finishes the work in its inbox.
+- **Disposal** stops the endpoint if it hasn't stopped yet, disposes its container, and then releases its process lock.
+  If components must be disposed on a specific thread, stop the endpoint first, and then dispose it on that thread.
+- **A stopped endpoint can't be started again.**
 
-An endpoint runs **one transport server** with one address, serving every remotable capability it speaks —
-which is what lets an endpoint registry map an `EndpointId` to a single address, and it is where the
-endpoint responds to discovery requests with its endpoint information (its name, its `EndpointId`, and its advertisement — the
-handler map's one projection, covering every tessage kind). The endpoint's `Address` is null until it is
-listening.
+Because of the order of the phases, an announced address is always one on which the endpoint listens, however the
+endpoints are distributed among processes.
 
-## Readiness and waiting sends — discovery stops being the application's race to lose
+**There is no order between endpoints,** on purpose. A host starts all its endpoints in parallel. An order between them
+could be ensured only within one process. Whether endpoints have discovered each other doesn't depend on whether they
+are in the same process. Readiness, waiting sends, queues for disconnected peers, and `EndpointBuilder.RequirePeers`
+handle this in all cases.
 
-An endpoint's start completes when *it* has started; whether the rest of the topology — co-hosted
-endpoints, other processes still starting, a peer restarting mid-day — has been discovered is continuous
-convergence. Two composing mechanisms make that nobody's race to lose (see
-[peers](../../Compze.Tessaging/dev_docs/peers.md)):
+What an endpoint does in each phase:
 
-- **Waiting sends** wait for a single handler, and a call that meets a process which is stopping or gone waits for the
-  endpoint's next one. The handler-availability timeout defaults to 30 seconds
-  and can be set with `EndpointBuilder.SetHandlerAvailabilityTimeout`. Timeout diagnostics distinguish
-  an offline handler from one the endpoint has never discovered and identify conflicting handlers.
-- **Readiness** — explicit: `IEndpoint.AwaitReadinessAsync(ReadinessTypes, cancellationToken?, timeout?)` completes when the
-  endpoint can reach a handler for every named type — its own handler map serves it, an exactly-once tommand
-  type has a bindable receiver, or a request/response type has exactly one live route: precisely the
-  availability a send would not have to wait for. Awaited on a started endpoint, typically at startup
-  before opening traffic, it front-loads the discovery wait a waiting send would otherwise make the first
-  unlucky caller pay; an orchestrator's readiness probe wires to it. The type sets come from the
-  reflection factories `ReadinessTypes.FromAssemblyContaining` and `ReadinessTypes.FromNamespaceOf`, which admit only the
-  remotable single-handler kinds — tevents are multi-subscriber, have no one handler to await, and their
-  delivery is fully served by the peer topology's queue-while-down machinery.
+1. **Listening.** An exactly-once endpoint first registers itself in the endpoint catalog of its domain database, and
+   takes its process lock. This determines whether the process may run the endpoint, before anything has to be undone.
+   Then the peer registry loads the known peers, the inbox and the outbox are initialized, and the
+   `ExactlyOnceEndpointBuilder.OnClaimed` work runs. The endpoint begins to handle tessages. Last, the transport server
+   starts.
+2. **Announcing.** The endpoint announces its address to each declared `Discovery.IEndpointAddressAnnouncer`.
+3. **Sending.** The router connects to the endpoints that the registry lists, except to the endpoint itself, because
+   routes lead only to other endpoints. The delivery streams of the connections start, and load the undelivered tessages
+   from the outbox.
 
-## The domain database — storage belongs to the domain, endpoints join it
+**An endpoint has one transport server with one address,** for everything that it handles. So a registry can map an
+`Endpoints.EndpointId` to one address. The server also responds to discovery queries, with the endpoint's name, its
+`Endpoints.EndpointId` and its advertisement. The advertisement comes from the handler map, and contains all kinds of
+tessages. `Endpoint.Address` is null until the endpoint listens.
 
-An exactly-once endpoint declares the **domain database it joins** (`MsSqlDomainDatabase(...)` and kin),
-never a database of its own: the database is the domain's — the domain data the endpoint's executions touch
-lives there, and the exactly-once machinery's atomicity *is* its co-location with that data. Any number of
-endpoints join one domain database (the whole story:
-[storage](../../Compze.Tessaging/dev_docs/storage.md)):
+## Readiness and waiting sends
 
-- **Each endpoint owns a prefixed table-set** (`EndpointTableSet`): its inbox, its outbox and outbox
-  dispatching, and its durable peer registry, each table prefixed with the endpoint's name
-  (`Backend_InboxTessages`). The prefix is what makes an exactly-once endpoint's name identifier material —
-  a letter followed by letters, digits, or underscores, at most 28 characters — asserted loud at
-  build, never sanitized silently.
-- **The domain-level tables are deliberately unprefixed** — the type-id interner, the tevent store, the
-  document db, and the endpoint catalog are the domain's data, shared by every endpoint that joins.
-- **One shared table per domain database: the endpoint catalog** — each endpoint's name, `EndpointId`
-  and creation time. It enforces name uniqueness (a name only ever belongs to one
-  endpoint; an id never silently re-keys itself under a new name — renaming means decommissioning the old
-  storage) and the one-process-per-endpoint rule, and it shows administration which endpoints inhabit the
-  database.
-- **The process lock** is exclusivity a live holder holds — a session-scoped database lock on a dedicated
-  held connection, one of the domain database's process locks, whose holder records itself as it takes it — claimed as the
-  first act of starting to listen, never a time-bounded lease. A crashed process's lock is released by the
-  infrastructure (its database session dies with it), so the endpoint's next process claims it immediately —
-  crash recovery needs no waiting and no manual cleanup — while a claimant finding the lock held has proof
-  of a live holder and fails its start loud, immediately
-  (`EndpointAlreadyRunningInAnotherProcessException`, naming the holder); no pause, however long, can make a
-  live holder look dead. The lock is released last in the endpoint's disposal, after its container's disposal, and only
-  if its stop closed the engine to units of work that would begin publishing or sending, joined those that began
-  before, and drained the observers: once nothing in the process publishes or sends to the domain database, nor holds
-  what the container held, such as a memory image state store's tables. A stopped endpoint holds the lock until it is
-  disposed, so a host that starts an endpoint anew in the same process disposes the old instance first.
+When the start of an endpoint completes, only this endpoint has started. Other endpoints, in the same process or in
+others, may not have been discovered yet, and can restart at any time. Two mechanisms handle this.
+[Peers](../../Compze.Tessaging/dev_docs/peers.md#handler-availability-waiting-sends-and-readiness) describes them, and
+the website page [Readiness and waiting sends](https://compze.net/docs/tessaging/readiness-and-waiting-sends.html)
+explains how to use them:
 
-Because endpoints start in parallel under the host, several endpoints' first boot against one fresh domain
-database creates the shared schemas concurrently — schema creation therefore serializes under the engine's
-advisory lock on every backend that needs one, correct across connections and processes.
+- **Waiting sends.** A send waits until exactly one handler can be reached. A call that arrives at a process that is
+  stopping or gone waits for the endpoint's next process. The handler-availability timeout is 30 seconds, unless it is
+  set with `EndpointBuilder.SetHandlerAvailabilityTimeout`. When it expires, the exception shows whether the handler is
+  known but down, whether no endpoint that handles the type has been discovered, or which endpoints conflict.
+- **Readiness.** `IEndpoint.AwaitReadinessAsync` completes when the endpoint can reach a handler for each given type,
+  that is, when a send wouldn't have to wait. An application awaits it after the start, usually before it accepts
+  traffic. So the application waits once, instead of in its first calls. An orchestrator's readiness probe can use it
+  too. It applies only to types with exactly one handler, and so not to tevents.
 
-## The engine — when there is nothing to host
+## The domain database
 
-Everything above assumes an endpoint that converses with other endpoints. But Tessaging's purely
-synchronous core is valuable entirely on its own, inside a single process: publishing tevents that
-restructure the internal flow of an application, and executing strictly local tueries and tommands through
-the `ILocalTypermediaNavigatorSession`. Everything in that core runs synchronously, on the calling thread,
-within the caller's transaction — so there are no transports to start, no discovery, no background work, and
-therefore *nothing to host*. In-process Compze is container wiring, not hosting.
+An exactly-once endpoint joins a domain database, which belongs to the domain and not to the endpoint. The data that the
+endpoint's handlers change is in that database, and so are the endpoint's inbox and outbox. Therefore one transaction
+can change both. Any number of endpoints can join a domain database.
+[Storage](../../Compze.Tessaging/dev_docs/storage.md) describes all of this. The most important points for hosting are:
 
-That core is the **LocalTessagingEngine** — the tessage-conversing heart of one container — and a plain
-container composes it from one declaration block, built on the same wiring the endpoint types compose, so
-there is exactly one definition of what the engine is:
+- **Each endpoint has its own tables,** whose names begin with the endpoint's name, such as `Backend_InboxTessages`. So
+  the name is limited to a letter followed by letters, digits or underscores, with at most 28 characters.
+- **The endpoint catalog lists the endpoints in the database,** and ensures that a name belongs to only one endpoint.
+- **The process lock ensures that only one process at a time runs an endpoint.** It is a lock of a database session, so
+  it is released when a process crashes, and the endpoint's next process can start immediately. If another process holds
+  the lock, the start throws an `Exceptions.EndpointAlreadyRunningInAnotherProcessException` that names that process,
+  unless the endpoint [hands over between
+  processes](../../Compze.Tessaging/dev_docs/storage.md#handover-between-processes).
+- **The lock is released last when the endpoint is disposed,** after its container. At that point, nothing in the
+  process publishes or sends through the endpoint any more, and everything that the container held has been released,
+  such as the table of a memory image state store. A stopped endpoint still holds the lock. So a host that starts the
+  same endpoint again in the same process must dispose the old instance first.
+- **Endpoints that start at the same time can create the shared tables at the same time.** A lock of the database server
+  makes this safe across connections and processes.
+
+## The engine: Tessaging without endpoints
+
+Tessaging is also useful within a single container. An application can publish tevents to structure its internal flow,
+and execute strictly local tueries and tommands through `Typermedia.ILocalTypermediaNavigatorSession`. Handlers then run
+within the caller's transaction. There is no transport and no discovery, so there is nothing to host. The
+**LocalTessagingEngine** provides this. It is registered in a container with one call:
 
 ```csharp
 var builder = /* any Compze container builder */;
@@ -240,47 +222,60 @@ builder.Registrar.LocalTessagingEngine(engine => engine
 var container = builder.Build();
 ```
 
-The declaration block is the one and only way anything gets into the engine: the handler map closes when the
-engine is built, and the same declaration block is the surface everywhere — a plain container, a best-effort
-endpoint, an exactly-once endpoint — so an application's handler declarations run unchanged under any
-composition.
+Endpoints use the same engine. So there is only one definition of what it does, and the same code can register an
+application's handlers for a container without endpoints, a best-effort endpoint, and an exactly-once endpoint. All
+handlers are registered in this call. After the container has been built, only observers can be added, through
+`TessageBus.IDynamicTeventObservers`.
 
-Three things to know:
-
-- **"In-process" describes communication, not storage.** A real, persistent tevent store composes with
-  the engine unchanged; a taggregate's committed tevents are simply delivered only to this
-  process's handlers.
-- **No type-id ceremony.** In-process dispatch routes by `System.Type`; type-id mappings exist for the wire
-  and for persistent-store serialization. A plain container supplies a default type mapper
-  when none is registered; an application whose tevent store needs domain mappings registers its own first.
-- **Wanting guaranteed tommand delivery does not make an endpoint "in-process".** A Tessaging tommand's type
-  declares its cross-boundary delivery contract — exactly-once, transactional, asynchronous. Within the
-  boundary the consistency law applies instead: a tommand whose handler is in the endpoint's own handler map
-  executes inline, in the sender's execution — exactly-once by construction, one transaction, no delivery
-  machinery involved. An application that wants the guarantees within a single process is a distributed
-  endpoint that happens to be alone in its host.
+- **The engine must be stopped before its container is disposed,** with `ILocalTessagingEngine.StopAsync`. Observers run
+  on background threads, and the stop waits for them.
+- **An engine without endpoints can still store data.** A tevent store with a database works in the same way. The
+  committed tevents of its taggregates are delivered only to the handlers and observers in this container.
+- **Type ids are needed only for what is stored or sent.** Within a container, tevents are routed by their
+  `System.Type`. A tevent store needs the type mappings of the domain, which the application declares with
+  `RequireMappedTypesFromAssemblyContaining`.
+- **An application that needs exactly-once tommands needs an endpoint,** even if it is a single process. The type of
+  such a tommand declares a guarantee for delivery to other endpoints. If the sending endpoint handles the tommand
+  itself, its handler runs immediately, within the sender's unit of work, unless it is deferred.
 
 ## Production hosting
 
-`EndpointHost.Production.Create(containerFactory, environment)` — the factory produces a fresh container
-builder per endpoint, and the environment is where the deployment declares how its endpoints find each other:
-`DiscoverEndpointsThrough(registry)` (the read side), `AnnounceAddressTo(announcer)` (the write side), or
-`ParticipateIn(registry)` for a registry with both faces. An endpoint whose environment differs from its
-co-hosted neighbors' — an extra announcement target, a shared domain database — registers with its own
-environment (`RegisterEndpoint(declaration, environment)`), usually a decorating `IEndpointEnvironment`
-wrapping the host's. Declaring no registry means the endpoint
-discovers nothing and only serves: it connects to no other endpoint, and a tommand it sends that
-its own handler map serves executes inline, in the sender's execution — nothing self-addressed ever crosses the
-wire, so no discovery is needed for an endpoint's conversation with itself. For processes on one
-machine the registry is the `InterprocessEndpointRegistry`, which is also the announcer, so an endpoint
-declares both sides at once with `ParticipateIn(registry)` — endpoints announce their freshly generated
-addresses and discover each other with zero configuration; the whole story is the published page
-[on one machine](https://compze.net/docs/tessaging/on-one-machine.html).
+`EndpointHost.Production.Create(containerFactory, environment)` creates a host. The factory returns a new container
+builder for each endpoint. The environment declares how the endpoints discover each other:
 
-## Testing hosting
+- `EndpointBuilder.DiscoverEndpointsThrough` sets the registry that the endpoint reads.
+- `EndpointBuilder.AnnounceAddressTo` adds an announcer to which the endpoint announces its address.
+- `EndpointBuilder.ParticipateIn` does both, for a registry that is also an announcer.
 
-`TestingEndpointHost` in `Compze.Tessaging.Hosting.Testing` builds each production endpoint declaration on a clone of the test root. Select the DI container, serializers and transport when composing the host. Exactly-once endpoints also receive an explicit database binding. The test can supply a built root and retain its pooled databases across restarts, or give the host a builder and let it own the root.
+If one endpoint needs another environment, for example with an additional announcer or a shared domain database,
+register it with `EndpointHost.RegisterEndpoint(declaration, environment)`. This environment usually decorates the
+host's.
 
-Tests host the same declaration as production and assert its observable behavior. The root's explicit pool registration redirects the declaration's named database lookup. `TestingEndpointHost.UseDatabasePerEndpointId` keys the reservation by endpoint id, so an endpoint restarted on the same live root opens its previous database. The host provides a private interprocess registry. A test that depends on peer discovery can await `TestingEndpointHost.AwaitEndpointsHaveDiscoveredEachOtherAsync` after starting the host.
+An endpoint without a registry discovers nothing, and connects to no other endpoint. It still handles what others send
+to it. The tommands that it handles itself don't need discovery, because they are never sent through the transport.
 
-When there is no specific outcome to await, a test can call `TestingEndpointHost.AwaitNoTessagesInFlightAsync` to wait until no tessage is in flight, check that something did not happen, and go on using the host. Disposal makes the same wait and surfaces unobserved background exceptions. A test that deliberately leaves work in flight can use `TestingEndpointHost.DisposeWithoutAwaitingTessagesInFlightAsync`. A pure client uses the production `TypermediaClient` in its own container. [Testing host examples](../../Compze.Tessaging.Hosting.Testing/README.md)
+For processes on one machine, `SameMachine.InterprocessEndpointRegistry` is both the registry and the announcer. The
+endpoints announce their generated addresses in it, and discover each other without any configuration. See [Processes on
+one machine](https://compze.net/docs/tessaging/on-one-machine.html).
+
+## Hosting in tests
+
+`Testing.TestingEndpointHost`, in Compze.Tessaging.Hosting.Testing, builds the same declarations as production, each in
+a clone of the test's root container. A test chooses the dependency injection container, the transport and, for
+exactly-once endpoints, the database when it creates the host. The test can pass a container that it has built, and use
+its pooled databases again after a restart. Or it can pass a container builder, and the host then owns the root
+container.
+
+- **Databases.** If a pool of test databases is registered in the root container, the named database of a declaration
+  comes from that pool. `TestingEndpointHost.UseDatabasePerEndpointId` reserves a database for each endpoint id. So an
+  endpoint that is started again with the same root container gets its previous database.
+- **Discovery.** The host has its own interprocess registry. If a test depends on discovery, it can await
+  `TestingEndpointHost.AwaitEndpointsHaveDiscoveredEachOtherAsync` after the start.
+- **Waiting.** If there is no specific result that a test can await, `TestingEndpointHost.AwaitNoTessagesInFlightAsync`
+  waits until no tessages are in flight. The test can then check that something hasn't happened, and continue to use the
+  host. Disposing the host waits in the same way, and throws the background exceptions that the test hasn't awaited. If
+  a test intentionally leaves work in flight, it can use
+  `TestingEndpointHost.DisposeWithoutAwaitingTessagesInFlightAsync`.
+- **Clients.** A test of a client uses the production class `Client.TypermediaClient` in its own container.
+
+[The README of Compze.Tessaging.Hosting.Testing](../../Compze.Tessaging.Hosting.Testing/README.md) contains examples.

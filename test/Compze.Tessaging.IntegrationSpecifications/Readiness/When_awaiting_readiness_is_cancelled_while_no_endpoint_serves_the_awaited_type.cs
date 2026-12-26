@@ -30,7 +30,8 @@ public class When_awaiting_readiness_is_cancelled_while_no_endpoint_serves_the_a
       using var cancellation = new CancellationTokenSource();
       _cancelledWaitTask = _awaitingEndpoint.AwaitReadinessAsync(ReadinessTypes.From(typeof(LateEndpointTuery)), cancellation.Token, ReadinessTimeout);
       await cancellation.CancelAsync();
-      //The specifications assert on the wait's status, which shows a wait still running as well as one that ended.
+      //The exceptions can be ignored, because the specifications assert on the wait's status, which shows whether the wait has
+      //ended or is still running.
       try { await _cancelledWaitTask.WaitAsync(CancellationCheckTimeout); }
       catch(Exception exception) when(exception is OperationCanceledException or TimeoutException) {}
    }

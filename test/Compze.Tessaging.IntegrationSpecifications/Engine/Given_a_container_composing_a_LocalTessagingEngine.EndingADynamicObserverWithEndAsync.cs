@@ -95,7 +95,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
          {
             await AwaitBlockedObserverAsync();
             var endTask = _observation.EndAsync();
-#pragma warning disable VSTHRD002 // Blocking on the end's task is what this specifies: a caller may, such as in a synchronous callback.
+#pragma warning disable VSTHRD002 // Blocks on the task deliberately, because callers may do so, for example in a synchronous callback.
             var waitingThread = new Thread(() => endTask.GetAwaiter().GetResult());
 #pragma warning restore VSTHRD002
             waitingThread.Start();
@@ -123,7 +123,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
             if(tevent.SequenceNumber != 1) return;
             try
             {
-               _ = _observation!.EndAsync(); //Assigned before the tevent it observes is published.
+               _ = _observation!.EndAsync(); //Already assigned, because the tevent is published only after the assignment.
             }
             catch(InvalidOperationException exception)
             {

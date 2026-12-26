@@ -158,8 +158,9 @@ public partial class When_forced_stop_races_an_inbox_failure
       {
          if(!stopBeforeRecording)
          {
-            //An administrative retry owns the turn. Use the real engine here to hold it throughout the
-            //failed handling attempt, without depending on which database or observer thread gets scheduled first.
+            //While an administrative retry runs, the inbox can't mark any tessage failed. The real engine is used here to keep a
+            //retry running throughout the failed handling attempt, so that the result doesn't depend on which database or
+            //observer thread is scheduled first.
             var retryStarted = NewSignal();
             retryTask = endpoint.ServiceLocator.Resolve<Inbox.HandlerExecutionEngine>().RetryExclusivelyAsync(TessageId.New(), _ =>
             {

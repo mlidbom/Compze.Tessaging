@@ -65,7 +65,8 @@ public class When_a_fatal_failure_arrives_after_a_stop_timeout
       await first.Finished.Task.WaitAsync(TestTimeout);
       await InvokingAsync(() => ownerCallTask.WaitAsync(TestTimeout)).Must().ThrowAsync<TessageOutcomeUnknownException>();
       await InvokingAsync(() => endpoint.StoppingFinished.WaitAsync(TestTimeout)).Must().ThrowAsync<StoppedOnFatalFailureException>();
-      //Join the automatic release before starting the successor. IEndpoint.StopAsync and IEndpoint.Stopped already reported the failures.
+      //Waits for the automatic release before the successor starts. IEndpoint.StopAsync and IEndpoint.Stopped have already
+      //reported the failures.
       await host.DisposeWithoutAwaitingTessagesInFlightAsync();
       await using var successorHost = MatrixEndpointHost.Create(root);
       successorHost.RegisterEndpoint(new Owner(new HeldTuery()));

@@ -14,7 +14,7 @@ partial class MsSqlInboxSqlLayer
 {
    public async Task<InboxBatch.Admission> AdmitAsync(InboxBatch batch)
    {
-      //Intern before taking a connection. A cache miss can need a connection of its own.
+      //Intern the type ids before opening the connection, because a cache miss can require a separate connection.
       var rows = JsonSerializer.Serialize(batch.Rows.Select(it => new
       {
          TessageId = it.Id.Value,

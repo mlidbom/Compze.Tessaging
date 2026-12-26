@@ -17,10 +17,12 @@ sealed partial class LocalTessagingEngine
 
    readonly IMonitor _stopRequests = IMonitor.New();
    readonly TaskCompletionSource _stopped = new(TaskCreationOptions.RunContinuationsAsynchronously);
-   //Stopped can report a fatal timeout while stopping still owns live scopes and the process lock.
+   //Completes when the stop has really finished. Stopped can complete earlier, with a fatal timeout, while the stop still has
+   //running scopes and holds the process lock.
    readonly TaskCompletionSource _stoppingFinished = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly TaskCompletionSource _disposed = new(TaskCreationOptions.RunContinuationsAsynchronously);
-   //Final stop accounting includes failures during cleanup, even after an early public report. Disposal surfaces later failures.
+   //The number of fatal failures that had been reported when the stop finished, including those from its cleanup, even if Stopped
+   //completed earlier. Disposal throws the failures that are reported after that.
    int _reportedFatalFailureCount;
    volatile StopOperation? _stopping;
    IEndpointLifecycle? _endpointLifecycle;

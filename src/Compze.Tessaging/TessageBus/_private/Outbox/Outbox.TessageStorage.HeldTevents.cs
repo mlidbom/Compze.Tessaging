@@ -11,7 +11,7 @@ using Compze.Threading.Tasks;
 
 namespace Compze.Tessaging.TessageBus._private.Outbox;
 
-// ReSharper disable once ClassCannotBeInstantiated rider is plain confused
+// ReSharper disable once ClassCannotBeInstantiated False positive: Outbox..cs creates the instance.
 partial class Outbox
 {
    partial class TessageStorage
@@ -37,7 +37,8 @@ partial class Outbox
 
       public async Task ResolveHeldTeventsAsync(KnownPeer peer, CancellationToken cancellationToken)
       {
-         //No lock for this read: a mark commits with its row, so the mark of every row that a round has numbered is there to be read.
+         //This read needs no lock. A mark commits together with its row, so the mark of every row that a numbering round has
+         //numbered can already be read.
          if(!_mayHaveHeldTevents || (await _sqlLayer.GetHeldTeventsAsync(peer.Id, maxCount: 1, cancellationToken).caf()).Count == 0) return;
 
          var resolutions = new List<HeldTeventResolution>();

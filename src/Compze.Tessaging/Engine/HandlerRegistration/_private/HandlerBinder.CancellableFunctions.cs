@@ -1,6 +1,7 @@
 namespace Compze.Tessaging.Engine.HandlerRegistration._private;
 
-//As the functions, for handlers that take the token of the execution they serve. A .NET delegate has at most 16 parameters.
+//The handlers that return a result, a task or a task of a result, and take the cancellation token of the execution. A .NET
+//delegate has at most 16 parameters.
 static partial class HandlerBinder<TContext>
 {
    internal static BoundHandler<Func<TTessage, TContext, CancellationToken, TResult>> Bind<TTessage, TResult>(

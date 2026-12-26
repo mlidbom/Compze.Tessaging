@@ -68,8 +68,9 @@ sealed class TransportResponse
       try { return encode(this); }
       catch(EncoderFallbackException)
       {
-         //Typermedia prepares its result before commit. This last transport boundary has no proof of rollback
-         //for an unexpected invalid success payload. Preserve an existing failure outcome when its diagnostic is invalid.
+         //Typermedia prepares its result before the commit. So if a successful response unexpectedly can't be encoded this late,
+         //nothing proves that the transaction was rolled back, and the outcome is unknown. A response that already reports a
+         //failure retains its outcome, even if its description can't be encoded.
          var outcome = Outcome == TransportOutcome.Success ? TransportOutcome.OutcomeUnknown : Outcome;
          return encode(new TransportResponse(outcome, failureType: typeof(EncoderFallbackException).FullName!,
                                              detail: EncodingFailed,

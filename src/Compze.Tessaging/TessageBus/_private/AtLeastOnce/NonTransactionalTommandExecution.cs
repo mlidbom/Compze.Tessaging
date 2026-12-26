@@ -49,7 +49,8 @@ sealed class NonTransactionalTommandExecution(NonTransactionalTommandRunner runn
             return await DecideAfterFailureAsync(failure, exception, stopping).caf();
          }
 
-         //A binding failure here faults the endpoint and leaves the claim recoverable. Only a consumer method's failure uses the policy.
+         //If the handler's dependencies could not be bound, this throws. That is fatal to the endpoint, and the claim can be
+         //recovered. The retry policy applies only when the consumer's handler itself fails.
          var result = (await invocation.caf())._assert().NotNull();
          await _runner.Journal.CompleteAsync(_input, claim.State, result, markedFailedUtc: null).caf();
          return new Outcome();
@@ -78,7 +79,8 @@ sealed class NonTransactionalTommandExecution(NonTransactionalTommandRunner runn
    internal async Task<Outcome> DecideAfterFailureAsync(AttemptState failure, Exception? originalException, CancellationToken stopping)
    {
       stopping.ThrowIfCancellationRequested();
-      //The policy sees the original input even if the failed handler changed its copy; the same input is available after a restart.
+      //The policy gets the original input, even if the failed handler changed its copy. The same input is available after a
+      //restart.
       var tommand = _runner.ReadTommand(_input);
       var decision = _registration.Decide(tommand, failure.CreateFailedAttempt(tommand.Id));
       if(decision.Delay is {} delay)
@@ -97,7 +99,7 @@ sealed class NonTransactionalTommandExecution(NonTransactionalTommandRunner runn
       _runner.Administration.PublishTessageMarkedFailed(CreateFailureDescription(failure), utc, lastFailure);
       return new Outcome(terminalFailure: originalException ?? new InvalidOperationException(lastFailure.ToString()));
 
-      //After a restart the decision is made on the failure the store recorded, with no exception at hand.
+      //originalException is null when the decision is made after a restart, from the failure that the store recorded.
       void LogRetry(string message)
       {
          if(originalException != null) this.Log().Warning(originalException, message);

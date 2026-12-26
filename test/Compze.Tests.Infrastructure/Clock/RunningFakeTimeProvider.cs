@@ -26,7 +26,7 @@ public sealed class RunningFakeTimeProvider : FakeTimeProvider, IDisposable
       {
          if(realTime.Elapsed > TimeSpan.FromMinutes(1)) throw new TimeoutException($"The task had not completed a minute after the clock began to be advanced {step} at a time.");
          Advance(step);
-         await task.WaitAsync(TimeSpan.FromMilliseconds(100)).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing); //Ends at the step's tenth of a second, or as the task completes, however it does.
+         await task.WaitAsync(TimeSpan.FromMilliseconds(100)).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing); //Waits for a tenth of a second, or until the task has completed, whether it succeeded or not.
       }
 
       await task.ConfigureAwait(false);
