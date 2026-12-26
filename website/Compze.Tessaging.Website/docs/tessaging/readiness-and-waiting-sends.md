@@ -105,8 +105,7 @@ endpoint. So a `TypermediaClient` that was built while the server was down throw
 The send of an exactly-once tommand fails with a `NoHandlerForTessageTypeException` if no endpoint that handles its type has been discovered.
 It also fails in these cases, with an exception whose message lists the endpoints:
 
-- **Several connected endpoints handle the type.** Stop the one that should no longer handle it, or replace it with a version that no longer
-  does.
+- **Several connected endpoints handle the type.** Stop the one that should no longer handle it.
 - **Several known endpoints handle the type, and none of them is connected.** Start the one that should handle it.
 
 If exactly one endpoint that handles the type has been discovered, and it is down, the send doesn't fail, and the tommand waits in the outbox.

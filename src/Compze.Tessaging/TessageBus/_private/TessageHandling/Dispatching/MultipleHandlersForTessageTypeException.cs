@@ -14,5 +14,5 @@ class MultipleHandlersForTessageTypeException : Exception
 
    internal static MultipleHandlersForTessageTypeException FromConnectedHandlers(Type tommandType, IReadOnlyList<EndpointId> connectedHandlerIds, HandlerWaitEndReason waitEndReason) => new(
       $"More than one connected endpoint advertises handling the tommand type {tommandType.GetFullNameCompilable()} ({string.Join(", ", connectedHandlerIds)}). {waitEndReason.Description} "
-      + "A tommand binds to one specific receiver at send time, and with several connected handlers there is no way to know which is intended. This happens when a handler has moved to another endpoint while the endpoint it moved from still runs: stop the one that should no longer handle the type, or replace it with a version that no longer handles it.");
+      + "A tommand binds to one specific receiver at send time, and with several connected handlers there is no way to know which is intended. This happens when a handler has moved to another endpoint while the endpoint it moved from still runs: stop the one that should no longer handle the type.");
 }

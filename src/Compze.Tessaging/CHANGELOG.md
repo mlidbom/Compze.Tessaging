@@ -11,7 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   one that never sends the tommand, and its start failed for as long as both ran. Now it connects to both, and exchanges everything else with them as usual.
   - **A send of that tommand waits until only one of them is connected,** and the tommand then goes to that one. The send waits for at most the
     handler-availability timeout, 30 seconds by default. Then it throws an exception that names the endpoints and says what to do: stop the one that should no
-    longer handle the type, or replace it with a version that no longer does. While the sending endpoint is stopping, the send throws at once.
+    longer handle the type. While the sending endpoint is stopping, the send throws at once.
   - **`IEndpoint.AwaitReadinessAsync` waits in the same way** for such a type. Its `EndpointNotReadyException` names the endpoints.
   - **A tommand that has already been sent stays with its receiver.** It's delivered to the endpoint that it was sent to, exactly once and in order, also while
     the other one is connected.
