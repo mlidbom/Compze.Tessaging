@@ -9,15 +9,17 @@ using Compze.Tessaging.Endpoints;
 
 namespace Compze.Tessaging.TessageTypes;
 
-///<summary>A message routed by type</summary>
+///<summary>A message that is routed to its handlers by its .NET type.</summary>
 public interface ITessage;
 
-///<summary>A type routed message that informs that something happened.</summary>
+///<summary>A tessage that reports that something has happened. It can have any number of handlers.</summary>
 public interface ITevent : ITessage;
 
 public interface IExactlyOneReceiverTessage : ITessage;
 
-///<summary>A type routed message that instructs the receiver to do something.</summary>
+///<summary>A tessage that tells its one handler to do something.</summary>
+///<remarks>Sending or executing a tommand that is not valid according to its<br/>
+/// <see cref="System.ComponentModel.DataAnnotations"/> attributes throws.</remarks>
 public interface ITommand : IExactlyOneReceiverTessage;
 
 //todo:review: Should the commented out type below exist?
@@ -32,7 +34,8 @@ public interface ICannotBeSentRemotelyFromWithinTransaction : ITessage;
 //Typermedia
 //todo:review: should the version without a type parameter remain? Could ITypermediaTessage<object> replace what it does today?
 public interface ITypermediaTessage : ICannotBeSentRemotelyFromWithinTransaction, IExactlyOneReceiverTessage;
-///<summary>A typermedia tessage whose handler must return a non-null instance of <typeparamref name="TResult"/>.</summary>
+///<summary>A tessage whose handler returns a <typeparamref name="TResult"/> to the caller. The handler must not<br/>
+/// return null.</summary>
 public interface ITypermediaTessage<out TResult> : ITypermediaTessage where TResult : class
 {
    internal Type ResultType => typeof(TResult);
@@ -43,7 +46,8 @@ public interface ITommand<out TResult> : ITommand, ITypermediaTessage<TResult> w
 public interface ITuery : ITypermediaTessage;
 public interface ITuery<out TResult> : ITuery, ITypermediaTessage<TResult> where TResult : class;
 
-///<summary>Many resources in a hypermedia API do not actually need access to backend data. The data in the tuery is sufficient to create the result. For such tueries implement this interface. That way no network roundtrip is required to perform the tuery.</summary>
+///<summary>A tuery that creates its own result, from the data it contains. It needs no handler, and is not sent to<br/>
+/// another endpoint.</summary>
 public interface IResultCreatingTuery<out TResult> : ITuery<TResult> where TResult : class
 {
    TResult CreateResult();
@@ -65,8 +69,9 @@ public interface IRemotableTessage : ITessage;
 public interface IRemotableTevent : ITevent, IRemotableTessage;
 public interface IRemotableTommand : ITommand, IRemotableTessage;
 public interface IRemotableTommand<out TResult> : ITommand<TResult>, IRemotableTommand where TResult : class;
-///<summary>A tuery that any endpoint can send to the one endpoint that handles it. Its handler must only read: it can run twice for one<br/>
-/// call, since a tuery is asked once more when the connection is lost before its result arrives.</summary>
+///<summary>A tuery that can be sent to other endpoints. It is executed by the endpoint that handles its type.</summary>
+///<remarks>Its handler must only read, since it can run twice for one call: if the connection is lost before the<br/>
+/// result arrives, the tuery is sent once more.</remarks>
 public interface IRemotableTuery<out TResult> : ITuery<TResult>, IRemotableTessage where TResult : class;
 
 //Clients that are not .NET types need to send the query to the closest .NET endpoint before that will bounce the result back.
@@ -74,103 +79,101 @@ public interface IRemotableResultCreatingTuery<out TResult> : IRemotableTuery<TR
 
 public interface ITessageWithIdentity : ITessage
 {
-   ///<summary>Uniquely identifies exactly one <see cref="ITessageWithIdentity"/> Must be generated when the tessage is created and then never modified. Used by the infrastructure to implement delivery guarantees such as at-[most|least] once.</summary>
+   ///<summary>Identifies the tessage. Set it when the tessage is created, and never change it: endpoints use it to<br/>
+   /// recognize a tessage that is delivered more than once.</summary>
    TessageId Id { get; }
 }
 
-///<summary>A tessage that is delivered until it arrives, and whose handling is retried while it fails: for as long as the<br/>
-/// receiving endpoint's retry policy allows, giving up after 5 minutes unless it declares otherwise. Then the tessage is<br/>
-/// marked failed and not handled again until an administrator retries it.</summary>
+///<summary>A tessage that is delivered until it arrives, and whose handling is retried if it fails, for as long as<br/>
+/// the receiving endpoint's retry policy allows: 5 minutes by default. The endpoint then marks the tessage failed,<br/>
+/// and does not handle it again until it is retried through the endpoint's administration.</summary>
 public interface IAtLeastOnceTessage : ITessageWithIdentity, IRemotableTessage;
 
-///<summary>A tessage whose handler's transactional effects commit no more than once each time it is sent.<br/>
-/// A handler that throws may be run again, in a new transaction, so what it does outside its transaction can happen more than once.</summary>
-///<remarks>Guaranteed by transactions, and by nothing handling the tessage again once its handling has committed:<br/>
-/// an <see cref="IExactlyOnceTessage"/> is deduplicated by its <see cref="ITessageWithIdentity.Id"/>, and an<br/>
-/// <see cref="IAtMostOnceTypermediaTommand"/> is never sent again.</remarks>
+///<summary>A tessage whose handler's transactional effects commit at most once each time it is sent.</summary>
+///<remarks>A handler that throws may be run again in a new transaction, so what it does outside the transaction<br/>
+/// can happen more than once.</remarks>
 public interface IAtMostOnceTessage : ITessageWithIdentity, IRemotableTessage, IMustBeHandledTransactionally;
 
-///<summary>A tommand that a caller posts through a typermedia navigator, waiting for its handler's result or failure, and that any<br/>
-/// endpoint may serve: either an <see cref="IAtMostOnceTypermediaTommand"/>, whose handler runs in a unit of work of its own, or an<br/>
-/// <see cref="INonTransactionalTypermediaTommand"/>, whose handler runs outside any. A tommand declares one of the two: a type<br/>
-/// that is only this has no handler kind to serve it.</summary>
+///<summary>A tommand that is posted through a typermedia navigator, and executed by the endpoint that handles its<br/>
+/// type. The caller waits for the handler, and gets its result or its failure.</summary>
+///<remarks>Implement either <see cref="IAtMostOnceTypermediaTommand"/>, whose handler runs in a unit of work, or<br/>
+/// <see cref="INonTransactionalTypermediaTommand"/>, whose handler runs outside any transaction. A handler cannot<br/>
+/// be registered for a type that is neither.</remarks>
 public interface IRemotableTypermediaTommand : IRemotableTommand, ITypermediaTessage;
 
-///<summary>An <see cref="IRemotableTypermediaTommand"/> whose handler returns a <typeparamref name="TResult"/> to its caller.</summary>
+///<summary>An <see cref="IRemotableTypermediaTommand"/> whose handler returns a <typeparamref name="TResult"/> to<br/>
+/// the caller.</summary>
 public interface IRemotableTypermediaTommand<out TResult> : IRemotableTypermediaTommand, IRemotableTommand<TResult> where TResult : class;
 
 //todo:review: should the version without a type parameter remain?
 public interface IAtMostOnceTypermediaTommand : IAtMostOnceTessage, IRemotableTypermediaTommand;
 public interface IAtMostOnceTypermediaTommand<out TResult> : IAtMostOnceTypermediaTommand, IRemotableTypermediaTommand<TResult> where TResult : class;
 
-///<summary>A typermedia tommand whose handler runs outside any transaction or unit of work, as a tuery's handler does: for a tommand<br/>
-/// that acts outside the database, such as typing into another program, starting a process or running Git. Its caller gets the<br/>
-/// handler's result when the handler returns, and its failure when it throws.</summary>
-///<remarks>The handler runs once for each post and is never run again, so a failure leaves done what it did before it threw:<br/>
-/// unlike an <see cref="IAtMostOnceTypermediaTommand"/>, whose unit of work rolls its transactional effects back. Nothing limits how<br/>
-/// long it runs but the call's deadline, which cancels the token it is passed.</remarks>
+///<summary>A typermedia tommand whose handler runs outside any transaction. Use it for work outside the database,<br/>
+/// such as sending an email or running a program.</summary>
+///<remarks>The handler runs at most once for each post. If it throws, what it did before that remains. Its only<br/>
+/// time limit is the deadline of the call, at which its cancellation token is cancelled.</remarks>
 public interface INonTransactionalTypermediaTommand : IRemotableTypermediaTommand;
 
-///<summary>An <see cref="INonTransactionalTypermediaTommand"/> whose handler returns a <typeparamref name="TResult"/> to its caller.</summary>
+///<summary>An <see cref="INonTransactionalTypermediaTommand"/> whose handler returns a<br/>
+/// <typeparamref name="TResult"/> to the caller.</summary>
 public interface INonTransactionalTypermediaTommand<out TResult> : INonTransactionalTypermediaTommand, IRemotableTypermediaTommand<TResult> where TResult : class;
 
-///<summary>A tuery or typermedia tommand addressed to one particular endpoint. The navigator sends it to <see cref="Endpoint"/>,<br/>
-/// however many endpoints handle its type. For an API that several endpoints serve, such as each running instance of an application.<br/>
-/// Every other remotable typermedia tessage goes to the one endpoint that handles its type.</summary>
-///<remarks>The tessage carries its endpoint, as a URL carries its host. The API that creates a tuery or tommand sets the endpoint, as it<br/>
-/// sets any other value the tessage carries. So code that navigates the API takes the tuery or tommand from the resource it holds,<br/>
-/// and never needs to know which endpoint executes it.</remarks>
+///<summary>A tuery or typermedia tommand that is executed only by the endpoint it is addressed to. Use it for an<br/>
+/// API that several endpoints serve, such as each running instance of an application.</summary>
+///<remarks>The API that creates the tessage sets the endpoint, so code that navigates the API does not need to<br/>
+/// know which endpoint executes it.</remarks>
 public interface IEndpointAddressedTypermediaTessage : ITypermediaTessage, IRemotableTessage
 {
-   ///<summary>The only endpoint that executes the tessage. It is set when the tessage is created and never changes.</summary>
+   ///<summary>The only endpoint that executes the tessage. Set it when the tessage is created, and never change<br/>
+   /// it.</summary>
    EndpointId Endpoint { get; }
 }
 
-///<summary>An <see cref="IRemotableTuery{TResult}"/> addressed to one particular endpoint: see <see cref="IEndpointAddressedTypermediaTessage"/>.</summary>
+///<summary>An <see cref="IRemotableTuery{TResult}"/> that is addressed to one endpoint. See<br/>
+/// <see cref="IEndpointAddressedTypermediaTessage"/>.</summary>
 public interface IEndpointAddressedTuery<out TResult> : IEndpointAddressedTypermediaTessage, IRemotableTuery<TResult> where TResult : class;
 
-///<summary>An <see cref="IRemotableTypermediaTommand"/> addressed to one particular endpoint: see <see cref="IEndpointAddressedTypermediaTessage"/>.<br/>
-/// Like any typermedia tommand it also declares its kind, <see cref="IAtMostOnceTypermediaTommand"/> or<br/>
-/// <see cref="INonTransactionalTypermediaTommand"/>.</summary>
+///<summary>An <see cref="IRemotableTypermediaTommand"/> that is addressed to one endpoint. See<br/>
+/// <see cref="IEndpointAddressedTypermediaTessage"/>.</summary>
+///<remarks>A type that implements it must also implement <see cref="IAtMostOnceTypermediaTommand"/> or<br/>
+/// <see cref="INonTransactionalTypermediaTommand"/>.</remarks>
 public interface IEndpointAddressedTypermediaTommand : IEndpointAddressedTypermediaTessage, IRemotableTypermediaTommand;
 
-///<summary>An <see cref="IEndpointAddressedTypermediaTommand"/> whose handler returns a <typeparamref name="TResult"/> to its caller.</summary>
+///<summary>An <see cref="IEndpointAddressedTypermediaTommand"/> whose handler returns a<br/>
+/// <typeparamref name="TResult"/> to the caller.</summary>
 public interface IEndpointAddressedTypermediaTommand<out TResult> : IEndpointAddressedTypermediaTommand, IRemotableTypermediaTommand<TResult> where TResult : class;
 
-///<summary>A tessage whose handler's transactional effects commit exactly once, in the order it was sent in: guaranteed by<br/>
-/// infrastructure through deduplication, retries and transactions, for as long as the receiving endpoint's retry policy allows.<br/>
-/// A tessage it marks failed leaves the order. A handler that throws is run again, in a new transaction, so what<br/>
-/// it does outside its transaction can happen more than once.</summary>
+///<summary>A tessage whose handler's transactional effects commit exactly once, in the order in which the tessages<br/>
+/// were sent, for as long as the receiving endpoint's retry policy allows. A tessage that the endpoint marks<br/>
+/// failed is no longer part of the order.</summary>
+///<remarks>The receiving endpoint can declare that a handler's tessages are unordered, or that only the order<br/>
+/// within each partition is preserved. A handler that throws is run again in a new transaction, so what it does<br/>
+/// outside the transaction can happen more than once.</remarks>
 public interface IExactlyOnceTessage : IMustBeSentAndHandledTransactionally, IAtMostOnceTessage, IAtLeastOnceTessage;
 
 public interface IExactlyOnceTevent : IRemotableTevent, IExactlyOnceTessage;
-///<summary>A tommand delivered durably to one receiver. Its handler may run again after an interrupted handling attempt.
-/// Its transactional result commits once.</summary>
+///<summary>A tommand that is stored, and delivered to its one receiver, even across restarts. Its handler can run<br/>
+/// again if a handling attempt fails or is interrupted. The tessages that its handler returns are published and<br/>
+/// sent once.</summary>
 public interface IAtLeastOnceTommand : IRemotableTommand, IAtLeastOnceTessage, IMustBeSentTransactionally;
 
 public interface IExactlyOnceTommand : IAtLeastOnceTommand, IExactlyOnceTessage;
 
-///<summary>
-/// Distinguishes tevents from each other by who published them.
-/// These are needed because when a raw tevent of the same type is published by more than one publisher* they cannot be distinguished from each other by type
-/// and thus cannot be subscribed to precisely.
-///
-/// To fix this, different publishers should wrap the tevents in another tevent that identifies the publisher by its type.
-/// For example,
-/// 
-/// <code>
+///<summary>A tevent that wraps another tevent, and identifies the wrapped tevent's publisher by its own type.<br/>
+/// Subscribe to a wrapper type to receive only the tevents of particular publishers, when several publishers<br/>
+/// publish the same type of tevent.</summary>
+///<remarks>Declare a wrapper interface for each publisher, with a covariant type parameter. In this example, a<br/>
+/// subscriber to <c>IMammalTevent&lt;IBorn&gt;</c> receives the births of zebras and tigers, but not of other<br/>
+/// animals. Compze.Teventive's base classes wrap the tevents of taggregates in this way by themselves.</remarks>
+///<example><code>
 /// <![CDATA[
-///   IAnimalTevent<out T> : IPublisherTevent<T> {} //Make sure to use your own base type so that you cann subscribe to the whole hierarchy
-///   IMammalTevent<out T> : IAnimalTevent<T> {}
-///   IZebraTevent<out T> : IMammalTevent<T> {}
-///   ITigerTevent<out T> : IMammalTevent<T> {}
+/// interface IAnimalTevent<out TTevent> : IPublisherTevent<TTevent> where TTevent : ITevent;
+/// interface IMammalTevent<out TTevent> : IAnimalTevent<TTevent> where TTevent : ITevent;
+/// interface IZebraTevent<out TTevent> : IMammalTevent<TTevent> where TTevent : ITevent;
+/// interface ITigerTevent<out TTevent> : IMammalTevent<TTevent> where TTevent : ITevent;
 /// ]]>
-/// </code>
-/// 
-/// The built-in taggregate and teventive base classes already do this automatically.
-/// 
-/// * For example, when teventives inherit, or compose, each other.
-/// </summary>
+/// </code></example>
 public interface IPublisherTevent<out TTevent> : ITevent
    where TTevent : ITevent
 {

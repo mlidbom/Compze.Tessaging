@@ -24,11 +24,11 @@ public static class Remotable
          protected AtMostOnceTypermediaTommand() {}
       }
 
-      ///<summary>The base class of an <see cref="IAtMostOnceTypermediaTommand"/> addressed to one particular endpoint:<br/>
-      /// see <see cref="IEndpointAddressedTypermediaTessage"/>.</summary>
+      ///<summary>The base class of an <see cref="IAtMostOnceTypermediaTommand"/> that is addressed to one<br/>
+      /// endpoint. See <see cref="IEndpointAddressedTypermediaTessage"/>.</summary>
       public abstract class EndpointAddressedTypermediaTommand : AtMostOnceTypermediaTommand, IEndpointAddressedTypermediaTommand
       {
-         ///<summary>A tommand that only <paramref name="endpoint"/> executes.</summary>
+         ///<summary>Creates a tommand that only <paramref name="endpoint"/> executes.</summary>
          protected EndpointAddressedTypermediaTommand(EndpointId endpoint)
          {
             Argument.NotNull(endpoint);
@@ -39,11 +39,11 @@ public static class Remotable
          public EndpointId Endpoint { get; }
       }
 
-      ///<summary>The base class of an <see cref="IAtMostOnceTypermediaTommand{TResult}"/> addressed to one particular endpoint, whose<br/>
-      /// handler returns a <typeparamref name="TResult"/> to its caller: see <see cref="IEndpointAddressedTypermediaTessage"/>.</summary>
+      ///<summary>The base class of an <see cref="IAtMostOnceTypermediaTommand{TResult}"/> that is addressed to one<br/>
+      /// endpoint. See <see cref="IEndpointAddressedTypermediaTessage"/>.</summary>
       public abstract class EndpointAddressedTypermediaTommand<TResult> : EndpointAddressedTypermediaTommand, IAtMostOnceTypermediaTommand<TResult>, IEndpointAddressedTypermediaTommand<TResult> where TResult : class
       {
-         ///<summary>A tommand that only <paramref name="endpoint"/> executes.</summary>
+         ///<summary>Creates a tommand that only <paramref name="endpoint"/> executes.</summary>
          protected EndpointAddressedTypermediaTommand(EndpointId endpoint) : base(endpoint) {}
       }
    }
@@ -56,11 +56,11 @@ public static class Remotable
          public abstract class Tuery<TResult> : IRemotableTuery<TResult> where TResult : class;
 #pragma warning restore CA1724 //Class name conflicts with namespace name.
 
-         ///<summary>The base class of an <see cref="IRemotableTuery{TResult}"/> addressed to one particular endpoint:<br/>
-         /// see <see cref="IEndpointAddressedTypermediaTessage"/>.</summary>
+         ///<summary>The base class of an <see cref="IRemotableTuery{TResult}"/> that is addressed to one endpoint.<br/>
+         /// See <see cref="IEndpointAddressedTypermediaTessage"/>.</summary>
          public abstract class EndpointAddressedTuery<TResult> : Tuery<TResult>, IEndpointAddressedTuery<TResult> where TResult : class
          {
-            ///<summary>A tuery that only <paramref name="endpoint"/> executes.</summary>
+            ///<summary>Creates a tuery that only <paramref name="endpoint"/> executes.</summary>
             protected EndpointAddressedTuery(EndpointId endpoint)
             {
                Argument.NotNull(endpoint);
@@ -82,7 +82,8 @@ public static class Remotable
             public EntityId TaggregateId { get; private set; }
          }
 
-         /// <summary>Implements <see cref="IRemotableResultCreatingTuery{TResult}"/> by calling the default constructor on <typeparamref name="TResult"/></summary>
+         ///<summary>A tuery that creates its own result, with the parameterless constructor of<br/>
+         /// <typeparamref name="TResult"/>. Use it for the start of a typermedia API.</summary>
          public class NewableResultLink<TResult> : Tuery<TResult>, IRemotableResultCreatingTuery<TResult> where TResult : class
          {
             static readonly Func<TResult> Constructor = Internals.SystemBX.ReflectionBX.Constructor.For<TResult>.DefaultConstructor.Instance;
@@ -92,19 +93,17 @@ public static class Remotable
 
       public static class Tommands
       {
-         ///<summary>The base class of an <see cref="INonTransactionalTypermediaTommand"/>: a tommand whose handler runs outside any<br/>
-         /// transaction or unit of work, and responds to its caller when it returns.</summary>
+         ///<summary>The base class of an <see cref="INonTransactionalTypermediaTommand"/>.</summary>
          public abstract class TypermediaTommand : INonTransactionalTypermediaTommand;
 
-         ///<summary>The base class of an <see cref="INonTransactionalTypermediaTommand{TResult}"/>, whose handler returns<br/>
-         /// a <typeparamref name="TResult"/> to its caller.</summary>
+         ///<summary>The base class of an <see cref="INonTransactionalTypermediaTommand{TResult}"/>.</summary>
          public abstract class TypermediaTommand<TResult> : TypermediaTommand, INonTransactionalTypermediaTommand<TResult> where TResult : class;
 
-         ///<summary>The base class of an <see cref="INonTransactionalTypermediaTommand"/> addressed to one particular endpoint:<br/>
-         /// see <see cref="IEndpointAddressedTypermediaTessage"/>.</summary>
+         ///<summary>The base class of an <see cref="INonTransactionalTypermediaTommand"/> that is addressed to one<br/>
+         /// endpoint. See <see cref="IEndpointAddressedTypermediaTessage"/>.</summary>
          public abstract class EndpointAddressedTypermediaTommand : TypermediaTommand, IEndpointAddressedTypermediaTommand
          {
-            ///<summary>A tommand that only <paramref name="endpoint"/> executes.</summary>
+            ///<summary>Creates a tommand that only <paramref name="endpoint"/> executes.</summary>
             protected EndpointAddressedTypermediaTommand(EndpointId endpoint)
             {
                Argument.NotNull(endpoint);
@@ -115,11 +114,11 @@ public static class Remotable
             public EndpointId Endpoint { get; }
          }
 
-         ///<summary>The base class of an <see cref="INonTransactionalTypermediaTommand{TResult}"/> addressed to one particular endpoint,<br/>
-         /// whose handler returns a <typeparamref name="TResult"/> to its caller: see <see cref="IEndpointAddressedTypermediaTessage"/>.</summary>
+         ///<summary>The base class of an <see cref="INonTransactionalTypermediaTommand{TResult}"/> that is<br/>
+         /// addressed to one endpoint. See <see cref="IEndpointAddressedTypermediaTessage"/>.</summary>
          public abstract class EndpointAddressedTypermediaTommand<TResult> : EndpointAddressedTypermediaTommand, INonTransactionalTypermediaTommand<TResult>, IEndpointAddressedTypermediaTommand<TResult> where TResult : class
          {
-            ///<summary>A tommand that only <paramref name="endpoint"/> executes.</summary>
+            ///<summary>Creates a tommand that only <paramref name="endpoint"/> executes.</summary>
             protected EndpointAddressedTypermediaTommand(EndpointId endpoint) : base(endpoint) {}
          }
       }

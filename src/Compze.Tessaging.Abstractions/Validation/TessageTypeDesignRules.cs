@@ -6,28 +6,25 @@ using Compze.Tessaging.Validation._private;
 
 namespace Compze.Tessaging.Validation;
 
-///<summary>The design rules every tessage type must satisfy: the rules that reject self-contradictory kind combinations — a type<br/>
-/// that is both an <see cref="ITommand"/> and an <see cref="ITevent"/>, both <see cref="IRemotableTessage"/> and<br/>
-/// <see cref="IStrictlyLocalTessage"/>, and their kin.</summary>
-///<remarks>The framework asserts these rules itself, but only the first time a type is sent or subscribed to — which can be deep<br/>
-/// into a run, and never happens at all for a declared type nothing instantiates yet. This surface exists so a test can assert a<br/>
-/// whole tessage vocabulary up front: point <see cref="AssertFulfilledByAllTessageTypesIn"/> at the assemblies declaring your<br/>
-/// tessage types and every violation is reported in one failure.</remarks>
+///<summary>Checks that tessage types do not contradict themselves, such as a type that is both an<br/>
+/// <see cref="ITommand"/> and an <see cref="ITevent"/>, or both an <see cref="IRemotableTessage"/> and an<br/>
+/// <see cref="IStrictlyLocalTessage"/>.</summary>
+///<remarks>Compze checks each type itself, but only when it is first used. To check all your tessage types, call<br/>
+/// <see cref="AssertFulfilledByAllTessageTypesIn"/> in a test.</remarks>
 public static class TessageTypeDesignRules
 {
-   ///<summary>Asserts that <paramref name="tessageType"/> satisfies every tessage-type design rule, throwing with the violated<br/>
-   /// rule's explanation otherwise.</summary>
+   ///<summary>Throws an exception that explains what is wrong if <paramref name="tessageType"/> violates a design<br/>
+   /// rule.</summary>
    public static void AssertFulfilledBy(Type tessageType) => TessageTypeInspector.AssertValid(tessageType);
 
-   ///<summary>Asserts that a handler can subscribe to <paramref name="teventType"/>: it is an <see cref="ITevent"/>, it is an interface, and it satisfies<br/>
-   /// every tessage-type design rule. Throws with an explanation of what is wrong otherwise.</summary>
-   ///<remarks>For code that registers tevent handlers of its own, so that it rejects the same types as subscribing to the bus does.<br/>
-   /// Only interfaces can be subscribed to: a class inherits only one class, so subscribers to classes would miss tevents that are of several types.</remarks>
+   ///<summary>Throws an exception that explains what is wrong if a handler cannot subscribe to<br/>
+   /// <paramref name="teventType"/>. It must be an interface that extends <see cref="ITevent"/>, and must not<br/>
+   /// violate any design rule.</summary>
    public static void AssertValidForSubscription(Type teventType) => TessageTypeInspector.AssertValidForSubscription(teventType);
 
-   ///<summary>Sweeps every <see cref="ITessage"/> type declared in <paramref name="assemblies"/> — interfaces and classes alike,<br/>
-   /// public and non-public, open generic definitions included — and asserts <see cref="AssertFulfilledBy"/> for each,<br/>
-   /// reporting all violating types in one failure.</summary>
+   ///<summary>Throws an exception that describes every violation if any type in <paramref name="assemblies"/> that<br/>
+   /// implements <see cref="ITessage"/> violates a design rule. It checks types of every accessibility, both<br/>
+   /// interfaces and classes.</summary>
    public static void AssertFulfilledByAllTessageTypesIn(params IReadOnlyList<Assembly> assemblies)
    {
       var violations = assemblies.SelectMany(assembly => assembly.GetTypes())

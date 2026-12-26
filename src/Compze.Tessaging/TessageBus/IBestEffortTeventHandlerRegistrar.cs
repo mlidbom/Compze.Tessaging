@@ -4,40 +4,38 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.TessageBus;
 
-///<summary>The minimal registrar for tevent subscriptions that do not demand exactly-once delivery — what an<br/>
-/// endpoint-declaration's <c>RegisterBestEffortTeventHandlers</c> override receives. Both tiers' declarations offer that<br/>
-/// override: best-effort delivery needs no durable vertical. A subscription whose subscribed type demands exactly-once<br/>
-/// delivery explodes here at registration, pointing at <c>RegisterExactlyOnceTeventHandlers</c>.</summary>
+///<summary>Registers handlers of tevents that are not exactly-once. Registering a handler of an exactly-once type<br/>
+/// throws. Use <see cref="IExactlyOnceTeventHandlerRegistrar"/> for those.</summary>
 public interface IBestEffortTeventHandlerRegistrar
 {
-   ///<summary>Registers a handler for tevents compatible with <typeparamref name="TTevent"/>. The handler receives the<br/>
-   /// <see cref="IUnitOfWorkResolver"/> of the unit of work delivering the tevent.</summary>
-   ///<remarks>The handler also receives the token of the execution it serves. When the endpoint's inbox handles the tevent, as<br/>
-   /// it does every exactly-once tevent published by another endpoint, that is the endpoint's stopping token: cancelled when<br/>
-   /// the endpoint's stop no longer waits for its inbox (<see cref="Endpoints.IEndpoint.StopAsync"/>). The handler's unit of work<br/>
-   /// then rolls back, and the endpoint's next start handles the tevent again. When the handler takes part in its publisher's<br/>
-   /// execution, it is the token the publisher was given (<see cref="IUnitOfWorkTeventPublisher.PublishAsync"/>). A best-effort<br/>
-   /// arrival's handlers receive a token that is never cancelled.</remarks>
-   ///<param name="handler">The handler: the tevent, the unit of work, and the token of the execution it serves.</param>
-   ///<param name="order">Whether the tevents are ordered, handled in the order the endpoint's inbox admitted them, where the<br/>
-   /// inbox handles them: the exactly-once tevents published by another endpoint. A tevent is unordered only when every<br/>
-   /// handler it runs is. See <see cref="HandlingOrder"/>.</param>
-   ///<param name="transactionTimeout">How long the inbox's handling transaction may run before it times out and rolls back,<br/>
-   /// which counts as a failed handling attempt: null means the default of 45 seconds. At most<br/>
-   /// <see cref="System.Transactions.TransactionManager.MaximumTimeout"/>, 10 minutes unless the process raises it: a longer one<br/>
-   /// explodes here. A tevent whose handlers chose several gets the longest of them, the default counting for a handler that chose<br/>
-   /// none. It applies where the inbox handles the tevents: one the endpoint itself publishes runs in its publisher's unit of<br/>
-   /// work, within that one's timeout.</param>
+   ///<summary>Registers a handler of the tevents compatible with <typeparamref name="TTevent"/>. The handler runs<br/>
+   /// in a unit of work.</summary>
+   ///<remarks>
+   /// <para>A tevent that this endpoint publishes is handled in the publisher's unit of work, before the publish<br/>
+   /// returns. The handler's token is the one passed to <see cref="IUnitOfWorkTeventPublisher.PublishAsync"/>.</para>
+   /// <para>A tevent from another endpoint is handled in a unit of work of its own. If the handler throws, that<br/>
+   /// unit of work rolls back, and the tevent is not handled again. The handler's token is cancelled when the<br/>
+   /// endpoint's stop is forced (<see cref="Endpoints.IEndpoint.StopAsync"/>).</para>
+   /// <para>If <typeparamref name="TTevent"/> is a base type of exactly-once tevents, the handler receives those<br/>
+   /// too, as described for <see cref="IExactlyOnceTeventHandlerRegistrar"/>.</para>
+   ///</remarks>
+   ///<param name="handler">Gets the tevent, and a resolver for the components it needs.</param>
+   ///<param name="order">Whether exactly-once tevents from other endpoints are handled in the order the endpoint<br/>
+   /// received them. A tevent is unordered only if all the handlers it runs are.</param>
+   ///<param name="transactionTimeout">How long the transaction that handles an exactly-once tevent from another<br/>
+   /// endpoint may take. Null means 45 seconds. See<br/>
+   /// <see cref="IExactlyOnceTeventHandlerRegistrar.ForTevent{TTevent}(Func{TTevent,IUnitOfWorkResolver,CancellationToken,Task},HandlingOrder,Nullable{TimeSpan})"/>.</param>
    IBestEffortTeventHandlerRegistrar ForTevent<TTevent>(Func<TTevent, IUnitOfWorkResolver, CancellationToken, Task> handler, HandlingOrder order = HandlingOrder.Ordered, TimeSpan? transactionTimeout = null) where TTevent : ITevent;
 
-   ///<summary>The form of <see cref="ForTevent{TTevent}(Func{TTevent,IUnitOfWorkResolver,CancellationToken,Task},HandlingOrder,Nullable{TimeSpan})"/> for a<br/>
-   /// handler that waits on nothing it could give up.</summary>
+   ///<summary>Registers a handler that does not need the cancellation token.</summary>
+   ///<inheritdoc cref="ForTevent{TTevent}(Func{TTevent,IUnitOfWorkResolver,CancellationToken,Task},HandlingOrder,Nullable{TimeSpan})"/>
    IBestEffortTeventHandlerRegistrar ForTevent<TTevent>(Func<TTevent, IUnitOfWorkResolver, Task> handler, HandlingOrder order = HandlingOrder.Ordered, TimeSpan? transactionTimeout = null) where TTevent : ITevent
       => ForTevent<TTevent>((tevent, unitOfWork, _) => handler(tevent, unitOfWork), order, transactionTimeout);
 
-   ///<summary>The synchronous form of <see cref="ForTevent{TTevent}(Func{TTevent,IUnitOfWorkResolver,CancellationToken,Task},HandlingOrder,Nullable{TimeSpan})"/>.<br/>
-   /// A synchronous publish, such as <see cref="IUnitOfWorkTeventPublisher.Publish"/> and every publish of a taggregate's tevent, runs<br/>
-   /// only participation handlers registered in a synchronous form.</summary>
+   ///<summary>Registers a synchronous handler. A synchronous publish, with<br/>
+   /// <see cref="IUnitOfWorkTeventPublisher.Publish"/> or by a taggregate, can run only synchronous handlers. It<br/>
+   /// throws if a handler of the tevent in the publishing endpoint is asynchronous.</summary>
+   ///<inheritdoc cref="ForTevent{TTevent}(Func{TTevent,IUnitOfWorkResolver,CancellationToken,Task},HandlingOrder,Nullable{TimeSpan})"/>
    IBestEffortTeventHandlerRegistrar ForTevent<TTevent>(Action<TTevent, IUnitOfWorkResolver> handler, HandlingOrder order = HandlingOrder.Ordered, TimeSpan? transactionTimeout = null) where TTevent : ITevent;
 
    internal IBestEffortTeventHandlerRegistrar Register<TTevent>(TessageHandler<TTevent, IUnitOfWorkResolver> handler, HandlingOrder order = HandlingOrder.Ordered, TimeSpan? transactionTimeout = null) where TTevent : ITevent;

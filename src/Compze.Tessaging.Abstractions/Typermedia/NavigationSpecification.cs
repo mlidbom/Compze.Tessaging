@@ -4,22 +4,20 @@ using Compze.Tessaging.Typermedia._internal;
 
 namespace Compze.Tessaging.Typermedia;
 
-///<summary>A whole typermedia navigation as one value, step by step: the tuery or tommand it starts at, and each step after<br/>
-/// that, built from the result of the step before. This one ends posting a tommand that returns nothing;<br/>
-/// <see cref="NavigationSpecification{TResult}"/> ends with a result. The static members start one.</summary>
-///<remarks>It runs nothing until it is navigated, on a navigator of Compze.Tessaging's, with its <c>NavigateOn</c> or the<br/>
-/// navigator's <c>Navigate</c> and <c>NavigateAsync</c>, and can be navigated as often as needed. So a subsystem can publish its<br/>
-/// common navigations in its tapi, the assembly of its tessages and the values they carry that its clients compile against,<br/>
-/// which needs only this package. Its clients navigate them as they are or extend them with more steps.</remarks>
+///<summary>Describes a navigation of a typermedia API that ends with posting a tommand without a result. The<br/>
+/// navigation can have several steps, each built from the result of the one before. Its static methods begin a<br/>
+/// navigation.</summary>
+///<remarks>Nothing runs until it is navigated, with its <c>NavigateOn</c> method or a navigator's <c>Navigate</c><br/>
+/// or <c>NavigateAsync</c>, in Compze.Tessaging. It can be navigated any number of times.</remarks>
 public abstract class NavigationSpecification
 {
-   ///<summary>A navigation that posts <paramref name="tommand"/>, which returns nothing, and ends there.</summary>
+   ///<summary>A navigation that posts <paramref name="tommand"/>.</summary>
    public static NavigationSpecification Post(IRemotableTypermediaTommand tommand) => new VoidTommand(tommand);
 
-   ///<summary>A navigation that starts by getting the result of <paramref name="tuery"/>: the step the next one builds on.</summary>
+   ///<summary>A navigation that begins with getting the result of <paramref name="tuery"/>.</summary>
    public static NavigationSpecification<TResult> Get<TResult>(IRemotableTuery<TResult> tuery) where TResult : class => new StartTuery<TResult>(tuery);
 
-   ///<summary>A navigation that starts by posting <paramref name="typermediaTommand"/>, whose result the next step builds on.</summary>
+   ///<summary>A navigation that begins with posting <paramref name="typermediaTommand"/>.</summary>
    public static NavigationSpecification<TResult> Post<TResult>(IRemotableTypermediaTommand<TResult> typermediaTommand) where TResult : class => new StartTommand<TResult>(typermediaTommand);
 
    internal abstract void Navigate(IOngoingNavigation navigation);
@@ -58,32 +56,27 @@ public abstract class NavigationSpecification
    }
 }
 
-///<summary>A whole typermedia navigation as one value, step by step, that ends with a <typeparamref name="TResult"/>: the tuery<br/>
-/// or tommand it starts at, and each step after that, built from the result of the step before. <see cref="NavigationSpecification"/>'s<br/>
-/// static members start one, and this one's members add a step.</summary>
-///<remarks>It runs nothing until it is navigated, on a navigator of Compze.Tessaging's, with its <c>NavigateOn</c> or the<br/>
-/// navigator's <c>Navigate</c> and <c>NavigateAsync</c>, and can be navigated as often as needed. So a subsystem can publish its<br/>
-/// common navigations in its tapi, the assembly of its tessages and the values they carry that its clients compile against,<br/>
-/// which needs only this package. Its clients navigate them as they are or extend them with more steps.</remarks>
+///<summary>Describes a navigation of a typermedia API that ends with a <typeparamref name="TResult"/>. Its methods<br/>
+/// add a step, built from the result of the one before. See <see cref="NavigationSpecification"/>.</summary>
 public abstract class NavigationSpecification<TResult>
 {
    internal abstract TResult Navigate(IOngoingNavigation navigation);
 
    internal abstract Task<TResult> NavigateAsync(IOngoingNavigation navigation);
 
-   ///<summary>Adds a step that takes what the navigation is after from the result of the step before, with no call.</summary>
+   ///<summary>Adds a step that computes a value from the result of the step before, without a call.</summary>
    public NavigationSpecification<TNext> Select<TNext>(Func<TResult, TNext> select) => new NavigationSpecification<TNext>.SelectTuery<TResult>(this, select);
 
-   ///<summary>Adds a last step that posts the tommand <paramref name="next"/> builds from the result of the step before, a tommand<br/>
-   /// that returns nothing.</summary>
+   ///<summary>Adds a last step that posts a tommand without a result.</summary>
+   ///<param name="next">Returns the tommand, given the result of the step before.</param>
    public NavigationSpecification Post(Func<TResult, IRemotableTypermediaTommand> next) => new PostVoidTommand<TResult>(this, next);
 
-   ///<summary>Adds a step that gets the result of the tuery <paramref name="next"/> builds from the result of the step before:<br/>
-   /// following a link.</summary>
+   ///<summary>Adds a step that gets the result of a tuery.</summary>
+   ///<param name="next">Returns the tuery, given the result of the step before.</param>
    public NavigationSpecification<TNext> Get<TNext>(Func<TResult, IRemotableTuery<TNext>> next) where TNext : class => new ContinuationTuery<TNext>(this, next);
 
-   ///<summary>Adds a step that posts the tommand <paramref name="next"/> builds from the result of the step before, and has its<br/>
-   /// result: submitting a form.</summary>
+   ///<summary>Adds a step that posts a tommand and gets its result.</summary>
+   ///<param name="next">Returns the tommand, given the result of the step before.</param>
    public NavigationSpecification<TNext> Post<TNext>(Func<TResult, IRemotableTypermediaTommand<TNext>> next) where TNext : class => new PostTommand<TNext>(this, next);
 
    class SelectTuery<TPrevious> : NavigationSpecification<TResult>

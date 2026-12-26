@@ -5,7 +5,7 @@ using static Compze.Tessaging.Engine.HandlerRegistration._private.HandlerBinder<
 
 namespace Compze.Tessaging.TessageBus;
 
-///<summary>Registers tevent handlers with dependencies resolved from the handling unit of work.</summary>
+///<summary>Registers handlers whose parameters after the tevent are resolved from the unit of work.</summary>
 public static class IExactlyOnceTeventHandlerRegistrarMI
 {
    extension(IExactlyOnceTeventHandlerRegistrar @this)

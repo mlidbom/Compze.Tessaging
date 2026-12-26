@@ -5,15 +5,16 @@ using Compze.Tessaging.Peers._internal;
 
 namespace Compze.Tessaging.TessageBus.Exceptions;
 
-///<summary>Thrown when a tommand is sent whose type nothing known handles: neither this endpoint's own handlers nor any<br/>
-/// known peer's advertisement (see <see cref="IPeerRegistry"/>). A tommand binds to a specific receiver at send<br/>
-/// time, and an endpoint handling the type must have been discovered at least once to be bound to — first contact is the boundary<br/>
-/// (see <c>src/Compze.Tessaging/dev_docs/peers.md</c>). The send first waits for that first contact, up to the endpoint's<br/>
-/// handler-availability timeout (see <c>IHandlerAvailability</c>), and throws this once the timeout has expired. It throws this at once<br/>
-/// when the endpoint is stopping, as when one of its handlers sends the tommand meanwhile: the endpoint then doesn't wait to discover<br/>
-/// another. Public because it reaches the sending application code, which must be able to catch it.</summary>
-///<remarks>To stop an endpoint whose handlers send tommands, let it discover the endpoints that handle them first:<br/>
-/// <see cref="IEndpoint.AwaitReadinessAsync"/> waits for that.</remarks>
+///<summary>Thrown when a tommand is sent, and neither the sending endpoint nor any endpoint it knows handles the<br/>
+/// tommand's type.</summary>
+///<remarks>
+/// <para>The send first waits for such an endpoint to be discovered, up to the handler-availability timeout<br/>
+/// (<see cref="EndpointBuilder.SetHandlerAvailabilityTimeout"/>). If the sending endpoint is stopping, it throws<br/>
+/// at once. So before you stop an endpoint whose handlers send tommands, make sure that it has discovered the<br/>
+/// receivers, with <see cref="IEndpoint.AwaitReadinessAsync"/>.</para>
+/// <para>If the exception persists, the endpoint that handles the type is probably not deployed, or does not<br/>
+/// announce itself in the registry that the sender uses.</para>
+///</remarks>
 public class NoHandlerForTessageTypeException : Exception
 {
    NoHandlerForTessageTypeException(string message) : base(message) {}

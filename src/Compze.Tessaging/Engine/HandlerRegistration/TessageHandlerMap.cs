@@ -11,15 +11,8 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Engine.HandlerRegistration;
 
-///<summary>The closed set of what one engine understands: an immutable map from tessage type to handler covering all four<br/>
-/// tessage kinds — tevents and tommands of the TessageBus style, tueries and tommands of the Typermedia style — plus tevent<br/>
-/// observation. Produced from the composition's gathered <see cref="TessageHandlerRegistrations"/> when the engine is built and<br/>
-/// never modified afterward: the handler map can only change by building a new engine, which is what a process restart does.</summary>
-///<remarks>Tevent handlers are multi-subscriber: a published tevent reaches every handler whose subscribed type it is compatible<br/>
-/// with, through the type hierarchy. Tueries and tommands have exactly one handler each — a missing one is the<br/>
-/// <see cref="NoHandlerException"/> on every lookup path, never a raw dictionary failure. The handler map is also the single source<br/>
-/// of truth for the engine's advertisement (<see cref="GetAdvertisedRemoteTessageTypeIds"/>): the remotable types it serves, as<br/>
-/// canonical type-ids, computed once.</remarks>
+///<summary>Contains the registered tessage handlers of an endpoint, or of a container with a LocalTessagingEngine.<br/>
+/// It does not change once it is built.</summary>
 public class TessageHandlerMap
 {
    readonly IReadOnlyList<TeventHandlerRegistration> _teventHandlers;
@@ -67,8 +60,10 @@ public class TessageHandlerMap
       _handledRemoteTypermediaTypeIds = new Lazy<ISet<TypeId>>(ComputeHandledRemoteTypermediaTypeIds);
    }
 
-   ///<summary>The participation tevent handlers whose subscriptions match <paramref name="wrapperTeventType"/>, in the order they were<br/>
-   /// registered, whatever types they subscribe to, as asynchronous delegates — see <see cref="GetMatchingTeventHandlerRegistrations"/>.</summary>
+   ///<summary>The tevent handlers whose subscriptions match <paramref name="wrapperTeventType"/>, in the order<br/>
+   /// they were registered. Observers are not included.</summary>
+   ///<param name="wrapperTeventType">The type of the <see cref="IPublisherTevent{TTevent}"/> that wraps the<br/>
+   /// tevent.</param>
    public IReadOnlyList<Func<ITevent, IUnitOfWorkResolver, CancellationToken, Task>> GetTeventHandlers(Type wrapperTeventType) =>
       [..GetMatchingTeventHandlerRegistrations(wrapperTeventType).Select(it => (Func<ITevent, IUnitOfWorkResolver, CancellationToken, Task>)it.Handler.RunAsync)];
 
@@ -80,15 +75,18 @@ public class TessageHandlerMap
 
    internal IReadOnlyList<Type> DynamicObserverSubscriptionTypes { get; }
 
-   ///<summary>The one handler for the tommand type <paramref name="tommandType"/>, whose type declares no result, as an asynchronous<br/>
-   /// delegate.</summary>
+   ///<summary>The handler of <paramref name="tommandType"/>, a tommand type without a result whose handler runs in<br/>
+   /// a unit of work.</summary>
+   ///<exception cref="NoHandlerException">No such handler is registered.</exception>
    public Func<ITommand, IUnitOfWorkResolver, CancellationToken, Task> GetVoidTommandHandler(Type tommandType) => GetRegisteredVoidTommandHandler(tommandType).RunAsync;
 
-   ///<summary>The one handler for the tommand type <paramref name="tommandType"/>, whose result is returned to the caller, as an asynchronous<br/>
-   /// delegate.</summary>
+   ///<summary>The handler of <paramref name="tommandType"/>, a tommand type with a result whose handler runs in a<br/>
+   /// unit of work.</summary>
+   ///<exception cref="NoHandlerException">No such handler is registered.</exception>
    public Func<ITommand, IUnitOfWorkResolver, CancellationToken, Task<object>> GetTommandHandlerWithResult(Type tommandType) => GetRegisteredTommandHandlerWithResult(tommandType).RunAsync;
 
-   ///<summary>The one handler for the tuery type <paramref name="tueryType"/>, as an asynchronous delegate.</summary>
+   ///<summary>The handler of <paramref name="tueryType"/>.</summary>
+   ///<exception cref="NoHandlerException">No such handler is registered.</exception>
    public Func<ITuery, IScopeResolver, CancellationToken, Task<object>> GetTueryHandler(Type tueryType) => GetRegisteredTueryHandler(tueryType).RunAsync;
 
    internal TessageHandler<ITommand, IUnitOfWorkResolver> GetRegisteredVoidTommandHandler(Type tommandType) =>

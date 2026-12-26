@@ -1,7 +1,7 @@
 namespace Compze.Tessaging.TessageBus.AtLeastOnce;
 
-///<summary>The durable identity of one attempt to handle a tommand. All attempts to handle a tommand share its original<br/>
-/// <see cref="TommandId"/>.</summary>
+///<summary>Identifies a handling attempt: the id of the tommand, which is the same for all its attempts, and the<br/>
+/// number of the attempt, which starts at 1.</summary>
 public sealed class TommandHandlingAttemptId : IEquatable<TommandHandlingAttemptId>
 {
    internal TommandHandlingAttemptId(TessageId tommandId, int number) => (TommandId, Number) = (tommandId, number);

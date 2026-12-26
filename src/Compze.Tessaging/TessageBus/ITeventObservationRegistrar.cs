@@ -4,32 +4,30 @@ using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.TessageBus;
 
-///<summary>Registers observers of committed tevents. A composed observer lives for the lifetime of the engine.
-/// A dynamic observer lives until the caller ends the <see cref="IDynamicTeventObservation"/> returned by <see cref="IDynamicTeventObservers.ObserveTevents"/>.
-/// Both registrars can be used only inside their callback.</summary>
-///<remarks>Each observer receives its tevents off the publishing thread, in commit order, in a fresh <see cref="IScopeResolver"/>
-/// outside the publishing transaction. Its queue waits for each invocation to finish. A throwing observer is reported
-/// through the background-exception reporter and its queue continues with the next tevent.</remarks>
+///<summary>Registers observers of tevents. An observer runs after the unit of work that published the tevent has<br/>
+/// committed, outside any transaction. Its failure does not affect the publisher. Can be used only until the<br/>
+/// callback it is passed to returns.</summary>
+///<remarks>Each observer gets its tevents one at a time, in the order they were committed, on another thread than<br/>
+/// the publisher's. Each call has a new scope. An exception that an observer throws is logged, and the observer<br/>
+/// continues with its next tevent. The failed call is not retried.</remarks>
 public interface ITeventObservationRegistrar
 {
-   ///<summary>Registers an observer for tevents compatible with <typeparamref name="TTevent"/>. The observer receives a plain<br/>
-   /// <see cref="IScopeResolver"/>, never a unit of work: its invocation is a fresh scope with no transaction. While it awaits,<br/>
-   /// its queue blocks no thread, and takes the observer's next tevent only once the returned task completes.</summary>
+   ///<summary>Registers an observer of the tevents compatible with <typeparamref name="TTevent"/>. It gets its<br/>
+   /// next tevent when the returned task has completed.</summary>
    ITeventObservationRegistrar ForTevent<TTevent>(Func<TTevent, IScopeResolver, Task> observer) where TTevent : ITevent;
 
-   ///<summary>The synchronous form of <see cref="ForTevent{TTevent}(Func{TTevent,IScopeResolver,Task})"/>.</summary>
+   ///<summary>Registers a synchronous observer of the tevents compatible with <typeparamref name="TTevent"/>.</summary>
    ITeventObservationRegistrar ForTevent<TTevent>(Action<TTevent, IScopeResolver> observer) where TTevent : ITevent;
 
-   ///<summary>Registers an observer of each committed unit of work's tevents compatible with <typeparamref name="TTevent"/>, as one<br/>
-   /// list in the order they were published: for a reaction that is costly for each call, such as a view refreshing, or a read<br/>
-   /// model writing to a database. It is called once for each committed unit of work that published any such tevent, never with<br/>
-   /// an empty list.</summary>
-   ///<remarks>A tevent with no unit of work known to this process comes as a list of its own: one published through<br/>
-   /// <see cref="IIndependentTeventPublisher"/>, which is its own unit of work, and one that arrives from another endpoint, since<br/>
-   /// nothing on it marks its sender's unit of work.</remarks>
+   ///<summary>Registers an observer that is called once for each committed unit of work, with all the tevents<br/>
+   /// compatible with <typeparamref name="TTevent"/> that it published, in order. The list is never empty. Use it<br/>
+   /// when each call is costly, such as refreshing a view.</summary>
+   ///<remarks>A tevent from another endpoint comes in a list of its own, even if other tevents were published in<br/>
+   /// the same unit of work.</remarks>
    ITeventObservationRegistrar ForTeventsPerUnitOfWork<TTevent>(Func<IReadOnlyList<TTevent>, IScopeResolver, Task> observer) where TTevent : ITevent;
 
-   ///<summary>The synchronous form of <see cref="ForTeventsPerUnitOfWork{TTevent}(System.Func{System.Collections.Generic.IReadOnlyList{TTevent},Compze.DependencyInjection.Abstractions.IScopeResolver,System.Threading.Tasks.Task})"/>.</summary>
+   ///<summary>Registers a synchronous observer that is called once for each committed unit of work.</summary>
+   ///<inheritdoc cref="ForTeventsPerUnitOfWork{TTevent}(Func{IReadOnlyList{TTevent},IScopeResolver,Task})"/>
    ITeventObservationRegistrar ForTeventsPerUnitOfWork<TTevent>(Action<IReadOnlyList<TTevent>, IScopeResolver> observer) where TTevent : ITevent;
 
    internal ITeventObservationRegistrar Register(TeventObserverRegistration observer);
