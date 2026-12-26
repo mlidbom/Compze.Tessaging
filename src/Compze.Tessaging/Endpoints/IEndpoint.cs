@@ -123,8 +123,8 @@ public interface IEndpoint : IAsyncDisposable
    /// <item><description>For a tuery or typermedia tommand, when exactly one connected endpoint handles<br/>
    /// the type. For an <see cref="TessageTypes.IEndpointAddressedTypermediaTessage"/>, when at least one<br/>
    /// does.</description></item>
-   /// <item><description>For an exactly-once or at-least-once tommand, when an endpoint that handles it<br/>
-   /// is connected, or exactly one endpoint that handles it is known.</description></item>
+   /// <item><description>For an exactly-once or at-least-once tommand, when exactly one connected endpoint<br/>
+   /// handles it, or none does and exactly one endpoint that handles it is known.</description></item>
    /// </list>
    ///</remarks>
    ///<param name="readinessTypes">The types whose handlers to wait for.</param>

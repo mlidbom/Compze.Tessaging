@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## Unreleased
 
+- **Fixed: an endpoint stopped when it was connected to two endpoints that handle the same exactly-once or at-least-once tommand type,** as when a handler
+  moves to another endpoint and both endpoints run for a while. Any endpoint that knew the type and discovered both stopped with an `ArgumentException`, also
+  one that never sends the tommand, and its start failed for as long as both ran. Now it connects to both, and exchanges everything else with them as usual.
+  - **A send of that tommand waits until only one of them is connected,** and the tommand then goes to that one. The send waits for at most the
+    handler-availability timeout, 30 seconds by default. Then it throws an exception that names the endpoints and says what to do: stop the one that should no
+    longer handle the type. While the sending endpoint is stopping, the send throws at once.
+  - **`IEndpoint.AwaitReadinessAsync` waits in the same way** for such a type. Its `EndpointNotReadyException` names the endpoints.
+  - **A tommand that has already been sent stays with its receiver.** It's delivered to the endpoint that it was sent to, exactly once and in order, also while
+    the other one is connected.
 - **Fixed: publishing a tevent to other endpoints could fail with an `ArgumentException` because of a constraint on a covariant type parameter.** The message
   said that a type, such as `System.Object`, "violates the constraint of type". Tevents that implement interfaces such as these can be published now:
 
@@ -28,6 +37,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   mapped another type in that subscription. The fix applies to tevents published with this version.
 - **Publishing can require a type mapping that it didn't require before,** if a covariant type parameter of the tevent has a constraint with a generic type or an
   array inside another generic type, such as `where T : IBox<IBox<Letter>>`. The exception names the type to map.
+- **The documentation comments and the README are rewritten,** and nearly every public type and member has a documentation comment now. No public type or member
+  changed with it.
 
 ## 0.121.1-alpha
 
