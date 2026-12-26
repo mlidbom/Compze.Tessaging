@@ -1,13 +1,13 @@
 # Nontransactional at-least-once tommand handlers
 
-Use an at-least-once tommand for a step that affects something outside the domain database. For example, an
-operation can ask Git to delete a worktree and then report the deletion to the rest of the system.
+Use an at-least-once tommand for work that affects something outside the domain database. For example, an operation can ask Git to
+delete a worktree, and then report the deletion to the rest of the system.
 
-Declare the request as an `IAtLeastOnceTommand`. Send it through `IUnitOfWorkTommandSender` in the transaction
-that records the operation. An exactly-once endpoint binds the tommand to one receiver. A local send also waits
-for the sender's commit before the inbox runs it.
+Declare the tommand as an `IAtLeastOnceTommand`. Send it through `IUnitOfWorkTommandSender`, in the transaction that records the
+operation. Like an exactly-once tommand, it is bound to one receiver. The inbox runs it only after the sender has committed, also
+when the endpoint sends it to itself.
 
-Register a plain method and its execution policy on the endpoint that owns the work.
+Register a method and its execution policy in the endpoint that does the work:
 
 ```csharp
 endpoint.RegisterNonTransactionalAtLeastOnceTommandHandlers(Worktree.RegisterTommandHandlers);
@@ -31,17 +31,15 @@ static TommandHandlerResult Delete(DeleteWorktree tommand, IGitWorktrees worktre
 ```
 
 The registration types are in `Compze.Tessaging.TessageBus.AtLeastOnce`. The built-in `RetryPolicy` is in
-`Compze.Tessaging.Endpoints.ExactlyOnce`. The endpoint declaration also provides the overridable
-`RegisterNonTransactionalAtLeastOnceTommandHandlers` method.
+`Compze.Tessaging.Endpoints.ExactlyOnce`. An endpoint declaration can override
+`RegisterNonTransactionalAtLeastOnceTommandHandlers` instead of calling it on the builder.
 
-The inbox commits a claim, then invokes the method in a fresh dependency scope. While the method runs, the
-inbox holds no transaction, pooled connection, row lock or ordinary handler slot for it. A synchronous method
-runs on a dedicated thread. An asynchronous method returns `Task<TommandHandlerResult>`. Ordinary tessages
-continue through their original ordered streams while the step runs. An endpoint that partitions its handling order
-runs the tommands its partitioner puts in a partition one at a time, in order: see
-[Ordering partitions](ordering-partitions.md).
+The inbox first commits a claim of the tommand, and then calls the method in a new dependency scope. While the method runs, the
+inbox holds no transaction, pooled connection, row lock or ordinary handling slot for it. A synchronous method runs on a dedicated
+thread. An asynchronous method returns `Task<TommandHandlerResult>`. Meanwhile, the endpoint handles ordinary tessages in their
+order. Tommands in the same [ordering partition](ordering-partitions.md) run one at a time, in order.
 
-An outside action can happen before a crash that leaves no committed result. Make the action safe to repeat or
-reconcile it against an external receipt using the original tommand identity. The enclosing operation can send
-each next step from an exactly-once handler of the previous result. [Tommand handling attempts](tommand-handling-attempts.md)
-and [tommand handler results](tommand-handler-results.md) describe the two sides of that boundary.
+If a crash occurs after the work is done but before its result commits, the endpoint runs the method again. So make the work safe to
+repeat, or use the tommand's id to check in the external system whether it is already done. An exactly-once handler of the result
+can send the next step of the operation. See [Tommand handling attempts](tommand-handling-attempts.md) and
+[Tommand handler results](tommand-handler-results.md).

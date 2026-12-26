@@ -21,7 +21,7 @@ class BillingEndpoint : ExactlyOnceEndpointDeclaration<BillingEndpoint>, IEndpoi
    public static string Name => "Billing";
    public static EndpointId Id { get; } = new(Guid.Parse("4D7A2E91-B6C3-4F58-8A10-E39C5B72D6F4"));
 
-   //A tessage whose handling keeps failing is retried for 30 minutes, instead of the default 5, before it is marked failed.
+   //Retries a failing tessage for 30 minutes, instead of the default 5, before it is marked failed.
    protected override RetryPolicy? RetryPolicy => RetryPolicy.GiveUpAfter(TimeSpan.FromMinutes(30));
 
    protected override void RegisterComponents(IComponentRegistrar registrar) => registrar
@@ -78,14 +78,14 @@ class OnboardingEndpoint : ExactlyOnceEndpointDeclaration<OnboardingEndpoint>, I
       .RequireMappedTypesFromAssemblyContaining<RegisterAccountTommand>()
       .Register(Singleton.For<IEmailSender>().CreatedBy(() => new ConsoleEmailSender()));
 
-   //Runs within the unit of work of whoever sends RegisterAccountTommand: the registration and its next step commit together.
+   //Runs within the sender's unit of work, so the registration and its next step commit together.
    protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) => handle
       .ForTommand((RegisterAccountTommand tommand, IUnitOfWorkTommandSender tommandSender) =>
                      tommandSender.SendAsync(new SendWelcomeEmailTommand(tommand.AccountId, tommand.Email)));
 
-   //Never runs within its sender's unit of work: once the registration has committed, the endpoint's inbox runs it in a
-   //unit of work of its own, and retries it while it fails. One account's welcome email needn't wait for another's,
-   //so it is unordered: one that keeps failing blocks no other.
+   //Never runs within its sender's unit of work. After the registration has committed, the endpoint's inbox runs it in a new
+   //unit of work, and retries it if it fails. The emails don't depend on each other, so the handler is unordered: one that
+   //keeps failing doesn't block the others.
    protected override void RegisterDeferredTommandHandlers(IDeferredTommandHandlerRegistrar handle) => handle
       .ForTommand((SendWelcomeEmailTommand tommand, IUnitOfWorkResolver unitOfWork) =>
                      unitOfWork.Resolve<IEmailSender>().SendWelcomeEmailAsync(tommand.Email),
