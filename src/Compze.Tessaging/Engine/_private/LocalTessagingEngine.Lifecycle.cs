@@ -143,7 +143,7 @@ sealed partial class LocalTessagingEngine
       var failures = new FailureGatherer();
       failures.Add(GetUnreportedStopFailures());
       failures.Add(UnreportedFatalFailures);
-      failures.ThrowIfAny($"{StopTargetDescription} was disposed. Its stop had several failures that no other call reported.");
+      failures.ThrowIfAny($"{StopTargetDescription} was disposed. Several failures occurred during or after its stop that no other call reported.");
    }
 
    sealed class StopCallerCommitRejection : VolatileTransactionParticipant
