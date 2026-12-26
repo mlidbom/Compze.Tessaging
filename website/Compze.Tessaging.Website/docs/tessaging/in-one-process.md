@@ -69,8 +69,8 @@ parameter. Code that creates a unit of work itself resolves it from the unit of 
 
 It throws an exception if there is no ambient transaction.
 
-Both interfaces can publish every kind of tevent, with `Publish` or `PublishAsync`. Publishing an `IExactlyOnceTevent`
-writes to a database within the transaction. `Publish` does this synchronously, and `PublishAsync` asynchronously.
+Both interfaces can publish every kind of tevent, with `Publish` or `PublishAsync`. An `IExactlyOnceTevent` is written to a
+database within the transaction, when the unit of work commits.
 
 ## What publishing does
 
