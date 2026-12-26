@@ -141,10 +141,9 @@ You can change this for individual endpoints:
 
 - **`RequiredPeers`** lists endpoints for which the publisher holds all tevents until it discovers them. See
   [Required endpoints](#required-endpoints).
-- **`UnqueuedPeers`** lists subscribers for which the publisher queues nothing while they are disconnected. The publish itself
-  decides: if the subscriber is disconnected then, it doesn't get the tevent, even if it reconnects before the transaction
-  commits. When it disconnects, its queue is discarded. When a delivery fails, that tevent and all tevents queued after it are
-  discarded.
+- **`UnqueuedPeers`** lists subscribers for which the publisher queues nothing while they are disconnected. A subscriber that is
+  disconnected at the publish doesn't get the tevent, even if it reconnects before the transaction commits. When it disconnects,
+  its queue is discarded. When a delivery fails, that tevent and all tevents queued after it are discarded.
 
 A tevent is serialized once for all its subscribers, within the publisher's transaction, and not at all if no queue accepts it.
 The handlers in the publishing endpoint participate in either case.
@@ -171,9 +170,9 @@ order. Publishing never waits for a required endpoint. If one required endpoint 
 
 - **An exactly-once endpoint can list another endpoint in both `RequiredPeers` and `UnqueuedPeers`.** Then only exactly-once
   tevents are held for it. It gets best-effort tevents only while it is connected. Use this for an endpoint that must get every
-  exactly-once tevent, and that [reads the current state](#refreshing-a-subscriber-after-a-gap) of the rest when it returns. In a
-  best-effort endpoint, this combination throws an exception when the endpoint is built. It publishes no exactly-once tevents, so
-  nothing would be held.
+  exactly-once tevent, and that [reads the current state](#refreshing-a-subscriber-after-a-gap) of the rest when it returns.
+  Building a best-effort endpoint with this combination throws an exception. It publishes no exactly-once tevents, so nothing
+  would be held.
 - **After the discovery, a required endpoint is a known peer like any other,** until the publisher restarts. The subscriptions
   that the publisher knows when it publishes a tevent decide whether the endpoint gets it, even if the endpoint is down.
 - **The first discovery after the publisher's start decides which of the held tevents the endpoint gets.** For example, Shop
@@ -226,9 +225,9 @@ How the handler runs:
 
 What the notifications cover:
 
-- **The last tevent.** The publisher can report a gap even if the tevent that was lost was the last one that it published.
-- **A tevent published before the connection.** If a transaction published a tevent before the subscriber was connected, and
-  committed afterwards, this can cause a notification too.
+- **The last tevent.** The publisher can report a gap even if the lost tevent was the last one that it published.
+- **A tevent published before the connection.** A transaction that published a tevent before the subscriber was connected, and
+  committed afterwards, can also cause a notification.
 - **Only a subscriber that the publisher can discover and reach.** If the subscriber restarts at the same address, and the
   registry doesn't show that it was gone, the subscriber must also discover the publisher, to identify itself as a new
   instance. Each attempt to send a notification times out after five seconds, and is retried.
@@ -257,10 +256,10 @@ locks longer. If this costs too much, divide the endpoint, observe instead of pa
 handler, or to another endpoint, that does the work later.
 
 `Send` and `Publish` have the same guarantees as `SendAsync` and `PublishAsync`. They run on the calling thread, and so can run
-only synchronous participating handlers, and only a synchronous handler of a tommand that is handled immediately. If one of these
-returns a `Task`, the method throws an exception before any handler runs. The message says to call the asynchronous method, or to
-make the handler synchronous. Deferred handlers, and handlers in other endpoints, run later in their own units of work, so both
-kinds of methods can send to them. `Send` waits for a receiver, as `SendAsync` does. See
+only synchronous handlers, both a tevent's participating handlers and the handler of a tommand that is handled immediately. If one
+of these returns a `Task`, they throw an exception before any handler runs. The message says to call the asynchronous method, or to
+make the handler synchronous. Deferred handlers, and handlers in other endpoints, run later in their own units of work, so this
+doesn't affect them. `Send` waits for a receiver, as `SendAsync` does. See
 [Readiness and waiting sends](readiness-and-waiting-sends.md).
 
 If work consists of several steps, and each must be durable, use a deferred handler for each step, which sends the next step to

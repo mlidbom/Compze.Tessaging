@@ -44,7 +44,7 @@ tommands that you can continue with, such as the next page and the retry:
   To resume the operation, send a new tommand with a new id.
 - **Retry while the endpoint runs.** A retry is rejected if the endpoint hasn't started yet, or if its stop has ended.
 - **Not within a transaction.** Navigating within a transaction fails, as with every navigator of remote APIs.
-- **A cancellation token ends the wait.** `GetAsync` and `PostAsync` accept one. If you cancel a retry before the endpoint has recorded it, the
+- **A cancellation token,** passed to `GetAsync` or `PostAsync`, ends the wait. If you cancel a retry before the endpoint has recorded it, the
   tessage is still marked failed, and you can retry it again. A retry that the endpoint has recorded completes.
 
 ### Failed tessages whose type no longer exists
@@ -78,8 +78,8 @@ An endpoint doesn't start if it still has work to do for a tessage whose type ha
 
 The endpoint has guaranteed to deliver or handle each of them, and can't do this without the type. The start fails before the endpoint sends or
 handles anything, so the previous version can continue. If the endpoint [hands over between processes](endpoints.md#the-lifecycle), the previous
-version has already stopped, and you must start it again. The error names each type, the number of tessages, and the endpoints that they are for. It
-also says what you can do. For a tevent that was scheduled with Compze 0.104.0-alpha or earlier, it can contain the type's id instead of its name.
+version has already stopped, and you must start it again. The error names each type, the number of tessages, and the endpoints that they are for,
+and says what you can do. For a tevent scheduled with Compze 0.104.0-alpha or earlier, it can contain the type's id instead of its name.
 
 To delete a type without this error:
 
@@ -108,9 +108,9 @@ To delete a type without this error:
 
 3. **Release a version without the type.**
 
-If some tessages are left that nobody needs, such as tevents for an endpoint that will never return, delete them with the SQL that the error
-contains. First stop every process that runs the endpoint, whatever its version. A running process has the tessages in memory, and may still send
-or handle them. Tessages that the endpoint sends later still arrive once and in order.
+If tessages are left that nobody needs, such as tevents for an endpoint that will never return, delete them with the SQL in the error. First stop
+every process that runs the endpoint, whatever its version, because a running process has the tessages in memory, and may still send or handle
+them. Tessages that the endpoint sends later still arrive once and in order.
 
 These tessages don't prevent the start:
 
@@ -148,11 +148,11 @@ An endpoint publishes *administration tevents* about itself, for those who admin
 
 [!code-csharp[](administration.cs#observing_administration_tevents)]
 
-- **`ITessageHandlingAttemptFailed`:** an attempt to handle a tessage failed, and the inbox has recorded this. The tessage is then either retried or
-  marked failed. This tevent is published once, and not again after a restart.
+- **`ITessageHandlingAttemptFailed`:** an attempt to handle a tessage failed, and the inbox has recorded this. The tessage is then retried or marked
+  failed. This tevent is published once, and not again after a restart.
 - **`ITessageMarkedFailed`:** the inbox marked a tessage failed. The tevent is published after the mark has committed and the inbox has released the
   tessage, so an observer can retry it immediately. It is published again after each start of the endpoint, for each tessage that is still marked
-  failed, in case the process ended before the tevent was published. So an observer must be able to handle the same mark more than once.
+  failed, in case the process ended before the first publish. So an observer must be able to handle the same mark more than once.
 - **Typed tevents:** `ITessageHandlingAttemptFailed<TTessage>` and `ITessageMarkedFailed<TTessage>` also contain the tessage. Use them to observe only
   one type of tessage, such as one kind of tommand. For a tevent, the tessage is the tevent without its wrapper. If the tessage can't be
   deserialized, or if its type no longer exists, only the untyped tevent is published.
@@ -165,7 +165,7 @@ Administration tevents differ from application tevents, and `ObserveTevents` doe
 - **They can report something that rolled back.** `ITessageHandlingAttemptFailed` reports a handling attempt whose unit of work rolled back.
   Observers of application tevents get only committed tevents.
 - **They never slow down the handling that they report.** Publishing one adds it to a bounded queue in memory, in constant time. Each observer has its
-  own bounded queue, and gets its tevents one at a time, in order, on a different thread than the handling. Tevents that don't fit in a full queue are
+  own bounded queue, and gets its tevents one at a time, in order, on another thread than the handling's. Tevents that don't fit in a full queue are
   dropped, and the observers of `IAdministrationTeventsDropped` are notified.
 - **No transaction.** Each call runs in a new scope of the container, without a transaction.
 - **Failures are reported, not retried.** If an observer throws, the exception is reported as a background exception of the endpoint, and the observer

@@ -19,12 +19,12 @@ Inherit from the endpoint-addressed base class of the kind that you need, and pa
 | At-most-once typermedia tommand | `Remotable.AtMostOnce.EndpointAddressedTypermediaTommand`, or `...EndpointAddressedTypermediaTommand<TResult>` |
 | Non-transactional typermedia tommand | `Remotable.NonTransactional.Tommands.EndpointAddressedTypermediaTommand`, or `...EndpointAddressedTypermediaTommand<TResult>` |
 
-Each one implements `IEndpointAddressedTypermediaTessage`. Its `Endpoint` is set when the tessage is created, and never changes. If a class
-can't inherit from the base class, implement `IEndpointAddressedTuery<TResult>`, `IEndpointAddressedTypermediaTommand` or
-`IEndpointAddressedTypermediaTommand<TResult>` in it.
+Each implements `IEndpointAddressedTypermediaTessage`, whose `Endpoint` is set when the tessage is created and never changes. A class that
+can't inherit from the base class can implement `IEndpointAddressedTuery<TResult>`, `IEndpointAddressedTypermediaTommand` or
+`IEndpointAddressedTypermediaTommand<TResult>` itself.
 
-In all other respects, these are the kinds from [Declaring a typermedia API](declaring-an-api.md#the-kinds-of-typermedia-tessage), and are
-handled in the same way.
+Otherwise, these kinds are the same as in [Declaring a typermedia API](declaring-an-api.md#the-kinds-of-typermedia-tessage), and are handled
+in the same way.
 
 ## The resources fill in the endpoint
 
@@ -37,12 +37,9 @@ A handler gets the id of its own endpoint as a dependency, and passes it to the 
 
 [!code-csharp[](endpoint-addressed-tessages.cs#editor_endpoint)]
 
-Each instance needs its own `EndpointId`. This editor's id is only valid for as long as its process runs. Store the id, and use it again
-after a restart, in these cases:
-
-- **Others must be able to reach the instance after it restarts.**
-- **Exactly-once endpoints discover the instance.** They store every endpoint that they discover as a
-  [known peer](~/docs/tessaging/delivery-guarantees.md), so a new id at each start would add another one each time.
+Each instance needs its own `EndpointId`. This editor's id is only valid while its process runs. If others must be able to reach an instance
+after it restarts, store its id, and use it again. Do the same if exactly-once endpoints discover the instance. They store every endpoint
+that they discover as a [known peer](~/docs/tessaging/delivery-guarantees.md), so a new id at each start would add another one each time.
 
 ## Navigating it
 
@@ -67,8 +64,7 @@ Each editor adds itself after it has started:
 ## What to expect
 
 - **Only the endpoint that it is addressed to executes it,** even if the navigating endpoint handles the type itself. An endpoint that receives
-  a tuery or tommand that is addressed to another endpoint rejects it before any handler runs, and the caller gets a
-  `TessageNotExecutedException`.
+  one addressed to another endpoint rejects it before any handler runs, and the caller gets a `TessageNotExecutedException`.
 - **It waits for its endpoint.** If the endpoint isn't connected, the navigation waits for it, for at most the navigating endpoint's
   handler-availability timeout. Then the call throws a `HandlerUnavailableException`, or a `NoHandlerForTypermediaTypeException` if that endpoint
   has never been discovered or doesn't handle the type. See

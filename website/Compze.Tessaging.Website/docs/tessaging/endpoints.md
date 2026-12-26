@@ -40,9 +40,9 @@ The WelcomeEmails endpoint sends a welcome email for each registered account, an
 ### Identity
 
 A declaration is usually also its own identity: it implements `IEndpointIdentity`, with a static `Name` and `Id`. The `Name`
-is for humans. The `Id`, an `EndpointId`, identifies the endpoint across processes and restarts. So it is a fixed `Guid`,
-which you generate once and never change. Code refers to another endpoint through its identity type, such as
-`AccountsEndpoint.Id`, so the compiler checks the reference.
+is for humans. The `Id` identifies the endpoint across processes and restarts. So it is a fixed `Guid`, which you generate once
+and never change. Code refers to another endpoint through its identity type, such as `AccountsEndpoint.Id`, so the compiler
+checks the reference.
 
 If several processes must refer to an endpoint that only one of them declares, make the identity a type of its own, in a
 [tapi](~/docs/concepts.md#tapi) that they share. See [Processes on one machine](on-one-machine.md).
@@ -80,8 +80,8 @@ register a subscription in the wrong override, building the endpoint throws an e
 A handler gets its dependencies as parameters after its tessage. A handler that runs in a unit of work can also have the
 unit of work as a parameter, of the type `IUnitOfWorkResolver`.
 
-**Building the endpoint fails if the container can't supply what a handler or an observer needs,** because the handler would
-otherwise fail every time it runs. The error names each such handler, and the dependency path to what is missing.
+**Building the endpoint fails if the container can't supply what a handler or an observer needs.** Such a handler would fail
+every time it runs. The error names each such handler, and the dependency path to what is missing.
 
 - **Only what handlers need is checked.** A registered component that no handler depends on can have missing dependencies.
 - **What a handler resolves itself isn't checked.** `unitOfWork.Resolve<T>()` fails when the handler runs. Prefer
@@ -162,7 +162,7 @@ record their tessages in one transaction.
 The environment above declares the PostgreSQL database `Accounts`, with a connection string that the application reads at
 startup. If the application registers its `IConfiguration` in the container, `PgSqlDomainDatabase("Accounts")` reads the
 connection string from `ConnectionStrings:Accounts` instead. `PgSqlTessagingSqlLayer()` adds the endpoint's tables to the
-database. Compze.Tessaging.MicrosoftSql and Compze.Tessaging.MySql have the same methods for SQL Server and MySQL.
+database. Compze.Tessaging.MicrosoftSql and .MySql have corresponding methods for SQL Server and MySQL.
 
 ## Hosting
 
@@ -196,8 +196,8 @@ the other endpoints yet. To wait for them, await its [readiness](readiness-and-w
   cancel the start of a host, all its endpoints stop, including those that had already started.
 - **A start that fails.** If a start fails after it has claimed the endpoint, it stops the endpoint, and then throws the
   failure. If one of a host's endpoints fails to start, the host's `StartAsync` stops those that did start. It then throws an
-  `AggregateException` that contains the failures to start, followed by any failures to stop. So when a host's start ends,
-  either all its endpoints have started, or none is running.
+  `AggregateException` with the failures to start, followed by any failures to stop. So a host's start either starts all its
+  endpoints, or leaves none running.
 
 ### Stopping
 
@@ -213,15 +213,14 @@ cancelled as soon as any stop begins.
 The time limits of a stop use the endpoint's clock, the `TimeProvider` that is registered in its container. A test that
 registers a `FakeTimeProvider` ends them by advancing it.
 
-- **A normal stop loses no calls.** The endpoint finishes and responds to the calls from other endpoints and clients that had
-  arrived when its stop began. Every later call waits for the endpoint's next process. See
-  [Calls during a restart](readiness-and-waiting-sends.md#calls-during-a-restart). The stop waits until each caller has
-  received its replies. If a caller's process hangs, this can take up to five more seconds, within the 30 seconds. The
-  endpoint then closes the connection, and logs a warning.
+- **A normal stop loses no calls.** The endpoint executes the calls from other endpoints and clients that had arrived when its
+  stop began, and waits until each caller has received its responses. Every later call waits for the endpoint's next process. See
+  [Calls during a restart](readiness-and-waiting-sends.md#calls-during-a-restart). If a caller's process hangs, the stop can take
+  up to five seconds longer, within the 30 seconds. The endpoint then closes the connection, and logs a warning.
 - **A forced stop can leave calls without a response.** It closes every connection immediately. The caller of a tommand that
   was being executed gets a `TessageOutcomeUnknownException`.
 - **Not in a unit of work that has published or sent through the endpoint.** `StopAsync` and disposal then throw immediately,
-  and the endpoint continues to run, because the stop and the unit of work would wait for each other.
+  because they would wait for the unit of work, and it for them. The endpoint continues to run.
 - **Stop the application's own work first.** The stop waits for the units of work that the application itself runs, such as
   through `IIndependentLocalTypermediaNavigator` or `IIndependentTommandSender`, if they have already published or sent
   through the endpoint. Otherwise, one could commit after the endpoint's next process has taken over its inbox. A stop never
@@ -239,19 +238,19 @@ registers a `FakeTimeProvider` ends them by advancing it.
 ### When a stop times out or fails
 
 - **`StopAsync` can time out.** If work still uses the endpoint's resources five seconds after the stop was forced,
-  `StopAsync` throws a `TimeoutException`. It names the current phase of the stop, and when each phase began. If the stop
-  waits for units of work that the application itself runs, it also names the first tessage that each published or sent.
-- **The stop then continues in the background.** The work that is still running retains its scopes. An exactly-once endpoint
-  holds its process lock until all work that writes to its database has finished. `IEndpoint.Stopped` completes when the stop
-  has finished. If waiting for that work fails, the endpoint holds the lock until its process exits.
+  `StopAsync` throws a `TimeoutException`. It names the current phase of the stop, when each phase began, and the first tessage
+  of each unit of work of the application's that the stop is waiting for.
+- **The stop then continues in the background,** and `IEndpoint.Stopped` completes when it has finished. Work that is still
+  running retains its scopes. An exactly-once endpoint holds its process lock until all work that writes to its database has
+  finished. If waiting for that work fails, the endpoint holds the lock until its process exits.
 - **A fatal failure is reported even if work is still running.** `IEndpoint.Stopped` and `IEndpointHost.Stopped` then fault
   when those five seconds have passed, or immediately if the failure occurs later. The exception contains the failure, the
   phase that is still running, and whether the endpoint still holds its process lock. The host's other endpoints begin to
   stop.
 - **Disposal after a timeout.** If work is still running when you dispose the endpoint or its host, the disposal throws the
   `TimeoutException`. When the work has ended, the endpoint disposes its container on the thread pool, and then releases its
-  process lock. A host releases its own resources when all its endpoints have been disposed. You don't need to retry. If you
-  call `IAsyncDisposable.DisposeAsync` again, it waits for this release and throws any failure, which is also logged.
+  process lock. A host releases its own resources when all its endpoints have been disposed. You don't need to retry, but a
+  second call to `IAsyncDisposable.DisposeAsync` waits for this release and throws any failure, which is also logged.
 - **Components that must be disposed on a specific thread.** Wait until `IEndpoint.StopAsync` has finished, and then dispose
   the endpoint on that thread. A stop alone never disposes the container, not even if it times out.
 - **A failed stop.** `IEndpoint.Stopped` faults with the failure, and `IEndpoint.StopAsync` throws it. Disposal throws it only
@@ -298,8 +297,8 @@ process, for at most `timeout`.
   while another process runs the endpoint, and a running process receives no requests.
 - **`timeout` must be finite, and must cover the whole handover:** the `OnHandoverRequested` work, the 30 seconds of the stop,
   and the disposal of the container, which has up to two more minutes.
-- **If the timeout expires,** the exception says that the running process didn't respond. If the new process waited the whole
-  time for another process's request to end, the exception says that it never made its own request.
+- **If the timeout expires,** the exception says that the running process didn't respond or, if another process's request was in
+  progress the whole time, that the new process never made its own.
 - **A request can arrive while the endpoint is still starting,** such as during its `OnClaimed` work. The endpoint then hands
   over immediately, without its `OnHandoverRequested` work, and its start throws an exception that says so.
 - **Test clocks.** The running endpoint checks for a request every half second, on its registered `TimeProvider`. A test that

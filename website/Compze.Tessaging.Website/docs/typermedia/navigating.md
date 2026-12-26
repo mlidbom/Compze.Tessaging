@@ -2,8 +2,8 @@
 
 Code navigates remotable typermedia APIs through `IRemotableTypermediaNavigator`, both those of other endpoints and those of its own
 endpoint. The navigator gets the results of tueries, and posts tommands. It sends each one to the endpoint that serves its type, which it
-finds through the same discovery as all endpoints use. You configure no addresses and no routes. If several endpoints serve the same API,
-each tuery and tommand contains the id of its endpoint, and the code that navigates the API stays the same. See
+finds through endpoint discovery. You configure no addresses and no routes. If several endpoints serve the same API, each tuery and tommand
+contains the id of its endpoint, and the code that navigates the API stays the same. See
 [An API that several endpoints serve](endpoint-addressed-tessages.md).
 
 ## The navigating endpoint
@@ -31,8 +31,8 @@ The navigator is a singleton, so your classes can have it as a constructor depen
 Each step uses a tuery or tommand from the resource that the previous step returned. Getting the start resource requires no network call,
 because the tuery creates its result itself.
 
-`Get` and `Post` are synchronous throughout. They don't wait for an asynchronous method. They block only the calling thread, and need no free
-thread-pool thread, so they also work when all of the process's pool threads are busy.
+`Get` and `Post` are synchronous throughout: they don't wait for an asynchronous method. They block only the calling thread, so they also work
+when all of the process's thread-pool threads are busy.
 
 If the navigating endpoint serves the tuery or tommand itself, `Get` and `Post` run the handler on the calling thread, and so can only run a
 synchronous handler. If the handler returns a `Task`, they throw an exception before the handler runs. The message says to call `GetAsync` or
@@ -52,9 +52,9 @@ A `NavigationSpecification` describes a navigation of several steps as one value
 [!code-csharp[](navigating.cs#get_and_select)]
 
 You can navigate a specification with any remotable navigator, as often as you like, with `navigator.NavigateAsync(specification)`,
-`navigator.Navigate(specification)` or `specification.NavigateOn(navigator)`. So an API can publish specifications for its common
-navigations in its [tapi](~/docs/concepts.md#tapi). Clients can use them directly, or add more steps. The tapi needs only
-Compze.Tessaging.Abstractions for this.
+`navigator.Navigate(specification)` or `specification.NavigateOn(navigator)`. So an API can publish its common navigations as
+specifications in its [tapi](~/docs/concepts.md#tapi), which needs only Compze.Tessaging.Abstractions for this. Clients can use them directly,
+or add more steps.
 
 ## What a navigation guarantees
 
@@ -99,7 +99,7 @@ Compze.Tessaging.Abstractions for this.
   second time, or if no next process comes in time, the call fails with a `TessageOutcomeUnknownException`.
 - **So a tuery's handler can run twice for one call, and must only read.** The first run may still be in progress when the second begins. If a
   handler changes something, use a tommand.
-- **Two Compze versions may be unable to communicate.** If two processes use different versions of the transport protocol, neither connects to the
+- **Two Compze versions may be unable to communicate.** Processes that use different versions of the transport protocol don't connect to each
   other. A navigation that only such a receiver could serve waits for a server, and then fails with a `NoHandlerForTypermediaTypeException`. Its
   `FailedConnections` contains the receiver's address, with a `ProtocolVersionMismatchException` that names the version of each process. A process
   that starts the receiver itself can replace it with one that uses its own Compze packages, and repeat the call. If the receiver has replaced
@@ -109,9 +109,9 @@ Compze.Tessaging.Abstractions for this.
 
 - **Navigating within a transaction fails immediately,** because a remote tuery or tommand can't be part of the caller's transaction.
 - **An endpoint can navigate its own API.** If the navigating endpoint serves the type itself, the call is executed there, immediately, even if
-  another endpoint serves the type too, unless the call is addressed to that endpoint. It is executed exactly as in another endpoint, but without
-  the transport: it is serialized, runs in its own scope or unit of work, and has the same guarantees. The caller gets a copy of what the handler
-  returned. So you can move an API to another endpoint without changing the code that navigates it.
+  another endpoint serves the type too, unless the call is addressed to that one. It is executed exactly as in another endpoint, but without the
+  transport: it is serialized, runs in its own scope or unit of work, and has the same guarantees. The caller gets a copy of the handler's
+  result. So you can move an API to another endpoint without changing the code that navigates it.
 
 ### Failures
 
