@@ -78,13 +78,11 @@ public interface IResultCreatingTuery<out TResult> : ITuery<TResult> where TResu
    TResult CreateResult();
 }
 
-//A strictly local tessage is guaranteed not to be remotable. A tessage interface that is merely not declared remotable gives no
-//such guarantee, because a class that implements it may be remotable. The guarantee lets frameworks enforce how these tessages
-//are used, and forbid combinations of interfaces that make no sense.
 ///<summary>A tessage that is executed only in the process of its caller, by a handler in the same container. It<br/>
 /// needs no type mapping, and does not have to be serializable.</summary>
 ///<remarks>A type cannot be both an <see cref="IStrictlyLocalTessage"/> and an <see cref="IRemotableTessage"/>.<br/>
-/// Using such a type throws.</remarks>
+/// Using such a type throws. So a tessage of this type is never remotable. An interface that is merely not<br/>
+/// remotable gives no such guarantee, because a type that implements it may be.</remarks>
 public interface IStrictlyLocalTessage;
 
 
@@ -124,8 +122,6 @@ public interface IRemotableTommand<out TResult> : ITommand<TResult>, IRemotableT
 /// result arrives, the tuery is sent once more.</remarks>
 public interface IRemotableTuery<out TResult> : ITuery<TResult>, IRemotableTessage where TResult : class;
 
-//A client that is not a .NET application can't create the result itself. It must send the tuery to the closest .NET endpoint,
-//which returns the result.
 ///<summary>An <see cref="IRemotableTuery{TResult}"/> that creates its own result, so it is not sent to an endpoint<br/>
 /// and needs no handler. See <see cref="IResultCreatingTuery{TResult}"/>.</summary>
 public interface IRemotableResultCreatingTuery<out TResult> : IRemotableTuery<TResult>, IResultCreatingTuery<TResult> where TResult : class;
