@@ -190,7 +190,9 @@ public class TessageHandlerMap
 
       var unroutableTommandTypes = remotableVoidTommandTypes.Where(tommandType => !tommandType.Is<IExactlyOnceTommand>() && !tommandType.Is<IAtMostOnceTypermediaTommand>()).ToArray();
       State.Assert(unroutableTommandTypes.Length == 0,
-                   $"Handlers are registered for these remotable tommand types, but tommands of these types cannot be routed to them: {string.Join(", ", unroutableTommandTypes.Select(it => it.FullName))}. A remotable tommand must be either an exactly-once TessageBus tommand ({nameof(IExactlyOnceTommand)}) or an at-most-once typermedia tommand ({nameof(IAtMostOnceTypermediaTommand)}).");
+                   $"Handlers that run in a unit of work are registered for these remotable tommand types, but tommands of these types cannot be routed to them: {string.Join(", ", unroutableTommandTypes.Select(it => it.FullName))}. "
+                 + $"A remotable tommand with such a handler must be either an exactly-once TessageBus tommand ({nameof(IExactlyOnceTommand)}) or an at-most-once typermedia tommand ({nameof(IAtMostOnceTypermediaTommand)}). "
+                 + $"Register the handlers of at-least-once tommands with RegisterNonTransactionalAtLeastOnceTommandHandlers, and those of nontransactional typermedia tommands with RegisterNonTransactionalTypermediaTommandHandlers.");
 
       var handledTypes = handledTommandTypes.Concat(_nonTransactionalTommands.Keys)
                         .Concat(handledTeventTypes)

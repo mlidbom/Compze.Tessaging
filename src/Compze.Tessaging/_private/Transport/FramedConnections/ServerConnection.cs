@@ -133,7 +133,7 @@ sealed class ServerConnection
          if(!dispatched && !disconnected.IsCancellationRequested)
          {
             await ReplyAsync(_remoteAdmissionClosed.IsCancellationRequested ? TransportResponse.Stopping
-                                : TransportResponse.Failure(TransportOutcome.RejectedBeforeExecution, "Cancelled", "The caller cancelled before dispatch.")).caf();
+                                : TransportResponse.Failure(TransportOutcome.RejectedBeforeExecution, "Cancelled", "The caller cancelled the call before it was executed.")).caf();
          }
       }
 #pragma warning disable CA1031 // An exchange that couldn't be finished has no other way to reply. Closing the connection ends every exchange that is still pending on it.

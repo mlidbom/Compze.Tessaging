@@ -98,7 +98,7 @@ public abstract partial class Endpoint
             await inboxStopRegistration.DisposeAsync().caf();
             await stop.RunPhaseAsync("joining cancellation callbacks", () => callCancellation).caf();
          }
-         await stop.RunPhaseAsync("waiting for durable admissions to complete, and preparing to release its process ownership", () => endpoint.FinishProcessOwnershipAsync(stop.FailureCount == failureCountBeforeStoppingWriters, stop.ReportPhase)).caf();
+         await stop.RunPhaseAsync("waiting until the tessages that it sent to itself have been stored or rolled back, and preparing to release its process lock, if it has one", () => endpoint.FinishProcessOwnershipAsync(stop.FailureCount == failureCountBeforeStoppingWriters, stop.ReportPhase)).caf();
       }
 
       public Task HandOverAsync(Action<string> reportStopPhase) => _endpoint.HandOverAsync(reportStopPhase);

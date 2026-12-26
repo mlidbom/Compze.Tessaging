@@ -176,7 +176,7 @@ public class ExactlyOnceEndpoint : Endpoint
 
    private protected override async Task FinishProcessOwnershipAsync(bool areWritersStopped, Action<string> reportStopPhase)
    {
-      reportStopPhase("waiting for the admissions of the tessages that it sent to itself to complete");
+      reportStopPhase("waiting until the tessages that it sent to itself have been stored or rolled back");
       await _inbox.CloseSelfSendAdmissionAsync(unitsOfWork => reportStopPhase(DescribePendingApplicationUnitsOfWork(unitsOfWork))).caf();
       if(!areWritersStopped) return;
 

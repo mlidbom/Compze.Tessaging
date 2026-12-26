@@ -52,7 +52,7 @@ sealed class TommandRunnerOwnership(ITessagingSqlLayer.IInboxSqlLayer storage, E
             //holds that version's runner lock, that process has ended.
             var isAbandonedLegacyGeneration = legacyRunnerLock != null && owner.IsOpenIn(legacyDomainId, machine);
             State.Assert(owner.Generation == null || owner.IsOwnedBy(domain, machine) || isAbandonedLegacyGeneration, () =>
-               $"The tommand runner of endpoint {_endpointId} has not been closed normally on {owner.Location} (generation {owner.Generation}). " +
+               $"According to the database, the tommand runner of endpoint {_endpointId} is still open on {owner.Location} (generation {owner.Generation}). " +
                (owner.IsOpenIn(legacyDomainId, machine)
                    ? "A process with a version of Tessaging before 0.40.0-alpha is running it on this machine. Stop that process, and then start this one. "
                    : $"Its lock domain is {owner.LockDomainId}, but the lock domain of this process is {domain}, in {directory.FullName}. " +
