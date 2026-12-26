@@ -1,192 +1,217 @@
 # How endpoints are discovered
 
-An endpoint, or a `Client.TypermediaClient`, has a registry that lists addresses. Discovery asks the process at each address
-which endpoint it is, and keeps the connections up to date as processes start, stop and are replaced. Built 2026-12-24, from
-the topic [Design: a TypermediaClient finds and waits for its servers as an endpoint does](cloyt:topic?id=09581db9671842e59cb1f7bbb427305e).
+An endpoint, or a `Client.TypermediaClient`, has a registry that lists addresses. Discovery queries the process at each
+address for the endpoint that it runs, and updates the connections as processes start, stop and are replaced.
 
 | Concept | In the code |
 |---|---|
-| Discovery: the loop, the questions and which answers are used | [EndpointDiscovery](../_private/Routing/EndpointDiscovery.cs) |
-| What discovery tells of the endpoints it finds | [IDiscoveredEndpoints](../_private/Routing/IDiscoveredEndpoints.cs) |
-| Connections and the routes of tueries and typermedia tommands, for endpoints and clients | [TypermediaRouter](../_private/Routing/TypermediaRouter.cs) |
-| An endpoint's router, which adds delivery | [TessagingRouter](../_private/Routing/TessagingRouter.cs) |
-| A client's router | [TypermediaClientRouter](../Typermedia/Client/_private/TypermediaClientRouter.cs) |
+| Discovery: the loop, the queries, and which responses are used | [Routing/EndpointDiscovery.cs](../_private/Routing/EndpointDiscovery.cs) |
+| What discovery calls when it has found an endpoint | [Routing/IDiscoveredEndpoints.cs](../_private/Routing/IDiscoveredEndpoints.cs) |
+| Connections, and the routes of tueries and typermedia tommands, for endpoints and clients | [Routing/TypermediaRouter.cs](../_private/Routing/TypermediaRouter.cs) |
+| An endpoint's router, which adds delivery | [Routing/TessagingRouter.cs](../_private/Routing/TessagingRouter.cs) |
+| A client's router | [_private/TypermediaClientRouter.cs](../Typermedia/Client/_private/TypermediaClientRouter.cs) |
 
-- **The guarantee:** the advertisement of an endpoint's later process is never followed by that of an earlier one, and an endpoint
-  has one connection at a time. Exactly-once, in-order delivery rests on both, and is
-  [walked through below](#exactly-once-in-order-delivery-walked-through).
-- **A process that hangs holds up nobody else.** Until 2026-12-24 an endpoint asked one address after another, with no limit on how long the
-  answer could take. One process that accepted the connection and never answered kept an endpoint from starting, or from ever
-  discovering another endpoint.
+- **The guarantee:** the advertisement of an endpoint's later process is never replaced by that of an earlier one, and
+  there is at most one connection to an endpoint at a time. Exactly-once, in-order delivery depends on both. See [why
+  delivery stays exactly-once and in order](#why-delivery-stays-exactly-once-and-in-order).
+- **A process that hangs delays no other.** Each query has its own thread and a timeout. So a process that accepts the
+  connection and never responds doesn't prevent an endpoint from starting, or from discovering other endpoints.
 
-## One loop, and a thread for each question
+## One loop, and a thread for each query
 
-- **One loop reads the registry,** and it alone drops and installs connections, one at a time, awaiting each. So however many
-  questions are open, no two connections are ever installed or dropped at the same time.
-- **Each question has a thread of its own,** so the loop never waits for a process. A question does nothing but get the
-  answer. A process has 15 seconds to answer, on the container's clock, and the question then fails. It fails too if the answer isn't valid: that's the failure
-  of the process that gave it, and concerns no other.
-- **An answer is valid as a whole or not at all.** It's not when a part is missing, a type id can't be read, or it advertises a type that no route can serve
-  (`Question.AssertRoutable`). That is judged before the answer is used, so nothing of an invalid one is ever recorded. Were an answer without its
-  `HandledTessageTypes` taken for one that handles nothing, every tessage that is still to be delivered to the endpoint would be stranded for good. What fails once
-  a valid answer is used, such as recording it, is this endpoint's own failure, and fatal.
-- **The loop wakes** when the registry signals a change, when a question is answered, and at the latest after a second. The second
-  is for what no signal tells: a process that has crashed, and an address to try again.
+- **One loop reads the registry.** Only this loop drops and installs connections, one at a time, and it awaits each of
+  them. So however many queries are pending, no two connections are ever installed or dropped at the same time.
+- **Each query has its own thread,** so the loop never waits for a process. The thread only gets the response, and
+  doesn't use it.
+- **A query fails if the process doesn't respond within 15 seconds,** on the `TimeProvider` registered in the container.
+  It also fails if the response isn't valid. Both are failures of the process at that address, and affect no other.
+- **A response is valid or invalid as a whole.** It is invalid if a part is missing, if a type id can't be read, or if
+  it advertises a type that no route can serve (`EndpointDiscovery.Query.AssertRoutable`). This is checked before the
+  response is used, so no part of an invalid response is ever recorded. If a response without its
+  `EndpointInformation.HandledTessageTypes` were treated as one from an endpoint that handles nothing, all undelivered
+  tessages to that endpoint would be stranded permanently.
+- **A failure while a valid response is used,** such as while the advertisement is stored, is this endpoint's own
+  failure, and is fatal.
+- **The loop wakes** when the registry signals a change, when a query has completed, and at the latest after one second.
+  The one-second interval is for what no signal reports: a process that has crashed, and an address that must be tried
+  again.
+- **An application's own registry may throw when the token of its wait is cancelled,** which happens each time a query
+  completes. An `OperationCanceledException` then only wakes the loop. Any other exception means that the registry
+  [can't be read](#what-differs-between-an-endpoint-and-a-client).
 
-Each time it wakes, it makes a pass:
+Each time the loop wakes, it makes a pass:
 
 1. It reads the registry.
 2. It drops the connections to addresses that are no longer registered.
-3. It uses the answers that have arrived, in the order the questions were asked. An answer from an address that isn't registered any
-   more is dropped. If the process that answered is already connected, it stays connected where it is.
-4. It asks at each registered address that has no connection, whose last question failed, or whose connection requires it: calls over it are
-   suspended or closed, or best-effort delivery has met another instance of the endpoint there.
+3. It uses the responses that have arrived, in the order in which the queries were started. It ignores a response from
+   an address that is no longer registered. If the process that responded is already connected, its connection stays as
+   it is.
+4. It queries each registered address that has no connection, whose last query failed, or whose connection requires it.
+   A connection requires it when calls over it are suspended or closed, or when best-effort delivery has found another
+   instance of the endpoint there.
 
-**A process that is listed at two addresses is connected at one of them,** for as long as it can be reached there. A registry can list it
-so, such as by its machine's name and by its IP address. The other address has no connection, so it's asked at each pass. When a call or a
-delivery couldn't reach the process where it is connected (`EndpointConnection.HasFailedToReachProcess`), and it answers at the other address, it is
-connected there instead, as any other process is. Until 2026-12-24 whichever address had answered last replaced the
-connection, at every pass.
+**A process that is listed at two addresses is connected at one of them,** as long as it can be reached there. A
+registry can list a process twice, for example by the name of its machine and by its IP address. The other address has
+no connection, so it is queried in each pass. If a call or a delivery couldn't reach the process at the connected
+address (`EndpointConnection.HasFailedToReachProcess`), and the process responds at the other address, it is connected
+there instead, in the same way as any other process.
 
-**There is at most one open question for each address.** An address isn't asked again until the loop has woken for another reason than an
-answer. Otherwise an address whose connection fails at once would be asked without a pause.
+**At most one query is pending for each address.** An address isn't queried again until the loop has woken for another
+reason than a completed query. Otherwise, an address whose connection fails immediately would be queried again and again
+without a pause.
 
 ### What a start waits for
 
-- **An endpoint's start** completes once each address listed as it began has been tried: its answer has been used, it has
-  failed, or the address has left the registry. So a hanging process delays a start by 15 seconds at most. No later pass waits for a question.
-- **A client's `Build`** returns at once, and its first calls wait. The handler-availability timeout of a call counts only once
-  each address listed as the client was built has been tried, so that a timeout of zero means "call it if it's there, otherwise
-  fail at once".
-- **A call goes out as soon as one connected endpoint handles it.** So two endpoints that both handle a type are noticed only once both
-  are connected, and `Client.MultipleHandlersForTypermediaTypeException` is thrown only from then on.
+- **An endpoint's start** completes when each address that was listed when it began has been tried: its response has
+  been used, its query has failed, or the address has left the registry. So a process that hangs delays a start by at
+  most 15 seconds. No later pass waits for a query.
+- **A client's `TypermediaClient.Build`** returns immediately, and the client's first calls wait. The
+  handler-availability timeout of a call starts only when each address that was listed when the client was built has
+  been tried. So a timeout of zero means: call the endpoint if it is available, and otherwise fail immediately.
+- **A call is sent as soon as one connected endpoint handles it.** So if two endpoints handle a type, this is detected
+  only when both are connected. Only then is a `Client.MultipleHandlersForTypermediaTypeException` thrown.
 
 ### What differs between an endpoint and a client
 
-- **A registry of the application's own may throw** when the token of its wait is cancelled, which happens at each answer. An
-  `OperationCanceledException` then only wakes the loop. Any other failure is a failed read of the registry, as below.
-- **What connecting is.** For an endpoint it's recording the advertisement and starting the streams that deliver. For a client it's
-  knowing what the endpoint serves, and where.
-- **A registry that can't be read** is a fatal failure of an endpoint, which stops. Whoever hosts it can start it again. Nobody does
-  that for a client, so a client goes on with the endpoints it knows, and reads the registry again
-  (`_private.RetryingEndpointRegistry`). A call that finds no handler meanwhile fails with the registry's failure as the `InnerException`.
+- **What connecting means.** An endpoint records the advertisement, and starts the streams that deliver. A client only
+  registers what the endpoint handles, and its address.
+- **A registry that can't be read** is a fatal failure of an endpoint, which stops. The application that hosts it can
+  start it again. A client has no such host. So it continues with the endpoints that it knows, and reads the registry
+  again (`_private.RetryingEndpointRegistry`). If a call finds no handler meanwhile, its exception has the registry's
+  failure as the `InnerException`.
 
 ### Threads
 
-- **The loop waits on a thread of its own** (`ThreadingBX.DedicatedThread`), since it waits almost all the time, and would otherwise hold one of
-  the thread pool's few threads for each endpoint in the process.
-- **In a client the whole pass runs on that thread:** nothing in it awaits anything that hasn't completed. So a synchronous call finds its
-  endpoint while every thread-pool thread is busy.
-- **In an endpoint the pass goes on in the thread pool once it has to wait:** for the database, as an exactly-once endpoint records an
-  advertisement, or for the send loops of a connection that it drops. The loop awaits that rather than block its own thread on it: blocking
-  once stranded the ambient transaction, whose connection then held its locks until the transaction timed out.
-- **The loop's thread lives as long as discovery does,** since Windows cancels the I/O that a thread began when that thread ends, such as a
-  database command that the pass still awaits.
+- **The loop waits on its own thread** (`ThreadingBX.DedicatedThread`). It waits almost all the time, and would
+  otherwise block one of the few threads of the thread pool for each endpoint in the process.
+- **In a client, the whole pass runs on that thread,** because nothing in it awaits a task that hasn't completed. So a
+  synchronous call can find its endpoint even while every thread-pool thread is busy.
+- **In an endpoint, the pass continues on the thread pool when it has to wait.** This is the case when an exactly-once
+  endpoint stores an advertisement in its database, and when a dropped connection's send loops must end. The loop awaits
+  this, and doesn't block its own thread. If it blocked, the ambient transaction could be left open, and its connection
+  would hold its locks until the transaction times out.
+- **The loop's thread lives as long as discovery runs.** When a thread ends, Windows cancels the I/O that the thread
+  started, such as a database command that the pass still awaits.
 
-## Exactly-once, in-order delivery, walked through
+## Why delivery stays exactly-once and in order
 
-### What delivery needs of discovery
+### What delivery requires of discovery
 
-A receiver's advertisement decides what is stored for it, and what is stranded: when a new advertisement lacks a type that the
-previous one had, the undelivered tessages of that type are stranded for good ([peers](peers.md#the-advertisement-lifecycle)). And
-the pair's order rests on one stream at a time sending from a backlog loaded after it registered with the outbox's numbering
-([how the outbox numbers each pair's tessages](how-the-outbox-numbers-each-pairs-tessages.md)). So discovery has to give:
+A receiver's advertisement determines which tessages are stored for it, and which are stranded. When a new advertisement
+lacks a type that the previous one had, the undelivered tessages of that type are stranded permanently: see [the
+advertisement lifecycle](peers.md#the-advertisement-lifecycle). And the order of the tessages to a receiver requires
+that only one stream at a time sends them, and that this stream loads its backlog after it has registered with the
+outbox's numbering: see [how the outbox numbers each pair's tessages](how-the-outbox-numbers-each-pairs-tessages.md). So
+discovery must ensure three things:
 
-1. **An earlier process's advertisement is never recorded after a later one's.** Otherwise what only the later process handles is
-   stranded, although it runs and handles it.
-2. **An advertisement is recorded before a connection is installed.** Otherwise the new stream loads and delivers tessages that the
-   recording is about to strand.
-3. **A receiver's old stream has ended before its new one starts.**
+1. **The advertisement of an earlier process is never recorded after that of a later one.** Otherwise, tessages that
+   only the later process handles would be stranded, although that process runs and handles them.
+2. **An advertisement is recorded before the connection is installed.** Otherwise, the new stream would load and deliver
+   tessages that the recording is about to strand.
+3. **The old stream to a receiver has ended before the new one starts.**
 
 ### 1. An earlier process's advertisement is never recorded after a later one's
 
-**The rule: an answer is used only if its question was asked after the last use of an answer of the same endpoint.** Otherwise the
-address is asked again at once.
+**The rule: a response is used only if its query was started after the last use of a response from the same endpoint.**
+If not, the address is queried again immediately.
 
-The proof. An exactly-once endpoint's processes answer discovery one after another, never two at the same time: a process
-listens only while it holds the endpoint's process lock. Say that process P gave the answer used last, and that Q gives the next
-answer for the same endpoint that the rule lets through.
+The proof: the processes of an exactly-once endpoint respond to discovery one after another, never two at the same time,
+because a process listens only while it holds the endpoint's process lock. Assume that the response used last came from
+process P, and that the next response from the same endpoint that the rule permits comes from process Q.
 
-- P answered before its answer was used.
-- Q was asked after that use, and answered after it was asked.
-- So Q answered after P did, and is P itself or a later process. ∎
+- P responded before its response was used.
+- The query to Q was started after that use, and Q responded after its query was started.
+- So Q responded after P did. Therefore, Q is either P itself or a later process. ∎
 
-Questions are numbered, and the rule compares numbers, so no clock is involved. The loop alone asks questions and uses answers,
-so "asked after that use" is a number higher than the last one given out when the answer was used.
+The queries are numbered, and the rule compares these numbers, so no clock is involved. Only the loop starts queries and
+uses responses. So "started after that use" means that the number is higher than the last one that had been assigned
+when the response was used.
 
-**Why the order of the questions isn't enough:** a question can wait at an address before anything listens there, as with a registry of
-fixed addresses. The endpoint's next process can then answer a question that was asked before the one its old process
-answered. The first version of this used answers in the order of their questions, and stranded a tevent in that case.
+**Why it isn't enough to use the responses in the order of their queries:** a query can wait at an address before
+anything listens there, for example with a registry of fixed addresses. The endpoint's next process can then respond to
+a query that was started before the query to which its old process responded. In the order of the queries, the old
+process's advertisement would then be recorded last, and tessages would be stranded.
 `ExactlyOnce.When_a_receivers_old_process_answers_discovery_after_its_next_process_has` specifies both orders.
 
-- **The numbers are kept for as long as discovery runs,** also for an endpoint that has no connection any more: its old process's
-  answer can arrive after its next process has come and gone.
-- **An advertisement never changes while a process runs,** so it doesn't matter how long after the answer it's recorded.
-- **An answer from an address that has left the registry isn't used.** The registry is read after the answer arrived, so a process that
-  retracted its address before then isn't connected to.
-- **A best-effort endpoint has no process lock,** so an old and a new process of it can run at the same time, and the proof doesn't hold for
-  it. It has nothing stored to strand. The registry decides which of the two its peers are connected to:
-  [when two instances of an endpoint discover each other](when-two-instances-of-an-endpoint-discover-each-other.md).
-- **The limit is the process lock's own:** a process that loses its lock while it runs stops itself, and until it has, it and the next one
-  can both answer ([the process lock](storage.md#the-process-lock)). That was so before too.
+- **The query numbers are retained for as long as discovery runs,** also for an endpoint that has no connection any
+  more. The response of its old process can arrive after its next process has started and stopped.
+- **An advertisement never changes while a process runs,** so it doesn't matter how long after the response it is
+  recorded.
+- **A response from an address that has left the registry isn't used.** The registry is read after the response has
+  arrived. So there is no connection to a process that had retracted its address by then.
+- **The proof doesn't apply to a best-effort endpoint,** because it has no process lock, and an old and a new process of
+  it can run at the same time. Nothing is stored for it that could be stranded. The registry determines which of the two
+  its peers connect to: see [when two instances of an endpoint discover each
+  other](when-two-instances-of-an-endpoint-discover-each-other.md).
+- **The proof depends on the process lock.** A process that loses its lock while it runs stops itself. Until it has
+  stopped, both this process and the next one can respond. See [the process lock](storage.md#the-process-lock).
 
-### 2. and 3. The order of an installation
+### 2. and 3. The order in which a connection is installed
 
-`TessagingRouter.ConnectAsync` does the same as before 2026-12-24, in the same order, and the loop awaits all of it before it does anything
-else:
+`TessagingRouter.ConnectAsync` performs these steps. The loop awaits all of them before it does anything else:
 
 1. **`TessagingConnection.StartInstallation`** counts the installation as work in flight, for the testing host.
-2. **`IPeerRegistry.RecordAdvertisementAsync`** strands what the new advertisement lacks, stores it, puts it into effect in
-   memory, and resolves what is held for the peer.
-3. **`TessagingRouter.DropConnectionAsync`** drops the connection to the process that was at the address, and any other connection to the same
-   endpoint. It waits until their send loops have ended.
-4. **`TessagingRouter.TryInstall`** publishes the routes and starts the new streams, in one update of the router's monitor.
+2. **`IPeerRegistry.RecordAdvertisementAsync`** strands the tessages of the types that the new advertisement lacks,
+   stores the advertisement, puts it into effect in memory, and decides what to do with the tevents that are held for
+   the peer.
+3. **`TessagingRouter.DropConnectionAsync`** drops the connection to the process that was at the address, and any other
+   connection to the same endpoint. It waits until their send loops have ended.
+4. **`TessagingRouter.TryInstall`** publishes the routes and starts the new streams, in one update under the router's
+   monitor.
 
-So a stream starts only after the recording, and after the endpoint's old stream has ended. **The connection to replace is looked up
-when the answer is used,** not when the question was asked: other answers may have installed and dropped connections in between.
+So a stream starts only after the advertisement has been recorded, and after the endpoint's old stream has ended. **The
+connection to replace is looked up when the response is used,** not when the query was started, because other responses
+may have installed and dropped connections meanwhile.
 
-**What is published while an answer waits to be used** goes by the advertisement in effect until then, as it always has between a process's
-start and its discovery. The recording then strands what the new process doesn't handle.
+**The previous advertisement stays in effect until the response is used.** It determines what is stored for the peer, as
+it also does between a process's start and its discovery. The recording then strands what the new process doesn't
+handle.
 
-### When another endpoint takes over what one handled
+### When another endpoint takes over a handler
 
-An exactly-once tommand's type has one connected handler at most. A pass drops the connections to unregistered addresses before it
-uses any answer, and reads the registry before both. So when a new endpoint has replaced one that is gone, the old one's route is removed
-before the new one's is added.
+The type of an exactly-once tommand can have only one connected handler. A pass reads the registry, then drops the
+connections to unregistered addresses, and then uses the responses. So when a new endpoint has replaced one that is
+gone, the old one's route is removed before the new one's is added.
 
 ### Calls that couldn't reach a process
 
-When a call can't reach a process, its connection is suspended for calls until that process has answered again. **Only an answer to a question
-asked after the suspension resumes it:** an earlier one says nothing about whether the process can be reached since. This concerns
-tueries and typermedia tommands alone. The streams don't stop when calls do.
+When a call can't reach a process, its connection is suspended for calls until the process has responded again. **Only
+the response to a query that was started after the suspension resumes it,** because an earlier response doesn't show
+whether the process can still be reached. This applies only to tueries and typermedia tommands. The delivery streams
+continue when calls are suspended.
 
-### The windows
+### Crashes, stops and hanging processes during discovery
 
-- **A crash before the recording has committed:** nothing has changed, or the reconciliation has stranded what the new
-  advertisement lacks. The next start asks again, and records again.
-- **A crash after the recording, before the new stream starts:** the advertisement is stored. The next start's connection loads
-  the backlog.
-- **A stop during a pass:** the stop cancels the open questions, and waits for the pass, so for any recording in it, and for the questions'
-  threads. Nothing of discovery runs once the endpoint gives up its process lock.
-- **A process that answers and then ends before its answer is used:** if its address is still registered, a connection to it is
-  installed, as when it had ended just after. Its deliveries fail and are tried again until its next process is discovered.
-- **A process that hangs:** its question fails after 15 seconds and is asked again. The connections to all others are kept up to date
-  meanwhile. What is stored for the endpoint waits.
+- **A crash before the advertisement has been stored:** either nothing has changed, or the tessages of the types that
+  the new advertisement lacks have been stranded. After its next start, the endpoint queries again, and records the
+  advertisement again.
+- **A crash after the advertisement has been stored, and before the new stream starts:** after the next start, the
+  connection loads the backlog.
+- **A stop during a pass:** the stop cancels the pending queries. It waits for the pass, including any recording in it,
+  and for the threads of the queries. No part of discovery still runs when the endpoint releases its process lock.
+- **A process that responds, and ends before its response is used:** if its address is still registered, a connection to
+  it is installed, as if it had ended just afterwards. Deliveries to it fail and are retried until its next process is
+  discovered.
+- **A process that hangs:** its query fails after 15 seconds, and is started again. Meanwhile, all other connections are
+  kept up to date. The tessages that are stored for the endpoint wait.
 
-## Where it's specified
+## Where it is specified
 
-- **Late answers:** `ExactlyOnce.When_a_receivers_old_process_answers_discovery_after_its_next_process_has`, and
+- **Late responses:** `ExactlyOnce.When_a_receivers_old_process_answers_discovery_after_its_next_process_has`, and
   `UnavailableEndpoints.When_an_endpoint_answers_discovery_only_once_it_is_registered_no_more`.
-- **Hanging processes, the 15 seconds, and a start that waits for every address:** `UnavailableEndpoints.When_a_registered_process_hangs`.
-- **A process listed at two addresses:** `ExactlyOnce.When_a_receiver_is_listed_at_two_addresses`,
+- **Processes that hang, the 15 seconds, and a start that waits for every address:**
+  `UnavailableEndpoints.When_a_registered_process_hangs`.
+- **A process that is listed at two addresses:** `ExactlyOnce.When_a_receiver_is_listed_at_two_addresses`,
   `UnavailableEndpoints.When_an_endpoint_is_listed_at_two_addresses`, and
   `When_best_effort_delivery_is_interrupted.delivery_goes_on_at_the_subscribers_other_address_once_it_cannot_be_reached_where_it_is_connected`.
-- **Invalid answers:** `UnavailableEndpoints.When_a_registered_process_gives_an_invalid_answer`, and
+- **Invalid responses:** `UnavailableEndpoints.When_a_registered_process_gives_an_invalid_answer`, and
   `ExactlyOnce.When_a_receivers_answer_to_discovery_lacks_what_the_receiver_handles`.
 - **An application's own registry:** `Typermedia.Given_an_applications_registry_that_throws_when_its_wait_is_cancelled`.
-- **Calls that wait, for both an endpoint and a client:** the facts with `PCTForEachCallerAttribute` in
+- **Calls that wait, from an endpoint and from a client:** the facts with `PCTForEachCallerAttribute` in
   `test/Compze.Tessaging.Specifications/Typermedia/UnavailableEndpoints`.
-- **Suspended calls:** `Routing.Given_a_connection_whose_calls_are_suspended`, in Compze.Tessaging.InternalSpecifications.
-- **A client's registry:** `Typermedia.Given_a_pure_client_whose_registry_cannot_be_read`, and those of a registry that lists no
-  endpoint, or an address where nothing listens.
-- **With every thread-pool thread held:** `WithExhaustedThreadPool.The_navigator_of_a_typermedia_client_calling_another_process`.
+- **Suspended calls:** `Routing.Given_a_connection_whose_calls_are_suspended`, in
+  Compze.Tessaging.InternalSpecifications.
+- **A client's registry:** `Typermedia.Given_a_pure_client_whose_registry_cannot_be_read`, and the specifications of a
+  registry that lists no endpoint, or an address where nothing listens.
+- **Calls while every thread-pool thread is busy:**
+  `WithExhaustedThreadPool.The_navigator_of_a_typermedia_client_calling_another_process`.
