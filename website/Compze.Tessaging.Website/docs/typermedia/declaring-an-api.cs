@@ -14,7 +14,7 @@ using Compze.TypeIdentifiers.DependencyInjection;
 namespace Compze.Tessaging.Typermedia.Documentation.DeclaringAnApi;
 
 #region start
-//The API's front door. Getting it takes no round trip: the caller creates the start resource itself.
+//The start of the API. Getting it requires no network call: the caller creates the start resource itself.
 public static class AccountsApi
 {
    public static Remotable.NonTransactional.Tueries.NewableResultLink<AccountsStartResource> Start => new();
@@ -41,7 +41,7 @@ public class AccountResource(Guid accountId, string email)
    public Guid AccountId { get; private set; } = accountId;
    public string Email { get; private set; } = email;
 
-   //A form the account hands out already filled in with its own id: the caller supplies only the new email.
+   //A form that already contains the account's id. The caller supplies only the new email.
    public ChangeEmailTommand ChangeEmail(string newEmail) => new(AccountId, newEmail);
 
    //A form whose handler acts outside the database: it sends an email.
@@ -61,7 +61,7 @@ public class ChangeEmailTommand(Guid accountId, string newEmail) : Remotable.AtM
    public string NewEmail { get; private set; } = newEmail;
 }
 
-//Sending an email is no database work: its handler runs outside any transaction.
+//Its handler sends an email, which isn't database work, so it runs outside any transaction.
 public class SendPasswordResetEmailTommand(Guid accountId) : Remotable.NonTransactional.Tommands.TypermediaTommand
 {
    public Guid AccountId { get; private set; } = accountId;
@@ -86,7 +86,7 @@ class AccountsApiEndpoint : BestEffortEndpointDeclaration<AccountsApiEndpoint>, 
       .ForTommand((OpenAccountTommand tommand, Accounts accounts) => accounts.Open(tommand.Email))
       .ForTommand((ChangeEmailTommand tommand, Accounts accounts) => accounts.ChangeEmail(tommand.AccountId, tommand.NewEmail));
 
-   //The handler takes the call's token last: the call's deadline cancels it.
+   //The handler's last parameter is the call's token, which is cancelled at the call's deadline.
    protected override void RegisterNonTransactionalTypermediaTommandHandlers(INonTransactionalTypermediaTommandHandlerRegistrar handle) => handle
       .ForTommand((SendPasswordResetEmailTommand tommand, Accounts accounts, Mailer mailer, CancellationToken cancellationToken) =>
                      mailer.SendPasswordResetAsync(accounts.Get(tommand.AccountId).Email, cancellationToken));
