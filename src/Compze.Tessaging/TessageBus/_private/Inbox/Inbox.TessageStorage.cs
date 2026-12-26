@@ -37,7 +37,7 @@ class InboxTessageStorage(ITessagingSqlLayer.IInboxSqlLayer sqlLayer, EndpointId
                ._assert(affectedRows => affectedRows == 1);
 
    //The commit is attempted only after the database has acknowledged the update, which locks the row. So if it is uncertain
-   //whether the commit succeeded, the recovery scan of the next start waits for this write to end.
+   //whether the commit succeeded, the recovery scan of the next start waits until this write has been committed or rolled back.
    public async Task<bool> TryRecordFailedHandlingAttemptAsync(TransportTessage.Incoming tessage, HandlingFailure failure, TimeSpan failingDuration, CancellationToken cancellationToken) =>
       (await ExecuteInCancellableTransactionAsync(() => _sqlLayer.RecordFailedHandlingAttemptAsync(tessage.TessageId, failure.StackTrace, failure.Message, failure.ExceptionType, failingDuration, cancellationToken), cancellationToken).caf()) == 1;
 

@@ -85,8 +85,8 @@ public class EndpointHost : IEndpointHost
       if(!starts.Succeeded) throw await RollBackStartupAsync(starts, cancellationToken).caf();
 
       _isStarted = true;
-      //The monitor outlives any TransactionScope of the caller, including one that suppresses the transaction, so it must run
-      //outside it.
+      //The monitor must run outside any TransactionScope of the caller, because it outlives the scope. That includes a scope that
+      //suppresses the transaction.
       IReadOnlyList<Endpoint> startedEndpoints = [.._endpoints];
       _fatalStopMonitor = Task.RunOutsideTransactionScopeAsync(() => StopRemainingEndpointsOnFailureAsync(startedEndpoints));
    }

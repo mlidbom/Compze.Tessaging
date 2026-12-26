@@ -175,7 +175,7 @@ partial class TessagingConnection
             //fatal.
             catch(PeerExchangeFailedException probeException)
             {
-               //If the stop cancelled the probe, exit. This doesn't show that the peer is still unreachable.
+               //If the stop cancelled the probe, exit, and don't count the probe as failed.
                _connection._cancellationSource.Token.ThrowIfCancellationRequested();
                _hasFailedToReachPeer = probeException.IsPeerUnreachable;
                _consecutiveProbeFailures++;

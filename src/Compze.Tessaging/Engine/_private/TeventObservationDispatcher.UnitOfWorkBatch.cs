@@ -45,9 +45,8 @@ sealed partial class TeventObservationDispatcher
             it.StartCommit(this);
          });
          //The handlers of TransactionCompleted run in the order in which they were registered, and if one throws, the rest don't
-         //run. This handler is therefore registered last. It is registered while the transaction prepares, after the participants
-         //that do their work then, such as the outbox, which can open a connection. So it runs after the handlers that dispose
-         //the connections, and doesn't prevent any of them from running.
+         //run. So this handler must run after the handlers that dispose the connections. It is therefore registered while the
+         //transaction prepares, after the participants that do their work then, such as the outbox, which can open a connection.
          _transaction.TransactionCompleted += (_, _) => ThrowUnreportedPostCommitFailure();
       }
 

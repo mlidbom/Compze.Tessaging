@@ -37,8 +37,8 @@ public partial class When_forced_stop_races_an_inbox_failure
       }
       finally
       {
-         //The specification stopped the outbox itself and sent nothing. So it can release the lock itself, now that the rejection
-         //has been verified.
+         //The specification stopped the outbox itself and sent nothing, so nothing can still be writing. The process lock can be
+         //released now that the rejection has been verified.
          await processLock.ReleaseAsync();
       }
    }

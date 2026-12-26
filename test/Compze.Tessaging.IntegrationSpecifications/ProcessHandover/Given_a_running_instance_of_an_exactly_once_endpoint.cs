@@ -201,8 +201,8 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
             {
                FirstInstance.ContainerDisposalGate.Open();
                await startTask;
-               //Waits until the handover has ended. Disposing the endpoint before that would throw the failure of the stop's
-               //attempt.
+               //Waits until the handover has ended. Disposing the endpoint before that would throw the exception with which the
+               //stop's attempt failed.
                await FirstInstance.Endpoint.Stopped.AwaitCompletionWithinAsync(TimeSpan.FromSeconds(30));
             }
          }

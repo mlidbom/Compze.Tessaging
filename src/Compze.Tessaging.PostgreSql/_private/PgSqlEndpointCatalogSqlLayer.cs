@@ -30,9 +30,9 @@ partial class PgSqlEndpointCatalogSqlLayer(IPgSqlConnectionPool connectionFactor
       await _connectionFactory.UseCommandAsync(
          async command => 1 == await command
                    .SetCommandText(
-                       //ON CONFLICT DO NOTHING applies only to the key on the name. If another process has registered the
-                       //endpoint at the same time, this statement affects no row. A violation of the unique EndpointId still
-                       //throws.
+                       //ON CONFLICT DO NOTHING applies only to the key on the name. If another registration of the same name has
+                       //inserted its row at the same time, this statement affects no row. A violation of the unique EndpointId
+                       //still throws.
                        $"""
 
                         INSERT INTO {Catalog.TableName}

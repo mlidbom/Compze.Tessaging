@@ -134,7 +134,7 @@ sealed class FramedConnectionServer : IAsyncDisposable
       {
          this.Log().Warning(exception, "Closed a connection with an invalid protocol frame.");
       }
-      catch(OperationCanceledException) when(_stopAccepting.IsCancellationRequested) {} //The stop ended the negotiation, or no longer waits for the client to close the connection.
+      catch(OperationCanceledException) when(_stopAccepting.IsCancellationRequested) {} //The stop cancelled the negotiation, or the wait for the client to close the connection.
       catch(IOException exception) when(ConnectionErrors.IsDisconnect(exception)) {} //The server closed the connection, the client closed its end, or the client disappeared while it was connected. The client detects and handles the failure.
    }
 

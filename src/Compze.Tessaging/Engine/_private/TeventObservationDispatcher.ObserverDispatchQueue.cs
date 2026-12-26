@@ -96,8 +96,7 @@ sealed partial class TeventObservationDispatcher
 
       void Commit(CommitOrderedQueue<IReadOnlyList<IPublisherTevent<ITevent>>>.Position position)
       {
-         //If the queue has ended, it has dropped the position and reported its observations as dispatched, so nothing remains to
-         //be done.
+         //If the queue has ended, it has dropped the position, and has already reported its observations as dispatched.
          if(_state.Update(it => it.PendingObservations.Commit(position) && it.TryStartPump())) StartPumpWithoutExecutionContext();
       }
 
@@ -196,10 +195,11 @@ sealed partial class TeventObservationDispatcher
 
       async Task<bool> TryDispatchToObserverAsync(IReadOnlyList<IPublisherTevent<ITevent>> observation)
       {
-         //Set in this async method, so the observer's call sees the value, and it is reset for the pump when the method returns.
+         //The value is set inside this async method. So it flows into the observer's call, and the pump no longer has it once
+         //this method has returned.
          CurrentObserverQueue.Value = this;
-         //Each call gets a new scope. What the observer resolves must not belong to any caller's scope. The pump runs without an
-         //execution context, so there is no ambient transaction to join.
+         //Each call gets a new scope. What the observer resolves must not belong to any caller's scope. No execution context
+         //flows from the publisher to the pump, so there is no ambient transaction to join.
          if(TryBeginScope() is not {} scope) return false;
          try
          {

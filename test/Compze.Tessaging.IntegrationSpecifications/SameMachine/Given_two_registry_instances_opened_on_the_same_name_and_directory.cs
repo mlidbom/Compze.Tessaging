@@ -82,7 +82,8 @@ public class Given_two_registry_instances_opened_on_the_same_name_and_directory 
    {
       //The same process id as this process, but started a minute earlier: that identifies a process that has exited and whose id
       //the operating system has reused. The start time is part of the identity to detect exactly that. Two readers may see
-      //slightly different start times for the same live process, and a minute is much more than that tolerance.
+      //slightly different start times for the same live process, so the comparison tolerates a small difference. A minute is far
+      //more than that.
       public after_an_address_is_announced_whose_announcing_process_is_no_longer_running() =>
          AnnouncingRegistry.AnnounceEndpointAddress(_endpointId, _address, new ProcessIdentity(Environment.ProcessId, ProcessIdentity.Current.StartTime - TimeSpan.FromMinutes(1)));
 

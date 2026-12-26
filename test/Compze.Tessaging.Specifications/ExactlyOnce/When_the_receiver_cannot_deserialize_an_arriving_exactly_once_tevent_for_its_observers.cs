@@ -24,7 +24,7 @@ public class When_the_receiver_cannot_deserialize_an_arriving_exactly_once_teven
       await SendAsync(1);
       await HandledGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(30));
       _second = NumberedExactlyOnceTevent.CreateWithFirstDeserializationFailure(2);
-      //The whole batch must roll back, including the first tevent which the observer could read.
+      //The whole batch must be rolled back, including the first tevent, which the observer could read.
       await PublishInUnitOfWorkAsync(new NumberedExactlyOnceTevent(1), _second);
       await AwaitReceiverStopOrConditionAsync(() => HandledTeventNumbers.Contains(2), TestTimeout);
 

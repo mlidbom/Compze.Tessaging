@@ -62,8 +62,8 @@ class TypermediaLoopback
       var caller = call.Token;
       var forcedStop = _requestHandlers.ForcedStop;
       var response = _requestHandlers.DispatchLoopback(request, _typermediaRequestHandlers.ExecuteSynchronously, caller);
-      //If the call ended early, this throws what the asynchronous call throws when its wait for the response is cancelled after
-      //the call was submitted.
+      //If the call ended early, this throws the same exceptions as an asynchronous call that is cancelled while it waits for the
+      //response, after it was submitted.
       if(response.Outcome != TransportOutcome.Success)
       {
          if(caller.IsCancellationRequested) throw new RemoteCallCanceledException(true, caller);
@@ -84,8 +84,9 @@ class TypermediaLoopback
       }
       catch(OperationCanceledException) when(caller.IsCancellationRequested)
       {
-         //The call was submitted to the same admission gate as a call from another endpoint, and the endpoint owns its execution.
-         //If the caller abandons the call while the handler is still running, the execution is still observed until it completes.
+         //The call was submitted to the same admission gate as a call that arrives through the transport, and the endpoint owns
+         //its execution. If the caller abandons the call while the handler is still running, the execution is still observed
+         //until it completes.
          _ = ObserveCompletionAsync(responseTask);
          throw new RemoteCallCanceledException(true, caller);
       }

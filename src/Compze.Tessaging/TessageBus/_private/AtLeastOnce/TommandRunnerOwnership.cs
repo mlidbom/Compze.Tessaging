@@ -16,8 +16,8 @@ sealed class TommandRunnerOwnership(ITessagingSqlLayer.IInboxSqlLayer storage, E
    readonly EndpointId _endpointId = endpointId;
    readonly Guid _generation = Guid.NewGuid();
    IProcessLockHold? _runnerLock;
-   //A writer can still be running after a failed stop. These references hold the operating system's locks until a close has
-   //waited for the writers to end, or the process ends.
+   //After a failed stop, a writer may still be running. These references prevent the operating system's locks from being released
+   //before the writers have ended or the process ends.
    static readonly IThreadShared<HashSet<IProcessLockHold>> ProcessRunnerLocks = IThreadShared.New(new HashSet<IProcessLockHold>());
 
    internal Guid Generation => _generation;

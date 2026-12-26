@@ -227,8 +227,8 @@ public class TessageHandlerMap
                          .ToHashSet();
    }
 
-   //This is a class of its own, because the result type is needed for more than handling. The advertisement uses it too: the
-   //remotable result of a remotable tommand must have a type-id mapping.
+   //A named class and not a bare tuple, because the result type is not only used for handling. The advertisement needs it too:
+   //the remotable result of a remotable tommand must have a type-id mapping.
    internal class TommandHandlerWithResult<TContext>(Type resultType, TessageHandlerWithResult<ITommand, TContext, object> handler)
    {
       internal Type ResultType { get; } = resultType;

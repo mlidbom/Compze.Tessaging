@@ -29,10 +29,10 @@ partial class Outbox
 
       public async Task PeerDiscoveredAsync(KnownPeer peer, CancellationToken cancellationToken)
       {
-         //The registry notifies its observers outside any transaction. This read omits stranded rows, but only a peer that is
-         //already known can have any. So at first discovery it returns everything that is bound to the peer. Tevents held for a
-         //required peer are not included. They are bound only once the peer's advertisement is stored, so that a crash can't
-         //leave a tevent bound to a peer that this endpoint doesn't know.
+         //The registry notifies its observers outside any transaction. This read returns everything that is bound to the peer,
+         //except stranded rows, which only an already known peer can have. Tevents held for a required peer are not bound to it
+         //yet. That happens only once its advertisement is stored, so that a crash can't leave a tevent bound to a peer that this
+         //endpoint doesn't know.
          var existingDeliveries = await _storage.GetUndeliveredTessagesForEndpointAsync(peer.Id, cancellationToken).caf();
          State.Assert(existingDeliveries.Count == 0,
                       $"First contact with peer {peer.Id}, but {existingDeliveries.Count} tessage(s) are already bound to its identity (types: {FormatDistinctTypeNames(existingDeliveries.Select(it => it.TypeId))}). "
@@ -47,9 +47,8 @@ partial class Outbox
 
       public async Task<bool> PeerAdvertisementReplacedAsync(KnownPeer previous, KnownPeer current, CancellationToken cancellationToken)
       {
-         //The registry notifies its observers without an ambient transaction, so this read runs in no transaction. Only if the
-         //peer no longer subscribes to or handles some of the undelivered tessages are they marked as stranded below, in a
-         //separate transaction.
+         //The registry notifies its observers without an ambient transaction, so this read runs in no transaction. Tessages are
+         //marked as stranded below, in a separate transaction, only if the peer has stopped subscribing to them or handling them.
          var undelivered = await _storage.GetUndeliveredTessagesForEndpointAsync(current.Id, cancellationToken).caf();
          if(undelivered.Count == 0) return false;
 
@@ -59,9 +58,9 @@ partial class Outbox
             var tessageType = tessage.TypeId.Type;
             if(tessageType.Is<ITevent>())
             {
-               //The peer's advertisement, as this endpoint reads it, omits subscriptions to types that this endpoint doesn't map.
-               //An earlier run of this endpoint, which mapped more types, may have published this row. So the type closure is
-               //asserted again. Otherwise a tevent could be stranded because the subscription that matches it was omitted.
+               //This endpoint ignores the subscriptions in a peer's advertisement whose types it doesn't map. An earlier run of
+               //this endpoint, which mapped more types, may have published this row. So the type closure is asserted again.
+               //Otherwise a tevent could be stranded because the subscription that matches it was ignored.
                _teventTypeClosures.AssertTypeClosureMapped(tessageType);
                if(!current.IsSubscribedToWrapperType(tessageType)) renouncedTevents.Add(tessage);
             } else if(!current.CanHandle(tessageType))

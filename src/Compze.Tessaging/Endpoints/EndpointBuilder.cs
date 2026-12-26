@@ -354,7 +354,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
          new SubscriptionNotificationSupport(container.RootResolver.Resolve<EndpointInstance>().Id, [..handlers.Publishers]));
       discovery.RegisterQueryHandler<EndpointInformationQuery, EndpointInformation>((_, _, _) => advertisement);
       var deliveringPublisherInstances = container.RootResolver.Resolve<DeliveringPublisherInstances>();
-      //This notice always comes from another endpoint, so there is always a sender.
+      //This notice always comes from another endpoint, through the transport, so there is always a sender.
       discovery.RegisterQueryHandler<DeliveryStartedOrResumedNotice, SubscriptionAcknowledgement>((notice, _, sender) => deliveringPublisherInstances.Accept(notice, sender._assert().NotNull()));
       discovery.RegisterQueryHandler<SubscriberConfirmationRequest, SubscriptionAcknowledgement>((request, scope, _) => scope.Resolve<BestEffortAttachments>().Confirm(request));
 

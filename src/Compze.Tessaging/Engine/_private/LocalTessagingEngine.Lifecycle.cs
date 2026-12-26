@@ -21,8 +21,8 @@ sealed partial class LocalTessagingEngine
    //running scopes and holds the process lock.
    readonly TaskCompletionSource _stoppingFinished = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly TaskCompletionSource _disposed = new(TaskCreationOptions.RunContinuationsAsynchronously);
-   //The number of fatal failures reported when the stop finished. It includes failures during cleanup, also after Stopped has
-   //completed early. Disposal throws the failures that are reported later.
+   //The number of fatal failures that had been reported when the stop finished, including those from its cleanup, even if Stopped
+   //completed earlier. Disposal throws the failures that are reported after that.
    int _reportedFatalFailureCount;
    volatile StopOperation? _stopping;
    IEndpointLifecycle? _endpointLifecycle;

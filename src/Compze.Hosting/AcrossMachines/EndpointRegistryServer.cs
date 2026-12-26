@@ -69,7 +69,7 @@ public sealed class EndpointRegistryServer : IAsyncDisposable
       var accepting = AcceptParticipantsUntilStoppedAsync(participantTasks);
       await accepting.caf(ConfigureAwaitOptions.SuppressThrowing);
 
-      await _stopping.CancelAsync().caf(); //Stops serving the participants, also when a failure and not the server's disposal ended the accept loop.
+      await _stopping.CancelAsync().caf(); //Stops serving the participants. The accept loop may have ended because of a failure and not because of disposal.
       _listeningSocket.Dispose(); //Reject new connections once the accept loop has ended.
       var serverTasks = Task.WhenAll([accepting, ..participantTasks]);
       await serverTasks.caf(ConfigureAwaitOptions.SuppressThrowing);

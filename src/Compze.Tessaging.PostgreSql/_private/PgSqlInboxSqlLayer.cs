@@ -123,9 +123,9 @@ partial class PgSqlInboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSq
                   """)
              .AddParameter(Admissions.SenderEndpointId, senderEndpointId.Value);
 
-   //If another transaction has locked the row, this statement waits for it. A write from the previous process may reach the row
-   //this late, even after the recovery scan. If that write is rolled back, the tessage is still unhandled, so a locked row
-   //doesn't mean that this execution can skip the tessage.
+   //If another transaction has locked the row, this waits for it instead of skipping the tessage. Even after the recovery scan,
+   //that can be a late write of the previous process. If that write is rolled back, the tessage is still unhandled, and must be
+   //handled.
    public async Task<bool> TryClaimForHandlingAsync(TessageId tessageId, CancellationToken cancellationToken) =>
       await _connectionFactory.UseCommandAsync(
          async command => null != await command

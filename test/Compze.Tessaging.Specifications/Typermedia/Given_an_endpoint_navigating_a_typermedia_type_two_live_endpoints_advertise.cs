@@ -36,8 +36,8 @@ public class Given_an_endpoint_navigating_a_typermedia_type_two_live_endpoints_a
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
 
-      //Deliberately short: the specification asserts on the message after the timeout, so waiting for the default timeout would
-      //only slow the suite.
+      //Deliberately short: the specification asserts on what the failure says after the timeout, so waiting for the default
+      //timeout would only slow the suite.
       protected override TimeSpan? HandlerAvailabilityTimeout => TimeSpan.FromMilliseconds(100);
    }
 

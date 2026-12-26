@@ -28,7 +28,8 @@ public class Advertisement_shrink_tests : EndpointHostTestBase
 
       //The retained tommand is delivered...
       await RemoteExactlyOnceTommandHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
-      //...but the tevent is not, because the advertisement of the returned endpoint no longer contains the subscription.
+      //...but the tevent is not delivered, because the advertisement of the returned endpoint no longer contains the
+      //subscription.
       (await RemoteExactlyOnceTeventHandlerThreadGate.TryAwaitPassedThroughCountEqualToAsync(1, WaitTimeout.Seconds(2))).Must().BeFalse();
    }
 
@@ -50,8 +51,8 @@ public class Advertisement_shrink_tests : EndpointHostTestBase
 
       //The tevent of the retained subscription is delivered...
       await RemoteExactlyOnceTeventHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
-      //...but the tommand is not. The advertisement of the returned endpoint no longer contains its type, so the tommand is
-      //stranded. If it were delivered, its handling would fail, and disposing the host would throw.
+      //...but the tommand is not delivered. The advertisement of the returned endpoint no longer contains its type, so the
+      //tommand is stranded. If it were delivered, its handling would fail, and disposing the host would throw.
       (await RemoteExactlyOnceTommandHandlerThreadGate.TryAwaitPassedThroughCountEqualToAsync(1, WaitTimeout.Seconds(2))).Must().BeFalse();
    }
 }

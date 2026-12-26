@@ -31,7 +31,7 @@ public abstract partial class Endpoint : IEndpoint
    readonly IDependencyInjectionContainer _container;
    readonly EndpointConfiguration _configuration;
    readonly IEndpointTransportServer _transportServer;
-#pragma warning disable CA2213 // The endpoint's container owns the map. The endpoint holds a reference to it because a stop that times out needs the map's gate and must not resolve it then.
+#pragma warning disable CA2213 // The endpoint's container owns the map. A stop that has timed out needs the map's gate, and must not resolve the map from the container then, so it uses this reference.
    readonly TransportRequestHandlerMap _requestHandlers;
 #pragma warning restore CA2213
    readonly EndpointAddressAnnouncement _addressAnnouncement;
@@ -103,8 +103,8 @@ public abstract partial class Endpoint : IEndpoint
       Task? stopping;
       try
       {
-         //What the start leaves running outlives any TransactionScope of the caller, including one that suppresses the
-         //transaction, so it must run outside it.
+         //What the start leaves running must run outside any TransactionScope of the caller, because it outlives the scope. That
+         //includes a scope that suppresses the transaction.
          stopping = await Task.RunOutsideTransactionScopeAsync(() => RunStartupUnlessStoppingAsync(cancellationToken)).caf();
       }
       catch(OperationCanceledException cancellation) when(cancellationToken.IsCancellationRequested)
@@ -125,7 +125,7 @@ public abstract partial class Endpoint : IEndpoint
       }
       catch(Exception failure) when(IsStartupResponsibleForCleanup)
       {
-         //A failed start is undone as a cancelled one is: the endpoint stops what it had started, and its disposal releases the
+         //A failed start is undone like a cancelled one: what it had started is stopped, and the endpoint's disposal releases the
          //rest.
          this.Log().Info($"Endpoint '{_configuration.Name}' ({Id}) stopping: its start failed");
          await StopAfterFailedStartAsync(failure, cancellationToken).caf();
@@ -133,8 +133,8 @@ public abstract partial class Endpoint : IEndpoint
       }
 
       if(stopping == null) return;
-      //If the stop failed or timed out, this throws. The lifecycle gate isn't held here, because another caller needs it to force
-      //that stop.
+      //This throws if the stop failed or timed out. It is awaited without holding the lifecycle gate, because another caller
+      //needs the gate to force the stop.
       await stopping.caf();
       State.Assert(false, $"Endpoint '{_configuration.Name}' ({Id}) has stopped, and a stopped endpoint never starts again: build a new endpoint from its declaration instead.");
    }
@@ -192,8 +192,8 @@ public abstract partial class Endpoint : IEndpoint
       this.Log().Info($"Endpoint '{_configuration.Name}' ({Id}) starting to listen");
 
       //The claim comes first, because it decides whether this process may run the endpoint. If the claim is rejected, this throws
-      //while nothing has started, so there is nothing to stop. However the claim ends, also if it is cancelled, the endpoint
-      //either holds the lock, which the stop releases, or holds nothing.
+      //while nothing has started, so there is nothing to stop. Whatever the outcome of the claim, including cancellation, the
+      //endpoint either holds the lock, which the stop releases, or holds nothing.
       cancellationToken.ThrowIfCancellationRequested();
       await ClaimProcessLockAsync(cancellationToken).caf();
       _isListening = true;
@@ -201,9 +201,9 @@ public abstract partial class Endpoint : IEndpoint
       cancellationToken.ThrowIfCancellationRequested();
       await _peerRegistry.StartAsync(cancellationToken).caf();
       await OpenInboxAndStartOutboxAsync(cancellationToken).caf();
-      //The endpoint has loaded its known peers and its storage is ready, so what the claim callbacks publish or send is delivered
-      //as from any other unit of work. The endpoint has not handled anything yet, so its handlers find what the callbacks
-      //prepared, such as the data that a store loads first.
+      //The claim callbacks run after the endpoint has loaded its known peers and its storage is ready. So what they publish or
+      //send is delivered as from any other unit of work. They run before the endpoint handles anything. So its handlers find what
+      //the callbacks prepared, such as the data that a store loads first.
       await RunClaimCallbacksAsync(cancellationToken).caf();
       StartHandling();
       cancellationToken.ThrowIfCancellationRequested();

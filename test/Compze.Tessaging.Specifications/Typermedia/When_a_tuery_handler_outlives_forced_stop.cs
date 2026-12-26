@@ -159,7 +159,7 @@ public class When_a_tuery_handler_outlives_forced_stop
             await using var observer = scope.Resolve<IRemoteTypermediaCall>().CancellationToken.Register(() => Cancelled.TrySetResult());
             Entered.SetResult();
             await Release.Task.WaitAsync(TimeSpan.FromSeconds(30));
-            //The scope must still serve the work whose stop attempt timed out.
+            //The scope must still be usable by the work that outlived the stop attempt.
             scope.Resolve<IRemoteTypermediaCall>().CancellationToken.IsCancellationRequested.Must().BeTrue();
             ScopeSurvived.SetResult();
             return new NumberResource();

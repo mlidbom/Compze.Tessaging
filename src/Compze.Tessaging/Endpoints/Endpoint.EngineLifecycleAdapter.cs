@@ -80,8 +80,9 @@ public abstract partial class Endpoint
             await stop.RunPhaseAsync("stopping its transport, and waiting for its callers to close their connections", endpoint.StopListeningAsync).caf();
             await stop.RunPhaseAsync("draining its inbox", () => endpoint.DrainInboxAsync(stop.ForcedStopToken)).caf();
             //This phase comes after the inbox has drained, because the inbox publishes these tevents. It comes before the
-            //engine's tevent observation stops, because an observer of administration tevents may publish application tevents. A
-            //handling attempt that outlives the draining of the inbox may publish administration tevents later. They are dropped.
+            //engine's tevent observation stops, because an observer of administration tevents may publish application tevents.
+            //Administration tevents that are published after this phase, by a handling attempt that outlived the draining of the
+            //inbox, are dropped.
             await stop.RunPhaseAsync("draining administration tevents", () => endpoint.ServiceLocator.Resolve<AdministrationTeventDispatcher>().StopAsync()).caf();
             await runEngineStopPhasesAsync(unitsOfWork => stop.ReportPhase(DescribePendingUnitsOfWork(unitsOfWork))).caf();
          }

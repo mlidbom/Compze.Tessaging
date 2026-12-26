@@ -22,7 +22,7 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
       {
          await oldClient.Stream.WriteAsync(new byte[] { 6 }, timeout.Token);
          try { (await oldClient.Stream.ReadAsync(new byte[1], timeout.Token)).Must().Be(0); }
-         catch(IOException) {} //The server closed on the legacy first byte.
+         catch(IOException) {} //The server closes the connection when it has read the legacy first byte.
       }
       _server.Posts.Must().Be(0);
    }
@@ -149,9 +149,9 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
       while(calls.Count < 2) //The calls arrive in either order, because neither was sent before the other.
       {
          var request = await peer.ReadRequestAsync(token);
-         //If the client discovers only by sending the first call that the lost connection is gone, that call uses its only
-         //replacement connection, which is the one that was dropped. The call then waits until discovery has found that the peer
-         //can be reached.
+         //When the client sent the first call, it may not have discovered yet that its connection was lost. The call then used
+         //its only replacement connection, and that is the one that was dropped. So the call now waits until discovery has found
+         //that the peer can be reached.
          if(request.Text.Contains("EndpointInformationQuery", StringComparison.Ordinal)) await ReplyToDiscoveryAsync(peer, request.Id, token);
          else calls.Add((request.Id, request.Text.Contains("\"first\"", StringComparison.Ordinal) ? "first" : "second"));
       }

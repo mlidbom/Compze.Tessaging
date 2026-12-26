@@ -113,8 +113,9 @@ partial class TessagingConnection
       void LoadUndeliveredTessages()
       {
          _step.StartStep("loading the tessages to the receiver that the endpoint's earlier processes left undelivered");
-         //The stream deliberately runs synchronously, on a dedicated thread, and sends nothing further until its first tessages
-         //have been delivered. It blocks that thread on the storage's asynchronous calls, as it does on the transport's below.
+         //The stream deliberately runs synchronously, on a dedicated thread. It always sends the tessages at the head of its
+         //queue, and nothing after them until they have been delivered. It blocks its thread on the storage's asynchronous calls,
+         //as it does on the transport's below.
 #pragma warning disable VSTHRD002 // Runs on the delivery stream's own thread, before it sends its first tessage.
          var undelivered = _tessageStorage.GetUndeliveredTessagesForEndpointAsync(_connection.EndpointInformation.Id, _connection._cancellationSource.Token).GetAwaiter().GetResult();
 #pragma warning restore VSTHRD002
@@ -218,8 +219,8 @@ partial class TessagingConnection
             _connection._transportMessagePoster.PostAsync(PairWithPredecessors(batch, predecessorSequenceNumber), _connection.RemoteAddress, _connection._cancellationSource.Token).GetAwaiter().GetResult();
          }
          //The peer is unreachable, or responded with a failure, such as rejecting the tessage until its predecessor has arrived.
-         //Only the peer can resolve either. The tessage is delivered by the first attempt after that. If the receiver already has
-         //the tessage, it ignores the copy.
+         //This endpoint can only try again until the peer has resolved it. If the peer already has the tessage, it ignores the
+         //copy.
          catch(PeerExchangeFailedException exception)
          {
             //If the stop interrupted the send, this is not a delivery failure. The tessage remains undelivered in the outbox, and

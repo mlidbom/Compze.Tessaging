@@ -72,9 +72,9 @@ static class TaskRunnerRegistrar
                          {
                             threadLoop.Invoke();
                          }
-                         //The disposal of the task runner interrupts the threads that are still running. A loop handles the
-                         //cancellation of its own stop itself, because only the loop knows the token of its stop. So a
-                         //cancellation that escapes from a loop wasn't caused by its stop, and is fatal.
+                         //The disposal of the task runner interrupts the threads that are still running. A loop must end by
+                         //itself when its own stop cancels its token, because only the loop knows that token. So a cancellation
+                         //that escapes from a loop wasn't caused by its stop, and is fatal.
                          catch(ThreadInterruptedException)
                          {
                             this.Log().Info($"Thread: {threadName} is terminating because the task runner's disposal interrupted it.");

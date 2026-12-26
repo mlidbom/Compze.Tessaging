@@ -30,9 +30,9 @@ partial class MySqlEndpointCatalogSqlLayer(IMySqlConnectionPool connectionFactor
       await _connectionFactory.UseCommandAsync(
          async command => 1 == await command
                    .SetCommandText(
-                       //If another process has registered the endpoint at the same time, INSERT IGNORE affects no row and doesn't
-                       //fail. It would also ignore a violation of the unique EndpointId. That is why the process lock checks that
-                       //the id is unused before it inserts the row.
+                       //If another registration of the same name has inserted its row at the same time, INSERT IGNORE affects no
+                       //row and doesn't fail. It would also ignore a violation of the unique EndpointId. The process lock covers
+                       //that case: it checks that the id is unused before it inserts the row.
                        $"""
 
                         INSERT IGNORE INTO {Catalog.TableName}

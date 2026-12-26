@@ -23,7 +23,7 @@ sealed class RetryingEndpointRegistry : ICancellableEndpointRegistry
 
    static bool IsCancellation(Exception failure, CancellationToken cancellationToken) => failure is OperationCanceledException && cancellationToken.IsCancellationRequested;
 
-#pragma warning disable CA1031 //The registry can be any implementation of the interface, so it can throw anything. The failure isn't hidden: it is logged, once while it repeats, and it is part of the exception that a call throws if it finds no handler in the meantime.
+#pragma warning disable CA1031 //The registry can be any implementation of the interface, so it can throw anything. The failure isn't hidden. It is logged, but only once while it repeats. A call that finds no handler while the registry can't be read throws an exception that contains it.
    public IEnumerable<EndpointAddress> ReadServerEndpointAddresses(CancellationToken cancellationToken)
    {
       try

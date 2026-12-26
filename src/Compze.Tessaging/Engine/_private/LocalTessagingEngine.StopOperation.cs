@@ -47,8 +47,8 @@ sealed partial class LocalTessagingEngine
 
       internal StopTrigger Trigger { get; }
 
-      //Once Stopped has reported the stop, and StoppingFinished shows that the wait for the writers has ended, a repeated stop
-      //gets the final outcome.
+      //A repeated stop gets the final outcome once Stopped has reported the stop and the wait for the writers has ended, which
+      //completes StoppingFinished.
       internal Task Attempt => _engine.Stopped.IsCompleted && _engine.StoppingFinished.IsCompleted ? _engine.StoppingFinished : _attempt.Task;
       internal bool IsWaitingAfterTimeout => _attempt.Task.IsCompleted && !_engine.StoppingFinished.IsCompleted;
 
