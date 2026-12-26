@@ -226,8 +226,9 @@ public interface IExactlyOnceTevent : IRemotableTevent, IExactlyOnceTessage;
 /// sent once.</summary>
 public interface IAtLeastOnceTommand : IRemotableTommand, IAtLeastOnceTessage, IMustBeSentTransactionally;
 
-///<summary>A tommand whose handler's transactional effects commit exactly once. It is stored in the sender's<br/>
-/// transaction, and delivered to its one receiver, even if either endpoint restarts. See<br/>
+///<summary>A tommand whose handler's transactional effects commit exactly once. If its handler runs later, in<br/>
+/// another endpoint or as a deferred handler, the tommand is stored in the sender's transaction, and delivered<br/>
+/// even if either endpoint restarts. Otherwise the handler runs in the sender's transaction. See<br/>
 /// <see cref="IExactlyOnceTessage"/>. Send it with <see cref="TessageBus.IUnitOfWorkTommandSender"/> or<br/>
 /// <see cref="TessageBus.IIndependentTommandSender"/>.</summary>
 public interface IExactlyOnceTommand : IAtLeastOnceTommand, IExactlyOnceTessage;
