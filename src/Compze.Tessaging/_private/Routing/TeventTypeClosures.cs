@@ -119,14 +119,14 @@ class TeventTypeClosures
       string PublishedTeventTypeName => _publishedWrapperType.GetFullNameCompilable();
 
       string FormatUnmappedTypeError(Type unmappedType) =>
-         $"{PublishedTeventTypeName} cannot be published to other endpoints, because this endpoint has no type mapping for {unmappedType.FullName}, from the assembly {unmappedType.Assembly.GetName().Name}. "
-       + "An endpoint must map every type in the type closure of a tevent that it publishes: all types in the tevent's type hierarchy, including the type arguments of its interfaces. "
-       + "Another endpoint can subscribe to the tevent through any of these types. If this endpoint does not map the type, it cannot resolve that subscription, and would never deliver the tevent to the subscriber. "
-       + $"Declare the type mappings of {unmappedType.Assembly.GetName().Name} on this endpoint (RequireMappedTypesFromAssemblyContaining), and make sure that the assembly's type mapper maps {unmappedType.Name}.";
+         $"Publishing {PublishedTeventTypeName} to other endpoints requires this endpoint to map every type in the tevent's type-closure, the types in its type hierarchy, its interfaces' type arguments included, that a subscription matching the tevent can be built from: "
+       + $"this endpoint has no type mapping for {unmappedType.FullName}, from the assembly {unmappedType.Assembly.GetName().Name}. "
+       + "Another endpoint may subscribe to the tevent through that type, and this endpoint, unable to resolve that subscription, would never deliver the tevent to it. "
+       + $"Declare the type mappings of {unmappedType.Assembly.GetName().Name} on this endpoint (RequireMappedTypesFromAssemblyContaining), and make sure its type mapper maps {unmappedType.Name}.";
 
       string FormatContravarianceError(Type genericType, Type contravariantParameter) =>
-         $"{PublishedTeventTypeName} cannot be published to other endpoints, because the type parameter {contravariantParameter.Name} of {genericType.GetGenericTypeDefinition().FullName}, in the tevent's type closure, is contravariant. "
-       + $"A subscription could use any type derived from {genericType.GetGenericArguments()[contravariantParameter.GenericParameterPosition].FullName}, in any assembly, as the type argument, so an endpoint cannot determine which subscriptions the tevent matches. "
-       + "Declare the type parameter as covariant (out) or invariant.";
+         $"Publishing {PublishedTeventTypeName} to other endpoints is not supported: the type parameter {contravariantParameter.Name} of {genericType.GetGenericTypeDefinition().FullName}, in the tevent's type-closure, is contravariant. "
+       + $"A subscription may then replace {genericType.GetGenericArguments()[contravariantParameter.GenericParameterPosition].FullName} with any type derived from it, in any assembly, so no endpoint can know which subscriptions the tevent matches. "
+       + "Declare the type parameter covariant (out) or invariant.";
    }
 }
