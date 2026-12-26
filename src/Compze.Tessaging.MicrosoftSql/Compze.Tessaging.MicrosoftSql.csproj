@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
    <PropertyGroup>
       <Nullable>enable</Nullable>
-      <Description>For Compze internal use only. Do not take a direct dependency on this package. SQL Server inbox/outbox backend for Compze messaging.</Description>
+      <Description>Stores the inbox, the outbox and the known peers of Compze.Tessaging's exactly-once endpoints in a SQL Server database.</Description>
       <PackageTags>compze;messaging;inbox;outbox;sqlserver</PackageTags>
    </PropertyGroup>
    <ItemGroup>
