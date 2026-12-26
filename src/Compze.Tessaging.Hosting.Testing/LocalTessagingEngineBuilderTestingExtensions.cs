@@ -3,17 +3,16 @@ using Compze.Tessaging.Engine;
 
 namespace Compze.Tessaging.Hosting.Testing;
 
-///<summary>What only a test declares on an <see cref="ILocalTessagingEngineBuilder"/>: a container's, or an endpoint's, since an<br/>
-/// <see cref="EndpointBuilder"/> is one.</summary>
+///<summary>Configures an endpoint, or a container with a LocalTessagingEngine, in ways that only tests need.</summary>
 public static class LocalTessagingEngineBuilderTestingExtensions
 {
    extension(ILocalTessagingEngineBuilder @this)
    {
-      ///<summary>Lets a container or an endpoint have handlers that take what the container can't supply, which otherwise fails the<br/>
-      /// endpoint's build, or the container's first use of its handlers. For a test that declares all of an application's handlers, and<br/>
-      /// registers only the components that the part it tests needs. A handler that lacks something fails when it runs.</summary>
-      ///<remarks>A test that declares this doesn't notice a component that the application forgot to register. Have another test<br/>
-      /// compose the application as production does.</remarks>
+      ///<summary>Allows handlers and observers whose dependencies are not registered. Without it, building the<br/>
+      /// endpoint, or the first use of the engine, throws. Such a handler throws when it runs. Use it in a test<br/>
+      /// that registers all handlers of an application, but only the components that the test needs.</summary>
+      ///<remarks>Such a test does not notice that the application itself lacks a registration. Test that<br/>
+      /// separately, with the application's production configuration.</remarks>
       public void AllowHandlersWithMissingDependencies() =>
          @this.RegisterTessageBusHandlers(handle => handle.AllowMissingDependencies());
    }

@@ -10,20 +10,15 @@ using Compze.Threading.ResourceAccess;
 
 namespace Compze.Hosting.AcrossMachines;
 
-///<summary>A server that hosts endpoint registries for processes on any number of machines: each process opens a registry<br/>
-/// on it by name (<see cref="NetworkEndpointRegistry"/>), announces there the addresses its endpoints listen at, and is notified of<br/>
-/// what every other process announced in the registry of that name. It is what <c>InterprocessEndpointRegistry</c> is on<br/>
-/// one machine, for endpoints that no shared file can reach.</summary>
-///<remarks>What a process announces is in the registry for as long as the process's connection to the server lasts. When<br/>
-/// the process ends, the operating system closes its connection, and its addresses leave the registry at once. When its<br/>
-/// machine vanishes without closing anything, TCP keepalive ends the connection within about ten seconds. So an address<br/>
-/// the server lists is one whose announcing process was reachable seconds ago: the liveness that<br/>
-/// <see cref="IEndpointRegistry"/> leaves to the registry.</remarks>
-///<remarks>Registries of different names share nothing but the server: a process sees only what was announced in the<br/>
-/// registry it opened. The name, with the server's address, is the boundary of an application suite.</remarks>
-///<remarks>The server's process must be up for the processes to find each other. A <see cref="NetworkEndpointRegistry"/><br/>
-/// opened while it is not keeps trying to reach it, and lists nothing until it does. The server can also stop on its own,<br/>
-/// when it fails to accept a connection: <see cref="Stopped"/> reports it to its owner.</remarks>
+///<summary>Hosts registries through which endpoints on different machines discover each other. Each process opens<br/>
+/// a registry on the server with <see cref="NetworkEndpointRegistry.Open"/>.</summary>
+///<remarks>
+/// <para>Registries with different names are independent of each other.</para>
+/// <para>A process's addresses are listed as long as it is connected to the server. If the process ends, they are<br/>
+/// removed at once. If its machine fails or loses the network, they are removed after about ten seconds.</para>
+/// <para>The connections are neither authenticated nor encrypted. Use the server only on networks where that is<br/>
+/// acceptable.</para>
+///</remarks>
 public sealed class EndpointRegistryServer : IAsyncDisposable
 {
    readonly Socket _listeningSocket;
@@ -31,9 +26,8 @@ public sealed class EndpointRegistryServer : IAsyncDisposable
    readonly IAwaitableThreadShared<NamedRegistries> _registries = IAwaitableThreadShared.New(new NamedRegistries());
    int _disposalStarted;
 
-   ///<summary>Starts a server that listens at <paramref name="address"/>: an IP address of this machine that the other<br/>
-   /// machines can connect to, and a port. Port 0 has the operating system pick a free one, which <see cref="Address"/><br/>
-   /// then returns.</summary>
+   ///<summary>Starts a server that listens at <paramref name="address"/>. With port 0, the operating system<br/>
+   /// chooses a free port, which <see cref="Address"/> then contains.</summary>
    public static EndpointRegistryServer StartListeningAt(IPEndPoint address) => new(address);
 
    EndpointRegistryServer(IPEndPoint listenAddress)
@@ -43,23 +37,17 @@ public sealed class EndpointRegistryServer : IAsyncDisposable
       Stopped = Task.Run(ServeUntilStoppedAsync).Unwrap();
    }
 
-   ///<summary>Where the server listens: what a <see cref="NetworkEndpointRegistry"/> is opened with.</summary>
+   ///<summary>The address that the server listens at.</summary>
    public IPEndPoint Address { get; }
 
-   ///<summary>Completes when the server has stopped. If accepting a connection fails, the server stops and this task reports<br/>
-   /// the failure to its owner. Once <see cref="DisposeAsync"/> has requested the stop, any failure of the accept counts<br/>
-   /// as the stop and goes unreported.</summary>
-   ///<remarks>A server that has stopped serves no one: every <see cref="NetworkEndpointRegistry"/> opened on it lists nothing<br/>
-   /// from then on, and keeps trying to reach a server at the address. A connection that its client reset before the server<br/>
-   /// accepted it is no failure of the server's: it skips that connection, logging a warning.</remarks>
-   ///<remarks>The task also fails, once the server has stopped, when serving a participant failed with anything but the<br/>
-   /// participant's connection ending: with every such failure, after the failure to accept, if any.</remarks>
+   ///<summary>Completes when the server has stopped. Faults if the server stopped because it could not accept a<br/>
+   /// connection, or if serving a process failed for another reason than that its connection ended.</summary>
+   ///<remarks>When the server has stopped, every <see cref="NetworkEndpointRegistry"/> that was connected to it<br/>
+   /// lists nothing, and keeps trying to connect to a server at the address.</remarks>
    public Task Stopped { get; }
 
-   ///<summary>Stops the server: every connection to it ends, so every <see cref="NetworkEndpointRegistry"/> opened on it<br/>
-   /// lists nothing from then on, and keeps trying to reach a server at the address. Once it has stopped, throws what<br/>
-   /// <see cref="Stopped"/> failed with, if it failed, also when the server had stopped on its own before.</summary>
-   ///<remarks>An accept that fails once disposal has requested the stop ends the accept loop without throwing from disposal.</remarks>
+   ///<summary>Stops the server. Throws what <see cref="Stopped"/> faulted with, also if the server had already<br/>
+   /// stopped.</summary>
    public async ValueTask DisposeAsync()
    {
       if(Interlocked.Exchange(ref _disposalStarted, 1) != 0) return; //Disposed before.

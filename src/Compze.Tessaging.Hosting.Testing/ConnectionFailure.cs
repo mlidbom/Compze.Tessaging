@@ -2,17 +2,13 @@ using Compze.Tessaging.Hosting.Testing._private;
 
 namespace Compze.Tessaging.Hosting.Testing;
 
-///<summary>How an <see cref="IConnectionFailingEndpoint"/> fails each connection a client opens to it: one of the ways<br/>
-/// a real endpoint's connections fail, chosen by a test that specifies what its client does then.</summary>
-///<remarks>Each way is a type of its own, so adding a way changes neither the endpoint nor the other ways. Compze defines<br/>
-/// them, not its consumers: a way works on the connection itself, which belongs to Compze's transport.</remarks>
+///<summary>How the connections to an <see cref="IConnectionFailingEndpoint"/> fail.</summary>
 public abstract class ConnectionFailure
 {
    private protected ConnectionFailure() {}
 
-   ///<summary>Breaks each connection as soon as the client has opened it, before the client could send anything over it:<br/>
-   /// as a connection to an endpoint breaks when the endpoint's process ends. The client knows that nothing it requested<br/>
-   /// was done.</summary>
+   ///<summary>Closes each connection as soon as the client has opened it, before the client can send anything. The<br/>
+   /// client then knows that its call was not executed.</summary>
    public static ConnectionFailure ImmediateDisconnect { get; } = new ImmediateDisconnectFailure();
 
    internal abstract Task FailAsync(Stream connection, CancellationToken endpointStopping);

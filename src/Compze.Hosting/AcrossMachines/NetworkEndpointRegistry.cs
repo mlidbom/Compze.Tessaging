@@ -13,20 +13,11 @@ using Compze.Threading.Tasks;
 
 namespace Compze.Hosting.AcrossMachines;
 
-///<summary>The across-machines <see cref="IEndpointRegistry"/> and <see cref="IEndpointAddressAnnouncer"/>: a registry hosted<br/>
-/// by an <see cref="EndpointRegistryServer"/>, as one process sees it. The process's endpoints announce through it the<br/>
-/// addresses they listen at, and it lists what every process that opened the registry of the same name on the same server<br/>
-/// announced. Nothing but the server's address is configured.</summary>
-///<remarks>It maintains one connection to the server, in the background, for as long as it lives. What the process announces<br/>
-/// is in the registry while that connection lasts, so the process's end, or its machine vanishing, takes its addresses<br/>
-/// out of the registry: see <see cref="EndpointRegistryServer"/>.</remarks>
-///<remarks>It connects and converses with blocking calls only, on two threads of its own, one receiving and one sending, so that<br/>
-/// it needs no thread-pool thread: it comes to list the server's endpoints while every thread of the pool is busy, such as<br/>
-/// with synchronous callers that wait for what it lists.</remarks>
-///<remarks>While it has no connection to the server it lists nothing, since nothing then indicates which endpoints are up, and<br/>
-/// it keeps trying to connect. That is also how it starts: it can be opened, and announced to, before the server exists.<br/>
-/// Once connected it announces everything that was announced to it, and lists what the server reports to it. A router waiting<br/>
-/// in <see cref="AwaitPossibleMembershipChange"/> wakes when what it lists changes.</remarks>
+///<summary>A registry through which endpoints on different machines discover each other. It is hosted by an<br/>
+/// <see cref="EndpointRegistryServer"/>: processes that open the same name on the same server share it.</summary>
+///<remarks>While it is not connected to the server, it lists nothing, and tries to connect every second. So it can<br/>
+/// be opened, and endpoints can be announced in it, before the server runs. When it connects, it announces them to<br/>
+/// the server.</remarks>
 public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAsyncDisposable
 {
    static readonly TimeSpan ReconnectInterval = TimeSpan.FromSeconds(1);
@@ -38,9 +29,9 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
    readonly Task _participating;
    readonly IDeduplicatingFailureReporter _connectionFailures;
 
-   ///<summary>Opens the registry named <paramref name="registryName"/> on the <see cref="EndpointRegistryServer"/> that<br/>
-   /// listens at <paramref name="serverAddress"/>: an <see cref="IPEndPoint"/>, or a <see cref="DnsEndPoint"/> for a<br/>
-   /// server known by its host name. Returns at once, and connects in the background.</summary>
+   ///<summary>Opens the registry named <paramref name="registryName"/> on the server at<br/>
+   /// <paramref name="serverAddress"/>: an <see cref="IPEndPoint"/>, or a <see cref="DnsEndPoint"/> if you know<br/>
+   /// the host name. Returns at once, and connects in the background.</summary>
    public static NetworkEndpointRegistry Open(string registryName, EndPoint serverAddress) => new(registryName, serverAddress);
 
    NetworkEndpointRegistry(string registryName, EndPoint serverAddress)
@@ -51,13 +42,12 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
       _participating = Task.RunOnDedicatedThreadAsync(ParticipateUntilDisposed);
    }
 
-   ///<summary>The addresses of every endpoint announced in the registry by a process the server is connected to. None while<br/>
-   /// this registry has no connection to the server.</summary>
+   ///<summary>The addresses of all endpoints that are announced in the registry. Empty while this process is not<br/>
+   /// connected to the server.</summary>
    public IEnumerable<EndpointAddress> ServerEndpointAddresses => _participation.Read(it => it.Membership.ToList());
 
-   ///<summary>Blocks until the registry's membership differs from what it is when the wait begins, <paramref name="timeout"/><br/>
-   /// elapses, or <paramref name="cancellationToken"/> is cancelled. The server reports every change as it happens, the<br/>
-   /// end of another process among them, so a waiting router reconciles at network latency.</summary>
+   ///<summary>Blocks until the listed addresses have changed, <paramref name="timeout"/> has passed, or<br/>
+   /// <paramref name="cancellationToken"/> is cancelled.</summary>
    public void AwaitPossibleMembershipChange(TimeSpan timeout, CancellationToken cancellationToken)
    {
       var initialMembership = _participation.Read(it => it.Membership.ToHashSet());
@@ -70,16 +60,16 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
       }
    }
 
-   ///<summary>Announces that the endpoint listens at <paramref name="address"/>, replacing any address it announced before.<br/>
-   /// Returns at once: the server is notified in the background, now or once it is reached.</summary>
+   ///<summary>Announces that the endpoint listens at <paramref name="address"/>. Replaces the address that this<br/>
+   /// process announced for the endpoint before. Returns at once, and notifies the server in the background.</summary>
    public void AnnounceEndpointAddress(EndpointId endpointId, EndpointAddress address) => _participation.Update(it => it.Announce(endpointId, address));
 
-   ///<summary>Retracts <paramref name="address"/>, which this process announced for the endpoint — what an endpoint does when it<br/>
-   /// stops listening. An address the process announced for the endpoint since stays, such as that of a newer instance of the<br/>
-   /// endpoint, started before this one stopped. Returns at once: the server is notified in the background.</summary>
+   ///<summary>Retracts <paramref name="address"/>, which this process has announced for the endpoint. Does nothing<br/>
+   /// if this process has announced another address for the endpoint since. Returns at once, and notifies the<br/>
+   /// server in the background.</summary>
    public void RetractEndpointAddress(EndpointId endpointId, EndpointAddress address) => _participation.Update(it => it.Retract(endpointId, address));
 
-   ///<summary>Ends the connection to the server, which takes what this process announced out of the registry.</summary>
+   ///<summary>Closes the connection to the server, which removes the addresses that this process has announced.</summary>
    public async ValueTask DisposeAsync()
    {
       if(_disposing.IsCancellationRequested) return; //Disposed before.
