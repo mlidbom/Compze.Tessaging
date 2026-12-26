@@ -22,3 +22,77 @@ public class TeventWithUnmappedSupertype : IUnmappedTevent;
 public interface IContravariantTevent<in T> : IRemotableTevent;
 
 public class ContravariantTevent : IContravariantTevent<IPriceTevent.Quoted>;
+
+public interface IConstrainedTevent : IRemotableTevent;
+
+public interface ISelfConstrainedTevent<out TSelf> : IConstrainedTevent where TSelf : ISelfConstrainedTevent<TSelf>;
+
+public class SelfConstrainedTevent : ISelfConstrainedTevent<SelfConstrainedTevent>;
+
+public interface IConstructibleTevent<out T> : IConstrainedTevent where T : new();
+
+public class ConstructibleTevent : IConstructibleTevent<Invoice>;
+
+public class ConstructibleTeventWithUnmappedBaseClass : IConstructibleTevent<Letter>;
+
+public interface IPairTevent<out TFirst, out TSecond> : IConstrainedTevent where TSecond : TFirst;
+
+public class PairTevent : IPairTevent<Document, PrintedInvoice>;
+
+public class PairTeventWithUnmappedInterface : IPairTevent<Document, SignedInvoice>;
+
+public interface ILetterBoxTevent<out TBox> : IConstrainedTevent where TBox : IBox<Letter>;
+
+public class LetterBoxTevent : ILetterBoxTevent<IBox<Letter>>;
+
+public interface IBoxTevent<out TBox> : IRemotableTevent;
+
+public class BoxAndLetterBoxTevent : ILetterBoxTevent<IBox<Letter>>, IBoxTevent<IBox<Letter>>;
+
+public interface IConversionTevent<out T> : IConstrainedTevent where T : IConvertibleTo<T>;
+
+public class ConversionTevent : IConversionTevent<Envelope>;
+
+public class Document;
+
+public interface IPayable;
+
+public class Invoice : Document, IPayable;
+
+public interface IPrinted;
+
+public class PrintedInvoice : Invoice, IPrinted;
+
+public interface IUnmappedSigned;
+
+public class SignedInvoice : Invoice, IUnmappedSigned;
+
+public class UnmappedMail;
+
+public class Letter : UnmappedMail;
+
+public interface IBox<out TContent>;
+
+public interface IConvertibleTo<T>;
+
+///<summary><see cref="IConversionTevent{T}"/> can have an <see cref="IConvertibleBox{TContent}"/> of <see cref="UnmappedMail"/> as its type argument,<br/>
+/// but not one of <see cref="Letter"/>.</summary>
+public interface IConvertibleBox<out TContent> : IConvertibleTo<IConvertibleBox<UnmappedMail>>;
+
+public class Envelope : IConvertibleBox<Letter>, IConvertibleTo<Envelope>;
+
+public interface IEntityTevent<out TEntity> : IConstrainedTevent where TEntity : IEntity<TEntity>;
+
+public class EntityTevent : IEntityTevent<Customer>;
+
+public interface IEntity<out TSelf> where TSelf : IEntity<TSelf>;
+
+public interface IUnmappedNamed;
+
+public class Customer : IEntity<Customer>, IUnmappedNamed;
+
+public interface IComparableTevent<out T> : IConstrainedTevent where T : IComparable<T>;
+
+public class ComparableTevent : IComparableTevent<IRevision>;
+
+public interface IRevision : IComparable<IRevision>;

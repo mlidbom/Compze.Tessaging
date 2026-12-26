@@ -25,10 +25,26 @@ never sends or publishes. Since the fatal path (`FatalFailures`), failing to was
   argument may become any of its supertypes that still makes the type around it a subscription, so the walk follows
   those. Invariant parameters and value-type arguments leave the argument as it is. A contravariant parameter lets the
   argument become any type derived from it, in any assembly, so publishing a tevent whose type-closure has one throws.
-  - The walk visits each type once, at the first place it can stand in a subscription. Where it can also stand
-    elsewhere, its arguments can become what they can there too, unless the type parameters around it are constrained
-    differently there. No such case is known. A constraint that names another type parameter isn't checked before
-    building a candidate, so such a case throws from `MakeGenericType`: loud, not silent.
+  - **When in doubt, a type is included.** The endpoint must then map a type that perhaps no subscription can contain,
+    which fails loudly. Leaving out one that a subscription can contain would lose the tevent silently.
+  - `CovariantTypeArgument` leaves out a supertype of an argument only when no valid type can have that supertype there,
+    nor any type that variance makes of it, whatever the other arguments become. These violated constraints show it:
+    - One that refers to no type parameter, such as `new()` or an interface.
+    - One whose generic type the supertype doesn't implement, such as `where T : IEntity<T>` for `object`.
+    - `where T : IComparable<T>`, if the supertype isn't convertible to what it is comparable to.
+    - Any constraint, if variance can't change the supertype, and no constraint relates the type parameter to another one
+      whose argument can be replaced.
+  - Two cases where a violated constraint doesn't show it:
+    - `IPair<out T, out U> where U : T`: `IPair<Derived, IOther>` is invalid if `Derived` doesn't implement `IOther`, but
+      `IPair<object, IOther>` can be a valid subscription.
+    - `ITevent<out T> where T : IConvertibleTo<T>`, with `IBox<out T> : IConvertibleTo<IBox<Base>>`: `ITevent<IBox<Derived>>`
+      is invalid, but `ITevent<IBox<Base>>` is valid.
+  - The walk visits a type once for each argument that it can replace, as the constraints there decide what its own
+    arguments can become. It checks them against the constraints on the type around them and on the one around that, but
+    no further out, so that the check depends on nothing but what identifies the visit. So it also includes what only a
+    constraint further out makes impossible, as with `where T : IHolder<IHolder<Derived>>`.
+  - Known gap: the conversion of `Derived[]` to `Base[]` isn't followed. See the `bug:` comment in
+    `CovariantTypeArgument.GetTypeAndSupertypes`.
 - **A tevent of a type the receiver doesn't map is fatal at the receiver** (`ReceivedTessageTypes`). A tessage arrives
   only where the receiver's advertisement routes it, which lists only types it maps, so such a tevent is one whose type
   is new in a newer version of its contract assembly than the receiver runs, matching a subscription through a

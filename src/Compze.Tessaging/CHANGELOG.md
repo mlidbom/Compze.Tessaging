@@ -4,6 +4,26 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+- **Fixed: publishing a tevent to other endpoints could fail with an `ArgumentException` because of a constraint on a covariant type parameter.** The message
+  said that a type, such as `System.Object`, "violates the constraint of type". Tevents that implement interfaces such as these can be published now:
+
+  ```csharp
+  interface ISelfTevent<out TSelf> : IRemotableTevent where TSelf : ISelfTevent<TSelf>;
+  interface INewTevent<out T> : IRemotableTevent where T : new();
+  interface IPairTevent<out T, out U> : IRemotableTevent where U : T;
+  ```
+
+  - **The endpoint must map every type that a subscription to the tevent can contain,** as for any tevent. When a constraint refers to a type parameter, it
+    can't always be determined whether a type is possible. The endpoint must then map that type too. If it doesn't, the exception names the type.
+- **Fixed: a subscriber could miss a tevent without any exception, if the publishing endpoint didn't map a type in the subscription.** Publishing should have
+  failed with an exception that names the type, and does now. It happened only when two of the tevent's interfaces have the same generic type as an argument, and one
+  of them has a stricter constraint on it, as in `class Published : IStrictTevent<IBox<Letter>>, IOtherTevent<IBox<Letter>>`, where `IStrictTevent<out T>`
+  requires `T : IBox<Letter>`.
+- **Publishing can require a type mapping that it didn't require before,** if a covariant type parameter of the tevent has a constraint with a generic type inside
+  another, such as `where T : IBox<IBox<Letter>>`. The exception names the type to map.
+
 ## 0.121.1-alpha
 
 - **Fixed: over TCP, some failures to connect to an endpoint gave you a `SocketException`, where the documentation promises an `IOException`.** It's the

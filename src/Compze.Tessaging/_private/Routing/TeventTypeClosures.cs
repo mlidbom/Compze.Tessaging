@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Reflection;
 using Compze.Internals.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -33,8 +32,9 @@ class TeventTypeClosures
    {
       readonly Type _publishedWrapperType;
       readonly ITypeMap _typeMap;
-      readonly HashSet<Type> _visited = [];
-      readonly List<string> _typeIds = [];
+      //Whether a type can be at its position in a subscription is determined from these three alone, so visiting each combination once leaves nothing out.
+      readonly HashSet<(Type Type, Type? SurroundingType, Type? Parameter)> _visited = [];
+      readonly HashSet<string> _typeIds = [];
 
       internal Walk(Type publishedWrapperType, ITypeMap typeMap)
       {
@@ -44,57 +44,37 @@ class TeventTypeClosures
 
       internal IReadOnlyList<string> GetMappedTypeIds()
       {
-         AssertMatchingSupertypesMapped(_publishedWrapperType, buildSubscription: candidate => candidate);
-         return _typeIds;
+         foreach(var subscription in CovariantTypeArgument.GetTypeAndSupertypes(_publishedWrapperType).Where(IsSubscription))
+            AssertMapped(subscription, position: null);
+         return [.._typeIds];
       }
 
-      void AssertMatchingSupertypesMapped(Type type, Func<Type, Type?> buildSubscription)
-      {
-         foreach(var supertype in GetTypeAndSupertypes(type))
-         {
-            if(buildSubscription(supertype) is not {} subscription || !subscription.Is<IPublisherTevent<IRemotableTevent>>()) continue;
-            if(!_visited.Add(supertype)) continue;
+      static bool IsSubscription(Type type) => type.Is<IPublisherTevent<IRemotableTevent>>();
 
-            State.Assert(_typeMap.TryGetId(supertype, out var typeId), () => FormatUnmappedTypeError(FindUnmappedType(supertype)));
-            _typeIds.Add(typeId._assert().NotNull().CanonicalString);
-            if(supertype.IsGenericType) AssertVariantArgumentsMapped(supertype, buildSubscription);
-         }
+      ///<param name="type">A type that is a subscription, or that can be a part of one.</param>
+      ///<param name="position">The argument that <paramref name="type"/> replaces, or null if <paramref name="type"/> is itself the subscription.</param>
+      void AssertMapped(Type type, CovariantTypeArgument? position)
+      {
+         if(!_visited.Add((type, position?.GenericType, position?.Parameter))) return;
+
+         State.Assert(_typeMap.TryGetId(type, out var typeId), () => FormatUnmappedTypeError(FindUnmappedType(type)));
+         _typeIds.Add(typeId._assert().NotNull().CanonicalString);
+
+         if(CovariantTypeArgument.FindContravariantParameterWithReplaceableArgument(type) is {} contravariantParameter)
+            throw new InvalidOperationException(FormatContravarianceError(type, contravariantParameter));
+
+         foreach(var argument in CovariantTypeArgument.GetArgumentsOf(type))
+            foreach(var supertype in argument.GetTypeAndSupertypes().Where(it => CanBePartOfSubscription(it, argument, position)))
+               AssertMapped(supertype, argument);
       }
 
-      void AssertVariantArgumentsMapped(Type genericType, Func<Type, Type?> buildSubscription)
+      ///<summary>Never false for a type that belongs in the type closure, because a subscriber could then miss the tevent without an exception.<br/>
+      /// It can be true for a type that doesn't, such as one that only a constraint further out makes impossible. The endpoint must then map that type too.</summary>
+      static bool CanBePartOfSubscription(Type supertype, CovariantTypeArgument argument, CovariantTypeArgument? surroundingPosition)
       {
-         var definition = genericType.GetGenericTypeDefinition();
-         var parameters = definition.GetGenericArguments();
-         var arguments = genericType.GetGenericArguments();
-         foreach(var parameter in parameters)
-         {
-            var position = parameter.GenericParameterPosition;
-            if(arguments[position].IsValueType) continue;
-
-            switch(parameter.GenericParameterAttributes & GenericParameterAttributes.VarianceMask)
-            {
-               case GenericParameterAttributes.Covariant:
-                  AssertMatchingSupertypesMapped(arguments[position], buildSubscription: candidate => SatisfiesTypeParameterConstraints(parameter, candidate)
-                                                                                                                 ? buildSubscription(definition.MakeGenericType([..arguments[..position], candidate, ..arguments[(position + 1)..]]))
-                                                                                                                 : null);
-                  break;
-               case GenericParameterAttributes.Contravariant:
-                  throw new InvalidOperationException(FormatContravarianceError(genericType, parameter));
-            }
-         }
-      }
-
-      static bool SatisfiesTypeParameterConstraints(Type parameter, Type candidate) =>
-         parameter.GetGenericParameterConstraints()
-                  .Where(constraint => !constraint.ContainsGenericParameters)
-                  .All(constraint => constraint.IsAssignableFrom(candidate));
-
-      static IEnumerable<Type> GetTypeAndSupertypes(Type type)
-      {
-         for(var baseType = type; baseType != null; baseType = baseType.BaseType)
-            yield return baseType;
-         foreach(var implementedInterface in type.GetInterfaces())
-            yield return implementedInterface;
+         if(!argument.CanBeReplacedWith(supertype, out var surroundingType)) return false;
+         if(surroundingType == null) return true;
+         return surroundingPosition?.CanBeReplacedWith(surroundingType, out _) ?? IsSubscription(surroundingType);
       }
 
       Type FindUnmappedType(Type type)
