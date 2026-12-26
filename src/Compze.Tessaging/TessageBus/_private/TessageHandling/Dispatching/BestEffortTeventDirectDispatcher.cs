@@ -35,11 +35,11 @@ class BestEffortTeventDirectDispatcher
    public async Task DispatchAsync(TransportTessage.Incoming transportTessage, CancellationToken endpointForcedStop)
    {
       this.Log().Debug($"Direct-dispatching {transportTessage.TessageTypeEnum} tessage {transportTessage.TessageId}");
-      var wrappedTevent = PrepareForDispatch(transportTessage);
+      var wrappedTevent = DeserializeAndQueueForObservers(transportTessage);
       await ExecuteHandlersAsync(wrappedTevent, endpointForcedStop).caf();
    }
 
-   IPublisherTevent<ITevent> PrepareForDispatch(TransportTessage.Incoming transportTessage)
+   IPublisherTevent<ITevent> DeserializeAndQueueForObservers(TransportTessage.Incoming transportTessage)
    {
       try
       {

@@ -29,6 +29,7 @@ sealed class StoredTypes(StoredTypes.TryGetTypeId tryGetTypeId, Func<int, string
 
    internal void StoreName(TypeId type) => _getOrInternId(type);
 
+   ///<summary>Does not check that the type has been removed. Returns null only if the database has no record of the type.</summary>
    internal RemovedType? FindRemovedType(string canonicalTypeId) =>
       _findInternedId(canonicalTypeId) is {} internedId && _findLastKnownName(internedId) is {} name ? new RemovedType(internedId, name) : null;
 }

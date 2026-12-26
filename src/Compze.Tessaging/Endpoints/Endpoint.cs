@@ -386,13 +386,13 @@ public abstract partial class Endpoint : IEndpoint
 
    async Task ReleaseResourcesAsync(Task? timedOutAttempt = null)
    {
-      var containerDisposal = DisposeContainerOnceAsync(reportStep: static _ => {});
+      var containerDisposal = DisposeContainerAndReleaseProcessLockOnceAsync(reportStep: static _ => {});
       await containerDisposal.caf(ConfigureAwaitOptions.SuppressThrowing);
       await _engine.StopOnFatalFailureTask.caf();
       ThrowDisposalFailures(containerDisposal, timedOutAttempt);
    }
 
-   private protected async Task DisposeContainerOnceAsync(Action<string> reportStep)
+   private protected async Task DisposeContainerAndReleaseProcessLockOnceAsync(Action<string> reportStep)
    {
       if(Interlocked.Exchange(ref _containerDisposalStarted, 1) != 0)
       {
