@@ -6,9 +6,13 @@ namespace Compze.Tessaging.Endpoints.BestEffort;
 ///<summary>An endpoint without a database. The tevents it sends to other endpoints are delivered best-effort: they<br/>
 /// are held in memory while the receiver is disconnected, and can be lost. Declare one by inheriting<br/>
 /// <see cref="BestEffortEndpointDeclaration{TIdentity}"/>.</summary>
-///<remarks>It serves tueries and typermedia tommands as an <see cref="ExactlyOnce.ExactlyOnceEndpoint"/> does. It<br/>
-/// cannot publish, handle or observe exactly-once tevents from other endpoints, or handle exactly-once tommands:<br/>
-/// building one that registers such a handler or observer throws, and so does publishing such a tevent.</remarks>
+///<remarks>
+/// <para>It serves tueries and typermedia tommands as an <see cref="ExactlyOnce.ExactlyOnceEndpoint"/> does.</para>
+/// <para>It does not support exactly-once tessages. Publishing an exactly-once tevent throws, and so does building<br/>
+/// an endpoint that registers a handler of an exactly-once tommand, or a handler or observer of an exactly-once<br/>
+/// tevent type. If the endpoint subscribes to a base type of exactly-once tevents, it rejects those that other<br/>
+/// endpoints publish, and they stay undelivered in the publisher's outbox.</para>
+///</remarks>
 public class BestEffortEndpoint : Endpoint
 {
    internal BestEffortEndpoint(IDependencyInjectionContainer container,

@@ -9,8 +9,8 @@ namespace Compze.Tessaging.Administration;
 /// the publisher's. Each call has a new scope, without a transaction.</para>
 /// <para>The queue of an observer has a limited size. Tevents that do not fit are dropped, and observers of<br/>
 /// <see cref="IAdministrationTeventsDropped"/> are notified.</para>
-/// <para>An exception that an observer throws is logged, and the observer continues with its next tevent. The<br/>
-/// failed call is not retried.</para>
+/// <para>If an observer throws, the call is not retried, and the observer continues with its next tevent. The<br/>
+/// exception is logged, and thrown when the endpoint is disposed.</para>
 ///</remarks>
 public interface IAdministrationTeventObservationRegistrar
 {
