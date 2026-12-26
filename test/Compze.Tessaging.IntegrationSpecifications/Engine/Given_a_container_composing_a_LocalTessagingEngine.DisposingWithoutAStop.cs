@@ -123,7 +123,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       }
 
       [PCT] public void the_disposal_throws_saying_how_many_observations_were_dropped() =>
-         _disposalFailure.ToString().Must().Contain("2 tevent observations its observers had yet to make were dropped");
+         _disposalFailure.ToString().Must().Contain("2 pending tevent observations were dropped");
 
       [PCT] public void the_observer_completes_the_call_under_way_and_observes_nothing_more() => _observedSequenceNumbers.Must().SequenceEqual([1]);
 

@@ -10,6 +10,6 @@ namespace Compze.Tessaging.TessageBus.Exceptions;
 public class BestEffortTeventQueueOverflowException : Exception
 {
    internal BestEffortTeventQueueOverflowException(EndpointId peerId) : base(
-      $"Cannot queue another best-effort tevent for peer {peerId}: its queue is at the bound of {BestEffortTeventQueues.MaximumQueuedTeventsPerPeer} tevents (queued, plus reserved by uncommitted transactions). " +
-      "The peer has been down, or unable to keep up, for long enough to exhaust the bound. The publish fails rather than tevents being silently shed.") {}
+      $"Cannot queue another best-effort tevent for peer {peerId}, because its queue has reached the maximum of {BestEffortTeventQueues.MaximumQueuedTeventsPerPeer} tevents, including those reserved by uncommitted transactions. " +
+      "The peer has been down, or has received tevents too slowly, for too long. The publish fails, so that no tevent is lost without an error.") {}
 }

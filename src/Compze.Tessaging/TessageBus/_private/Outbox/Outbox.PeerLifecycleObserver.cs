@@ -34,8 +34,8 @@ partial class Outbox
          //they are bound only once its advertisement is stored, so a crash can't leave one bound to a peer this endpoint doesn't know.
          var existingDeliveries = await _storage.GetUndeliveredTessagesForEndpointAsync(peer.Id, cancellationToken).caf();
          State.Assert(existingDeliveries.Count == 0,
-                      $"First contact with peer {peer.Id}, but {existingDeliveries.Count} tessage(s) are already bound to its identity (types: {FormatDistinctTypeNames(existingDeliveries.Select(it => it.TypeId))}). "
-                          + $"These rows violate the binding invariant. A tessage can be bound to a peer only after its first advertisement is recorded. Before that, a tevent can only be held for it.");
+                      $"Peer {peer.Id} was discovered for the first time, but {existingDeliveries.Count} tessage(s) are already bound to it (types: {FormatDistinctTypeNames(existingDeliveries.Select(it => it.TypeId))}). "
+                          + $"This should be impossible. A tessage can be bound to a peer only after the peer's first advertisement has been recorded. Before that, a tevent can only be held for the peer.");
       }
 
       public async Task AdvertisementAppliedAsync(KnownPeer peer, CancellationToken cancellationToken)
@@ -80,13 +80,13 @@ partial class Outbox
          void LogRenouncedTevents()
          {
             if(renouncedTevents.Count == 0) return;
-            this.Log().Warning($"Peer {current.Id}'s replaced advertisement no longer subscribes to the type(s) of {renouncedTevents.Count} undelivered tevent(s) bound to it. They lost their audience by that audience's own choice and are stranded: stored, visible, and not delivered, awaiting explicit resolution. Types: {FormatDistinctTypeNames(renouncedTevents.Select(it => it.TypeId))}.");
+            this.Log().Warning($"Peer {current.Id} no longer subscribes to the type(s) of {renouncedTevents.Count} undelivered tevent(s) that are bound to it, according to its new advertisement. They are stranded: they remain stored in the outbox, but are not delivered until this is resolved manually. Types: {FormatDistinctTypeNames(renouncedTevents.Select(it => it.TypeId))}.");
          }
 
          void LogUnsupportedTommands()
          {
             if(unsupportedTommands.Count == 0) return;
-            this.Log().Warning($"Peer {current.Id}'s replaced advertisement no longer handles the type(s) of {unsupportedTommands.Count} undelivered tommand(s) bound to it - someone commanded an action that now has no handler there, almost certainly a deployment error. They are stranded: stored, visible, and not delivered, awaiting explicit resolution. Types: {FormatDistinctTypeNames(unsupportedTommands.Select(it => it.TypeId))}.");
+            this.Log().Warning($"Peer {current.Id} no longer handles the type(s) of {unsupportedTommands.Count} undelivered tommand(s) that are bound to it, according to its new advertisement. This is almost certainly a deployment error. They are stranded: they remain stored in the outbox, but are not delivered until this is resolved manually. Types: {FormatDistinctTypeNames(unsupportedTommands.Select(it => it.TypeId))}.");
          }
       }
 

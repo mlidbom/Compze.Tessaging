@@ -89,7 +89,7 @@ partial class Inbox
       {
          if(failed.Type.IsRemoved)
          {
-            this.Log().Warning($"Republishing that tessage {failed.TessageId} was marked failed only untyped: this endpoint's code doesn't have, or doesn't map, the type {failed.Type.RemovedType.Name}.");
+            this.Log().Warning($"The notification that tessage {failed.TessageId} was marked failed is republished without the tessage itself, because its type {failed.Type.RemovedType.Name} no longer exists in this endpoint's code, or is no longer mapped.");
             return null;
          }
 
@@ -101,7 +101,7 @@ partial class Inbox
          catch(Exception deserializationFailure)
 #pragma warning restore CA1031
          {
-            this.Log().Warning(deserializationFailure, $"Republishing that tessage {failed.TessageId} was marked failed only untyped: its body could not be deserialized.");
+            this.Log().Warning(deserializationFailure, $"The notification that tessage {failed.TessageId} was marked failed is republished without the tessage itself, because its body could not be deserialized.");
             return null;
          }
       }

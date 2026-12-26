@@ -83,7 +83,7 @@ partial class Outbox
       public async Task<bool> TryMarkStrandedTessageAsReceivedAsync(EndpointId receiverId, long sequenceNumber, CancellationToken cancellationToken)
       {
          if(!await _sqlLayer.TryMarkStrandedTessageAsReceivedAsync(receiverId, sequenceNumber, cancellationToken).caf()) return false;
-         this.Log().Warning($"Endpoint {receiverId.Value} said that it admitted the tessage at sequence number {sequenceNumber} of the delivery stream to it, which this endpoint stranded before it recorded its delivery: it is recorded as received now, and the stream goes on.");
+         this.Log().Warning($"Endpoint {receiverId.Value} reports that it has admitted the tessage with sequence number {sequenceNumber} in the delivery stream to it. This endpoint had marked the tessage as stranded before it recorded the delivery. The tessage is now recorded as received, and delivery continues.");
          return true;
       }
 
@@ -186,7 +186,7 @@ partial class Outbox
             }
             catch(Exception failure) when(stopping.IsCancellationRequested && FindDeadlockReportingDatabase(failure) is {} database)
             {
-               throw new OperationCanceledException($"{database.Engine} rolled back the transaction {operation} as a deadlock victim. It isn't retried, since it was cancelled meanwhile.", failure, stopping);
+               throw new OperationCanceledException($"{database.Engine} rolled back the transaction {operation} as a deadlock victim. The transaction is not retried, because it has been cancelled.", failure, stopping);
             }
          }
 

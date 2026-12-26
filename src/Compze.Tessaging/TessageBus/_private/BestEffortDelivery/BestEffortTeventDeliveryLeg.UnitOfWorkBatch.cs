@@ -42,7 +42,7 @@ partial class BestEffortTeventDeliveryLeg
 
       internal void Add(Publication publication)
       {
-         State.Assert(!_hasStartedEnqueuing, $"Best-effort tevent {publication.Envelope.TessageId} was published in a unit of work that had prepared to commit: its tevents were already queued for subscribers, so this one could be delivered only out of order. Publish before the unit of work commits.");
+         State.Assert(!_hasStartedEnqueuing, $"Best-effort tevent {publication.Envelope.TessageId} was published in a unit of work that had already prepared to commit. The unit of work's tevents had already been queued for subscribers, so this tevent could be delivered only out of order. Publish it before the unit of work commits.");
          _publications.Add(publication);
       }
 

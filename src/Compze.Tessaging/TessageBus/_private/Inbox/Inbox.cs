@@ -127,7 +127,7 @@ static class InboxRegistrar
    async Task AssertFailedTessageTypeNotRemovedAsync(TessageId tessageId, CancellationToken cancellationToken)
    {
       if((await _storage.GetFailedTessagesAsync(FailedTessagesQuery.WithId(tessageId), cancellationToken).caf()).SingleOrDefault() is not {} failed) return;
-      State.Assert(!failed.Type.IsRemoved, $"Tessage {tessageId} can't be retried: this endpoint's code doesn't have, or doesn't map, the type {failed.Type.RemovedType.Name}. The tessage is still marked failed, and can be retried once the endpoint has the type again.");
+      State.Assert(!failed.Type.IsRemoved, $"Tessage {tessageId} cannot be retried, because its type {failed.Type.RemovedType.Name} no longer exists in this endpoint's code, or is no longer mapped. The tessage is still marked failed. It can be retried when the endpoint has the type again.");
    }
 
    TransportTessage.Incoming AsTransportTessage(ITessagingSqlLayer.UnhandledTessage tessage) =>

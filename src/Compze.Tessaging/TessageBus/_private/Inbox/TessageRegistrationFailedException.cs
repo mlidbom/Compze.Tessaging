@@ -12,15 +12,15 @@ class TessageRegistrationFailedException : Exception
    internal static TessageRegistrationFailedException CreateForStorageFailure(EndpointConfiguration endpoint, TransportTessage.Incoming tessage, Exception failure) =>
       new(tessage.TessageId,
           $"The endpoint {endpoint.Name} could not register the {Describe(tessage)} in its inbox, so it stops. "
-        + "The sender retains the tessage, and those it sent after it, and delivers them once the endpoint runs again. "
-        + "Remove the cause of the failure, the inner exception, and start the endpoint again.",
+        + "The sender retains this tessage and those that it sent after it, and delivers them when the endpoint runs again. "
+        + "The inner exception contains the cause of the failure. Fix it, and start the endpoint again.",
           failure);
 
    internal static TessageRegistrationFailedException CreateForPostStorageFailure(EndpointConfiguration endpoint, TransportTessage.Incoming tessage, Exception failure) =>
       new(tessage.TessageId,
-          $"The endpoint {endpoint.Name} registered the {Describe(tessage)} in its inbox, and then failed before it could enqueue the tessage for handling, so it stops. "
-        + "Its next start handles the tessage before those its sender sent after it. "
-        + "Remove the cause of the failure, the inner exception, and start the endpoint again.",
+          $"The endpoint {endpoint.Name} registered the {Describe(tessage)} in its inbox, but then failed before it could enqueue the tessage for handling, so it stops. "
+        + "When it starts again, it handles this tessage before those that the sender sent after it. "
+        + "The inner exception contains the cause of the failure. Fix it, and start the endpoint again.",
           failure);
 
    static string Describe(TransportTessage.Incoming tessage) =>

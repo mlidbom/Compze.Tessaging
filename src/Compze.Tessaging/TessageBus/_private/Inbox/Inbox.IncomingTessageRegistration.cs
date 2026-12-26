@@ -40,7 +40,7 @@ partial class Inbox
          Argument.Assert(tessages.Count > 0);
          var sender = tessages[0].DeliveryStreamPosition._assert().NotNull().SenderEndpointId;
          Argument.Assert(tessages.All(it => it.DeliveryStreamPosition._assert().NotNull().SenderEndpointId == sender),
-                         () => "Tessages registered together are of one sender's delivery stream.");
+                         () => "All tessages that are registered together must belong to one sender's delivery stream.");
          return sender;
       }
 

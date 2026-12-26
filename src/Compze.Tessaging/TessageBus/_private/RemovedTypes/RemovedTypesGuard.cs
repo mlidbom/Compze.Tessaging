@@ -60,7 +60,7 @@ sealed class RemovedTypesGuard
          undelivered.Counts.Select(it => $"{it.Type.Name}: {Format(it.Count)} to the endpoint {endpointNames.GetValueOrDefault(it.ReceiverId) ?? it.ReceiverId.ToString()}{DescribeHeldCount(it.HeldCount)}"),
          undelivered.DeletionStatements);
 
-      static string DescribeHeldCount(long heldCount) => heldCount == 0 ? "" : $", of which {Format(heldCount)} held until it is discovered, whether or not it subscribes to them";
+      static string DescribeHeldCount(long heldCount) => heldCount == 0 ? "" : $", of which {Format(heldCount)} are held until the endpoint is discovered, whether or not it subscribes to them";
    }
 
    PendingTessageTypesRemovedException.Section DescribeTessagesToHandle(IReadOnlyList<ITessagingSqlLayer.UnhandledTessage> unhandledTessages)

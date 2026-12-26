@@ -86,7 +86,7 @@ sealed class DeliveringPublisherInstances : IDisposable
          else if(instance.IsNewerThan(_deliveringInstance.Identity)) HandOverTo(new Instance(instance, sender, notifyHandlersOnHandover: false));
          else if(IsDeliveringInstanceDisconnectedAndIdle)
          {
-            _owner.Log().Info($"{_deliveringInstance.Identity} delivers no more: its connection has ended. Best-effort tevents of the earlier {instance} are handled again, from now on.");
+            _owner.Log().Info($"The connection of {_deliveringInstance.Identity} has ended. From now on, best-effort tevents from the earlier {instance} are handled again.");
             HandOverTo(new Instance(instance, sender, notifyHandlersOnHandover: true));
          }
       }
@@ -107,7 +107,7 @@ sealed class DeliveringPublisherInstances : IDisposable
          }
          if(_previousInstance?.HasIdentity(instance) != true || _previousInstance.HasAcceptedFinalTevent)
          {
-            _owner.Log().Info($"Dropped a best-effort tevent of {instance}: it delivers no more, since {_deliveringInstance!.Identity} is delivering.");
+            _owner.Log().Info($"Dropped a best-effort tevent from {instance}, because the newer {_deliveringInstance!.Identity} delivers the publisher's tevents now.");
             return false;
          }
          _previousInstance.HasAcceptedFinalTevent = true;
@@ -165,7 +165,7 @@ sealed class DeliveringPublisherInstances : IDisposable
          if(_previousInstance == null || _isHandlingTevent) return;
          if(!(_previousInstance.HasAcceptedFinalTevent || _previousInstance.Sender.Ended.IsCompleted || _previousInstance.HasHandoverTimedOut)) return;
          if(_previousInstance.HasHandoverTimedOut && !_previousInstance.HasAcceptedFinalTevent && !_previousInstance.Sender.Ended.IsCompleted)
-            _owner.Log().Warning($"Best-effort delivery passed from {_previousInstance.Identity} to {_deliveringInstance!.Identity} after waiting {HandoverTimeout} for the earlier instance's last tevent, which may be lost: it stayed connected and delivered nothing.");
+            _owner.Log().Warning($"The last best-effort tevent from {_previousInstance.Identity} may be lost. The instance is still connected, but the tevent did not arrive within {HandoverTimeout}. Best-effort delivery continues with the newer {_deliveringInstance!.Identity}.");
          _previousInstance.StopHandoverTimer();
          _previousInstance = null;
          _deliveringInstance!.StartDelivery(_owner._handlers, _endpoint);

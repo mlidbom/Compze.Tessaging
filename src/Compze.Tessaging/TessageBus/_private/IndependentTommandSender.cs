@@ -39,5 +39,5 @@ static class IndependentTommandSenderRegistrar
 
    static void AssertNoAmbientTransaction() =>
       State.Assert(Transaction.Current == null,
-                   () => $"{nameof(IIndependentTommandSender)} was called from within an ambient transaction — inside a unit of work. An independent send runs as its own unit of work; called here it would silently join the caller's transaction instead of standing alone. Send through {nameof(IUnitOfWorkTommandSender)}, which deliberately joins the caller's unit of work.");
+                   () => $"{nameof(IIndependentTommandSender)} was called within an ambient transaction, such as that of a unit of work. It must send in its own unit of work, but here it would join the caller's transaction. Use {nameof(IUnitOfWorkTommandSender)} to send within the caller's unit of work.");
 }

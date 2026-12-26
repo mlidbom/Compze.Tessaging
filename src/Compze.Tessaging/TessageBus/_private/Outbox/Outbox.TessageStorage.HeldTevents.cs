@@ -77,7 +77,7 @@ partial class Outbox
          if(_typeClosures.TryGetValue(typeClosureId, out var cached)) return cached;
 
          var stored = new TeventTypeClosure(await _sqlLayer.GetTypeClosureTypeIdsAsync(typeClosureId, cancellationToken).caf());
-         State.Assert(stored.Id == typeClosureId, $"The outbox holds tevents published with the type closure {typeClosureId}, which is not stored as it was. Without it, nothing can tell whether the peer they are held for subscribes to them.");
+         State.Assert(stored.Id == typeClosureId, $"The outbox holds tevents that were published with the type closure {typeClosureId}, but the stored type closure has been changed or deleted. Without the original, the endpoint cannot determine whether the peer that the tevents are held for subscribes to them.");
          return _typeClosures.GetOrAdd(typeClosureId, stored);
       }
 

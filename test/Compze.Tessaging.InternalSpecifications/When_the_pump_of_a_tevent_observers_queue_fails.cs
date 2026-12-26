@@ -38,7 +38,7 @@ public class When_the_pump_of_a_tevent_observers_queue_fails
 
       var failure = await host.AwaitFatalStopAsync(endpoint, TestTimeout);
       failure.Flatten().InnerExceptions.Must().Satisfy(it => it is [TaskRunnerException]);
-      failure.Flatten().InnerExceptions[0].InnerException!.Message.Must().Contain(nameof(INumberTevent.Published)).Contain("dropped the 2 observations");
+      failure.Flatten().InnerExceptions[0].InnerException!.Message.Must().Contain(nameof(INumberTevent.Published)).Contain("the 2 observations that were still queued have been dropped");
       observer.ObservedSequenceNumbers.Must().SequenceEqual([1]);
 
       //Disposing it doesn't throw the fatal failure again, which Stopped reported, and releases the process lock, last.

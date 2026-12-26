@@ -91,11 +91,11 @@ public class Given_two_best_effort_endpoints : UniversalTestBase
 
    [PCT] public async Task publishing_a_tevent_declaring_the_exactly_once_contract_fails_loud_naming_the_missing_delivery_leg() =>
       (await InvokingAsync(async () => await PublishInTransactionAsync(new SampleExactlyOnceTevent()))
-        .Must().ThrowAsync<Exception>()).Which.Message.Must().Contain("demands the exactly-once delivery leg");
+        .Must().ThrowAsync<Exception>()).Which.Message.Must().Contain("Its type requires exactly-once delivery");
 
    [PCT] public void publishing_a_tevent_declaring_the_exactly_once_contract_through_the_synchronous_publish_fails_loud_naming_the_missing_delivery_leg() =>
       Invoking(() => PublishSynchronouslyInTransaction(new SampleExactlyOnceTevent()))
-        .Must().Throw<Exception>().Which.Message.Must().Contain("demands the exactly-once delivery leg");
+        .Must().Throw<Exception>().Which.Message.Must().Contain("Its type requires exactly-once delivery");
 
    [PCT] public async Task registering_a_handler_for_a_tevent_declaring_the_exactly_once_contract_fails_at_build()
    {

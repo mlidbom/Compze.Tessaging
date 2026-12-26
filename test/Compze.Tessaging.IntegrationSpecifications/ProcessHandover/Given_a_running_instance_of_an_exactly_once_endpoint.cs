@@ -412,7 +412,7 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
          }
 
          [PCT] public void the_seconds_start_fails_saying_the_process_running_the_endpoint_did_not_respond_to_its_handover_request() =>
-            _rejection.Message.Must().Contain("is still running in another process, which did not hand over the endpoint within 1 seconds of this process's request");
+            _rejection.Message.Must().Contain("is still running in another process, which did not hand over the endpoint within").Contain("of this process's request");
 
          [PCT] public void the_rejection_names_the_process_running_the_endpoint() =>
             _rejection.Message.Must().Contain($"held for running the endpoint {nameof(VocabEndpoint)}, by process {Environment.ProcessId}");

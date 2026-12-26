@@ -34,7 +34,7 @@ sealed class TommandExecutionJournal(ITessagingSqlLayer.IInboxSqlLayer sql, Tomm
                return new Claim(previous, null);
 
             State.Assert(previous is not { Phase: Phase.Started } || previous.Generation != _ownership.Generation,
-                         $"This generation already granted attempt {previous!.Number} of tommand {id}. Another attempt cannot start while it might be running.");
+                         $"This tommand runner generation has already started attempt {previous!.Number} of tommand {id}. Another attempt cannot start while that attempt might still be running.");
             var started = AttemptState.Start(_ownership.Generation, previous);
             await _sql.WriteAttemptAsync(id, started, stopping).caf();
             return granted = new Claim(started, previous?.Phase == Phase.Started ? previous.Number : null);

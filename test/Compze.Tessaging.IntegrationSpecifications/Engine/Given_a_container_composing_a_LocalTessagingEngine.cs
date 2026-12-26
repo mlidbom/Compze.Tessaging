@@ -465,7 +465,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
             })).Must().Throw<InvalidOperationException>().Which.Message.Must().Be("Registration failed.");
 
             Invoking(() => escapedRegistrar.ForTevent((IGreetingTevent.Requested _) => {}))
-               .Must().Throw<InvalidOperationException>().Which.Message.Must().Contain("the registrar exists only inside it");
+               .Must().Throw<InvalidOperationException>().Which.Message.Must().Contain("The registrar can be used only inside the callback");
          });
    }
 
@@ -479,6 +479,6 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
       [PCT] public void explodes_when_used_stating_that_the_registrar_exists_only_inside_its_callback() =>
          Invoking(() => _escapedRegistrar.ForTevent((IGreetingTevent.Requested _) => {}))
             .Must().Throw<Exception>()
-            .Which.Message.Must().Contain("the registrar exists only inside it");
+            .Which.Message.Must().Contain("The registrar can be used only inside the callback");
    }
 }

@@ -21,7 +21,7 @@ partial class Outbox
          });
          var countsByPeer = heldCounts.ToDictionary(it => it.PeerId, it => it.Count);
          foreach(var peerId in requiredPeerIds)
-            this.Log().Info($"Exactly-once tevents are held for the required peer {peerId} until it is discovered: {countsByPeer.GetValueOrDefault(peerId)} from before this start.");
+            this.Log().Info($"Exactly-once tevents are held for the required peer {peerId} until it is discovered. Tevents already held from before this start: {countsByPeer.GetValueOrDefault(peerId)}.");
          foreach(var (peerId, count) in heldCounts.Where(it => !requiredPeerIds.Contains(it.PeerId)))
             this.Log().Info($"{count} exactly-once tevent(s) are held from before this start for the peer {peerId}, which this endpoint no longer requires. Once it is discovered, those it subscribes to are delivered, and the rest are deleted.");
       }
@@ -34,7 +34,7 @@ partial class Outbox
             return (previous, counts[peerId] = previous + count);
          });
          if(GetWarningLevel(after) > GetWarningLevel(before))
-            this.Log().Warning($"{after} exactly-once tevents are held for the required peer {peerId}, which hasn't been discovered since this endpoint started. They are stored until it is, without a limit. If it will never come, stop requiring it.");
+            this.Log().Warning($"{after} exactly-once tevents are held for the required peer {peerId}, which has not been discovered since this endpoint started. They are stored, without a limit, until the peer is discovered. If the peer will never be started, stop requiring it.");
       }
 
       internal void ReportResolved(EndpointId peerId) => _countsByPeer.Locked(it => it.Remove(peerId));

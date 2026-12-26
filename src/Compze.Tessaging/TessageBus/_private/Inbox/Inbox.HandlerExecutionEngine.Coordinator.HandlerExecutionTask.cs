@@ -87,7 +87,7 @@ partial class Inbox
                }
                catch(OperationCanceledException) when(_stopping.IsCancellationRequested)
                {
-                  this.Log().Info($"Leaving tessage {TessageId} unhandled: the endpoint stopped handling while the tessage was being handled, or waited to be retried. The recovery scan at the endpoint's next start enqueues it again, ahead of the tessages behind it.");
+                  this.Log().Info($"Tessage {TessageId} is left unhandled, because the endpoint stopped while the tessage was being handled or was waiting to be retried. When the endpoint starts again, it enqueues the tessage before the tessages after it.");
                   _coordinator.OnLeftUnhandledAtStop(this);
                }
             }
@@ -154,7 +154,7 @@ partial class Inbox
 
                   if(_isFinalHandlingAttempt || _retryPolicy.HasReachedRetryLimit(_failureHistory.FailingDuration))
                   {
-                     await MarkFailedAsync(failure, $"{_failureHistory.FailedHandlingAttempts} handling attempts of it failed, for {_failureHistory.FailingDuration}, and the endpoint's retry policy is {_retryPolicy}").caf();
+                     await MarkFailedAsync(failure, $"{_failureHistory.FailedHandlingAttempts} handling attempts have failed, over a period of {_failureHistory.FailingDuration} (the endpoint's retry policy: {_retryPolicy})").caf();
                      return;
                   }
 
@@ -188,7 +188,7 @@ partial class Inbox
                   return;
                }
 
-               await MarkFailedAsync(permanentFailure, "the endpoint can't deserialize it, which no attempt can fix").caf();
+               await MarkFailedAsync(permanentFailure, "the endpoint cannot deserialize it, and a retry cannot fix this").caf();
             }
 
             async Task<Exception?> RunTransactionalHandlingAttemptAsync()
@@ -257,7 +257,7 @@ partial class Inbox
                   _isFinalHandlingAttempt = true;
                }
 
-               this.Log().Warning(failure, $"Handling tessage {TessageId}, sent by endpoint {Sender}, failed. It is retried in {delay}: {_failureHistory.FailedHandlingAttempts} handling attempts of it have failed, for {_failureHistory.FailingDuration}, and the endpoint's retry policy is {_retryPolicy}.");
+               this.Log().Warning(failure, $"Handling tessage {TessageId}, sent by endpoint {Sender}, failed. It is retried in {delay}. So far, {_failureHistory.FailedHandlingAttempts} handling attempts have failed, over a period of {_failureHistory.FailingDuration} (the endpoint's retry policy: {_retryPolicy}).");
                return delay;
             }
 
@@ -285,9 +285,9 @@ partial class Inbox
                Step.StartStep("waiting for its turn to be marked failed");
                return _coordinator.MarkFailedExclusivelyAsync(async () =>
                {
-                  Step.StartStep("marking it failed");
+                  Step.StartStep("marking it as failed");
                   var markedFailedUtc = await _tessageStorage.MarkAsFailedAsync(TransportTessage, _stopping).caf();
-                  this.Log().Error(lastFailure, $"Marked tessage {TessageId}, sent by endpoint {Sender}, failed: {reason}. It isn't handled again until it is retried, and the endpoint goes on with the tessages behind it.");
+                  this.Log().Error(lastFailure, $"Marked tessage {TessageId}, sent by endpoint {Sender}, as failed: {reason}. It is not handled again until it is retried. The endpoint continues with the tessages queued after it.");
                   _coordinator.OnFailed(this, lastFailure);
                   _administrationTevents.PublishTessageMarkedFailed(AsFailingTessage(), markedFailedUtc, lastFailure);
                });

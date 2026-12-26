@@ -60,7 +60,7 @@ public class The_folder_of_the_tommand_runner_locks : UniversalTestBase
       using(await IProcessLock.New(new FileInfo(Path.Combine(_folder.FullName, $"{Worker.Id}-{_legacyGenerationStoreId:N}.lock")))
                               .TakeAsync("standing in for a process of an earlier version of Tessaging that runs the endpoint", WaitTimeout.Seconds(30)))
       {
-         (await InvokingAsync(() => host.StartAsync()).Must().ThrowAsync<Exception>()).Which.ToString().Must().Contain("An earlier version of Tessaging");
+         (await InvokingAsync(() => host.StartAsync()).Must().ThrowAsync<Exception>()).Which.ToString().Must().Contain("A process with a version of Tessaging before 0.40.0-alpha is running it on this machine");
       }
    }
 

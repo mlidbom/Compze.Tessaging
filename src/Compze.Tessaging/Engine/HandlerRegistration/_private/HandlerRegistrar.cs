@@ -19,5 +19,5 @@ abstract class HandlerRegistrar
    }
 
    protected void AssertCallbackActive() =>
-      State.Assert(!_isCallbackCompleted, () => "The registration callback has ended, and the registrar exists only inside it.");
+      State.Assert(!_isCallbackCompleted, () => "The registration callback has ended. The registrar can be used only inside the callback.");
 }

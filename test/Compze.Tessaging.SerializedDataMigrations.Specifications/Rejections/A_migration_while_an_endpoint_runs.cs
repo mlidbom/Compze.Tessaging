@@ -43,7 +43,7 @@ public class A_migration_while_an_endpoint_runs : ApplicationDomainDatabase
       _tessageReadByRestartedArchive = await restartedArchive.AwaitNextFailedTessageAsync();
    }
 
-   [PCT] public void the_rejection_says_the_endpoint_runs() => _rejection!.Message.Must().Contain("The endpoint Archive runs");
+   [PCT] public void the_rejection_says_the_endpoint_runs() => _rejection!.Message.Must().Contain("The endpoint Archive is running");
 
    [PCT] public void the_build_of_version_0_still_reads_the_tommand_queued_in_the_inbox() =>
       ((FileReceiptVersion0)_tessageReadByRestartedArchive).Receipt.ToVersion1().Must().Be(QueuedReceipt);

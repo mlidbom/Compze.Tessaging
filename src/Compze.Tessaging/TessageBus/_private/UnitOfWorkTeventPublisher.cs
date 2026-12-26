@@ -71,7 +71,7 @@ static class UnitOfWorkTeventPublisherRegistrar
    IUnitOfWorkResolver AdmitPublishingUnitOfWork(IPublisherTevent<ITevent> wrappedTevent)
    {
       State.Assert(Transaction.Current != null,
-                   () => $"{nameof(IUnitOfWorkTeventPublisher)} publishes within the caller's unit of work, and there is no ambient transaction — no unit of work to publish within. Run the caller through ExecuteUnitOfWork, or publish through {nameof(IIndependentTeventPublisher)}, which runs each publish as its own unit of work.");
+                   () => $"{nameof(IUnitOfWorkTeventPublisher)} publishes within the caller's unit of work, but there is no ambient transaction, and so no unit of work. Run the caller through ExecuteUnitOfWork, or use {nameof(IIndependentTeventPublisher)}, which publishes each tevent in its own unit of work.");
       var unitOfWork = IUnitOfWorkResolver.JoinAmbientTransaction(_scopeResolver);
       _admission.Admit(unitOfWork, wrappedTevent.Tevent);
       return unitOfWork;
@@ -89,12 +89,12 @@ static class UnitOfWorkTeventPublisherRegistrar
       {
          case IPublisherTevent<IExactlyOnceTevent> exactlyOnceTevent:
             if(_exactlyOnceDeliveryLeg is not {} exactlyOnceDeliveryLeg)
-               return AssertInProcessOnlyAndSkipRemoteDelivery(exactlyOnceTevent.Tevent, unwiredLeg: "the exactly-once delivery leg (the outbox, wired by exactly-once Tessaging on a database-backed foundation)");
+               return AssertInProcessOnlyAndSkipRemoteDelivery(exactlyOnceTevent.Tevent, unwiredLeg: "exactly-once delivery, which only exactly-once endpoints support");
             AssertValidForRemotePublication(exactlyOnceTevent);
             return new RemoteDelivery.ExactlyOnce(exactlyOnceDeliveryLeg, exactlyOnceTevent);
          case IPublisherTevent<IRemotableTevent> bestEffortTevent:
             if(_bestEffortDeliveryLeg is not {} bestEffortDeliveryLeg)
-               return AssertInProcessOnlyAndSkipRemoteDelivery(bestEffortTevent.Tevent, unwiredLeg: "the best-effort delivery leg (wired by distributed and exactly-once Tessaging alike)");
+               return AssertInProcessOnlyAndSkipRemoteDelivery(bestEffortTevent.Tevent, unwiredLeg: "best-effort delivery, which both best-effort and exactly-once endpoints support");
             AssertValidForRemotePublication(bestEffortTevent);
             return new RemoteDelivery.BestEffort(bestEffortDeliveryLeg, bestEffortTevent);
          default:
@@ -111,7 +111,7 @@ static class UnitOfWorkTeventPublisherRegistrar
    RemoteDelivery? AssertInProcessOnlyAndSkipRemoteDelivery(ITevent tevent, string unwiredLeg)
    {
       State.Assert(_exactlyOnceDeliveryLeg == null && _bestEffortDeliveryLeg == null,
-                   $"Publishing {tevent.GetType().FullName} demands {unwiredLeg}, which this endpoint does not wire — even though it wires other remote tevent delivery, so its subscribers may be remote. A tevent whose contract needs a delivery leg the endpoint did not wire is a publish error, never a silent downgrade: wire the missing leg, or publish a tevent whose type does not demand it.");
+                   $"{tevent.GetType().FullName} cannot be published by this endpoint. Its type requires {unwiredLeg}, but this endpoint does not. Declare an endpoint that supports the delivery, or publish a tevent whose type does not require it.");
       return null;
    }
 }

@@ -50,12 +50,12 @@ sealed class TommandRunnerOwnership(ITessagingSqlLayer.IInboxSqlLayer storage, E
             //An earlier version's generation on this machine is its process's: while this one holds that version's runner lock, the process is dead.
             var isAbandonedLegacyGeneration = legacyRunnerLock != null && owner.IsOpenIn(legacyDomainId, machine);
             State.Assert(owner.Generation == null || owner.IsOwnedBy(domain, machine) || isAbandonedLegacyGeneration, () =>
-               $"Endpoint {_endpointId} has an unclosed tommand runner generation {owner.Generation} on {owner.Location}. " +
+               $"The tommand runner of endpoint {_endpointId} has not been closed normally on {owner.Location} (generation {owner.Generation}). " +
                (owner.IsOpenIn(legacyDomainId, machine)
-                   ? "An earlier version of Tessaging, before 0.40.0-alpha, runs it on this machine: stop that process, then start this one. "
-                   : $"Its lock domain is {owner.LockDomainId}, while this process sees {domain} in {directory.FullName}. " +
-                     "Restart under the previous account with its original machine-local directory or restore that persistent volume. " +
-                     "Complete a clean endpoint stop there before moving it. If that host was lost, verify externally that its work has ended before administrative recovery."));
+                   ? "A process with a version of Tessaging before 0.40.0-alpha is running it on this machine. Stop that process, and then start this one. "
+                   : $"Its lock domain is {owner.LockDomainId}, but the lock domain of this process is {domain}, in {directory.FullName}. " +
+                     "Start the endpoint again on the original machine, with the original account and directory, or restore the original persistent volume. " +
+                     "Stop the endpoint normally there, and then move it. If the original machine has been lost, verify in another way that its work has ended before an administrator recovers the endpoint."));
             await WriteAsync(owner.WithOpenGeneration(domain, machine, _generation), false, cancellationToken).caf();
          }).caf();
          _runnerLock = runnerLock;

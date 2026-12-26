@@ -130,8 +130,8 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
       await using(var rejectedWorker = StartWorker(differentAccount))
       {
          (await rejectedWorker.WaitForExitAsync(timeout.Token)).Must().Be(1);
-         rejectedWorker.ConsoleOutput.Must().Contain("unclosed tommand runner generation");
-         rejectedWorker.ConsoleOutput.Must().Contain("original machine-local directory");
+         rejectedWorker.ConsoleOutput.Must().Contain("has not been closed normally on");
+         rejectedWorker.ConsoleOutput.Must().Contain("with the original account and directory");
       }
 
       await using(var recoveredWorker = StartWorker(originalAccount))

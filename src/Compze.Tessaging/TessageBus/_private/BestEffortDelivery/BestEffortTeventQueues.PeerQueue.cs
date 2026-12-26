@@ -36,7 +36,7 @@ partial class BestEffortTeventQueues
       internal void AttachDrainingStream() => _monitor.Locked(() =>
       {
          State.Assert(!_drainingStreamAttached,
-                      $"A peer is reached through one connection at a time, so its queue is drained by one stream at a time. A second stream attaching to the queue of {PeerId} means two live connections to one peer.");
+                      $"A second delivery stream was attached to the queue for {PeerId}. A queue can have only one stream at a time, because there can be only one connection to a peer at a time.");
          _drainingStreamAttached = true;
       });
 
@@ -67,7 +67,7 @@ partial class BestEffortTeventQueues
          });
 
          if(matchingCount > 0 || discarded.Count > 0)
-            this.Log().Info($"First contact with required peer {PeerId}: {matchingCount} held tevent(s) match its subscriptions and will deliver in publish order; {discarded.Count} held tevent(s) of types it does not subscribe to are discarded.");
+            this.Log().Info($"Discovered required peer {PeerId}. {matchingCount} held tevent(s) match its subscriptions, and are delivered in the order they were published. {discarded.Count} held tevent(s) do not match its subscriptions, and are discarded.");
          foreach(var it in discarded) tessagesInFlightTracker.BestEffortDeliveryEnded(it, PeerId);
       }
 

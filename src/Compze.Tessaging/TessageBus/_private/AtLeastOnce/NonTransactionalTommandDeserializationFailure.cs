@@ -50,7 +50,7 @@ sealed class NonTransactionalTommandDeserializationFailure
    {
       var markedFailedUtc = _runner.Clock.UtcNowToStore;
       await _runner.Journal.CompleteAsync(_input, failed, new TommandHandlerResult(), markedFailedUtc).caf();
-      this.Log().Error(_deserializationException, $"Marked tommand {_input.TessageId}, sent by endpoint {_sender}, failed: the endpoint can't deserialize it, which no attempt can fix.");
+      this.Log().Error(_deserializationException, $"Marked tommand {_input.TessageId}, sent by endpoint {_sender}, as failed: the endpoint cannot deserialize it, and a retry cannot fix this.");
       _runner.Administration.PublishTessageMarkedFailed(CreateFailureDescription(failed), markedFailedUtc, failed.LastFailure);
       return new Outcome(terminalFailure: _deserializationException);
    }
@@ -59,7 +59,7 @@ sealed class NonTransactionalTommandDeserializationFailure
    {
       var retry = failed.RetryAfter(HandlingRetrySchedule.GetRetryDelay(failed.FailedHandlingAttempts));
       await _runner.Journal.RetryAsync(_input.TessageId, failed, retry).caf();
-      this.Log().Warning(_deserializationException, $"Tommand {_input.TessageId}, sent by endpoint {_sender}, can't be deserialized. It is retried at {retry.RetryDueUtc:O}: {failed.FailedHandlingAttempts} handling attempts of it have failed.");
+      this.Log().Warning(_deserializationException, $"Tommand {_input.TessageId}, sent by endpoint {_sender}, cannot be deserialized. It is retried at {retry.RetryDueUtc:O}. So far, {failed.FailedHandlingAttempts} handling attempts have failed.");
       return new Outcome(retry.RetryDueUtc);
    }
 

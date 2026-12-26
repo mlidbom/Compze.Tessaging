@@ -37,7 +37,7 @@ partial class Outbox
 
       internal void Add(PendingWrite write) => _outbox._batchesByTransactionId.Locked(_ =>
       {
-         State.Assert(!_hasStartedWriting, $"Tessage {write.Tessage.TessageId} was published or sent in a unit of work that was about to commit: the rows of what it publishes and sends were written, so this one would have none. Publish and send before the unit of work commits.");
+         State.Assert(!_hasStartedWriting, $"Tessage {write.Tessage.TessageId} was published or sent in a unit of work that had already begun to commit. The tessages of the unit of work had already been written to the outbox, so this one would not be written. Publish or send it before the unit of work commits.");
          _pendingWrites.Add(write);
       });
 

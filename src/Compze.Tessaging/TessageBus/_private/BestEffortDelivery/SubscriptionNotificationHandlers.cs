@@ -84,8 +84,8 @@ sealed class SubscriptionNotificationHandlers : IDisposable
          _handler = handler;
          _stopping = stopping;
          _invocationFailures = IDeduplicatingFailureReporter.New(
-            onFailure: failure => this.Log().Error(failure, "A best-effort subscription notification handler failed. Its invocation will be retried, and the log reports again only a failure that differs, and the invocation that succeeds."),
-            onRecovery: () => this.Log().Info("A best-effort subscription notification handler that failed succeeds again."));
+            onFailure: failure => this.Log().Error(failure, "A best-effort subscription notification handler failed. The call is retried. Consecutive identical failures are logged only once. The next successful call is logged too."),
+            onRecovery: () => this.Log().Info("A best-effort subscription notification handler succeeded after earlier failures."));
          Stopped = Task.RunOutsideTransactionScopeAsync(RunAsync);
       }
 

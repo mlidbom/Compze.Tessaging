@@ -184,7 +184,7 @@ partial class Inbox
          internal void EnqueueRetriedTessageTask(TransportTessage.Incoming tessage, EndpointId sender, HandlingFailureHistory failureHistory)
          {
             this.Log().Debug($"Enqueueing retried {tessage.TessageTypeEnum} tessage {tessage.TessageId}");
-            State.Assert(failureHistory.FailingDuration == TimeSpan.Zero, $"Retried tessage {tessage.TessageId} was enqueued with a failing duration of {failureHistory.FailingDuration}: a retry starts its retry policy over.");
+            State.Assert(failureHistory.FailingDuration == TimeSpan.Zero, $"Retried tessage {tessage.TessageId} was enqueued with a failing duration of {failureHistory.FailingDuration}. It must be zero, because the retry policy starts again when a failed tessage is retried.");
             var execution = CreateHandlerExecutionTask(tessage, sender, failureHistory);
             _implementation.Update(implementation => implementation.EnqueueForHandling(execution));
          }
@@ -194,7 +194,7 @@ partial class Inbox
             var type = tessage.TessageTypeId.Type;
             var registration = _handlerMap.FindNonTransactionalTommandRegistration(type);
             State.Assert(!typeof(IAtLeastOnceTommand).IsAssignableFrom(type) || typeof(IExactlyOnceTommand).IsAssignableFrom(type) || registration != null,
-                         $"Endpoint {_endpointId} owes handling of {type}, but has no compatible nontransactional registration. Restore its handler and restart this endpoint on its store.");
+                         $"Endpoint {_endpointId} must handle a tommand of the type {type}, but has no nontransactional handler registered for it. Register the handler again, and restart the endpoint with the same database.");
             var inboxHandling = GetInboxHandlingChoices(tessage);
             return new HandlerExecutionTask(tessage, sender, failureHistory, inboxHandling, GetHandlingOrderScope(tessage, registration, inboxHandling), this, _taskRunner, _tessageStorage,
                _scopeFactory, _executor, _retryPolicy, _administrationTevents, registration, _stopping.Token);
@@ -401,16 +401,16 @@ partial class Inbox
             internal void StartHandling()
             {
                State.Assert(_selfSendAdmissionState == SelfSendAdmissionState.Open,
-                            $"Handling requires open admission for self-sent tessages after recovery and before shutdown. The current state is {_selfSendAdmissionState}.");
+                            $"Handling can start only while the endpoint admits tessages that it sends to itself, which is after recovery and before its stop. The current state of that admission is {_selfSendAdmissionState}.");
                _hasHandlingStarted = true;
             }
 
             internal void StartSelfSendAdmission(SelfSendAdmission admission)
             {
                State.Assert(_selfSendAdmissionState != SelfSendAdmissionState.NotYetOpen,
-                            () => "The endpoint sent a tommand to itself before it had started. It handles such a tommand in its own inbox, where the recovery scan must enqueue older unhandled tessages first: send it once the endpoint has started.");
+                            () => "The endpoint sent a tommand to itself before it had started. Its inbox must first enqueue the older tessages that have not been handled. Send the tommand after the endpoint has started.");
                State.Assert(_selfSendAdmissionState != SelfSendAdmissionState.Closed,
-                            () => "The endpoint sent a tommand to itself after its stop had ended. It handles such a tommand in its own inbox, which the endpoint's next process may already own: send it before stopping the endpoint.");
+                            () => "The endpoint sent a tommand to itself after it had stopped. Another process may already own its inbox. Send the tommand before you stop the endpoint.");
                _pendingSelfSendAdmissions.Add(admission);
             }
 
@@ -433,9 +433,9 @@ partial class Inbox
             internal bool TryStartRetry(TessageId tessageId)
             {
                State.Assert(_selfSendAdmissionState != SelfSendAdmissionState.NotYetOpen,
-                            () => "A tessage marked failed was retried before the endpoint had started. Its inbox takes retries once its recovery scan has enqueued what its previous process left unhandled, which the scan would otherwise enqueue a second time: retry it once the endpoint has started.");
+                            () => "A failed tessage was retried before the endpoint had started. Its inbox must first enqueue the older tessages that have not been handled. Retry the tessage after the endpoint has started.");
                State.Assert(_selfSendAdmissionState != SelfSendAdmissionState.Closed,
-                            () => "A tessage marked failed was retried after the endpoint's stop had ended. Its next process may already own its inbox: retry it there.");
+                            () => "A failed tessage was retried after the endpoint had stopped. Another process may already own its inbox. Retry the tessage in the process that runs the endpoint.");
                if(Contains(tessageId)) return false;
 
                StartFailureStatusChange();
@@ -546,7 +546,7 @@ partial class Inbox
 
             void EndExecution(HandlerExecutionTask executing)
             {
-               State.Assert(_executing.Remove(executing, out var executionState), $"Tessage {executing.TessageId} ended an execution it didn't have.");
+               State.Assert(_executing.Remove(executing, out var executionState), $"Tessage {executing.TessageId} ended an execution, but it was not being executed.");
                if(executionState == ExecutionState.Handling) GetCapacity(executing).OnHandlingAttemptEnded();
                else if(executionState == ExecutionState.RetryDue) GetCapacity(executing).RemovePendingRetry();
             }

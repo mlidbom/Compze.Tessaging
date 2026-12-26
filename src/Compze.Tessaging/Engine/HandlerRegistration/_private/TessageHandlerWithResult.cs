@@ -58,7 +58,7 @@ abstract class TessageHandlerWithResult<TTessage, TContext, TResult>
       internal override bool IsSynchronous => false;
 
       internal override TResult Run(TTessage tessage, TContext context) =>
-         throw new UnreachableException("A synchronous call runs a handler only once it has made sure the handler is synchronous.");
+         throw new UnreachableException("A synchronous call ran an asynchronous handler. It should have verified that the handler is synchronous before it ran it.");
 
       internal override Task<TResult> RunAsync(TTessage tessage, TContext context, CancellationToken cancellationToken) => _handler(tessage, context, cancellationToken);
 

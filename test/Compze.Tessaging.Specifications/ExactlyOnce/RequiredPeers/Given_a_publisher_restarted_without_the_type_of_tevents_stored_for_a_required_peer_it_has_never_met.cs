@@ -21,7 +21,7 @@ public class Given_a_publisher_restarted_without_the_type_of_tevents_stored_for_
    [PCT] public void the_publisher_does_not_start() => Shop.IsRunning.Must().BeFalse();
 
    [PCT] public void the_failure_says_how_many_are_stored_for_the_peer_and_that_it_may_not_subscribe_to_them() =>
-      _rejectedStart.Message.Must().Contain($"{typeof(NumberedExactlyOnceTevent).FullName}>: 2 to the endpoint {Billing.Id}, of which 2 held until it is discovered, whether or not it subscribes to them{Environment.NewLine}");
+      _rejectedStart.Message.Must().Contain($"{typeof(NumberedExactlyOnceTevent).FullName}>: 2 to the endpoint {Billing.Id}, of which 2 are held until the endpoint is discovered, whether or not it subscribes to them{Environment.NewLine}");
 
    public class when_the_publisher_is_restarted_with_the_type_again : Given_a_publisher_restarted_without_the_type_of_tevents_stored_for_a_required_peer_it_has_never_met
    {

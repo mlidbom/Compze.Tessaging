@@ -182,7 +182,7 @@ public abstract class When_a_call_cannot_reach_the_endpoint_it_goes_to : Replace
 
          await AdvanceToEndOfTimeoutAsync(outcome, remaining: HandlerTimeout);
          var failure = await GetFailureAsync<HandlerUnavailableException>(outcome);
-         failure.Message.Must().Contain($"{Relay.Address.Uri}: The endpoint speaks version {SimulatedNextVersionEndpoint.ProtocolVersion} of Compze's transport protocol");
+         failure.Message.Must().Contain($"{Relay.Address.Uri}: The endpoint uses version {SimulatedNextVersionEndpoint.ProtocolVersion} of Compze's transport protocol");
          failure.InnerException.Must().BeAssignableTo<ProtocolVersionMismatchException>().Actual.EndpointProtocolVersion.Must().Be((int)SimulatedNextVersionEndpoint.ProtocolVersion);
       }
    }

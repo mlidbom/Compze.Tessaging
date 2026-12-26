@@ -31,7 +31,7 @@ partial class Inbox
 
       internal void Add(HandlerExecutionEngine.Coordinator.SelfSendAdmission admission, TransportTessage.Incoming tessage) => _inbox._batchesByTransactionId.Locked(_ =>
       {
-         State.Assert(!_hasStartedWriting, $"Tommand {tessage.TessageId} was sent to the endpoint itself in a unit of work that was about to commit: the rows of what it sends the endpoint were written, so this one would have none. Send before the unit of work commits.");
+         State.Assert(!_hasStartedWriting, $"Tommand {tessage.TessageId} was sent to the endpoint itself in a unit of work that had already begun to commit. The tessages of the unit of work had already been written to the inbox, so this one would not be written. Send it before the unit of work commits.");
          _admissions.Add((admission, tessage));
       });
 

@@ -22,7 +22,7 @@ sealed class TommandRunnerLockDomain(DirectoryInfo? folder = null)
       }
       var accountDirectory = OperatingSystem.IsWindows() ? Environment.GetEnvironmentVariable("LOCALAPPDATA") : Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
       State.Assert(accountDirectory != null && Path.IsPathFullyQualified(accountDirectory),
-                   () => "The account running this endpoint needs a persistent local application data directory for its tommand runner.");
+                   () => "The account that runs this endpoint has no valid local application data directory. The endpoint's tommand runner requires one, and it must be persistent.");
       return System.IO.Directory.CreateDirectory(Path.Combine(accountDirectory, "Compze", "TommandRunners"));
    }
 

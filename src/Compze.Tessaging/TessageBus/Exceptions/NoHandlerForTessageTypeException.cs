@@ -20,6 +20,6 @@ public class NoHandlerForTessageTypeException : Exception
    NoHandlerForTessageTypeException(string message) : base(message) {}
 
    internal static NoHandlerForTessageTypeException Create(Type tommandType, HandlerWaitEndReason waitEndReason) => new(
-      $"Nothing handles the tommand type {tommandType.GetFullNameCompilable()}: neither this endpoint's own handlers nor any known peer's advertisement. {waitEndReason.Description} "
-      + "An endpoint that handles the type must be discovered at least once before sends can bind to it. If none ever is, that is almost certainly a deployment or configuration error: the handling endpoint is not deployed, does not announce to this endpoint's registry, or does not advertise the type.");
+      $"No handler is known for the tommand type {tommandType.GetFullNameCompilable()}: neither this endpoint nor any of its known peers handles it. {waitEndReason.Description} "
+      + "The tommand cannot be sent until an endpoint that handles its type has been discovered at least once. If none is ever discovered, this is almost certainly a deployment or configuration error: the endpoint that handles the type is not deployed, does not announce its address to this endpoint's registry, or does not advertise the type.");
 }

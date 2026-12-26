@@ -78,7 +78,7 @@ public class Tommand_receiver_binding_tests : EndpointHostTestBase
                    .Must().ThrowAsync<Exception>()).Which.Message;
 
       message.Must().Contain(nameof(UnhandledExactlyOnceTommand));
-      message.Must().Contain("neither this endpoint's own handlers nor any known peer's advertisement");
+      message.Must().Contain("neither this endpoint nor any of its known peers handles it");
       message.Must().Contain("handler-availability timeout");
    }
 }

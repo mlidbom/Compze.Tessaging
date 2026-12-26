@@ -39,5 +39,5 @@ static class IndependentTeventPublisherRegistrar
 
    static void AssertNoAmbientTransaction() =>
       State.Assert(Transaction.Current == null,
-                   () => $"{nameof(IIndependentTeventPublisher)} was called from within an ambient transaction — inside a unit of work. An independent publish runs as its own unit of work; called here it would silently join the caller's transaction instead of standing alone. Publish through {nameof(IUnitOfWorkTeventPublisher)}, which deliberately joins the caller's unit of work.");
+                   () => $"{nameof(IIndependentTeventPublisher)} was called within an ambient transaction, such as that of a unit of work. It must publish in its own unit of work, but here it would join the caller's transaction. Use {nameof(IUnitOfWorkTeventPublisher)} to publish within the caller's unit of work.");
 }

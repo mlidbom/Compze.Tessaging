@@ -58,5 +58,5 @@ public class Given_an_endpoint_whose_registry_lists_an_endpoint_that_speaks_a_la
       (await InvokingAsync(() => _navigatingEndpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>().GetAsync(new UnhandledTuery()))
             .Must().ThrowAsync<NoHandlerForTypermediaTypeException>())
      .Which.Message.Must().Contain($"{_laterVersionEndpoint.Address.Uri}: The endpoint uses version {SimulatedNextVersionEndpoint.ProtocolVersion} of Compze's transport protocol, but this process uses version {TestTransportProtocol.Version}")
-     .Contain("Upgrade the Compze packages of this process, which speaks the older version.");
+     .Contain("Upgrade the Compze packages of this process, which uses the older version.");
 }
