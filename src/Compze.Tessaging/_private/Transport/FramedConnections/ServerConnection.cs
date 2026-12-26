@@ -104,7 +104,7 @@ sealed class ServerConnection
 
    void Cancel(ulong id) => _state.Update(() =>
    {
-      if(id > _lastId) throw new InvalidDataException("Cancellation preceded its request.");
+      if(id > _lastId) throw new InvalidDataException("A cancellation arrived before the request that it cancels.");
       if(_requests.TryGetValue(id, out var request) && request.IsTypermedia) request.Cancel();
    });
 

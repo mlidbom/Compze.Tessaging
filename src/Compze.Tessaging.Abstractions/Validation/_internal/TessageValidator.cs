@@ -49,13 +49,13 @@ static class TessageValidator
       : InvalidOperationException($"The handler for {tessageType} returned null. Its declared result type is {resultType}.");
 
    class MissingTransactionException(ITessage tessage) :
-      TransactionPolicyViolationException($"{tessage.GetType().FullName} is {typeof(IMustBeSentTransactionally).FullName} but there is no transaction.");
+      TransactionPolicyViolationException($"{tessage.GetType().FullName} implements {typeof(IMustBeSentTransactionally).FullName}, but there is no ambient transaction.");
 
    class UnaddressedTessageException(ITessage tessage) :
-      Exception($"{tessage.GetType().FullName} is {typeof(IEndpointAddressedTypermediaTessage).FullName} but its {nameof(IEndpointAddressedTypermediaTessage.Endpoint)} is null. The code that creates the tessage must set it to the id of the endpoint that the tessage is addressed to.");
+      Exception($"{tessage.GetType().FullName} implements {typeof(IEndpointAddressedTypermediaTessage).FullName}, but its {nameof(IEndpointAddressedTypermediaTessage.Endpoint)} is null. The code that creates the tessage must set it to the id of the endpoint that the tessage is addressed to.");
 
    class TransactionPresentException(ITessage tessage) :
-      TransactionPolicyViolationException($"{tessage.GetType().FullName} is {typeof(ICannotBeSentRemotelyFromWithinTransaction).FullName} but there is a transaction.");
+      TransactionPolicyViolationException($"{tessage.GetType().FullName} implements {typeof(ICannotBeSentRemotelyFromWithinTransaction).FullName}, but there is an ambient transaction.");
 
    class StrictlyLocalTessageRemoteSendException(IStrictlyLocalTessage tessage) : Exception(GetErrorMessage(tessage))
    {

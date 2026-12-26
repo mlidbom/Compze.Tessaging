@@ -418,7 +418,7 @@ partial class Inbox
 
             internal IReadOnlyList<string> GetPendingUnitsOfWork() =>
             [
-               .._pendingSelfSendAdmissions.Select(it => $"one that sent it {it.TessageDescription}"),
+               .._pendingSelfSendAdmissions.Select(it => $"one that sent the endpoint {it.TessageDescription}"),
                ..IsFailureStatusChanging ? ["an administrative retry of a tessage marked failed"] : Array.Empty<string>()
             ];
 
@@ -503,7 +503,7 @@ partial class Inbox
 
             void ChangeExecutionState(HandlerExecutionTask executing, ExecutionState from, ExecutionState to)
             {
-               State.Assert(_executing[executing] == from, $"Tessage {executing.TessageId} was to change from {from} to {to}, but its state was {_executing[executing]}.");
+               State.Assert(_executing[executing] == from, $"The state of tessage {executing.TessageId} cannot change from {from} to {to}, because it is {_executing[executing]}.");
                _executing[executing] = to;
             }
 

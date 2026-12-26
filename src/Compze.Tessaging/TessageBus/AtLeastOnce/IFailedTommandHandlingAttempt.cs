@@ -16,6 +16,6 @@ public interface IFailedTommandHandlingAttempt
    ///<summary>Whether the attempt failed because it exceeded<br/>
    /// <see cref="TommandExecutionPolicy{TTommand}.HandlingAttemptTimeout"/>.</summary>
    bool TimedOut { get; }
-   ///<summary>What the attempt failed with.</summary>
+   ///<summary>The failure of the attempt.</summary>
    HandlingFailure Failure { get; }
 }

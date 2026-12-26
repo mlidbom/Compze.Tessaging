@@ -223,7 +223,7 @@ public class Given_an_endpoint_serving_non_transactional_typermedia_tommands : U
       {
          await using var observer = cancellationToken.Register(() => HandlerCancellationObserved.TrySetResult());
          HandlerEntered.TrySetResult();
-         //The specification releases the handler itself, after it has seen what the caller got while the handler was still
+         //The specification releases the handler after it has verified what the caller received while the handler was still
          //running.
          await _handlerRelease.Task.WaitAsync(HandlerTimeout, CancellationToken.None);
          Volatile.Write(ref _handlerReturned, 1);

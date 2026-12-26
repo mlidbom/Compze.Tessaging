@@ -51,7 +51,7 @@ partial class CovariantPosition
 
       bool IsRuledOutBy(Type constraint, Type supertype)
       {
-         //A type that converts to the other argument also converts to everything that the other argument must convert to.
+         //For a constraint such as 'where T : U': a type that can be converted to U's argument can also be converted to every type in U's own constraints.
          if(constraint.IsGenericParameter) return constraint.GetGenericParameterConstraints().Any(it => IsRuledOutBy(it, supertype));
          if(!constraint.ContainsGenericParameters) return !constraint.IsAssignableFrom(supertype);
          return !GetTypeAndSupertypes(supertype).Any(it => HasDefinitionOf(constraint, it) && CanConvertToArgumentsForParameter(supertype, constraint, it));

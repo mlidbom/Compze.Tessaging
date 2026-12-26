@@ -9,14 +9,14 @@ namespace Compze.Tessaging.TessageBus;
 /// observers on its UI thread, also from inside an observer's call. <see cref="EndAsync"/> waits for the call.</remarks>
 public interface IDynamicTeventObservation : IDisposable
 {
-   ///<summary>Ends the observers, and waits until no call of theirs is in progress. Use it for observers that<br/>
-   /// publish, before you stop the engine or the endpoint: once the stop has begun, their publications are<br/>
-   /// rejected.</summary>
-   ///<remarks>The task completes on the thread on which the observers' last call ends, so a caller may block on<br/>
-   /// it.</remarks>
+   ///<summary>Ends the observers, and waits for the observer calls that are in progress to complete. Call it for<br/>
+   /// observers that publish, before you stop the engine or the endpoint: once the stop has begun, their<br/>
+   /// publications are rejected.</summary>
+   ///<remarks>The returned task completes on the thread on which the last observer call ends, so a caller may block<br/>
+   /// on the task.</remarks>
    ///<param name="cancellationToken">Cancels the wait. The observers have ended, but a call that is in progress<br/>
    /// continues.</param>
-   ///<exception cref="InvalidOperationException">The method was called from inside a call of one of these<br/>
-   /// observers, which it would wait for.</exception>
+   ///<exception cref="InvalidOperationException">One of these observers called the method, which would then wait for<br/>
+   /// the call that it was made from.</exception>
    Task EndAsync(CancellationToken cancellationToken = default);
 }

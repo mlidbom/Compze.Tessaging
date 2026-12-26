@@ -32,7 +32,7 @@ class TeventTypeClosures
    {
       readonly Type _publishedWrapperType;
       readonly ITypeMap _typeMap;
-      //Whether a type can be at its position in a subscription is determined from these three alone, so visiting each combination once leaves nothing out.
+      //These three values alone determine whether a type can be at its position in a subscription, so it is sufficient to visit each combination once.
       readonly HashSet<(Type Type, Type? SurroundingType, int? Index)> _visited = [];
       readonly HashSet<string> _typeIds = [];
 

@@ -58,7 +58,7 @@ abstract class TypermediaRouter<TConnection> : ITypermediaRouter, IDiscoveredEnd
       {
          var failures = Monitor.Read(() => _connections.Values.Where(it => it.CallFailure != null).ToDictionary(it => it.RemoteAddress, it => it.CallFailure._assert().NotNull()));
          if(_discovery != null)
-            foreach(var (address, failure) in _discovery.FailedConnections) failures[address] = failure; //Discovery's failure is newer: it has tried the address since the call failed.
+            foreach(var (address, failure) in _discovery.FailedConnections) failures[address] = failure; //Discovery has queried the address since the call failed, so its failure is newer.
          return failures;
       }
    }
@@ -140,7 +140,7 @@ abstract class TypermediaRouter<TConnection> : ITypermediaRouter, IDiscoveredEnd
 
    public Exception? FindCallBlockingFailure(EndpointId endpointId) => Monitor.Read(() =>
       _connections.GetValueOrDefault(endpointId) is {} connection
-         ? _discovery?.FailedConnections.GetValueOrDefault(connection.RemoteAddress) ?? connection.CallBlockingFailure //Discovery's failure is newer: it has tried the address since the call failed.
+         ? _discovery?.FailedConnections.GetValueOrDefault(connection.RemoteAddress) ?? connection.CallBlockingFailure //Discovery has queried the address since the call failed, so its failure is newer.
          : null);
 
    public void CloseTypermediaRoute(TypermediaRoute route, PeerExchangeFailedException rejection)

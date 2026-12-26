@@ -37,7 +37,7 @@ public interface ITessageHandlingAttemptFailed : IAdministrationTevent
    /// retried.</summary>
    TimeSpan FailingDuration { get; }
 
-   ///<summary>What the attempt failed with.</summary>
+   ///<summary>The failure of the attempt.</summary>
    HandlingFailure Failure { get; }
 }
 
@@ -79,7 +79,7 @@ public interface ITessageMarkedFailed : IAdministrationTevent
    ///<summary>When the tessage was marked failed.</summary>
    DateTimeOffset MarkedFailedAt { get; }
 
-   ///<summary>What the last handling attempt failed with.</summary>
+   ///<summary>The failure of the last handling attempt.</summary>
    HandlingFailure LastFailure { get; }
 }
 
@@ -98,9 +98,9 @@ public interface ITessageMarkedFailed<out TTessage> : ITessageMarkedFailed where
 /// <see cref="EndpointAdministration.FailedTessagesMarkedSince"/>.</summary>
 public interface IAdministrationTeventsDropped : IAdministrationTevent
 {
-   ///<summary>The time from which to read again, with<br/>
+   ///<summary>The time of the earliest dropped tevent. To read the state again, pass it to<br/>
    /// <see cref="EndpointAdministration.FailedTessagesMarkedSince"/> or<br/>
-   /// <see cref="EndpointAdministration.FailedTessagesOf{TTessage}"/>: the earliest time of the dropped tevents.<br/>
-   /// For an <see cref="ITessageMarkedFailed"/>, that is its <see cref="ITessageMarkedFailed.MarkedFailedAt"/>.</summary>
+   /// <see cref="EndpointAdministration.FailedTessagesOf{TTessage}"/>. The time of an<br/>
+   /// <see cref="ITessageMarkedFailed"/> is its <see cref="ITessageMarkedFailed.MarkedFailedAt"/>.</summary>
    DateTimeOffset EarliestDroppedAt { get; }
 }

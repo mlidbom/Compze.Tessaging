@@ -17,7 +17,7 @@ sealed class HandlerDependencies
    internal IEnumerable<string> DescribeMissingServices(IDependencyInjectionContainer container) =>
       _serviceTypes.Distinct()
                    .SelectMany(serviceType => serviceType == typeof(IUnitOfWorkResolver)
-                                                 ? [$"It takes an {nameof(IUnitOfWorkResolver)}, but runs outside any unit of work. It can take an {nameof(IScopeResolver)}."]
+                                                 ? [$"It takes an {nameof(IUnitOfWorkResolver)}, but runs outside any unit of work. Use an {nameof(IScopeResolver)} instead."]
                                                  : container.FindMissingServices(serviceType).Select(it => it.ToString()))
                    .Select(missingService => $"{_handlerDescription}: {missingService}");
 }

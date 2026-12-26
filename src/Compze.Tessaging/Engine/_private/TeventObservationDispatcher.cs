@@ -118,7 +118,7 @@ sealed partial class TeventObservationDispatcher : IDisposable
 
    internal string DescribeBusyObservers() =>
       GetAllQueues().Where(it => it.IsBusy).Select(it => it.ObserverDescription).ToList() is { Count: > 0 } busy
-         ? $" The observers still observing: {string.Join("; ", busy)}."
+         ? $" Observers that are still running: {string.Join("; ", busy)}."
          : "";
 
    public async Task StopAsync(string stopTarget, UnitOfWorkId? stopCallerUnitOfWork)

@@ -54,7 +54,7 @@ public interface IEndpoint : IAsyncDisposable
    Task StartAsync(CancellationToken cancellationToken = default);
 
    ///<summary>Completes when the endpoint has stopped. Faults with the failure that stopped the endpoint, or with<br/>
-   /// what its stop failed on.</summary>
+   /// the failure of the stop itself.</summary>
    ///<remarks>
    /// <para>An endpoint stops itself on a fatal failure, such as losing the database connection that holds its<br/>
    /// process lock. Disposing the endpoint does not throw that failure again. If work is still running five<br/>
@@ -81,7 +81,7 @@ public interface IEndpoint : IAsyncDisposable
    /// <para>After 30 seconds, or if the endpoint has a fatal failure, the stop is forced: the tokens of running<br/>
    /// handlers are cancelled, and tessages that have not been handled are left for the endpoint's next start. If<br/>
    /// work is still running five seconds later, this method throws a <see cref="TimeoutException"/>, and the stop<br/>
-   /// goes on until that work has ended.</para>
+   /// continues until that work has ended.</para>
    ///</remarks>
    ///<param name="cancellationToken">Forces the stop at once, instead of after 30 seconds. It does not cancel the<br/>
    /// stop.</param>

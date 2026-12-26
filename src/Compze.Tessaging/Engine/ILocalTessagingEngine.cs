@@ -14,8 +14,8 @@ namespace Compze.Tessaging.Engine;
 ///</remarks>
 public interface ILocalTessagingEngine
 {
-   ///<summary>Completes when the engine has stopped. Faults with the failure that stopped the engine, or with what<br/>
-   /// its stop failed on.</summary>
+   ///<summary>Completes when the engine has stopped. Faults with the failure that stopped the engine, or with the<br/>
+   /// failure of the stop itself.</summary>
    Task Stopped { get; }
 
    ///<summary>Stops the engine: it rejects units of work that begin to publish, waits for those that have already<br/>
@@ -26,7 +26,7 @@ public interface ILocalTessagingEngine
    /// includes an observer that publishes while the stop waits for the observers. End a dynamic observer that<br/>
    /// publishes with <see cref="TessageBus.IDynamicTeventObservation.EndAsync"/> before you stop the engine.</para>
    /// <para>After 30 seconds the stop is forced. If it is still waiting five seconds after that, this method<br/>
-   /// throws a <see cref="TimeoutException"/>, which names the observers that are still running. The stop goes on,<br/>
+   /// throws a <see cref="TimeoutException"/>, which names the observers that are still running. The stop continues,<br/>
    /// and <see cref="Stopped"/> then faults with the same exception.</para>
    ///</remarks>
    ///<param name="cancellationToken">Forces the stop at once, instead of after 30 seconds. It does not cancel the<br/>
@@ -37,9 +37,9 @@ public interface ILocalTessagingEngine
    Task StopAsync(CancellationToken cancellationToken = default);
 
    ///<summary>Waits until all committed tevents have been observed, including those that observers publish<br/>
-   /// meanwhile. The engine keeps running. Use it in tests, or in a batch job that must wait for the observers<br/>
-   /// before it goes on.</summary>
-   ///<remarks>A tevent that other code commits during the wait may or may not be waited for. So call it when<br/>
+   /// during the wait. The engine keeps running. Use it in tests, or in a batch job that must wait for the<br/>
+   /// observers before it continues.</summary>
+   ///<remarks>The wait may or may not include a tevent that other code commits during the wait. So call it when<br/>
    /// nothing but the observers can publish. It throws a<br/>
    /// <see cref="Compze.Threading.Exceptions.ConditionWaitTimeoutException"/> if the tevents queued for an<br/>
    /// observer have not been observed within 30 seconds. If a failure in the engine itself has stopped the engine,<br/>

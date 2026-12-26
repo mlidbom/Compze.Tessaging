@@ -54,7 +54,7 @@ public abstract class When_a_registered_process_gives_an_invalid_answer : Caller
             Interlocked.Increment(ref _sentReplyCount);
          }
       }
-      catch(Exception exception) when(exception is OperationCanceledException or IOException) {} //The fact has ended, and the Caller has closed its connection.
+      catch(Exception exception) when(exception is OperationCanceledException or IOException) {} //Expected when the fact has ended and the Caller has closed its connection.
    }
 
    Task ReconcileUntilProcessRespondsAsync()

@@ -8,7 +8,7 @@ sealed class FixedEndpointRegistry : IEndpointRegistry
 
    internal FixedEndpointRegistry(IReadOnlyList<EndpointAddress> addresses)
    {
-      Argument.Assert(addresses.Count > 0, $"A registry with no addresses would never list an endpoint: give it at least one {nameof(EndpointAddress)}.");
+      Argument.Assert(addresses.Count > 0, $"A registry with no addresses would never list an endpoint. Pass at least one {nameof(EndpointAddress)}.");
       _addresses = [..addresses];
    }
 

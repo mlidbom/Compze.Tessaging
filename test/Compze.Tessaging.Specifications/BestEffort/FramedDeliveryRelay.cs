@@ -165,7 +165,7 @@ sealed class FramedDeliveryRelay : DeliveryRelay
    static IReadOnlyList<ExactlyOnceDelivery> ReadExactlyOnceDeliveries(byte[] request)
    {
       using var reader = new BinaryReader(new MemoryStream(request, sizeof(int) + 2 + sizeof(ulong) + sizeof(ushort), request.Length - (sizeof(int) + 2 + sizeof(ulong) + sizeof(ushort))), Encoding.UTF8);
-      ReadString(); //The sender of the deliveries.
+      ReadString(); //Skips the sender of the deliveries.
       var count = reader.ReadInt32();
       var deliveries = new List<ExactlyOnceDelivery>(count);
       for(var index = 0; index < count; index++) deliveries.Add(ReadOne());
@@ -174,7 +174,7 @@ sealed class FramedDeliveryRelay : DeliveryRelay
       ExactlyOnceDelivery ReadOne()
       {
          var tessageId = Guid.Parse(ReadString());
-         for(var field = 0; field < 3; field++) ReadString(); //Its type's id and name, and its body.
+         for(var field = 0; field < 3; field++) ReadString(); //Skips the type's id, the type's name and the body.
          return new ExactlyOnceDelivery(tessageId, sequenceNumber: reader.ReadInt64(), declaredPredecessor: reader.ReadInt64());
       }
 

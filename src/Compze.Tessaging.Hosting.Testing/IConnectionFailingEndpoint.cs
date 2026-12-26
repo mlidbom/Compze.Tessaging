@@ -5,9 +5,10 @@ using Compze.Tessaging._internal.Transport;
 
 namespace Compze.Tessaging.Hosting.Testing;
 
-///<summary>Listens as an endpoint does, but makes every connection to it fail. Use it to test what a client does<br/>
-/// then.</summary>
-///<remarks>Disposing it throws what has failed meanwhile, such as an exception from <c>onClientConnected</c>.</remarks>
+///<summary>Listens as an endpoint does, but makes every connection to it fail. Use it to test how a client handles<br/>
+/// failed connections.</summary>
+///<remarks>Disposing it throws the unexpected failures that have occurred, such as an exception from<br/>
+/// <c>onClientConnected</c>.</remarks>
 public interface IConnectionFailingEndpoint : IAsyncDisposable
 {
    ///<summary>The address that it listens at.</summary>

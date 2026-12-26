@@ -20,7 +20,7 @@ public readonly struct OrderingPartitionId : IEquatable<OrderingPartitionId>
       _name = name;
    }
 
-   ///<summary>The partition of what <paramref name="id"/> identifies.</summary>
+   ///<summary>The partition whose id is <paramref name="id"/>.</summary>
    public static OrderingPartitionId FromGuid(Guid id) => new(id, name: null);
 
    ///<summary>The partition of the entity that <paramref name="id"/> identifies, such as a taggregate.</summary>

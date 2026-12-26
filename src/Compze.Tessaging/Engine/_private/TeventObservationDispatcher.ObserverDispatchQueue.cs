@@ -96,7 +96,7 @@ sealed partial class TeventObservationDispatcher
 
       void Commit(CommitOrderedQueue<IReadOnlyList<IPublisherTevent<ITevent>>>.Position position)
       {
-         //If the queue has ended, it has dropped the position, and has already reported its observations as dispatched.
+         //Commit returns false if the queue has ended: ending it removed the position, and reported its observations as dispatched.
          if(_state.Update(it => it.PendingObservations.Commit(position) && it.TryStartPump())) StartPumpWithoutExecutionContext();
       }
 

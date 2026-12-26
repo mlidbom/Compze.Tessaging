@@ -36,7 +36,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       [PCT] public void executing_the_tommand_without_a_transaction_fails_stating_the_transaction_policy() =>
          Container.ScopeFactory.ExecuteInIsolatedScope(scope =>
             Invoking(() => scope.Resolve<ILocalTypermediaNavigatorSession>().Execute(new RegisterGreeterStrictlyLocalTommand { Name = "Greta" }))
-               .Must().Throw<Exception>().Which.Message.Must().Contain("but there is no transaction"));
+               .Must().Throw<Exception>().Which.Message.Must().Contain("but there is no ambient transaction"));
 
       [PCT] public void executing_the_tuery_through_the_independent_local_typermedia_navigator_resolved_from_the_root_returns_the_handlers_result() =>
          Container.RootResolver.Resolve<IIndependentLocalTypermediaNavigator>().Execute(new GetGreetingStrictlyLocalTuery { Name = "World" }).Message.Must().Be("Hello World!");

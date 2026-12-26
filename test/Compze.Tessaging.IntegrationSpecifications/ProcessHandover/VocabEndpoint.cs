@@ -63,7 +63,7 @@ sealed class VocabEndpoint : ExactlyOnceEndpointDeclaration<VocabEndpoint>, IEnd
       if(_handoverRequestCallback is {} handoverRequestCallback) endpoint.OnHandoverRequested(handoverRequestCallback);
       endpoint.OnClaimed(async (resolver, cancellationToken) =>
       {
-         resolver.Resolve<GatedDisposable>(); //Created, so that the container disposes it.
+         resolver.Resolve<GatedDisposable>(); //The container disposes only the components that it has created.
          MeaningAtClaim = _vocab.Meaning;
 
          if(_getClaimAppendNumbers() is [_, ..] numbers) await SendAppendTommandsToSelfAsync(resolver, numbers);

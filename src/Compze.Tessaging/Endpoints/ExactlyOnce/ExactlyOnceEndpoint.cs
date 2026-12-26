@@ -86,7 +86,7 @@ public class ExactlyOnceEndpoint : Endpoint
          return;
       }
 
-      this.Log().Info($"Endpoint '{Name}' ({Id}) handing itself over to the process that requests it: {requester}");
+      this.Log().Info($"Endpoint '{Name}' ({Id}) is handing itself over to the process that requested it: {requester}");
       ExpectSuccessor(_processLock.HandoverTimeout);
       if(TryHandOverDuringStartup()) return;
       try

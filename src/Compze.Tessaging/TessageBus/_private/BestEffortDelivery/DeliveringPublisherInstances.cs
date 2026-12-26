@@ -107,7 +107,7 @@ sealed class DeliveringPublisherInstances : IDisposable
          }
          if(_previousInstance?.HasIdentity(instance) != true || _previousInstance.HasAcceptedFinalTevent)
          {
-            _owner.Log().Info($"Dropped a best-effort tevent from {instance}, because the newer {_deliveringInstance!.Identity} delivers the publisher's tevents now.");
+            _owner.Log().Info($"Dropped a best-effort tevent from {instance}, because the newer {_deliveringInstance!.Identity} now delivers the publisher's tevents.");
             return false;
          }
          _previousInstance.HasAcceptedFinalTevent = true;

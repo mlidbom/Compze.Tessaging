@@ -71,7 +71,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       [PCT] public async Task the_navigator_session_fails_the_tommand_without_a_transaction() =>
          (await InvokingAsync(async () => await Container.ScopeFactory.ExecuteInIsolatedScopeAsync(async scope => await scope.Resolve<ILocalTypermediaNavigatorSession>().ExecuteAsync(new RegisterGreeterStrictlyLocalTommand { Name = "Greta" })))
                 .Must().ThrowAsync<Exception>())
-         .Which.Message.Must().Contain("but there is no transaction");
+         .Which.Message.Must().Contain("but there is no ambient transaction");
    }
 
    public class with_a_strictly_local_tommand_handler_that_awaits_a_closed_gate : Given_a_container_composing_a_LocalTessagingEngine

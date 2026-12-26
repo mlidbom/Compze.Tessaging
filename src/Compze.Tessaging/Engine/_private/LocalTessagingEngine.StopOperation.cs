@@ -126,8 +126,8 @@ sealed partial class LocalTessagingEngine
          List<Exception> failures = [];
          if(!handover.IsCompleted)
          {
-            var timeoutDescription = finalJoinTimeout.IsCompleted ? $"when its final join ended, {FinalJoinDuration} after its stop was forced" : $"{HandoverTimeout} after its stop's phases had ended";
-            var timeout = new TimeoutException($"{_engine.StopTargetDescription} had not handed itself over {timeoutDescription}: it is still {_timeline.CurrentPhase}, and releases its process lock only once that has ended. {_timeline.Describe()}");
+            var timeoutDescription = finalJoinTimeout.IsCompleted ? $"when its final join ended, {FinalJoinDuration} after its stop was forced" : $"{HandoverTimeout} after the phases of its stop had ended";
+            var timeout = new TimeoutException($"{_engine.StopTargetDescription} had not handed itself over {timeoutDescription}: it is still {_timeline.CurrentPhase}, and releases its process lock only after that has ended. {_timeline.Describe()}");
             failures.Add(timeout);
             await FailAttemptAndMonitorRemainingWorkAsync(handover, timeout).caf();
          }

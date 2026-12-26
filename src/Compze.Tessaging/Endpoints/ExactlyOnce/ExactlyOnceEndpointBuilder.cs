@@ -91,7 +91,7 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    public ExactlyOnceEndpointBuilder StoreTommandRunnerLocksIn(DirectoryInfo folder)
    {
       AssertCompositionOpen();
-      State.Assert(_tommandRunnerLockFolder is null, () => "The endpoint already declared the folder of its tommand runner locks: an endpoint stores them in one.");
+      State.Assert(_tommandRunnerLockFolder is null, () => "The endpoint already declared the folder of its tommand runner locks. This can be declared only once.");
       _tommandRunnerLockFolder = folder;
       return this;
    }
@@ -119,7 +119,7 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    /// of the application replaces the running one. Can be called only once. When the new process starts the<br/>
    /// endpoint, the running process runs the work declared with <see cref="OnHandoverRequested"/>, stops the<br/>
    /// endpoint as <see cref="IEndpoint.StopAsync"/> does, disposes its container, and completes<br/>
-   /// <see cref="IEndpoint.Stopped"/>. The start in the new process then goes on.</summary>
+   /// <see cref="IEndpoint.Stopped"/>. The start in the new process then continues.</summary>
    ///<remarks>
    /// <para>Both processes must declare it. Without it, a process cannot request the endpoint, and does not<br/>
    /// respond to a request. The processes communicate through the domain database, so they can run on different<br/>
