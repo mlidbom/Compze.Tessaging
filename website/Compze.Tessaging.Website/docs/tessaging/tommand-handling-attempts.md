@@ -1,32 +1,35 @@
 # Tommand handling attempts
 
-A tommand handling attempt is one run of a nontransactional handler. Add `ITommandHandlingAttempt` to the registered method's
-dependencies when the step needs to observe cancellation, record evidence, or check an outside action left
-unfinished by a previous process.
+A tommand handling attempt is one run of a [nontransactional tommand handler](nontransactional-tommand-handlers.md). Add an
+`ITommandHandlingAttempt` parameter if the handler must react to cancellation, record what it does, or check work that a previous
+process left unfinished.
 
-- `Id.TommandId` stays the same across attempts. Give it to a host that deduplicates requests or retains receipts.
-- `Id.Number` starts at one. `PreviousAttemptWithoutOutcome` identifies the previous attempt when it began and
-  left no committed outcome. The action may already have taken effect.
-- `CancellationToken` is cancelled when the endpoint stops the attempt or its time expires. End the work the
-  handler owns before returning.
-- `CommitRecord` and `CommitRecordAsync` execute a strictly local tommand in an independent unit of work.
-  Its commit completes before the call returns and survives a crash before the handler result commits.
+- `Id.TommandId` is the same for all attempts. Pass it to an external system that deduplicates requests or stores receipts.
+- `Id.Number` starts at one.
+- `PreviousAttemptWithoutOutcome` is the id of the previous attempt, if it started but never committed an outcome. Its work may
+  already have taken effect.
+- `CancellationToken` is cancelled when the endpoint begins to stop, and when the attempt times out. End all work that the handler has
+  started before it returns.
+- `CommitRecord` and `CommitRecordAsync` execute a strictly local tommand in a separate unit of work, which has committed when the
+  call returns. The record survives a crash before the handler's result commits.
 
 ## Deploying and restarting a worker
 
-The worker holds an operating-system lock independent of its database connection. A replacement waits for the
-previous invocation to end or for its process to die. A process that hangs in outside work can delay handover
-until it exits. A detached process or remote job started by the handler can outlive it. Reconcile such work
-through the outside host.
+The process that runs an endpoint's nontransactional tommands holds an operating-system lock, independent of its database connection.
+A new process waits until the old one has finished its running attempts, or has exited. So a process that hangs in work outside the
+database can delay a handover until it exits. A detached process or a remote job that a handler started can continue even after that.
+Check the state of such work in the external system.
 
-Crash recovery is automatic when the worker restarts with the same folder of tommand runner locks: by default
-`Compze/TommandRunners` in the local application data folder of the account running it, or the folder the endpoint names
-with `ExactlyOnceEndpointBuilder.StoreTommandRunnerLocksIn`. Name one, or put the default on a persistent volume, when
-running in a container. Preserve the folder while any worker may use it, and clean nothing out of it. Every process that
-may run the endpoint against the same store on the machine must use the same folder. Running a restored copy or a cloned
-machine while the original still runs is unsupported.
+After a crash, recovery is automatic if the endpoint restarts with the same folder of tommand runner locks. By default, this is
+`Compze/TommandRunners` in the local application data folder of the account that runs the endpoint. To use another folder, call
+`ExactlyOnceEndpointBuilder.StoreTommandRunnerLocksIn`.
 
-A clean endpoint stop joins its handling attempts and closes its generation in the database, allowing a move to another
-machine. If an unclosed generation belongs to another lock domain, startup fails and identifies its previous
-owner. Restart with the original account and directory, complete a clean stop, and then move. A permanently
-lost machine requires independent confirmation that its outside work has ended before administrative recovery.
+- **Every process on the machine that may run the endpoint against the same database must use the same folder.**
+- **The folder must be persistent.** In a container, specify a folder on a persistent volume, or put the default folder on one. Delete
+  nothing in it while any process may use it.
+- **Running a restored copy or a cloned machine while the original still runs isn't supported.**
+
+A normal stop waits for the endpoint's handling attempts to end, and records this in the database. You can then move the endpoint to
+another machine or folder. Without a normal stop, a start from another machine or folder fails, and the error identifies the previous
+owner. Start the endpoint again with the original account and folder, stop it normally, and then move it. If a machine is permanently
+lost, verify in another way that its work outside the database has ended, before an administrator recovers the endpoint.

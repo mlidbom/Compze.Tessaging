@@ -1,11 +1,12 @@
 # Compze.Hosting.Testing
 
-This package provides `CloneAndBuild()`, an extension for a test's dependency injection container: it builds a new
-container using the root's clone registrations.
+This package provides `CloneAndBuild()`, an extension method for the dependency injection container of a test. It builds a new container from the
+clone registrations of a root container.
 
 ## Using pooled databases
 
-Reference `Compze.Sql.PostgreSql.Testing` and the DI adapter the application uses. With Microsoft DI a specification can write:
+Reference `Compze.Sql.PostgreSql.Testing` and the package for the dependency injection container that the application uses. With Microsoft's
+container, a test can do this:
 
 ```csharp
 using Compze.DependencyInjection.Abstractions;
@@ -22,9 +23,11 @@ hub.Registrar.PgSqlDomainDatabase("Hub");
 using var container = hub.Build();
 ```
 
-Select the pool before any named domain database declaration on that root. A late selection throws during registration. The production database declaration uses the root's reservation for `Hub`. Dispose the root after its clones. The testing packages of the other databases, such as `Compze.Sql.MicrosoftSql.Testing`, supply `MsSqlTestDatabases()` and `MySqlTestDatabases()`.
+Select the database pool before you declare any named domain database on the same root. Otherwise, the registration throws an exception. The
+declaration of the database is the same as in production, but uses the root's reserved test database for `Hub`. Dispose the root after its clones. For
+other databases, use the corresponding packages, such as `Compze.Sql.MicrosoftSql.Testing`, with `MsSqlTestDatabases()` and `MySqlTestDatabases()`.
 
-Endpoint tests can compose `TestingEndpointHost` in `Compze.Tessaging.Hosting.Testing` with their chosen transport, serializers and database.
+To test endpoints, use `TestingEndpointHost` in `Compze.Tessaging.Hosting.Testing`, with the transport, serializers and database of your choice.
 
 ## Installation
 

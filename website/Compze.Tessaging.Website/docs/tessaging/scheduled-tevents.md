@@ -1,24 +1,24 @@
 # Scheduled tevents
 
-A scheduled tevent lets an exactly-once endpoint publish a fact once an instant has passed. For example, an
-order can record its payment deadline and schedule a tevent for that instant in the same unit of work.
+An exactly-once endpoint can schedule a tevent, which it then publishes at a later time. For example, an order can store its
+payment deadline and schedule a tevent for that time, in the same unit of work:
 
 ```csharp
 publisher.PublishAt(new PaymentDeadlineElapsed(order.Id), order.PaymentDeadline);
 ```
 
-Here `publisher` is the scoped `IUnitOfWorkTeventPublisher`. Pass a bare `IExactlyOnceTevent` and the
-`DateTimeOffset` it is due at. Use `PublishAtAsync` to await the scheduling write. Its cancellation token
-applies to that write. The caller's transaction commits the order and the schedule together, or rolls both back.
+Here, `publisher` is the unit of work's `IUnitOfWorkTeventPublisher`. Pass an `IExactlyOnceTevent` without a
+[publisher wrapper](tessage-types.md#tevents-of-several-publishers), and the `DateTimeOffset` when it is due. The order and the schedule commit together, or roll back together. `PublishAtAsync` does
+the same, and accepts a cancellation token.
 
-The publishing endpoint stores the schedule in its durable inbox. Waiting occupies no handling slot or database
-connection. The specified time is the earliest publication time. If the endpoint is busy, publication can be
-later. If it is down, restarting it with the same identity and database recovers the schedule.
+The endpoint stores the schedule in its inbox when the unit of work commits. A waiting schedule uses no handling slot and no database
+connection. The tevent is never published early, but can be late if the endpoint is busy. If the endpoint is down, it publishes the
+tevent when it is started again with the same identity and database.
 
-The endpoint determines when a schedule is due by its clock: the `TimeProvider` registered in its container, or
-`TimeProvider.System` when none is. A test registers Microsoft's `FakeTimeProvider`, from the package
-Microsoft.Extensions.TimeProvider.Testing, and moves it. Moving it to the due time, or past it, makes the publication
-due before the move returns, and the test's own code reads the same time:
+The endpoint's clock determines when a schedule is due. It is the `TimeProvider` that is registered in the endpoint's container, or
+`TimeProvider.System` if none is. In a test, register Microsoft's `FakeTimeProvider`, from the package
+Microsoft.Extensions.TimeProvider.Testing, and advance it. When the clock reaches the due time, the publication is due before
+`Advance` returns, and the test's own code reads the same time:
 
 ```csharp
 var clock = new FakeTimeProvider(new DateTimeOffset(2031, 1, 1, 0, 0, 0, TimeSpan.Zero));
@@ -27,12 +27,12 @@ endpoint.Registrar.Register(Singleton.For<TimeProvider>().Instance(clock));
 clock.Advance(TimeSpan.FromHours(1));
 ```
 
-When due, a new unit of work publishes the tevent with the ordinary publisher wrapper. Local participation, the
-outbox writes for the subscribers the publisher knows then, and completion of the schedule commit together.
-A subscriber that joined after scheduling can receive the tevent. A known subscriber that is offline receives
-it on returning. The publication transaction determines its place in each delivery stream. Ordinary tessages
-sent while the deadline was pending can arrive first. [Delivery guarantees](delivery-guarantees.md)
+When the tevent is due, the endpoint publishes it in a new unit of work, with the ordinary publisher wrapper. The effects of the
+participating handlers, the outbox entries for the subscribers that the publisher then knows, and the completion of the schedule
+commit together. So a subscriber added after the scheduling can receive the tevent, and a known subscriber that is offline receives it
+when it returns. This transaction determines the tevent's place in the order of delivery, so tessages that were sent meanwhile can
+arrive first. See [Delivery guarantees](delivery-guarantees.md).
 
-A deadline still passes if the payment arrived yesterday. The handler checks whether the order is still awaiting
-payment and changes the order only if it is. A taggregate records that change at its actual version by raising its
-own tevent. Its versioned tevents require immediate publication.
+The tevent is published even if the payment arrived yesterday. So the handler must check whether the order is still waiting for
+payment, and change the order only if it is. A taggregate records this change at its current version, by raising a tevent of its
+own. A taggregate's versioned tevents can't be scheduled: they must be published immediately.

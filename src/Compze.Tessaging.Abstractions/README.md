@@ -1,6 +1,6 @@
 # Compze.Tessaging.Abstractions
 
-The tessage type system for the [Compze](https://github.com/mlidbom/Compze) framework.
+The types from which an application's tessages derive, for the [Compze](https://github.com/mlidbom/Compze) framework.
 
 ## What is Compze?
 
@@ -8,32 +8,31 @@ Compze is a .NET framework for building expressive domains through **Teventive p
 
 ## What's in this package?
 
-Tessaging is conversation through **tessages** — messages routed by their .NET type. A tessage's type *is*
-its whole contract: its kind, its delivery guarantee, its transactionality, its remotability and its
-synchrony are all declared by the interfaces the type extends. This package is that type system, and
-what else a **tapi** names: the assembly of a subsystem's tessages and the values they carry, which the
-code that converses with the subsystem compiles against. It holds:
+A **tessage** is a message that is routed by its .NET type. The interfaces that the type implements declare its kind, its delivery guarantee, whether
+it is handled in a transaction, whether it can leave its process, and whether its sender waits for it to be handled. This package contains these
+interfaces, and everything else that a **tapi** needs. A tapi is the assembly that contains a subsystem's tessages and the values in them. The code that
+communicates with the subsystem references it.
 
-- **The tessage hierarchy** — `ITessage` and its kinds `ITevent`, `ITommand`, `ITuery`
-- **Delivery-guarantee markers** — `IRemotableTevent`, `IAtMostOnceTessage`, `IAtLeastOnceTessage`, `IExactlyOnceTevent`, `IExactlyOnceTommand`, and the `IStrictlyLocal*` family
-- **Transactional markers** — `IMustBeSentTransactionally`, `IMustBeHandledTransactionally`, `ICannotBeSentRemotelyFromWithinTransaction`
-- **Base types** — the `TessageTypes` families implementing the markers, and `TessageId`, the identity deduplication is done on
-- **Publisher-identifying tevents** — `IPublisherTevent<TTevent>` and `PublisherTevent<TTevent>`, the wrapper every tevent is routed by
-- **The send/publish contracts** — `IUnitOfWorkTeventPublisher`/`IIndependentTeventPublisher` and `IUnitOfWorkTommandSender`/`IIndependentTommandSender`
-- **The design rules** — `TessageTypeDesignRules`, the rules above as a testing surface: run your own tessage types
-  through them and a type that breaks one fails your suite instead of a deployment
-- **Endpoint identities** — `EndpointId`, an endpoint's identity across processes and restarts, and `IEndpointIdentity`,
-  that identity as a type, so that the processes that converse with an endpoint can name it
-- **Navigation specifications** — `NavigationSpecification` and `NavigationSpecification<TResult>`, the typermedia
-  navigations an API publishes for its clients; `Compze.Tessaging` navigates them
+- **The tessage kinds:** `ITessage`, `ITevent`, `ITommand` and `ITuery`
+- **Interfaces that declare a delivery guarantee:** `IRemotableTevent`, `IAtMostOnceTessage`, `IAtLeastOnceTessage`, `IExactlyOnceTevent`,
+  `IExactlyOnceTommand`, and the `IStrictlyLocal*` interfaces
+- **Interfaces that declare transaction requirements:** `IMustBeSentTransactionally`, `IMustBeHandledTransactionally` and
+  `ICannotBeSentRemotelyFromWithinTransaction`
+- **Base classes** that implement these interfaces, in the `TessageTypes` namespace, and `TessageId`, the id that is used for deduplication
+- **Publisher wrappers:** `IPublisherTevent<TTevent>` and `PublisherTevent<TTevent>`. Every tevent is routed in such a wrapper, which identifies its
+  publisher
+- **Interfaces for publishing and sending:** `IUnitOfWorkTeventPublisher`, `IIndependentTeventPublisher`, `IUnitOfWorkTommandSender` and
+  `IIndependentTommandSender`
+- **Design rules:** `TessageTypeDesignRules` checks your tessage types in a test, so that a type that breaks a rule fails your tests and not a deployment
+- **Endpoint identities:** `EndpointId` identifies an endpoint across processes and restarts. `IEndpointIdentity` makes this identity a type, so that other
+  processes can refer to the endpoint
+- **Navigation specifications:** `NavigationSpecification` and `NavigationSpecification<TResult>` are the typermedia navigations that an API publishes for
+  its clients. `Compze.Tessaging` navigates them
 
 ## Why it is separate from Compze.Tessaging
 
-So that declaring tessages does not mean depending on the machinery that delivers them. A tapi, shared
-between the processes that converse, needs this package alone. `Compze.Teventive`
-depends on it for the same reason: a taggregate raises tevents without any endpoint being involved.
-
-The engine that routes and delivers these tessages is `Compze.Tessaging`.
+You can declare tessages without a dependency on the engine that delivers them, which is in `Compze.Tessaging`. A tapi that several processes share needs
+only this package. `Compze.Teventive` depends on it for the same reason: a taggregate can raise tevents without an endpoint.
 
 ## Installation
 

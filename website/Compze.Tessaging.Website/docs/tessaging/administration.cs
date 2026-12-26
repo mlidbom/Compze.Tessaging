@@ -22,7 +22,8 @@ static class AdministrationExample
          foreach(var failed in page.FailedTessages)
          {
             Console.WriteLine($"{failed.TessageTypeName} from endpoint {failed.Sender} failed {failed.FailedHandlingAttempts} times: {failed.LastFailure.Message}");
-            await administration.Navigator.PostAsync(failed.Retry);
+            //Null if the tessage can't be retried.
+            if(failed.Retry is {} retry) await administration.Navigator.PostAsync(retry);
          }
 
          if(page.Next is not {} next) break;
@@ -52,7 +53,7 @@ class OrdersEndpoint : ExactlyOnceEndpointDeclaration<OrdersEndpoint>, IEndpoint
       .ForTevent(async (IAdministrationTeventsDropped dropped, IScopeResolver scope) =>
        {
           var navigator = scope.Resolve<ITessagingAdministration>().Navigator;
-          //The stored metadata remains readable even when a failed body cannot be deserialized or validated.
+          //An untyped read works even if the body of a failed tessage can't be deserialized.
           var tuery = EndpointAdministration.FailedTessagesMarkedSince(dropped.EarliestDroppedAt);
           while(tuery != null)
           {

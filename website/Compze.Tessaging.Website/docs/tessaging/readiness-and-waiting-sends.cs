@@ -24,7 +24,7 @@ class SignupEndpoint : ExactlyOnceEndpointDeclaration<SignupEndpoint>, IEndpoint
    public static string Name => "Signup";
    public static EndpointId Id { get; } = new(Guid.Parse("E81B3C57-0F4A-4D92-B6C8-5A27D9E1F043"));
 
-   //A send with no reachable handler waits up to this long for one, instead of the default 30 seconds.
+   //If no handler can be reached, a send waits up to this long for one, instead of the default 30 seconds.
    protected override TimeSpan? HandlerAvailabilityTimeout => TimeSpan.FromSeconds(10);
 
    protected override void RegisterComponents(IComponentRegistrar registrar) => registrar
@@ -61,10 +61,10 @@ static class ReadinessExample
       #region awaiting_readiness
       await host.StartAsync();
 
-      //Completes once a handler is reachable for every tommand and tuery in RegisterAccountTommand's namespace.
+      //Completes when a handler can be reached for every tommand and tuery in the namespace of RegisterAccountTommand.
       await signup.AwaitReadinessAsync(ReadinessTypes.FromNamespaceOf<RegisterAccountTommand>());
 
-      //Start accepting requests after discovery so the first caller does not have to wait for it.
+      //Accept requests only now, so that the first caller does not have to wait for the discovery.
       #endregion
 
       await signup.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new RegisterAccountTommand(Guid.NewGuid(), "ada@example.com"));

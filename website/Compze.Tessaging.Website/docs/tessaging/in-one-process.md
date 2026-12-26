@@ -1,139 +1,137 @@
 # Tessaging in one process: the LocalTessagingEngine
 
-Many applications need Tessaging only inside one process: tevents that decouple the parts of an application from each
-other, published by one part and handled by the others. For that, a container composes the LocalTessagingEngine, and
-nothing else: there is no endpoint, no transport and no host, and everything but observation runs on the caller's
-thread.
+Many applications need Tessaging only inside one process: one part of the application publishes tevents, and other parts
+handle them, so that the parts don't depend on each other. For this, register the LocalTessagingEngine in the application's
+container. You need no endpoint, no transport and no host. Everything except observers runs on the caller's thread.
 
 ## Composing the engine
 
-The engine is composed into a container in one block, which declares every handler it will ever have:
+One call registers the engine in a container, and declares all its handlers:
 
 [!code-csharp[](in-one-process.cs#usings)]
 
 [!code-csharp[](in-one-process.cs#composing_the_engine)]
 
-- **One engine per container.** Composing a second one fails.
-- **The declaration is the only way in.** The engine's handlers are fixed when the container is built: nothing can
-  register a handler later.
-- **Handlers take what they need.** After the tevent, a handler can take up to 15 dependencies resolved from the unit
-  of work delivering it, and the unit of work itself, an `IUnitOfWorkResolver`, can be one of them. For more
-  dependencies, resolve them from it. A handler can be synchronous or return a `Task`: see [what publishing does](#what-publishing-does) for which
-  publish runs which.
+- **One engine per container.** Registering a second one throws an exception.
+- **The handlers are fixed when the container is built.** You can't register a handler later.
+- **Handlers get their dependencies as parameters.** After the tevent, a handler can have up to 15 parameters, which are
+  resolved from the unit of work that delivers the tevent. The unit of work itself, an `IUnitOfWorkResolver`, can be one of
+  them. If a handler needs more dependencies, resolve them from it.
+- **A handler can be synchronous, or return a `Task`.** [What publishing does](#what-publishing-does) describes which
+  handlers each publish method runs.
 
-The block declares through an `ILocalTessagingEngineBuilder`, and an [endpoint](endpoints.md)'s builder is one too.
-So a method that takes one declares an application's handlers for a container without endpoints and for an endpoint
-alike, and they run unchanged when the application later becomes several endpoints:
+The callback gets an `ILocalTessagingEngineBuilder`. The builder of an [endpoint](endpoints.md) implements the same
+interface. So a method with a parameter of this type can declare an application's handlers both for a container without
+endpoints and for an endpoint. The handlers need no change if you later divide the application into several endpoints:
 
 [!code-csharp[](in-one-process.cs#declaring_in_a_method)]
 
-A container composes the engine from it with `LocalTessagingEngine(AccountHandlers.Declare)`, and an endpoint
-declaration calls it from its `Declare` override.
+To register the engine with these handlers, call `LocalTessagingEngine(AccountHandlers.Declare)`. In an endpoint, call the
+method from the declaration's `Declare` override.
 
 ### When the container can't supply what a handler takes
 
-A handler that takes a component nobody registered would fail every time it runs. So the engine checks what every handler
-and observer takes, and doesn't run if anything is missing. The error names each such handler, and the path to what is
-missing.
+A handler with a dependency that isn't registered would fail every time it runs. The engine therefore checks the
+dependencies of every handler and observer, and doesn't run if one is missing. The error names each such handler, and the
+dependency path to what is missing.
 
-- **The check runs the first time the engine is used:** when anything in the container publishes a tevent, navigates,
-  creates a dynamic observer or resolves the `ILocalTessagingEngine`, whichever handler that concerns. Building the
-  container doesn't run it. An [endpoint](endpoints.md#what-handlers-depend-on) checks the same when it is built.
-- **An application finds out as it starts, if it resolves its `ILocalTessagingEngine` there.** It needs it anyway, to stop
-  the engine.
-- **What isn't checked is the same as for an [endpoint](endpoints.md#what-handlers-depend-on),** such as what a handler
-  resolves itself.
-- **A test can turn the check off,** when it declares all of an application's handlers to test a part of it: with
-  `AllowHandlersWithMissingDependencies()` from Compze.Tessaging.Hosting.Testing, on the engine's builder.
+- **The check runs the first time that the engine is used,** not when the container is built. The first use is when
+  anything in the container publishes a tevent, navigates, creates a dynamic observer or resolves the
+  `ILocalTessagingEngine`. The check covers all handlers, whichever one that use concerns. An
+  [endpoint](endpoints.md#what-handlers-depend-on) makes the same check when it is built.
+- **To make the check at startup, resolve the `ILocalTessagingEngine` there.** An application needs it anyway, to stop the
+  engine.
+- **Some dependencies aren't checked,** such as those that a handler resolves itself. They are the same as
+  [for an endpoint](endpoints.md#what-handlers-depend-on).
+- **A test can turn the check off,** when it declares all handlers of an application to test a part of it. Call
+  `AllowHandlersWithMissingDependencies()`, from Compze.Tessaging.Hosting.Testing, on the engine's builder.
 
 ## Publishing tevents
 
-Two interfaces publish tevents. Which one depends on whether the code runs inside a *unit of work*: a scope of the
-container paired with a `System.Transactions` transaction, begun together and completed together, so that all its
-effects commit or roll back as one.
+There are two interfaces for publishing tevents. Which one to use depends on whether the code runs in a *unit of work*. A
+unit of work is a scope of the container combined with a `System.Transactions` transaction. The two begin and end together,
+so all effects of the unit of work commit or roll back together.
 
-**Outside any unit of work,** such as in an application's own classes, publish through `IIndependentTeventPublisher`.
-It is a singleton, so a class takes it as an ordinary constructor dependency, and each publish runs as a unit of work
-of its own:
+**Outside a unit of work,** such as in an application's own classes, publish through `IIndependentTeventPublisher`. It is a
+singleton, so a class can have it as a constructor dependency. Each publish runs in a new unit of work:
 
 [!code-csharp[](in-one-process.cs#application_class)]
 
 [!code-csharp[](in-one-process.cs#publishing_independently)]
 
-It rejects publishing within an ambient transaction, since its publish would join that transaction instead of standing
-on its own.
+It throws an exception if there is an ambient transaction, because the publish would join that transaction instead of being
+independent.
 
-**Inside a unit of work,** such as in a handler, publish through `IUnitOfWorkTeventPublisher`. A handler takes it as one
-of its parameters; code that begins a unit of work itself resolves it from the unit of work:
+**Inside a unit of work,** such as in a handler, publish through `IUnitOfWorkTeventPublisher`. A handler gets it as a
+parameter. Code that creates a unit of work itself resolves it from the unit of work:
 
 [!code-csharp[](in-one-process.cs#publishing_in_a_unit_of_work)]
 
-It rejects publishing without an ambient transaction, since there is no unit of work to publish within.
+It throws an exception if there is no ambient transaction.
 
-Both have a `Publish` and a `PublishAsync`, and each publishes every kind of tevent. An `IExactlyOnceTevent`'s publishing
-writes to a database within the transaction: `Publish` writes it synchronously, `PublishAsync` asynchronously.
+Both interfaces can publish every kind of tevent, with `Publish` or `PublishAsync`. An `IExactlyOnceTevent` is written to a
+database within the transaction, when the unit of work commits.
 
 ## What publishing does
 
-In the publishing process, a published tevent's handlers *participate* in the publish:
+The handlers of a tevent in the container that publishes it *participate* in the publish:
 
 - **They run before `Publish` returns,** on the publisher's thread, within the publisher's transaction.
-- **They run in the order they were declared,** whichever types they subscribe to, so a handler may rely on what the
-  handlers declared before it did.
-- **A handler that throws fails the publish.** The exception reaches the publisher, and the unit of work rolls back,
-  with the effects of the handlers that ran before it.
-- **A handler may publish tevents in turn,** through the `IUnitOfWorkTeventPublisher` it takes as a parameter; their
-  handlers participate in the same unit of work.
-- **`Publish` runs only synchronous handlers.** It runs them on the calling thread, and waiting there for a handler that
-  returns a `Task` would need a free thread-pool thread, which a busy process doesn't have. So on encountering a handler that
-  returns a `Task`, `Publish` fails before any handler runs, saying to call `PublishAsync` or make the handler
-  synchronous. `PublishAsync` runs both kinds.
-- **A [taggregate](~/docs/concepts.md#taggregate) publishes with `Publish`,** as it raises its tevents, so every handler of a taggregate's tevents in
-  its own process is synchronous. A handler declared as a lambda that only throws is taken as one that returns a
-  `Task`: declare it as a method instead.
+- **They run in the order they were declared,** whichever types they subscribe to. So a handler can rely on what
+  the handlers declared before it did.
+- **If a handler throws, the publish fails.** The publisher gets the exception, and the unit of work rolls back, including
+  the effects of the handlers that ran before.
+- **A handler can publish tevents too,** through the `IUnitOfWorkTeventPublisher` that it has as a parameter. The handlers
+  of those tevents participate in the same unit of work.
+- **`Publish` runs only synchronous handlers.** If any of the handlers returns a `Task`, `Publish` throws an exception
+  before any handler runs. The message says to call `PublishAsync`, or to make the handler synchronous. Waiting for a `Task`
+  on the calling thread would require a free thread-pool thread, which a busy process may not have. `PublishAsync` runs both
+  kinds of handlers.
+- **A [taggregate](~/docs/concepts.md#taggregate) publishes its tevents with `Publish`,** so all handlers of its tevents in
+  the same container must be synchronous. The compiler treats a lambda that only throws as one that returns a `Task`. Declare
+  such a handler as a method instead.
 
-That makes a handler part of the publisher's change: the publisher and its handlers commit together or not at all. A
-reaction that should happen only once the change has committed, and should never fail it, is an
-[observer](observing-tevents.md) instead.
+So a handler is part of the publisher's change: the publisher and its handlers commit together, or not at all. If something
+should happen only after the change has committed, and must never cause it to fail, use an [observer](observing-tevents.md)
+instead.
 
 ## Stopping
 
-Stop the engine before disposing the container:
+Stop the engine before you dispose the container:
 
 [!code-csharp[](in-one-process.cs#stopping_the_engine)]
 
-- **What stopping does.** From the moment the stop begins, the engine rejects every unit of work that would begin
-  publishing through it, and every tommand navigated to it. It waits, without blocking a thread, for the units of work that
-  began before to commit or roll back, and for the observers to observe every tevent committed. A stop is final: once
-  begun, the engine never runs again, and stopping it again joins that one stop.
-- **How long it waits.** After 30 seconds, the stop is forced, and five seconds later `StopAsync` throws a
-  `TimeoutException` that names the observers still observing. The stop goes on, and `Stopped` reports how it ended
-  once it has. Cancelling the token passed to `StopAsync` forces the stop at once: it doesn't undo it.
-- **Not within a unit of work that has published.** Calling `StopAsync` in a unit of work that has published through
-  the engine throws at once: the stop would wait for that unit of work, which can't end before the stop does.
-- **Observers that publish.** An observer that publishes once the stop has begun is rejected, and its failure reported.
-  A dynamic observer whose publications must be done first is ended with `EndAsync` before the stop: see
+- **What a stop does.** From the moment the stop begins, the engine rejects publishes from units of work that haven't published
+  through it before, and every tommand navigated to it. It waits, without blocking a thread, until the units of work that have
+  published have committed or rolled back, and until the observers have observed every committed tevent.
+- **A stop is final.** The engine can't be started again. Calling `StopAsync` again joins the same stop.
+- **Timeout.** After 30 seconds, the stop is forced. If it still hasn't finished five seconds later, `StopAsync` throws a
+  `TimeoutException` that names the observers that are still running. The stop continues, and `Stopped` reports the outcome
+  when it ends. Cancelling the token passed to `StopAsync` forces the stop immediately. It doesn't cancel the stop.
+- **Not in a unit of work that has published.** `StopAsync` throws immediately if you call it in a unit of work that has
+  published through the engine, because the stop and the unit of work would wait for each other.
+- **Observers that publish.** When the stop has begun, a publish from an observer is rejected, and the failure is reported.
+  If a dynamic observer's publishes must complete, end the observer with `EndAsync` before the stop. See
   [dynamic observers](observing-tevents.md#dynamic-observers).
-- **Disposal doesn't stop it.** Once the container has created the engine, disposing the container before the stop
-  has finished throws `System.InvalidOperationException`, whether the disposal is synchronous or asynchronous: the
-  observers run in scopes of the container, which can't begin them once its disposal has begun. What the observers had
-  yet to observe is dropped, and the exception says how much. The container still disposes its other components.
-- **In a generic host.** A host given the container through `MicrosoftServiceProviderFactory` or
-  `CompzeAutofacServiceProviderFactory` disposes the container as the host is disposed. Stop the engine as the host
-  stops, in a hosted service of your own whose `StopAsync` awaits `ILocalTessagingEngine.StopAsync`: the host stops its
-  hosted services before it disposes the container.
-- **Synchronous disposal.** Once the engine has stopped, the container disposes its components on the calling thread,
-  unless one of them requires asynchronous disposal: then it throws `System.InvalidOperationException` and leaves
-  everything intact, and you can still await `IAsyncDisposable.DisposeAsync`.
-- **A fatal failure stops it.** A failure in the engine's own machinery that it can't go on from, such as the queue of
-  an observer failing outside the observer's call, stops the engine at once. Publishing then fails with that failure as
-  its cause, and `Stopped` faults with it. What happens to the process then is the application's to decide.
+- **Disposal doesn't stop the engine.** If the container has created the engine, and you dispose the container before the
+  stop has finished, the disposal throws `System.InvalidOperationException`, whether it is synchronous or asynchronous. The
+  remaining observations are dropped, and the exception says how many. The container still disposes its other components.
+- **In a generic host.** A host that got its container through `MicrosoftServiceProviderFactory` or
+  `CompzeAutofacServiceProviderFactory` disposes the container when the host is disposed. Stop the engine in a hosted
+  service of your own, whose `StopAsync` awaits `ILocalTessagingEngine.StopAsync`. The host stops its hosted services before
+  it disposes the container.
+- **Synchronous disposal.** After the engine has stopped, `Dispose` disposes the container's components on the calling
+  thread. If a component requires asynchronous disposal, `Dispose` throws `System.InvalidOperationException` and disposes
+  nothing. You can then still await `IAsyncDisposable.DisposeAsync`.
+- **A fatal failure stops the engine.** If the engine itself fails and can't recover, such as when an observer's queue fails
+  outside the call to the observer, the engine stops immediately. Publishing then throws an exception with the failure as its
+  cause, and the `Stopped` task faults with the failure. The application decides what happens to the process.
 
 ## What a container without endpoints doesn't have
 
-A tevent published in a container with no endpoint reaches the handlers in that container, and only them. Sending an
-exactly-once tommand takes an exactly-once [endpoint](endpoints.md): `IUnitOfWorkTommandSender` and
-`IIndependentTommandSender` are registered by those endpoints, not by the engine.
+A tevent published in a container without an endpoint is delivered only to the handlers in that container. To send an
+exactly-once tommand, you need an exactly-once [endpoint](endpoints.md), which registers `IUnitOfWorkTommandSender` and
+`IIndependentTommandSender`. The engine doesn't register them.
 
 The engine also executes strictly-local tueries and tommands, through `ILocalTypermediaNavigatorSession` and
-`IIndependentLocalTypermediaNavigator`: see [Typermedia](~/docs/typermedia/introduction.md).
+`IIndependentLocalTypermediaNavigator`. See [Typermedia](~/docs/typermedia/introduction.md).

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
    <PropertyGroup>
       <Nullable>enable</Nullable>
-      <Description>For Compze internal use only. Do not take a direct dependency on this package. MySQL inbox/outbox backend for Compze messaging.</Description>
+      <Description>Stores the inbox, the outbox and the known peers of Compze.Tessaging's exactly-once endpoints in a MySQL database.</Description>
       <PackageTags>compze;messaging;inbox;outbox;mysql</PackageTags>
    </PropertyGroup>
    <ItemGroup>

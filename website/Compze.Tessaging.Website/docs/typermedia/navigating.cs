@@ -18,7 +18,7 @@ using Compze.TypeIdentifiers.DependencyInjection;
 namespace Compze.Tessaging.Typermedia.Documentation.Navigating;
 
 #region navigating_endpoint
-//Serves nothing: it navigates the API the AccountsApi endpoint serves.
+//Serves no API itself. It navigates the API that the AccountsApi endpoint serves.
 class AccountsAdminEndpoint : BestEffortEndpointDeclaration<AccountsAdminEndpoint>, IEndpointIdentity
 {
    public static string Name => "AccountsAdmin";
@@ -58,12 +58,12 @@ static class NavigatingExample
       #endregion
 
       #region get_and_select
-      var gracesEmail = NavigationSpecification.Get(AccountsApi.Start)
-                                               .Get(start => start.Account(grace.AccountId))
-                                               .Select(account => account.Email)
-                                               .NavigateOn(navigator);
+      var graceEmail = NavigationSpecification.Get(AccountsApi.Start)
+                                              .Get(start => start.Account(grace.AccountId))
+                                              .Select(account => account.Email)
+                                              .NavigateOn(navigator);
       #endregion
 
-      Console.WriteLine($"{ada.Email}, {gracesEmail}");
+      Console.WriteLine($"{ada.Email}, {graceEmail}");
    }
 }

@@ -1,180 +1,180 @@
 # Readiness and waiting sends
 
-Endpoints find each other after they start, and an endpoint that restarts is away for a moment. A tessage sent in
-such a moment, to a handler not yet found or briefly gone, doesn't fail at once. What happens instead depends on its
-kind:
+Endpoints discover each other after they have started, and an endpoint that restarts is unavailable for a moment. If you send a
+tessage while its handler hasn't been discovered yet, or is restarting, the send doesn't fail immediately. What happens depends on the
+kind of tessage:
 
-- **A tevent** is held for the endpoints that will receive it: see [Delivery guarantees](delivery-guarantees.md).
-- **An exactly-once tommand whose handler the endpoint knows** is stored in the outbox, bound to that handler's
-  endpoint, and delivered when it is back. The send doesn't wait.
-- **A tommand or tuery whose handler can't be reached** waits for it, and goes ahead the moment it can. This is a
-  *waiting send*.
+- **A tevent** is held for the endpoints that will receive it. See [Delivery guarantees](delivery-guarantees.md).
+- **An exactly-once tommand whose handler the endpoint knows** is stored in the outbox, bound to the handler's endpoint, and delivered
+  when that endpoint is available. The send doesn't wait.
+- **A tommand or tuery whose handler can't be reached** waits, and is sent as soon as the handler can be reached. This is a *waiting
+  send*.
 
 ## Waiting sends
 
-A send waits when no handler of its tessage's type is reachable: a tuery or a typermedia tommand when no endpoint that
-handles it is connected, one [addressed to an endpoint](~/docs/typermedia/endpoint-addressed-tessages.md)
-when that endpoint isn't, and an exactly-once tommand when it can't be bound to one endpoint: none that handles it has
-been discovered, or several have and none of them is connected. It waits for the endpoint's *handler-availability timeout*,
-30 seconds unless its declaration says otherwise:
+A send waits when no handler for its tessage can be reached:
+
+- **A tuery or a typermedia tommand** waits when no connected endpoint handles it.
+- **A tuery or tommand that is [addressed to an endpoint](~/docs/typermedia/endpoint-addressed-tessages.md)** waits when that endpoint
+  isn't connected.
+- **An exactly-once tommand** waits when it can't be bound to one endpoint. This is the case when no endpoint that handles it has been
+  discovered, or when several have been and none of them is connected.
+
+A send waits for at most the endpoint's *handler-availability timeout*. The default is 30 seconds, and the declaration can change it:
 
 [!code-csharp[](readiness-and-waiting-sends.cs#declaring_timeout)]
 
-Waiting sends and readiness measure their timeout on the endpoint's registered `TimeProvider`. A specification
-can advance that clock while a send is waiting. A handler becoming available still releases the send immediately,
-even while the clock stands still.
+This timeout uses the endpoint's registered `TimeProvider`, both for sends and for readiness. A test can advance that clock while a send
+waits. The send always continues immediately when a handler becomes available, even if the clock doesn't advance.
 
-A tuery or typermedia tommand goes out as soon as one endpoint that handles its type is connected. While several are, and
-it isn't addressed to one of them, it waits until only one is. So several endpoints that handle a type are noticed only
-once more than one of them is connected.
+A tuery or typermedia tommand is sent as soon as one endpoint that handles its type is connected. If several are, and it isn't addressed
+to one of them, it waits until only one is. So you notice that several endpoints handle a type only when more than one of them is
+connected.
 
-When the timeout expires, the send fails: see [When no handler comes in time](#when-no-handler-comes-in-time), below. A
-send that could never succeed fails at once instead, such as one of a type that isn't remotable.
+When the timeout expires, the send fails. See [When no handler comes in time](#when-no-handler-comes-in-time). A send that can never
+succeed, such as of a type that isn't remotable, fails immediately.
 
-**The calls of a [`TypermediaClient`](on-one-machine.md#calling-endpoints-from-a-process-that-hosts-none) wait in the
-same way,** also during a restart, below. The client has a handler-availability timeout of its own, 30 seconds unless
-`TypermediaClientBuilder.SetHandlerAvailabilityTimeout` says otherwise. It begins to count once the client has tried each
-address that its registry listed as the client was built. So with `TimeSpan.Zero`, a call goes to an endpoint that was
-there as the client was built, or that it has found since, and otherwise fails at once.
+**Calls from a [`TypermediaClient`](on-one-machine.md#calling-endpoints-from-a-process-that-hosts-none) wait in the same way,** also during
+a restart. The client has its own handler-availability timeout, which is 30 seconds unless you call
+`TypermediaClientBuilder.SetHandlerAvailabilityTimeout`. The time starts when the client has tried each address that its registry listed
+when the client was built. So with `TimeSpan.Zero`, a call succeeds if the endpoint was available when the client was built, or has been
+discovered since. Otherwise, it fails immediately.
 
 ## Calls during a restart
 
-A tuery or typermedia tommand can also be sent just as the process of the endpoint that handles it goes away, such as
-when a new version of the application replaces it.
+A tuery or typermedia tommand can also be sent just when the process of its endpoint ends, such as when a new version of the application
+replaces it.
 
 ### When the endpoint stops normally
 
-**An endpoint that stops normally loses no call,** at whatever moment the call is sent:
+**An endpoint that stops normally loses no calls,** whenever they are sent:
 
-- **A call that had arrived when the stop began** is finished and answered.
-- **Every later call** is rejected before it is executed, and waits for the endpoint's next process. It is sent to that
-  process once it is connected.
+- **A call that had arrived when the stop began** is executed, and gets its response.
+- **Every later call** is rejected before it is executed. It then waits for the endpoint's next process, and is sent to that process when
+  it is connected.
 
-So a normal stop never causes a `TessageOutcomeUnknownException`, which says that a call may have been executed.
+So a normal stop never causes a `TessageOutcomeUnknownException`, which means that a call may have been executed.
 
-An endpoint stops normally when the application stops or disposes it, and when it hands itself over to its next process,
-unless the stop is *forced*. That happens when its work, such as a handler, still runs after 30 seconds, when the token
-passed to `StopAsync` is cancelled, and when the endpoint stops on a fatal failure. See [Endpoints](endpoints.md#the-lifecycle).
+An endpoint stops normally when the application stops or disposes it, and when it hands over to its next process, unless the stop is
+*forced*. A stop is forced when work, such as a handler, is still running after 30 seconds, when the token passed to `StopAsync` is
+cancelled, and when the endpoint has a fatal failure. See [Endpoints](endpoints.md#the-lifecycle).
 
 ### When the process crashes, the stop is forced or the connection is lost
 
 What happens to a call then depends on whether it may have been executed:
 
-- **It certainly wasn't if no process can be reached at the endpoint's address any more,** such as in the first second after a
-  crash. The call waits for the endpoint's next process, as after a normal stop. Should the same process turn out to be
-  reachable after all, the call is sent to it again.
-- **It may have been if its connection is lost after it was sent, before its result arrives.** What happens next depends
-  on its kind:
-  - **A tuery is asked once more,** since it only reads. If the endpoint's process is gone, the tuery waits for the next one. If
-    no process comes in time, or the connection is lost a second time, the call fails with `TessageOutcomeUnknownException`.
-    Its handler [must only read](~/docs/typermedia/navigating.md#what-a-navigation-guarantees), since it can run twice for
-    one call.
-  - **A typermedia tommand is never sent again,** and fails with `TessageOutcomeUnknownException` at once.
+- **If no process can be reached at the endpoint's address, the call wasn't executed.** This is the case, for example, in the first second
+  after a crash. The call waits for the endpoint's next process, as after a normal stop. If the same process can be reached again after
+  all, the call is sent to it again.
+- **If the connection is lost after the call was sent, and before its result arrives, the call may have been executed.** What happens next
+  depends on its kind:
+  - **A tuery is sent once more,** because it only reads. If the endpoint's process is gone, the tuery waits for the next one. If no process
+    comes in time, or if the connection is lost a second time, the call fails with a `TessageOutcomeUnknownException`. So the handler can run
+    twice for one call, and [must only read](~/docs/typermedia/navigating.md#what-a-navigation-guarantees).
+  - **A typermedia tommand is never sent again.** It fails immediately with a `TessageOutcomeUnknownException`.
 
 ### How long a call waits
 
-A call waits for the endpoint's next process within the same handler-availability timeout, which counts all the waiting of
-one call together, however many processes it meets. So a call to an endpoint that stops for good fails when the timeout
-expires, as a call to an endpoint that has been away for longer does. The call's own deadline and cancellation end the wait
-sooner.
+The handler-availability timeout limits the total time that a call waits, however many processes it is sent to. So a call to an endpoint
+that has stopped permanently fails when the timeout expires, like a call to one that has been unavailable for longer. The call's own
+deadline and its cancellation token can end the wait sooner.
 
 ## When no handler comes in time
 
-When the timeout expires before a tuery or typermedia tommand could be sent, the exception says what the caller knows of
-the handler:
+If the timeout expires before a tuery or typermedia tommand could be sent, the type of the exception shows what the caller knows about the
+handler:
 
-| Exception | What it means |
+| Exception | Meaning |
 |---|---|
-| `HandlerUnavailableException` | **The endpoint that handles the type is down.** The caller has discovered it, but it has stopped, crashed or can't be reached, and no next process of it has come. The `InnerException` says why, if anything has failed, such as an `EndpointStoppingBeforeExecutionException` or an `IOException`. |
-| `NoHandlerForTypermediaTypeException` | **No endpoint that the caller has discovered handles the type.** Most likely the endpoint isn't deployed, or doesn't announce itself in the registry that the caller finds endpoints through. The handler may also be at a registered address that couldn't be connected to: `FailedConnections` has each of those, with the exception that says why. |
+| `HandlerUnavailableException` | **The endpoint that handles the type is down.** The caller has discovered it earlier. It has since stopped, crashed or become unreachable, and no new process of it has started. The `InnerException` contains the failure, if there was one, such as an `EndpointStoppingBeforeExecutionException` or an `IOException`. |
+| `NoHandlerForTypermediaTypeException` | **No endpoint that the caller has discovered handles the type.** Most likely, the endpoint isn't deployed, or doesn't announce itself in the registry that the caller uses. The handler can also be at a registered address that the caller couldn't connect to. `FailedConnections` lists these addresses, each with the exception that explains why. |
 | `MultipleHandlersForTypermediaTypeException` | **Several connected endpoints handle the type,** and the call isn't addressed to one of them. |
 
-All three are a `TessageNotExecutedException`: the call wasn't executed, and can safely be made again. A call that may have
-been executed throws a `TessageOutcomeUnknownException` instead, as [above](#calls-during-a-restart).
+All three derive from `TessageNotExecutedException`: the call wasn't executed, and you can safely repeat it. A call that may have been
+executed throws a `TessageOutcomeUnknownException` instead, as described [above](#calls-during-a-restart).
 
-**To handle that a server is down, catch the first two.** A caller can't know what an endpoint handles that it has never
-discovered. So a `TypermediaClient` that was built while the server was down throws the second:
+**To handle a server that is down, catch the first two.** A caller can't know what an endpoint handles if it has never discovered that
+endpoint. So a `TypermediaClient` that was built while the server was down throws the second one:
 
 [!code-csharp[](readiness-and-waiting-sends.cs#server_is_down)]
 
-An exactly-once tommand fails with `NoHandlerForTessageTypeException` when no endpoint that handles its type has been
-discovered. One for an endpoint that is down doesn't fail: it waits in the outbox.
+An exactly-once tommand fails with a `NoHandlerForTessageTypeException` if no endpoint that handles its type has been discovered. If several
+have been and none of them is connected, the send fails too, and the exception's message lists them. If the only one that has been discovered is
+down, the send doesn't fail, and the tommand waits in the outbox.
 
 ## Sending while the endpoint stops
 
-This is about what a stopping endpoint sends itself. What happens to the calls that others send to it is
+This section describes what an endpoint that is stopping sends to others. For the calls that others send to it, see
 [above](#when-the-endpoint-stops-normally).
 
-An endpoint that stops finishes handling the tessages it has begun to handle. From the moment its stop begins, no send
-waits for another endpoint to be discovered or to connect any more, so that a waiting handler doesn't hold up the stop.
-A handler can still send a tommand to another endpoint meanwhile:
+When an endpoint stops, it first handles the tessages in its inbox, with [some exceptions](endpoints.md#stopping). From the moment when the
+stop begins, no send waits for another endpoint to be discovered or connected, so that a waiting handler doesn't delay the stop. A handler
+can still send a tommand to another endpoint:
 
-- **The endpoint knows the endpoint that handles it:** the tommand is stored in the outbox when the handler's unit of work
-  commits, as always, and delivered once the endpoint has started again. It arrives exactly once, after everything sent to
-  that endpoint before it. If the endpoint knows several that handle it, the tommand goes to the one that was connected when
-  the endpoint stopped.
-- **The endpoint knows none that handles it:** the send throws `NoHandlerForTessageTypeException` at once, even if it was
-  already waiting. It also fails at once when several are known and none of them is connected.
+- **If the endpoint knows an endpoint that handles the tommand,** the tommand is stored in the outbox when the handler's unit of work commits,
+  as usual. It is delivered after the endpoint has started again, exactly once, and after everything that was sent to that endpoint before it.
+  If several known endpoints handle it, it goes to the one that was connected when the endpoint stopped.
+- **If the endpoint knows none,** the send throws a `NoHandlerForTessageTypeException` immediately, even if it was already waiting. If it
+  knows several and none of them is connected, the send also fails immediately.
 
-What a failed send leads to is the same as while the endpoint runs. In a transactional handler, the handling attempt
-fails, and the endpoint's retry policy decides what happens next. In the handler of a tevent that a nontransactional handler
-returned, it is fatal: the endpoint stops on the failure, and once it has started again, it runs the nontransactional
-handler again.
+A failed send has the same consequences as while the endpoint runs. In a transactional handler, the handling attempt fails, and the
+endpoint's retry policy decides what happens next. In a handler of a tevent that a nontransactional handler returned, the failure is fatal:
+the endpoint stops, and runs the nontransactional handler again when it is started again.
 
-A tuery handler or a tevent observer that runs while the endpoint stops, and the endpoint's other work outside
-transactions, can still send tueries and typermedia tommands to other endpoints too. The caller waits for the result, so
-these can't be stored for later:
+Tuery handlers, tevent observers and other work outside transactions can also still send tueries and typermedia tommands to other endpoints
+while the endpoint stops. The caller waits for the result, so these calls can't be stored for later:
 
-- **The endpoint that handles it is connected:** the call goes through, and the stop waits for it, within its 30 seconds.
-  If the other endpoint is stopping or has stopped too, the call fails at once rather than wait for that endpoint's next
-  process, even if it was already waiting for it. A tuery whose connection is lost isn't asked again, and fails with
-  `TessageOutcomeUnknownException`.
-- **None is, or several are and the call isn't addressed to one of them:** the call fails at once, even if it was already
-  waiting.
+- **If exactly one endpoint that handles the call is connected, or the call is addressed to a connected endpoint,** the call is executed, and
+  the stop waits for it, within its 30 seconds. If the other endpoint is stopping too, or has stopped, the call fails immediately instead of
+  waiting for that endpoint's next process, even if it was already waiting. A tuery whose connection is lost isn't sent again, and fails with
+  a `TessageOutcomeUnknownException`.
+- **Otherwise,** the call fails immediately, even if it was already waiting.
 
-A call that fails at once throws what it would have thrown [when its timeout expired](#when-no-handler-comes-in-time).
-Once the stop has ended, every such call throws an `InvalidOperationException`.
+A call that fails immediately throws the same exception as [when its timeout expires](#when-no-handler-comes-in-time). After the stop has
+ended, every such call throws an `InvalidOperationException`.
 
-Disposing a `TypermediaClient` waits for none of its calls. One that waits for an endpoint fails at once in the same way,
-and one that an endpoint is executing fails with a `TessageOutcomeUnknownException`.
+Disposing a `TypermediaClient` doesn't wait for its calls. A call that waits for an endpoint fails immediately in the same way. A call that an
+endpoint is executing fails with a `TessageOutcomeUnknownException`.
 
-So let an endpoint discover its peers before you stop it. Its start completes before it necessarily has, and awaiting its
-readiness, below, waits for that. An exactly-once endpoint stores which endpoints it has discovered, so it has to
-discover each of them only once. An endpoint with an empty database, as in a test, knows none yet.
+So let an endpoint discover its peers before you stop it. This may not have happened yet when its start completes. To wait for it, await the
+endpoint's readiness. An exactly-once endpoint stores which endpoints it has discovered, so it needs to discover each one only once. An
+endpoint with an empty database, as in a test, knows none yet.
 
 ## Readiness
 
-Waiting sends make the first callers after a start pay for the endpoints finding each other. An application that would
-rather pay before it takes any traffic awaits its endpoint's readiness:
+With waiting sends, the first callers after a start wait until the endpoints have discovered each other. To wait before the application
+accepts any traffic instead, await the endpoint's readiness:
 
 [!code-csharp[](readiness-and-waiting-sends.cs#awaiting_readiness)]
 
-`AwaitReadinessAsync` completes when the endpoint can reach a handler for each of the types: its own handlers count, an
-exactly-once tommand counts when its handler's endpoint is connected or known, and a tuery or typermedia tommand
-when exactly one endpoint that handles it is connected. An
-[endpoint-addressed](~/docs/typermedia/endpoint-addressed-tessages.md) type, which several endpoints may
-handle, counts when at least one of them is connected. These are the conditions under which a send doesn't wait.
+`AwaitReadinessAsync` completes when the endpoint can reach a handler for each of the types, that is, when a send of each type wouldn't have
+to wait:
 
-`ReadinessTypes` gathers the types by reflection, so that a type added later isn't forgotten:
+- **A type that the endpoint itself handles** is always ready.
+- **An exactly-once tommand** is ready when an endpoint that handles it is connected, or when exactly one is known.
+- **A tuery or typermedia tommand** is ready when exactly one endpoint that handles it is connected.
+- **An [endpoint-addressed](~/docs/typermedia/endpoint-addressed-tessages.md) type,** which several endpoints can handle, is ready when at
+  least one of them is connected.
 
-- `ReadinessTypes.FromAssemblyContaining<T>()`: those in `T`'s assembly.
-- `ReadinessTypes.FromNamespaceOf<T>(ancestorLevels)`: those in `T`'s namespace and the namespaces
-  below it, after walking up the given number of levels.
-- `ReadinessTypes.From(...)`: the types named.
+`ReadinessTypes` collects the types by reflection, so types that you add later are included automatically:
 
-They take only tueries, typermedia tommands and exactly-once tommands, the kinds that have one handler to wait for,
-and fail at once on an empty set or a type of another kind. Readiness waits as long as the endpoint's
-handler-availability timeout, or as long as its `timeout` argument says, then fails with
-`EndpointNotReadyException`, naming every type still unreachable, and why. Its `cancellationToken` ends
-the wait sooner, such as when an orchestrator's readiness probe gives up: the endpoint goes on running, and readiness can
-be awaited again.
+- `ReadinessTypes.FromAssemblyContaining<T>()`: the types in the assembly of `T`.
+- `ReadinessTypes.FromNamespaceOf<T>(ancestorLevels)`: the types in the namespace of `T`, or the given number of levels above it, and in all
+  namespaces below that.
+- `ReadinessTypes.From(...)`: the types that you pass.
 
-A publisher's ability to deliver tevents to this subscriber is a separate readiness condition.
-Register `BestEffortSubscriptionNotifications.OnDeliveryStartedOrResumedFrom` on the subscriber. Its first call confirms
-that the publisher has installed this subscriber's subscriptions and attached its best-effort delivery stream.
-A tuery can already succeed in the other direction before that happens. The same registration handles a subsequent
-gap. [Refreshing a subscriber after a gap](delivery-guarantees.md#refreshing-a-subscriber-after-a-gap).
+They include only tueries, typermedia tommands and exactly-once tommands, the kinds with exactly one handler. An empty set, or a type of
+another kind passed to `From(...)`, throws an exception immediately.
 
-Readiness is the readiness probe an orchestrator calls, and the place to give up on a misconfigured deployment once, at
-startup, rather than through every call that times out. It covers startup; waiting sends cover the moments of a
-restart, later.
+`AwaitReadinessAsync` waits for the endpoint's handler-availability timeout, or for the `timeout` that you pass. If the timeout expires, it
+throws an `EndpointNotReadyException` that names every type that can't be reached, and why. Its `cancellationToken` ends the wait sooner, such
+as when an orchestrator's readiness probe times out. The endpoint continues to run, and you can await its readiness again.
+
+Readiness doesn't show whether another endpoint can already deliver its tevents to this one. For that, register
+`BestEffortSubscriptionNotifications.OnDeliveryStartedOrResumedFrom` in the subscriber. The first call confirms that the publisher has
+registered the subscriber's subscriptions, and has started its best-effort delivery to it. A tuery in the other direction can succeed before
+that. The same handler is called after a later gap. See
+[Refreshing a subscriber after a gap](delivery-guarantees.md#refreshing-a-subscriber-after-a-gap).
+
+Use readiness for an orchestrator's readiness probe, and to detect a wrong configuration once, at startup, instead of in every call that
+times out. Waiting sends cover later restarts.

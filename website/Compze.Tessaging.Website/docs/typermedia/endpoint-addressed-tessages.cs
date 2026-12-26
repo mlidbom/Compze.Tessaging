@@ -87,7 +87,7 @@ public class RunningEditorsResource(IReadOnlyList<EditorResource> editors)
 {
    public IReadOnlyList<EditorResource> Editors { get; } = editors;
 
-   public EditorResource EditorOf(string project) => Editors.Single(it => it.Project == project);
+   public EditorResource GetEditor(string project) => Editors.Single(it => it.Project == project);
 }
 
 public class AddRunningEditorTommand(EditorResource editor) : Remotable.NonTransactional.Tommands.TypermediaTommand
@@ -129,7 +129,7 @@ static class NavigatingTheEditorsExample
       #region navigating
       await navigator.NavigateAsync(NavigationSpecification.Get(EditorsApi.Start)
                                                            .Get(start => start.RunningEditors)
-                                                           .Post(running => running.EditorOf("Analytical Engine").OpenDocument("Notes.md"))
+                                                           .Post(running => running.GetEditor("Analytical Engine").OpenDocument("Notes.md"))
                                                            .Post(document => document.Save()));
       #endregion
    }
