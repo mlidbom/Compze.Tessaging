@@ -29,7 +29,7 @@ abstract class TypermediaRouteWait : ITypermediaRouteWait
 
    protected Type TessageType { get; }
    protected ITypermediaRouter Router { get; }
-   protected IReadOnlyList<TypermediaRoute> LiveRoutes { get; private set; } = [];
+   protected IReadOnlyList<TypermediaRoute> UsableRoutes { get; private set; } = [];
 
    protected IReadOnlyList<EndpointId> KnownHandlerIds => Router.GetKnownHandlerIds(TessageType);
 
@@ -76,7 +76,7 @@ abstract class TypermediaRouteWait : ITypermediaRouteWait
    void RecordFailure(PeerExchangeFailedException failure)
    {
       _lastFailure = failure;
-      LiveRoutes = [];
+      UsableRoutes = [];
    }
 
    bool IsSettled()
@@ -85,18 +85,18 @@ abstract class TypermediaRouteWait : ITypermediaRouteWait
       //Once the endpoint is stopping, a call that has already waited, or that was sent without success, doesn't look for a route
       //again. By the time the call wakes, the stop may have ended, and the router then rejects every lookup.
       if(!_isStopping || !_hasReadLiveRoutes) ReadLiveRoutes();
-      return LiveRoutes.Count == 1 || _isStopping;
+      return UsableRoutes.Count == 1 || _isStopping;
    }
 
    protected virtual void ReadLiveRoutes()
    {
       _hasReadLiveRoutes = true;
-      LiveRoutes = SelectUsableRoutes(Router.GetTypermediaRoutes(TessageType));
+      UsableRoutes = SelectUsableRoutes(Router.GetTypermediaRoutes(TessageType));
    }
 
    TypermediaRoute GetRouteOrThrow()
    {
-      if(LiveRoutes.Count == 1) return LiveRoutes[0];
+      if(UsableRoutes.Count == 1) return UsableRoutes[0];
       throw CreateException(_isStopping ? _stopReason : HandlerWaitEndReason.FromTimeout(_timeout.Duration));
    }
 

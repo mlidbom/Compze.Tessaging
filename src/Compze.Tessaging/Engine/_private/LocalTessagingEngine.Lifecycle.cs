@@ -69,6 +69,7 @@ sealed partial class LocalTessagingEngine
       finally { await forcedStopRegistration.DisposeAsync().caf(); }
    }
 
+   ///<summary>Also makes the commit of the unit of work fail if it has published or sent through the engine.</summary>
    UnitOfWorkId? FindDisposalUnitOfWork()
    {
       //refactor: since a plain container's disposal no longer starts the engine's stop, the only disposal that does is an endpoint's,

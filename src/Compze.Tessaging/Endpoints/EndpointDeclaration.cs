@@ -19,6 +19,7 @@ public abstract class EndpointDeclaration<TIdentity> where TIdentity : IEndpoint
 {
    private protected EndpointConfiguration Configuration { get; }
 
+   ///<summary>Creates a declaration of the endpoint whose name and id <typeparamref name="TIdentity"/> defines.</summary>
    protected EndpointDeclaration() => Configuration = new EndpointConfiguration(TIdentity.Name, TIdentity.Id);
 
    ///<summary>The endpoints for which tevents are held until this endpoint has discovered them. See<br/>

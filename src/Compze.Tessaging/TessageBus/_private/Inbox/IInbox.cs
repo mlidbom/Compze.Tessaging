@@ -27,5 +27,6 @@ interface IInbox : IInboxAdministration
 
    Task DrainAndStopHandlingAsync(CancellationToken cancellationToken);
 
+   ///<summary>Stops handling tommands with non-transactional handlers at once, and everything else when the token is cancelled.</summary>
    CancellationTokenRegistration RegisterHandlingStopOnCancellation(CancellationToken cancellationToken);
 }

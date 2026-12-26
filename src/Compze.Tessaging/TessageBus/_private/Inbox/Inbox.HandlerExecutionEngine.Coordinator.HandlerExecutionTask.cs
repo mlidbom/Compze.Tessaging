@@ -158,7 +158,7 @@ partial class Inbox
                      return;
                   }
 
-                  var delay = GetRetryDelay(failure);
+                  var delay = AdvanceRetryScheduleAndGetDelay(failure);
                   if(EarliestHandlingTimeUtc is {} earliest)
                   {
                      _accumulatedFailingDuration = delay;
@@ -249,7 +249,7 @@ partial class Inbox
                return true;
             }
 
-            TimeSpan GetRetryDelay(Exception failure)
+            TimeSpan AdvanceRetryScheduleAndGetDelay(Exception failure)
             {
                var delay = _retrySchedule.RecordFailureAndGetRetryDelay();
                if(_retryPolicy.GetRemainingRetryDuration(_failureHistory.FailingDuration) is {} timeLeft && timeLeft <= delay)

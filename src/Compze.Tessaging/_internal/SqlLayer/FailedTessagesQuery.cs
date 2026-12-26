@@ -21,5 +21,7 @@ sealed class FailedTessagesQuery
    internal int PageSize { get; }
    internal Type? TessageType { get; }
    internal TessageId? Id { get; }
+   ///<summary>Does not include the condition on <see cref="TessageType"/>, which<br/>
+   /// <see cref="StoredTessageTypes.InboxTessageTypes.GetSqlCondition"/> creates.</summary>
    internal string SqlCondition => Id == null ? Cursor.SqlCondition : $"AND {Tessage.TessageId} = @{Tessage.TessageId}";
 }

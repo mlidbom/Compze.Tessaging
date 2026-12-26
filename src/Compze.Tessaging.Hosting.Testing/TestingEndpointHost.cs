@@ -189,6 +189,7 @@ public class TestingEndpointHost : EndpointHost
                                                                      .Select(it => it.Stopped.Exception!.InnerExceptions.Single())
                                                                      .ToList());
 
+   ///<inheritdoc/>
    protected override ValueTask DisposeAsync(bool disposing) => new(DisposeEndpointsAndHostAsync(AwaitNoTessagesInFlightUnlessStopTimedOutAsync));
 
    Task AwaitNoTessagesInFlightUnlessStopTimedOutAsync() =>

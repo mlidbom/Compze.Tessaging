@@ -204,6 +204,10 @@ public class TessageHandlerMap
 
    ISet<TypeId> ComputeHandledRemoteTypermediaTypeIds()
    {
+      //bug: A tommand type that implements IRemotableTommand<TResult> but not IRemotableTypermediaTommand<TResult> is advertised here, although no
+      //   navigator can post it. ComputeHandledRemoteTessageBusTypeIds rejects the same type without a result. Found by reading, not seen. It does little
+      //   harm, since a call to IRemotableTypermediaNavigator.PostAsync with such a tommand does not compile. Rejecting the type here would make endpoints
+      //   that can be built today fail, which is a change for the packages' users.
       var handledTypes = _tommandHandlersWithResults.Keys
                                                     .Concat(_tueryHandlers.Keys)
                                                     .Concat(_voidTommandHandlers.Keys.Where(tommandType => tommandType.Is<IAtMostOnceTypermediaTommand>()))

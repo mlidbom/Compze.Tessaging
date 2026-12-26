@@ -12,6 +12,7 @@ public sealed class FailedTessagesPage<TTessage> where TTessage : ITessage
       Next = next;
    }
 
+   ///<summary>The tessages on the page.</summary>
    public IReadOnlyList<FailedTessageResource<TTessage>> FailedTessages { get; }
 
    ///<summary>Gets the next page. Null on the last page.</summary>

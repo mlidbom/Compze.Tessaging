@@ -40,6 +40,7 @@ partial class Inbox
          _coordinator.EnqueueTessageTask(transportTessage, sender, failureHistory);
       }
 
+      ///<summary>Does not call <paramref name="retry"/> if the tessage is already queued or executing.</summary>
       internal Task RetryExclusivelyAsync(TessageId tessageId, Func<CancellationToken, Task> retry, CancellationToken cancellationToken) => _coordinator.RetryExclusivelyAsync(tessageId, retry, cancellationToken);
 
       internal void EnqueueRetried(TransportTessage.Incoming transportTessage, EndpointId sender, HandlingFailureHistory failureHistory) => _coordinator.EnqueueRetriedTessageTask(transportTessage, sender, failureHistory);

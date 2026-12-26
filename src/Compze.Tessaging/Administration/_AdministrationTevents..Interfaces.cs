@@ -19,6 +19,7 @@ public interface IAdministrationTevent
 ///<remarks>It is published once for each failed attempt, and not again after a restart.</remarks>
 public interface ITessageHandlingAttemptFailed : IAdministrationTevent
 {
+   ///<summary>The id of the tessage.</summary>
    TessageId TessageId { get; }
 
    ///<summary>The endpoint that sent the tessage. It is <see cref="IAdministrationTevent.Endpoint"/> for a tessage<br/>
@@ -58,6 +59,7 @@ public interface ITessageHandlingAttemptFailed<out TTessage> : ITessageHandlingA
 /// able to handle the same mark more than once.</remarks>
 public interface ITessageMarkedFailed : IAdministrationTevent
 {
+   ///<summary>The id of the tessage.</summary>
    TessageId TessageId { get; }
 
    ///<summary>The endpoint that sent the tessage. It is <see cref="IAdministrationTevent.Endpoint"/> for a tessage<br/>

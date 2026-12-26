@@ -4,6 +4,7 @@ namespace Compze.Tessaging.Typermedia;
 /// <see cref="MayHaveExecuted"/> is false, the call can safely be made again.</summary>
 public sealed class RemoteCallCanceledException : OperationCanceledException
 {
+   ///<summary>Whether the tuery or tommand may have been executed.</summary>
    public bool MayHaveExecuted { get; }
 
    internal RemoteCallCanceledException(bool mayHaveExecuted, CancellationToken callerToken)

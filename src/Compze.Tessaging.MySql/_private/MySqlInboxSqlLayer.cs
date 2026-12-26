@@ -324,10 +324,10 @@ partial class MySqlInboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlSq
                    .AddParameter(TessageTable.TessageId, tessageId.Value)
                    .ExecuteNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
 
-   public async Task InitAsync(bool includeUnhandledTypes = true)
+   public async Task InitAsync(bool includeUnhandledTessageTypes = true)
    {
       _schemaManager.EnsureSchemaInitialized();
-      var ids = await _connectionFactory.ReadRowsAsync(command => InboxTessageTypes.ConfigureInternedTypeIdQuery(command, _tables, includeUnhandledTypes), InboxTessageTypes.ReadInternedTypeIds).caf();
+      var ids = await _connectionFactory.ReadRowsAsync(command => InboxTessageTypes.ConfigureFailedTessageTypeIdQuery(command, _tables, includeUnhandledTessageTypes), InboxTessageTypes.ReadInternedTypeIds).caf();
       _tessageTypes.IncludeExisting(ids);
    }
 }

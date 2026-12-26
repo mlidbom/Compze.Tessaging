@@ -10,6 +10,7 @@ public sealed class FailedTessagesPage
       Next = next;
    }
 
+   ///<summary>The tessages on the page.</summary>
    public IReadOnlyList<FailedTessageResource> FailedTessages { get; }
 
    ///<summary>Gets the next page. Null on the last page.</summary>
