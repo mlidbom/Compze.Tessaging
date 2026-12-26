@@ -1,86 +1,91 @@
 # Administering endpoints
 
-An exactly-once endpoint retries a tessage whose handling fails, for as long as its `RetryPolicy` allows. Then it
-marks the tessage failed, and goes on with the tessages behind it. A tessage it can't deserialize it marks failed at its
-first handling attempt. Administration is how you see such tessages, retry
-them once their cause is fixed, and are notified of failures as they happen.
+When the handling of a tessage fails, an exactly-once endpoint retries it for as long as its `RetryPolicy` allows. It then marks the
+tessage failed, and continues with the tessages after it. A tessage that the endpoint can't deserialize is marked failed at its first
+handling attempt. Through an endpoint's administration, you can list the failed tessages, retry them when you have fixed the cause, and
+observe failures when they occur.
 
-Every endpoint serves its own administration. For now it is reached in the endpoint's own process: every endpoint's
-container has an `ITessagingAdministration`, whose `Navigator` navigates the endpoint's administration API.
+Every endpoint serves its own administration API. Currently, you can access it only in the endpoint's own process, through the `Navigator`
+of the `ITessagingAdministration` in the endpoint's container.
 
 ## Listing and retrying failed tessages
 
-The administration API is a typermedia API of its own. `EndpointAdministration` holds where it starts, and each
-resource holds the tueries and tommands that go on from it, such as the next page and the retry:
+The administration API is a typermedia API. `EndpointAdministration` contains its entry points. Each resource contains the tueries and
+tommands that you can continue with, such as the next page and the retry:
 
 [!code-csharp[](administration.cs#retrying_failed_tessages)]
 
-- **Pages hold at most 100 failed tessages, oldest mark first.** Ties follow inbox admission order. Follow each page's
-  `Next` tuery until it is null. A retry that fails again moves to its new mark time, so it can appear twice during one
-  traversal. A best-effort endpoint has no inbox and returns an empty page.
-- **Start at a mark time** with `EndpointAdministration.FailedTessagesMarkedSince(time)`. The time is inclusive.
-  The inbox takes a mark's time before its transaction commits. A poller starting from its last observed timestamp can
-  skip a mark with an earlier time that commits later. To follow marks as they happen, observe `ITessageMarkedFailed`
-  and recover from `IAdministrationTeventsDropped.EarliestDroppedAt`.
-- **Read the application tessage** with `EndpointAdministration.FailedTessagesOf<TTessage>(markedSince)`. The time is
-  optional. The endpoint selects matching tessages, including derived types, before it takes a page. Each entry's
-  `Tessage` is deserialized by the endpoint. For a publisher tevent it is the wrapped tevent. If a matching stored body
-  cannot be deserialized, the typed read fails. The untyped read still gives its stored body and retry tommand. Reading a
-  typed page from an endpoint that does not own its inbox first refreshes its type catalog to include types marked by the
-  running owner.
-- **Look up a known ID** with `EndpointAdministration.FailedTessageWithId(id)` or `FailedTessageWithId<TTessage>(id)`.
-  Each returns `Option.None` when the inbox has no current failure for that ID. The typed lookup also returns
-  `Option.None` when the type differs.
-- **A failed tessage shows what failed and how:** its sender, its type's name, its body as the endpoint's serializer
-  wrote it, how many of its handling attempts failed, for how long it failed, when it was marked failed, and what its last attempt
-  failed with.
-- **A retried tessage is handled out of order.** Marking it failed took it out of its sender's order, and a retry
-  can't give that place back. The inbox handles it as a tessage just received, and its retry policy starts over.
-- **Retrying is safe to repeat.** Posting a retry for a tessage that isn't marked failed any more, such as one retried
-  already, does nothing.
-- A terminally failed nontransactional at-least-once tommand exposes a null `Retry`. Its guaranteed failure result
-  has already committed. Resume the domain operation by sending another tommand with a new identity.
-- **A failed tessage is still listed when its type has gone from the endpoint's code since it was marked failed:** deleted,
-  or without its [type id](~/docs/type-ids.md). The same goes for a tevent when the type of its publisher wrapper has gone.
-  - It is listed under the last name its type had, and `ITessageMarkedFailed` reports it under that name after each start
-    of the endpoint, without the tessage itself.
-  - It has no retry, since nothing could handle it: its `Retry` is null. Posting a retry taken while the endpoint still had
-    the type throws an `InvalidOperationException`, and leaves the tessage marked failed.
-  - Typed reads skip it.
-  - Once the endpoint has the type again, the tessage is read, reported and retried as any other.
-  - A tessage that isn't handled yet, or not sent yet, is another matter: the endpoint doesn't start without its type. See
-    [Deleting a tessage type](#deleting-a-tessage-type).
-- **Retry while the endpoint runs.** A retry posted before the endpoint has started, or after its stop has ended, is
-  rejected.
-- **Not within a transaction.** As with every navigator of remote APIs, navigating within a transaction fails.
-- **A cancellation token ends the wait.** `GetAsync` and `PostAsync` take one. A retry cancelled before the endpoint
-  recorded it leaves the tessage marked failed, to be retried again; one the endpoint has recorded completes.
+### Finding failed tessages
 
-The administration API's tueries and tommands are only for `IAdministrationNavigator`, and the application's navigator
-doesn't take them, nor the other way round: the compiler keeps the two apart.
+- **A page contains at most 100 failed tessages, with the oldest mark first.** Tessages that were marked at the same time are in the order
+  in which the inbox received them. Follow each page's `Next` tuery until it is null. A retried tessage that fails again gets a new mark
+  time, so it can appear twice while you read the pages. A best-effort endpoint has no inbox, and returns an empty page.
+- **To start at a specific mark time,** use `EndpointAdministration.FailedTessagesMarkedSince(time)`. The time is inclusive. Don't poll from
+  the last mark time that you have seen. The inbox sets a mark's time before the transaction commits, so a mark with an earlier time can
+  commit later, and you would miss it. Instead, observe `ITessageMarkedFailed`, and recover from
+  `IAdministrationTeventsDropped.EarliestDroppedAt`.
+- **To get the tessages themselves,** use `EndpointAdministration.FailedTessagesOf<TTessage>(markedSince)`. The time is optional. The
+  pages contain only tessages of the type, including derived types. The endpoint deserializes each entry's `Tessage`. For a tevent, this is
+  the tevent without its publisher wrapper. If a matching tessage can't be deserialized, the typed read fails, but an untyped read still
+  returns its stored body and retry tommand. If another process runs the endpoint, a typed read first refreshes the endpoint's type
+  catalog, to include types that the running process has marked.
+- **To find a tessage by its id,** use `EndpointAdministration.FailedTessageWithId(id)` or `FailedTessageWithId<TTessage>(id)`. They return
+  `Option.None` if the inbox has no failed tessage with that id. The typed method also does so if the type doesn't match.
+- **A failed tessage shows what failed and how:** its sender, the name of its type, its body as the endpoint's serializer wrote it, the number
+  of failed handling attempts, how long it had been failing, when it was marked failed, and the failure of the last attempt.
+
+### Retrying
+
+- **A retried tessage is handled out of order.** It lost its place in its sender's order when it was marked failed, and a retry can't restore
+  it. The inbox handles it like a tessage that has just arrived, and its retry policy starts again.
+- **You can safely repeat a retry.** Posting a retry for a tessage that is no longer marked failed, such as one that has already been retried,
+  has no effect.
+- **A failed nontransactional at-least-once tommand can't be retried.** Its `Retry` is null, because its failure result has already committed.
+  To resume the operation, send a new tommand with a new id.
+- **Retry while the endpoint runs.** A retry is rejected if the endpoint hasn't started yet, or if its stop has ended.
+- **Not within a transaction.** Navigating within a transaction fails, as with every navigator of remote APIs.
+- **A cancellation token ends the wait.** `GetAsync` and `PostAsync` accept one. If you cancel a retry before the endpoint has recorded it, the
+  tessage is still marked failed, and you can retry it again. A retry that the endpoint has recorded completes.
+
+### Failed tessages whose type no longer exists
+
+A failed tessage is still listed if its type has since been removed from the endpoint's code: deleted, or without its
+[type id](~/docs/type-ids.md). The same applies to a tevent if the type of its publisher wrapper has been removed.
+
+- It is listed with the last name that its type had. `ITessageMarkedFailed` reports it with that name after each start of the endpoint,
+  without the tessage itself.
+- Its `Retry` is null, because nothing could handle it. If you post a retry that you got while the type still existed, this throws an
+  `InvalidOperationException`, and the tessage is still marked failed.
+- Typed reads skip it.
+- When the endpoint has the type again, the tessage is read, reported and retried like any other.
+
+A tessage that hasn't been handled or sent yet is different: the endpoint doesn't start without its type. See
+[Deleting a tessage type](#deleting-a-tessage-type).
+
+### Separate navigators
+
+Only an `IAdministrationNavigator` accepts the tueries and tommands of the administration API, and it accepts no others. The compiler checks
+this.
 
 ## Deleting a tessage type
 
-An endpoint doesn't start while it has something left to do with a tessage whose type is gone from its code: deleted, or
-without its [type id](~/docs/type-ids.md). That is:
+An endpoint doesn't start if it still has work to do for a tessage whose type has been removed from its code: deleted, or without its
+[type id](~/docs/type-ids.md). These tessages prevent the start:
 
-- **a tevent or a tommand that it has yet to send,** to any endpoint, whether that endpoint is running, down, or gone for
-  good;
-- **a tessage it has received and not handled yet;**
-- **a [scheduled tevent](scheduled-tevents.md)** that it has yet to publish.
+- **a tevent or a tommand that it hasn't sent yet,** to any endpoint, even one that is down or will never return
+- **a tessage that it has received and hasn't handled yet**
+- **a [scheduled tevent](scheduled-tevents.md)** that it hasn't published yet
 
-It has promised to deliver or handle each of them, and it can't without the type. The start fails before the endpoint
-sends or handles anything, so the earlier version can go on where it was. If the endpoint
-[hands over between processes](endpoints.md#the-lifecycle), the earlier version has stopped by then, and you start it again. The
-error names each type, says how many tessages wait, and for which endpoints, and what you can do. For a tevent scheduled
-with Compze 0.104.0-alpha or earlier, it can have the type's id in place of the name.
+The endpoint has guaranteed to deliver or handle each of them, and can't do this without the type. The start fails before the endpoint sends or
+handles anything, so the previous version can continue. If the endpoint [hands over between processes](endpoints.md#the-lifecycle), the previous
+version has already stopped, and you must start it again. The error names each type, the number of tessages, and the endpoints that they are for. It
+also says what you can do. For a tevent that was scheduled with Compze 0.104.0-alpha or earlier, it can contain the type's id instead of its name.
 
-To delete a type without meeting that error:
+To delete a type without this error:
 
-1. **Release a version that has the type, but no longer publishes, sends or schedules it.** The endpoints that receive it
-   still handle it.
-2. **Wait until nothing of the type is left.** This lists what is left, for an endpoint named `Orders`, in its domain
-   database. PostgreSQL has `false` in place of the zeros after `IsReceived` and `IsStranded`:
+1. **Release a version that has the type, but no longer publishes, sends or schedules it.** The endpoints that receive it still handle it.
+2. **Wait until no tessages of the type are left.** The following SQL lists them, for an endpoint named `Orders`, in its domain database. In
+   PostgreSQL, use `false` instead of the zeros after `IsReceived` and `IsStranded`:
 
    ```sql
    -- To send: by type and receiving endpoint. A tevent's type is listed inside that of its wrapper, such as PublisherTevent`1[[Sales.OrderPlaced, Sales]].
@@ -103,25 +108,23 @@ To delete a type without meeting that error:
 
 3. **Release a version without the type.**
 
-When something is left that nobody needs any more, such as tevents for an endpoint that will never return, delete it with
-the SQL that the error gives. First stop every process that runs the endpoint, whatever its version: one that runs has the
-tessages in memory, and may still send or handle them. What the endpoint sends afterwards still arrives once and in order.
+If some tessages are left that nobody needs, such as tevents for an endpoint that will never return, delete them with the SQL that the error
+contains. First stop every process that runs the endpoint, whatever its version. A running process has the tessages in memory, and may still send
+or handle them. Tessages that the endpoint sends later still arrive once and in order.
 
-These don't prevent the start:
+These tessages don't prevent the start:
 
-- **A tessage marked failed.** It is listed without its type, as described [above](#listing-and-retrying-failed-tessages).
-- **A tessage that the endpoint has given up sending:** it ran when the endpoint that the tessage was for came back no
-  longer handling its type.
-- **A tevent whose own type is gone, but not the type of the wrapper it was published in,** such as a wrapper of an
-  interface it implements. It is sent as any other. One that was received is marked failed, as a tessage the endpoint can't
-  deserialize.
+- **A tessage that is marked failed.** It is listed without its type, as described [above](#failed-tessages-whose-type-no-longer-exists).
+- **A tessage that the endpoint has given up sending.** This happens if the receiving endpoint returned while this endpoint was running, and no
+  longer handled the tessage's type.
+- **A tevent whose own type has been removed, but whose wrapper type still exists,** such as a wrapper of an interface that the tevent implements.
+  It is sent like any other. If it has been received, it is marked failed, like a tessage that the endpoint can't deserialize.
 
 ## Tevents held for a required endpoint
 
-An endpoint stores what it publishes for each [endpoint it requires](delivery-guarantees.md#required-endpoints) until it
-discovers that endpoint. If the required endpoint will never come, release a version that no longer requires it. Then
-delete what is held for it. First stop every process that runs the endpoint, whatever its version. For an endpoint named
-`Orders`, in its domain database:
+An endpoint stores the tevents that it publishes for each [endpoint that it requires](delivery-guarantees.md#required-endpoints) until it discovers
+that endpoint. If the required endpoint will never start, release a version that no longer requires it. Then stop every process that runs the
+endpoint, whatever its version, and delete the tevents that are held. For an endpoint named `Orders`, in its domain database:
 
 ```sql
 -- What is held, and for which endpoints.
@@ -138,36 +141,34 @@ DELETE FROM Orders_OutboxTessages
 WHERE NOT EXISTS (SELECT 1 FROM Orders_OutboxTessageDispatching d WHERE d.TessageId = Orders_OutboxTessages.TessageId);
 ```
 
-## Hearing of failures: administration tevents
+## Observing failures: administration tevents
 
-An endpoint publishes tevents about itself as things happen to it, for whoever administers it: *administration
-tevents*. Only Compze publishes them. An endpoint declares their observers by overriding
-`ObserveAdministrationTevents`:
+An endpoint publishes *administration tevents* about itself, for those who administer it. Only Compze publishes them. To observe them, override
+`ObserveAdministrationTevents` in the endpoint's declaration:
 
 [!code-csharp[](administration.cs#observing_administration_tevents)]
 
-- **`ITessageHandlingAttemptFailed`:** an attempt to handle a tessage failed, and the inbox recorded it. Its handling is
-  attempted again, or the tessage is marked failed. Published once, and not again after a restart.
-- **`ITessageMarkedFailed`:** the inbox marked a tessage failed. Published once the mark has committed and the inbox has
-  released the tessage, so a retry it prompts takes effect. Published again after each start of the endpoint, for each
-  tessage still marked failed, so that a mark reaches its observers even when the process ended before it was published:
-  an observer must handle the same mark more than once safely.
-- **Typed by the tessage:** `ITessageHandlingAttemptFailed<TTessage>` and `ITessageMarkedFailed<TTessage>` come with the tessage
-  itself, so that an observer of the marks of one kind of tommand gets only those. For a tevent, the tessage is the tevent
-  itself. A tessage whose body can't be deserialized, or whose type is gone, comes only untyped.
-- **`IAdministrationTeventsDropped`:** some administration tevents were dropped on their way. An observer that
-  builds state from them reads from `EarliestDroppedAt`, passing it to `FailedTessagesMarkedSince` or
-  `FailedTessagesOf<TTessage>`. The notice includes the original mark time of a dropped mark republished on restart.
+- **`ITessageHandlingAttemptFailed`:** an attempt to handle a tessage failed, and the inbox has recorded this. The tessage is then either retried or
+  marked failed. This tevent is published once, and not again after a restart.
+- **`ITessageMarkedFailed`:** the inbox marked a tessage failed. The tevent is published after the mark has committed and the inbox has released the
+  tessage, so an observer can retry it immediately. It is published again after each start of the endpoint, for each tessage that is still marked
+  failed, in case the process ended before the tevent was published. So an observer must be able to handle the same mark more than once.
+- **Typed tevents:** `ITessageHandlingAttemptFailed<TTessage>` and `ITessageMarkedFailed<TTessage>` also contain the tessage. Use them to observe only
+  one type of tessage, such as one kind of tommand. For a tevent, the tessage is the tevent without its wrapper. If the tessage can't be
+  deserialized, or if its type no longer exists, only the untyped tevent is published.
+- **`IAdministrationTeventsDropped`:** some administration tevents were dropped before they reached their observers. An observer that builds state
+  from them should then read the failed tessages again, by passing `EarliestDroppedAt` to `FailedTessagesMarkedSince` or
+  `FailedTessagesOf<TTessage>`. For a mark that was published again after a restart, `EarliestDroppedAt` uses the original mark time.
 
-Administration tevents are not application tevents, and are not observed with `ObserveTevents`:
+Administration tevents differ from application tevents, and `ObserveTevents` doesn't observe them:
 
-- **They may report what rolled back.** A failed attempt's unit of work rolled back, and `ITessageHandlingAttemptFailed`
-  reports it anyway. Application observers see committed facts only.
-- **Publishing one never slows the handling it reports.** It is added to a bounded queue in memory, in constant time.
-  Each observer has a bounded queue of its own, and gets its tevents one at a time, in order, off the handling's thread.
-  What doesn't fit in a full queue is dropped, and the observers of `IAdministrationTeventsDropped` are notified.
-- **No transaction.** Each call gets a fresh scope of the container, with no transaction.
-- **Failures are reported, not retried.** A throwing observer's exception is reported through the endpoint's background
-  exceptions, and the observer goes on with its next tevent.
-- **Never handled.** Nothing handles an administration tevent in a transaction or through the inbox, so a failing
-  observer can't block the endpoint it administers.
+- **They can report something that rolled back.** `ITessageHandlingAttemptFailed` reports a handling attempt whose unit of work rolled back.
+  Observers of application tevents get only committed tevents.
+- **They never slow down the handling that they report.** Publishing one adds it to a bounded queue in memory, in constant time. Each observer has its
+  own bounded queue, and gets its tevents one at a time, in order, on a different thread than the handling. Tevents that don't fit in a full queue are
+  dropped, and the observers of `IAdministrationTeventsDropped` are notified.
+- **No transaction.** Each call runs in a new scope of the container, without a transaction.
+- **Failures are reported, not retried.** If an observer throws, the exception is reported as a background exception of the endpoint, and the observer
+  continues with its next tevent.
+- **They have no handlers.** They are never handled in a transaction or through the inbox. So a failing observer can't block the endpoint that it
+  administers.
