@@ -69,7 +69,7 @@ sealed partial class TeventObservationDispatcher : IDisposable
    void AssertDispatchAllowed(IPublisherTevent<ITevent> committedTevent)
    {
       State.Assert(!_wasDisposedBeforeStop, $"{PrematureDisposalMessage}, so no observer will observe the {committedTevent.Tevent.GetType().FullName} committed afterwards. {StopBeforeDisposalGuidance}");
-      Invariant.Assert(!_hasStopped, $"{_stopTarget} has stopped, yet {committedTevent.Tevent.GetType().FullName} was queued for its observers: nothing can be queued once the engine's stop has drained the observers, since its admission of units of work rejects every unit of work that would publish, and it waits for those it admitted before. Something committed or arrived past both.");
+      Invariant.Assert(!_hasStopped, $"{_stopTarget} has stopped, but {committedTevent.Tevent.GetType().FullName} was queued for its observers afterwards. This should be impossible. Once its stop has begun, the engine rejects every new unit of work that publishes, and it waits for those that it has already admitted before it stops its observers.");
    }
 
    public bool HasMatchingObservers(Type wrapperTeventType) =>
@@ -77,7 +77,7 @@ sealed partial class TeventObservationDispatcher : IDisposable
 
    public IDynamicTeventObservation ObserveTevents(Action<ITeventObservationRegistrar> observe)
    {
-      State.Assert(!_hasStopped, $"{_stopTarget} has stopped, so it publishes no more tevents: an observer created now would observe nothing. Create observers before stopping it.");
+      State.Assert(!_hasStopped, $"{_stopTarget} has stopped, so it no longer publishes tevents, and a new observer would observe nothing. Create observers before you stop it.");
       List<TeventObserverRegistration> observers = [];
       HandlerRegistrar.RunCallback<TeventObservationRegistrar>(new(observers.Add), observe);
       observers.ForEach(_assertDynamicObserverSubscriptionCovered);
@@ -134,11 +134,11 @@ sealed partial class TeventObservationDispatcher : IDisposable
       if(_hasStopped) return;
       _wasDisposedBeforeStop = true;
       var observationsDropped = GetAllQueues().Sum(it => it.End());
-      State.Assert(observationsDropped == 0, $"{PrematureDisposalMessage}, and {observationsDropped} tevent observations its observers had yet to make were dropped: the container rejects the scopes they run in once its disposal has begun. {StopBeforeDisposalGuidance}");
+      State.Assert(observationsDropped == 0, $"{PrematureDisposalMessage}, so {observationsDropped} pending tevent observations were dropped. The observers run in scopes of the container, which cannot create scopes after its disposal has begun. {StopBeforeDisposalGuidance}");
    }
 
    const string PrematureDisposalMessage = "The Tessaging engine's container was disposed before the engine had stopped";
 
    const string StopBeforeDisposalGuidance =
-      $"Stop the engine first, with {nameof(ILocalTessagingEngine)}.{nameof(ILocalTessagingEngine.StopAsync)}, then dispose its container.";
+      $"First stop the engine with {nameof(ILocalTessagingEngine)}.{nameof(ILocalTessagingEngine.StopAsync)}, and then dispose its container.";
 }

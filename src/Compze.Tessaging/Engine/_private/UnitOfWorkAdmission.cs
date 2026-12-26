@@ -15,14 +15,14 @@ sealed class UnitOfWorkAdmission
    internal void Admit(IUnitOfWorkResolver unitOfWork, ITessage tessage)
    {
       var (outcome, stopTarget) = _state.Update(it => it.Admit(unitOfWork.Id, tessage));
-      State.Assert(outcome != AdmissionOutcome.Rejected, () => GetRejectionMessage(stopTarget!, $"that would begin {(tessage is ITevent ? "publishing the tevent" : "sending the tommand")} {tessage.GetType().FullName}"));
+      State.Assert(outcome != AdmissionOutcome.Rejected, () => GetRejectionMessage(stopTarget!, $"that {(tessage is ITevent ? "publishes the tevent" : "sends the tommand")} {tessage.GetType().FullName}"));
       if(outcome == AdmissionOutcome.NewlyAdmitted) unitOfWork.OnCompleted(() => _state.Update(it => it.Release(unitOfWork.Id)));
    }
 
    internal void AssertTommandAdmissionOpen(ITommand tommand)
    {
       var stopTarget = _state.Read(it => it.StopTarget);
-      State.Assert(stopTarget == null, () => GetRejectionMessage(stopTarget!, $"that would execute {tommand.GetType().FullName}"));
+      State.Assert(stopTarget == null, () => GetRejectionMessage(stopTarget!, $"that executes {tommand.GetType().FullName}"));
    }
 
    internal bool HasAdmitted(UnitOfWorkId? unitOfWork) => unitOfWork != null && _state.Read(it => it.HasAdmitted(unitOfWork));
@@ -39,9 +39,8 @@ sealed class UnitOfWorkAdmission
    }
 
    static string GetRejectionMessage(string stopTarget, string operation) =>
-      $"{stopTarget} has stopped, or is stopping, so it rejects a unit of work {operation}, and the unit of work rolls back. A unit of work that "
-    + "publishes or sends once the stop has begun would commit after the stop has drained what observes and delivers what it commits, and, in an "
-    + "exactly-once endpoint, after the endpoint has given up its database to its next process. Let the work that runs through it end before stopping it.";
+      $"{stopTarget} has stopped or is stopping, so it rejects a unit of work {operation}. The unit of work is rolled back. "
+    + "Before you stop an endpoint or engine, stop the work that publishes or sends through it, or wait for that work to end.";
 
    enum AdmissionOutcome
    {

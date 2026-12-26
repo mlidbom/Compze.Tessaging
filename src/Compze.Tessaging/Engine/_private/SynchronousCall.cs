@@ -27,18 +27,18 @@ sealed class SynchronousCall
 
    internal void AssertSynchronousHandler(Type tessageType, bool isSynchronous) =>
       State.Assert(isSynchronous,
-                   $"The handler of {tessageType.FullName} was registered in its asynchronous form, and {_name} is synchronous. {GetSynchronousCallGuidance("the handler in its synchronous form")}");
+                   $"The handler of {tessageType.FullName} was registered in its asynchronous form, but {_name} is synchronous. {GetSynchronousCallGuidance("the handler in its synchronous form")}");
 
    internal void AssertSynchronousTeventHandlers(IReadOnlyList<TeventHandlerRegistration> handlers, ITevent tevent)
    {
       var asynchronousHandlers = handlers.Where(it => !it.Handler.IsSynchronous).ToList();
       State.Assert(asynchronousHandlers.Count == 0,
                    $"""
-                          Publishing {tevent.GetType().FullName} runs participation handlers registered in their asynchronous form, and {_name} is synchronous. The handlers subscribed to: {string.Join(", ", asynchronousHandlers.Select(it => it.SubscribedTeventType.FullName))}. {GetSynchronousCallGuidance("those handlers in their synchronous form")}
-                          A taggregate publishes its tevents synchronously, so a participation handler of a taggregate's tevents must be registered in its synchronous form.
+                          Publishing {tevent.GetType().FullName} runs participating handlers that were registered in their asynchronous form, but {_name} is synchronous. These handlers subscribe to: {string.Join(", ", asynchronousHandlers.Select(it => it.SubscribedTeventType.FullName))}. {GetSynchronousCallGuidance("those handlers in their synchronous form")}
+                          A taggregate publishes its tevents synchronously, so a participating handler of a taggregate's tevents must be registered in its synchronous form.
                           """);
    }
 
    string GetSynchronousCallGuidance(string handlerDescription) =>
-      $"A synchronous call runs only handlers registered in their synchronous form: waiting for an asynchronous one needs a free thread-pool thread, and stalls while the pool is busy. Call {_asynchronousForm}, or register {handlerDescription}.";
+      $"A synchronous call can run only handlers that were registered in their synchronous form. Waiting for an asynchronous handler requires a free thread-pool thread, and would block while there is none. Call {_asynchronousForm}, or register {handlerDescription}.";
 }

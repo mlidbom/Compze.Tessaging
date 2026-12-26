@@ -102,7 +102,7 @@ public class When_an_endpoint_stops_on_a_fatal_failure_while_its_start_waits_in_
 
    [PCT] public void the_failure_says_a_fatal_failure_of_the_endpoint_ended_its_start_naming_the_endpoint() =>
       _startupException.Message.Must().Satisfy(it => it.Contains($"The start of endpoint '{CommonTypesOnlySubscriber.Name}'", StringComparison.Ordinal)
-                                                   && it.Contains("was ended by a fatal failure of the endpoint", StringComparison.Ordinal));
+                                                   && it.Contains("failed because of an internal fatal failure, which stopped the endpoint", StringComparison.Ordinal));
 
    [PCT] public void its_inner_exception_is_what_the_endpoints_Stopped_task_faults_with() =>
       new { StartupInnerMessage = _startupException.InnerException?.Message, StopFailureMessage = _subscriber.Stopped.Exception?.InnerException?.Message }

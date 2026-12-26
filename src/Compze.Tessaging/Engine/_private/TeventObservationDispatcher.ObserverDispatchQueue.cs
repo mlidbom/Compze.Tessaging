@@ -126,7 +126,7 @@ sealed partial class TeventObservationDispatcher
       {
          var isFinalCallCompleted = _state.Update(it =>
          {
-            State.Assert(it.HasEnded, () => $"Only an ended queue has a last call: {nameof(End)} it first.");
+            State.Assert(it.HasEnded, () => $"The last call of a queue is known only after the queue has ended. Call {nameof(End)} first.");
             if(!it.Pumping) return true;
             it.FinalCallCallbacks.Add(callback);
             return false;
@@ -154,7 +154,7 @@ sealed partial class TeventObservationDispatcher
          catch(Exception failure)
          {
             var observationsDropped = EndOnPumpFailure();
-            throw new InvalidOperationException($"The pump of the queue of the observer of {_observer.SubscribedTeventType.FullName} failed outside the observer's call, so the queue has ended, and dropped the {observationsDropped} observations still queued for it.", failure);
+            throw new InvalidOperationException($"The dispatch queue for the observer of {_observer.SubscribedTeventType.FullName} failed outside the observer's call. The queue has ended, and the {observationsDropped} observations that were still queued have been dropped.", failure);
          }
       }
 
@@ -174,7 +174,7 @@ sealed partial class TeventObservationDispatcher
       async Task DispatchUntilEmptyAsync()
       {
          State.Assert(Transaction.Current == null,
-                      () => $"The observation dispatch pump runs context-free — it is started with {nameof(ExecutionContext)} flow suppressed — yet an ambient transaction is present. An observer must never enlist in any caller's transaction.");
+                      () => $"The dispatch of tevent observations has an ambient transaction, although it was started with {nameof(ExecutionContext)} flow suppressed. An observer must never enlist in a caller's transaction.");
          while(true)
          {
             var (nextObservation, completionCallbacks) = _state.Update((IReadOnlyList<IPublisherTevent<ITevent>>? Next, IReadOnlyList<Action> CompletionCallbacks) (it) =>

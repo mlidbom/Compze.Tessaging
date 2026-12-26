@@ -50,10 +50,10 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
          _disposalFailure.ToString().Must().Contain("was disposed before it had stopped");
 
       [PCT] public void the_disposal_throws_saying_to_stop_the_engine_first() =>
-         _disposalFailure.ToString().Must().Contain($"Stop it first, with {nameof(ILocalTessagingEngine)}.{nameof(ILocalTessagingEngine.StopAsync)}");
+         _disposalFailure.ToString().Must().Contain($"First stop it with {nameof(ILocalTessagingEngine)}.{nameof(ILocalTessagingEngine.StopAsync)}");
 
       [PCT] public void the_disposal_throws_saying_that_tevent_observations_the_observers_had_yet_to_make_were_dropped() =>
-         _disposalFailure.ToString().Must().Contain("tevent observations its observers had yet to make were dropped");
+         _disposalFailure.ToString().Must().Contain("pending tevent observations were dropped");
 
       [PCT] public void the_container_disposes_a_component_created_before_the_engine_all_the_same() =>
          _preEngineComponent.IsDisposed.Must().BeTrue();

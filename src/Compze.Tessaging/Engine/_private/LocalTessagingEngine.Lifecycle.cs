@@ -100,7 +100,7 @@ sealed partial class LocalTessagingEngine
       var fatalFailures = _fatalFailures.Reported;
       _reportedFatalFailureCount = fatalFailures.Count;
       var failure = fatalFailures.Count == 0 ? stoppingFailure : new StoppedOnFatalFailureException(
-         $"{StopTargetDescription} stopped on a fatal failure in its own machinery: {_endpointLifecycle?.FatalStopSummary ?? "it rejects every unit of work that would begin publishing through it."}",
+         $"{StopTargetDescription} stopped on an internal fatal failure. {_endpointLifecycle?.FatalStopSummary ?? "It rejects every new unit of work that publishes through it."}",
          stoppingFailure is null ? fatalFailures : [..fatalFailures, stoppingFailure]);
       if(failure != null)
       {
@@ -131,7 +131,7 @@ sealed partial class LocalTessagingEngine
    {
       if(!_disposed.TrySetResult()) return;
       State.Assert(StoppingFinished.IsCompleted || HasHandoverStarted,
-                   $"{StopTargetDescription} was disposed before it had stopped: its observers run in scopes of its container, which can't begin them once its disposal has begun. Stop it first, with {nameof(ILocalTessagingEngine)}.{nameof(ILocalTessagingEngine.StopAsync)}, then dispose its container.");
+                   $"{StopTargetDescription} was disposed before it had stopped. Its observers run in scopes of its container, which cannot create scopes after its disposal has begun. First stop it with {nameof(ILocalTessagingEngine)}.{nameof(ILocalTessagingEngine.StopAsync)}, and then dispose its container.");
       if(_endpointLifecycle == null) ThrowUnreportedStopFailures();
    }
 
@@ -150,7 +150,7 @@ sealed partial class LocalTessagingEngine
       internal StopCallerCommitRejection(string stopTarget) => _stopTarget = stopTarget;
 
       protected override void OnPrepare() =>
-         throw new InvalidOperationException($"{_stopTarget} was disposed in this unit of work, which has published or sent through it, so its stop couldn't wait for the unit of work, which rolls back: nothing commits through it once its stop has begun. Dispose it once the unit of work has ended.");
+         throw new InvalidOperationException($"{_stopTarget} was disposed in this unit of work, which has published or sent through it. Its stop cannot wait for this unit of work, and nothing can commit through it after its stop has begun. The unit of work is therefore rolled back. Dispose it after the unit of work has ended.");
 
       protected override void OnCommit() {}
 

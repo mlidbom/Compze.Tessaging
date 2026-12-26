@@ -20,7 +20,7 @@ public class When_a_best_effort_endpoint_declares_a_peer_both_as_required_and_as
                              .Must().Throw<InvalidOperationException>().Which.Message;
 
    [PCT] public void building_it_fails_naming_the_endpoint_and_the_peer() => _failure.Must().Contain("'PublisherDeclaringAPeerInBoth'").Contain(Peer.ToString());
-   [PCT] public void the_failure_says_to_declare_the_peer_in_one_of_the_two_or_an_exactly_once_endpoint() => _failure.Must().Contain("Declare the peer in one of the two.").Contain("declare an exactly-once endpoint");
+   [PCT] public void the_failure_says_to_declare_the_peer_in_one_of_the_two_or_an_exactly_once_endpoint() => _failure.Must().Contain("Declare the peer in only one of the two.").Contain("declare an exactly-once endpoint");
 
    sealed class Publisher : BestEffortEndpointDeclaration<Publisher>, IEndpointIdentity
    {

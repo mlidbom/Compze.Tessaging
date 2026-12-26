@@ -35,7 +35,7 @@ sealed partial class LocalTessagingEngine
       readonly FailureGatherer _failures = new();
       Task _cancellationCallbacks = Task.CompletedTask;
       bool _phasesCompleted;
-      readonly StopTimeline _timeline = new("waiting for its stopping work to start");
+      readonly StopTimeline _timeline = new("waiting for the work of its stop to start");
       readonly UnitOfWorkId? _stopCallerUnitOfWork;
 
       internal StopOperation(LocalTessagingEngine engine, StopTrigger trigger, UnitOfWorkId? stopCallerUnitOfWork)
@@ -89,8 +89,8 @@ sealed partial class LocalTessagingEngine
             if(!work.IsCompleted)
             {
                _engine._endpointLifecycle?.OnFinalJoinTimeout();
-               var release = _engine._endpointLifecycle == null ? "" : " If disposal has been requested, the endpoint releases its resources on the thread pool once that work ends.";
-               timeout = new TimeoutException($"{_engine.StopTargetDescription} had not stopped {FinalJoinDuration} after forced stop: it is still {_timeline.CurrentPhase}.{release} {_timeline.Describe()}{_engine.ObservationDispatcher.DescribeBusyObservers()} Thread pool: {ThreadPool.DescribeState()}");
+               var release = _engine._endpointLifecycle == null ? "" : " If disposal has been requested, the endpoint releases its resources on the thread pool when that work has ended.";
+               timeout = new TimeoutException($"{_engine.StopTargetDescription} had not stopped {FinalJoinDuration} after its stop was forced: it is still {_timeline.CurrentPhase}.{release} {_timeline.Describe()}{_engine.ObservationDispatcher.DescribeBusyObservers()} Thread pool: {ThreadPool.DescribeState()}");
                await FailAttemptAndMonitorRemainingWorkAsync(work, timeout).caf();
             }
          }
@@ -165,12 +165,12 @@ sealed partial class LocalTessagingEngine
 
       async Task RunEngineStopPhasesAsync(Action<IReadOnlyList<string>> reportPendingUnitsOfWork)
       {
-         await RunPhaseAsync("closing it to units of work that would begin publishing or sending", () => _engine.CloseUnitOfWorkAdmissionAsync(reportPendingUnitsOfWork, _stopCallerUnitOfWork)).caf();
+         await RunPhaseAsync("closing it to new units of work that publish or send", () => _engine.CloseUnitOfWorkAdmissionAsync(reportPendingUnitsOfWork, _stopCallerUnitOfWork)).caf();
          await RunPhaseAsync("draining tevent observers", () => _engine.DrainAndStopObserversAsync(_stopCallerUnitOfWork)).caf();
       }
 
       static string DescribePendingUnitsOfWork(IReadOnlyList<string> unitsOfWork) =>
-         $"waiting for units of work that began publishing through it to end: {string.Join("; ", unitsOfWork)}. The stop rejects any other that "
-       + "would begin, and waits for these, so that what they commit is observed. Stop that work, or wait for it to end, before stopping the engine";
+         $"waiting for units of work that have published through it to end: {string.Join("; ", unitsOfWork)}. "
+       + "Stop that work, or wait for it to end, before you stop the engine";
    }
 }

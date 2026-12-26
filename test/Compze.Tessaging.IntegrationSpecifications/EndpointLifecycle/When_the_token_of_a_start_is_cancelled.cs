@@ -100,7 +100,7 @@ public class When_the_token_of_a_start_is_cancelled : EndpointStartSpecification
 
       [PCT] public async Task starting_it_again_fails_loud_stating_that_a_stopped_endpoint_never_starts_again() =>
          (await InvokingAsync(() => _endpoint.StartAsync()).Must().ThrowAsync<InvalidOperationException>())
-           .Which.Message.Must().Contain("a stopped endpoint never starts again");
+           .Which.Message.Must().Contain("A stopped endpoint cannot be started again");
 
       [PCT] public async Task a_successor_built_from_the_same_declaration_is_rejected_since_the_endpoint_holds_its_process_lock_until_it_is_disposed() =>
          await InvokingAsync(() => CreateDiscoverer().StartAsync()).Must().ThrowAsync<EndpointAlreadyRunningInAnotherProcessException>();

@@ -106,12 +106,12 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       }
 
       [PCT] public void the_stop_throws_a_timeout_five_seconds_after_the_cancellation_naming_the_observer_it_still_waits_for() =>
-         _stopTimeoutMessage.Must().Contain("after forced stop").Contain($"the observer of {typeof(INumberTevent.Published).FullName}");
+         _stopTimeoutMessage.Must().Contain("after its stop was forced").Contain($"the observer of {typeof(INumberTevent.Published).FullName}");
 
       [PCT] public void the_engine_has_not_stopped_while_the_observer_is_held() => _wasEngineStoppedBeforeObserverRelease.Must().BeFalse();
 
       [PCT] public void a_unit_of_work_that_would_begin_publishing_once_the_stop_has_begun_is_rejected() =>
-         _publicationRejectionDuringStop.Must().NotBeNull().Actual.Message.Must().Contain("has stopped, or is stopping");
+         _publicationRejectionDuringStop.Must().NotBeNull().Actual.Message.Must().Contain("has stopped or is stopping, so it rejects a unit of work");
 
       [PCT] public void the_engine_has_stopped_once_the_observer_has_observed_the_tevent_committed_before_the_stop() =>
          _resultsAfterStop.Must().SequenceEqual(["observed 1"]);

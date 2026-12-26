@@ -11,7 +11,7 @@ sealed class EndpointInstance : IEquatable<EndpointInstance>
    internal EndpointInstance(EndpointId endpoint, Guid id)
    {
       Argument.NotNull(endpoint);
-      Argument.Assert(IsInstanceId(id), $"An endpoint instance's id is a version-7 GUID, which starts with its creation time: {id} is not.");
+      Argument.Assert(IsInstanceId(id), $"{id} is not a valid id of an endpoint instance. The id must be a version-7 GUID, which starts with its creation time.");
       Endpoint = endpoint;
       Id = id;
    }
@@ -37,7 +37,7 @@ sealed class EndpointInstance : IEquatable<EndpointInstance>
 
    internal bool IsNewerThan(EndpointInstance other)
    {
-      Argument.Assert(other.Endpoint == Endpoint, $"Only two instances of one endpoint are ordered: {this} and {other} are not.");
+      Argument.Assert(other.Endpoint == Endpoint, $"Cannot determine whether {this} is newer than {other}, because they are not instances of the same endpoint.");
       Span<byte> instanceId = stackalloc byte[GuidLength];
       Span<byte> otherInstanceId = stackalloc byte[GuidLength];
       Id.TryWriteBytes(instanceId, bigEndian: true, out _);

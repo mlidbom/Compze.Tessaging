@@ -149,7 +149,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    public EndpointBuilder ConfigureTransport(Action<IComponentRegistrar> registerTransport)
    {
       AssertCompositionOpen();
-      State.Assert(_registerTransportProtocol is null, () => "The endpoint already declared its transport protocol — an endpoint speaks exactly one.");
+      State.Assert(_registerTransportProtocol is null, () => "The endpoint already declared its transport protocol: an endpoint has exactly one.");
       _registerTransportProtocol = registerTransport;
       return this;
    }
@@ -160,7 +160,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    {
       AssertCompositionOpen();
       if(ReferenceEquals(EndpointRegistry, registry)) return this; //Idempotent: ParticipateIn and a direct declaration may both name the endpoint's one registry.
-      State.Assert(EndpointRegistry is null, () => $"The endpoint already declared the registry it discovers endpoints through — an endpoint discovers through exactly one {nameof(IEndpointRegistry)}.");
+      State.Assert(EndpointRegistry is null, () => $"The endpoint already declared the registry through which it discovers other endpoints: an endpoint uses exactly one {nameof(IEndpointRegistry)}.");
       EndpointRegistry = registry;
       return this;
    }
@@ -201,7 +201,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    public EndpointBuilder RequirePeers(params EndpointId[] requiredPeers)
    {
       AssertCompositionOpen();
-      State.Assert(!requiredPeers.Contains(Configuration.Id), () => "An endpoint cannot require itself: a peer is another endpoint, and the endpoint's own handler map serves its tessages in-boundary.");
+      State.Assert(!requiredPeers.Contains(Configuration.Id), () => "An endpoint cannot require itself. A peer is another endpoint, and an endpoint's own handlers run directly, without delivery.");
       _requiredPeers.AddRange(requiredPeers);
       return this;
    }
@@ -214,7 +214,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    public EndpointBuilder DoNotQueueTeventsFor(params EndpointId[] peers)
    {
       AssertCompositionOpen();
-      State.Assert(!peers.Contains(Configuration.Id), () => "An endpoint cannot decline queueing for itself: a peer is another endpoint, and the endpoint's own handler map serves its tessages in-boundary.");
+      State.Assert(!peers.Contains(Configuration.Id), () => "An endpoint cannot disable queueing for itself. A peer is another endpoint, and an endpoint's own handlers run directly, without delivery.");
       _unqueuedPeers.AddRange(peers);
       return this;
    }
@@ -245,12 +245,12 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    }
 
    private protected void AssertCompositionOpen() =>
-      State.Assert(!_isComposed, () => "The endpoint is already built — its EndpointBuilder exists only inside the declaration's build, and the build closes the handler map.");
+      State.Assert(!_isComposed, () => "The endpoint has already been built. Its EndpointBuilder can be used only while the declaration builds the endpoint.");
 
    private protected virtual void AssertConfigurationComplete()
    {
       State.Assert(_registerTransportProtocol is not null,
-                   () => "The endpoint declares no transport protocol. Declare it in the environment — endpointBuilder.NamedPipeEndpointTransport() or endpointBuilder.TcpEndpointTransport(listenAddress).");
+                   () => "The endpoint declares no transport protocol. Declare one in the environment, with endpointBuilder.NamedPipeEndpointTransport() or endpointBuilder.TcpEndpointTransport(listenAddress).");
    }
 
    void RegisterSharedEndpointCore()

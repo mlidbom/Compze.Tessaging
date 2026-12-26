@@ -101,21 +101,21 @@ public class Given_two_best_effort_endpoints : UniversalTestBase
    {
       await using var host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), MatrixBestEffortEnvironment.WithoutTopology());
       Invoking(() => host.RegisterEndpoint(new ExactlyOnceSubscriptionEndpointDeclaration()))
-        .Must().Throw<Exception>().Which.Message.Must().Contain("wires no exactly-once delivery machinery");
+        .Must().Throw<Exception>().Which.Message.Must().Contain("A best-effort endpoint cannot handle or observe tessage types that require exactly-once delivery");
    }
 
    [PCT] public async Task registering_a_transaction_ignoring_handler_for_a_tevent_declaring_the_exactly_once_contract_fails_at_build()
    {
       await using var host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), MatrixBestEffortEnvironment.WithoutTopology());
       Invoking(() => host.RegisterEndpoint(new ExactlyOnceObservationEndpointDeclaration()))
-        .Must().Throw<Exception>().Which.Message.Must().Contain("wires no exactly-once delivery machinery");
+        .Must().Throw<Exception>().Which.Message.Must().Contain("A best-effort endpoint cannot handle or observe tessage types that require exactly-once delivery");
    }
 
    [PCT] public async Task registering_a_handler_for_a_tommand_declaring_the_exactly_once_contract_fails_at_build()
    {
       await using var host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), MatrixBestEffortEnvironment.WithoutTopology());
       Invoking(() => host.RegisterEndpoint(new ExactlyOnceTommandHandlerEndpointDeclaration()))
-        .Must().Throw<Exception>().Which.Message.Must().Contain("wires no exactly-once delivery machinery");
+        .Must().Throw<Exception>().Which.Message.Must().Contain("A best-effort endpoint cannot handle or observe tessage types that require exactly-once delivery");
    }
 
    [PCT] public async Task building_an_endpoint_without_a_transport_protocol_fails_loud_naming_the_missing_declaration()

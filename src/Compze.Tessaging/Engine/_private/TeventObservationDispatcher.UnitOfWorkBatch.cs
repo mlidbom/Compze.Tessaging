@@ -32,7 +32,7 @@ sealed partial class TeventObservationDispatcher
 
       internal void Add(IPublisherTevent<ITevent> tevent)
       {
-         State.Assert(!_isPrepared, $"The {tevent.Tevent.GetType().FullName} was published in a unit of work that had prepared to commit: its tevents already had queue positions, so this one could be observed only out of order. Publish before the unit of work commits.");
+         State.Assert(!_isPrepared, $"The {tevent.Tevent.GetType().FullName} was published in a unit of work that had already prepared to commit. The queue positions of the unit of work's tevents had already been assigned, so this tevent could be observed only out of order. Publish it before the unit of work commits.");
          _tevents.Add(tevent);
       }
 

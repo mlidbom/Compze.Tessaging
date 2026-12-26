@@ -30,7 +30,7 @@ public static class LocalTessagingEngineRegistrar
    public static IComponentRegistrar LocalTessagingEngine(this IComponentRegistrar @this, Action<ILocalTessagingEngineBuilder> build)
    {
       State.Assert(!@this.IsRegistered<TessageHandlerMap>(),
-                   () => "This container already composes its LocalTessagingEngine — exactly one engine per container. Declare everything in the one composition block instead of composing a second engine.");
+                   () => "This container already has a LocalTessagingEngine. A container can have only one. Declare everything in a single call to LocalTessagingEngine(...).");
 
       var engineBuilder = new LocalTessagingEngineBuilder();
       build(engineBuilder);

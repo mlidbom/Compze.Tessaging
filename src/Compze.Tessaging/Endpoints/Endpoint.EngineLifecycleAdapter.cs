@@ -24,7 +24,7 @@ public abstract partial class Endpoint
 
       public string StopTargetDescription => $"Endpoint '{_endpoint._configuration.Name}' ({_endpoint.Id})";
 
-      public string FatalStopSummary => "it retracted its address, and stopped sending, listening and handling. What it had received and not handled waits for its next start.";
+      public string FatalStopSummary => "It retracted its address, and stopped sending, listening and handling tessages. Any tessages that remain in its inbox are handled when it is started again.";
 
       public void OnStopRequested()
       {
@@ -45,7 +45,7 @@ public abstract partial class Endpoint
 
       public void AssertDynamicObserverSubscriptionCovered(TeventObserverRegistration observer) =>
          State.Assert(_dynamicObserverSubscriptionTypes.Any(observer.IsSubscriptionCoveredBy),
-                      $"{observer.SubscribedTeventType.FullName} isn't subscribed to for dynamic observers in this endpoint, so a dynamic observer of it is rejected, even if only this endpoint's own process publishes it. An endpoint requests the tevent types it subscribes to from its peers only when it starts, and the endpoint cannot determine whether any peer publishes this one: the observer would observe the tevents published in its own process and, silently, none of those other endpoints publish. Subscribe to it, or to a tevent type it is compatible with, where the endpoint is composed: endpoint.{nameof(EndpointBuilder.SubscribeForDynamicObservers)}<{observer.SubscribedTeventType.Name}>().");
+                      $"This endpoint does not subscribe to {observer.SubscribedTeventType.FullName} for dynamic observers, so a dynamic observer of that type is rejected. An endpoint advertises its subscriptions to its peers only when it starts, so the observer would silently miss all tevents of the type that other endpoints publish. This applies even if only this endpoint publishes the type, because the endpoint cannot determine that. Subscribe to the type, or to a tevent type that it is compatible with, when you build the endpoint: endpoint.{nameof(EndpointBuilder.SubscribeForDynamicObservers)}<{observer.SubscribedTeventType.Name}>().");
 
       public async Task RunStopPhasesAsync(LocalTessagingEngine.StopOperation stop, Func<Action<IReadOnlyList<string>>, Task> runEngineStopPhasesAsync)
       {
@@ -61,7 +61,7 @@ public abstract partial class Endpoint
          stop.ReportPhase("waiting for startup");
          await endpoint._lifecycleGate.WaitAsync().caf();
          endpoint._lifecycleGate.Release();
-         await stop.RunPhaseAsync("stopping its watch for another process requesting it, and waiting for any work it runs when requested to hand over to end", () => endpoint.StopHandoverMonitoringAsync(stop)).caf();
+         await stop.RunPhaseAsync("stopping its polling for handover requests, and waiting for the work that it runs on such a request to end", () => endpoint.StopHandoverMonitoringAsync(stop)).caf();
          await stop.RunPhaseAsync("retracting its address", () => endpoint.RetractAddressAsync(stop.ReportPhase)).caf();
          //An announcement failure is reported but says nothing about the lifetime of a writer.
          var failureCountBeforeStoppingWriters = stop.FailureCount;
@@ -94,15 +94,14 @@ public abstract partial class Endpoint
             await inboxStopRegistration.DisposeAsync().caf();
             await stop.RunPhaseAsync("joining cancellation callbacks", () => callCancellation).caf();
          }
-         await stop.RunPhaseAsync("joining durable admissions and settling process ownership", () => endpoint.FinishProcessOwnershipAsync(stop.FailureCount == failureCountBeforeStoppingWriters, stop.ReportPhase)).caf();
+         await stop.RunPhaseAsync("waiting for durable admissions to complete, and preparing to release its process ownership", () => endpoint.FinishProcessOwnershipAsync(stop.FailureCount == failureCountBeforeStoppingWriters, stop.ReportPhase)).caf();
       }
 
       public Task HandOverAsync(Action<string> reportStopPhase) => _endpoint.HandOverAsync(reportStopPhase);
 
       static string DescribePendingUnitsOfWork(IReadOnlyList<string> unitsOfWork) =>
-         $"waiting for units of work that began publishing or sending through it to end: {string.Join("; ", unitsOfWork)}. The stop rejects any "
-       + "other that would begin, and waits for these, so that what they commit is observed, and written before it gives up its process lock, "
-       + $"such as units of work that the application runs itself through {nameof(Typermedia.IIndependentLocalTypermediaNavigator)}. "
-       + "Stop that work, or wait for it to end, before stopping the endpoint";
+         $"waiting for units of work that have published or sent through it to end: {string.Join("; ", unitsOfWork)}. "
+       + $"These can be units of work that the application runs itself, such as through {nameof(Typermedia.IIndependentLocalTypermediaNavigator)}. "
+       + "Stop that work, or wait for it to end, before you stop the endpoint";
    }
 }

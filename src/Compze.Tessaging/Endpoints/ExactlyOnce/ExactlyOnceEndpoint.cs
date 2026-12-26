@@ -109,9 +109,9 @@ public class ExactlyOnceEndpoint : Endpoint
                          CollectFailureAsync(() => CancelCallbacksOnRequestEndAsync(callbackCancellation, pollCancellation.Token))).caf();
 
       return failures.IsEmpty ? null : new AggregateException(
-         $"Endpoint '{Name}' ({Id}) was requested to hand itself over to another process, and the work its declaration gives it to run when requested to, with "
-       + $"{nameof(ExactlyOnceEndpointBuilder)}.{nameof(ExactlyOnceEndpointBuilder.OnHandoverRequested)}, failed. The endpoint handed itself over all the same, "
-       + "so work of the application's that still ran through it may have been rejected, or found the endpoint's container disposed.", failures);
+         $"Another process requested endpoint '{Name}' ({Id}), and the work that the endpoint's declaration declares with "
+       + $"{nameof(ExactlyOnceEndpointBuilder)}.{nameof(ExactlyOnceEndpointBuilder.OnHandoverRequested)} failed. The endpoint handed itself over anyway. "
+       + "So work of the application that still used the endpoint may have been rejected, or may have failed because the endpoint's container was disposed.", failures);
 
       async Task RunCallbacksAndStopPollingAsync()
       {
@@ -145,8 +145,8 @@ public class ExactlyOnceEndpoint : Endpoint
          return;
       }
 
-      this.Log().Warning($"Endpoint '{Name}' ({Id}) cancels the work it runs when requested to hand over: no process requests it any more, as when the process that requested it gave up waiting. "
-                       + "Once the work has ended, the endpoint stops all the same, as it does once requested to, and the next process that claims it finds it free.");
+      this.Log().Warning($"Endpoint '{Name}' ({Id}) is cancelling the work that it runs on a handover request, because no process requests the endpoint any more. For example, the requesting process may have timed out. "
+                       + "The endpoint still stops when the work has ended, and another process can then claim it.");
       await callbackCancellation.CancelAsync().caf();
    }
 
@@ -175,7 +175,7 @@ public class ExactlyOnceEndpoint : Endpoint
 
    private protected override async Task FinishProcessOwnershipAsync(bool areWritersStopped, Action<string> reportStopPhase)
    {
-      reportStopPhase("joining the admissions of the tessages it sent itself");
+      reportStopPhase("waiting for the admissions of the tessages that it sent to itself to complete");
       await _inbox.CloseSelfSendAdmissionAsync(unitsOfWork => reportStopPhase(DescribePendingApplicationUnitsOfWork(unitsOfWork))).caf();
       if(!areWritersStopped) return;
 
@@ -199,10 +199,10 @@ public class ExactlyOnceEndpoint : Endpoint
    }
 
    static string DescribePendingApplicationUnitsOfWork(IReadOnlyList<string> unitsOfWork) =>
-      $"waiting for units of work that the application runs itself to end: {string.Join("; ", unitsOfWork)}. The endpoint's stop cancels and joins "
-    + $"the units of work the endpoint runs, but not those the application runs itself, such as through {nameof(IIndependentLocalTypermediaNavigator)} "
-    + $"or {nameof(IIndependentTommandSender)}: of those it waits for each that sent the endpoint a tessage, since it holds its process lock until "
-    + "that tessage's row is written or rolled back. Stop that work, or wait for it to end, before stopping the endpoint";
+      $"waiting for units of work that the application runs itself to end: {string.Join("; ", unitsOfWork)}. Each of them has sent the endpoint a tessage. "
+    + "The endpoint holds its process lock until the database has either committed or rolled back that tessage. "
+    + $"The stop does not cancel units of work that the application runs itself, such as through {nameof(IIndependentLocalTypermediaNavigator)} "
+    + $"or {nameof(IIndependentTommandSender)}. Stop that work, or wait for it to end, before you stop the endpoint";
 
    private protected override async Task OpenInboxAndStartOutboxAsync(CancellationToken cancellationToken)
    {

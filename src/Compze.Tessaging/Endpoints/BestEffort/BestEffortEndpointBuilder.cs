@@ -20,7 +20,7 @@ public sealed class BestEffortEndpointBuilder : EndpointBuilder
       base.AssertConfigurationComplete();
       var conflictingPeerIds = RequiredPeerIds.Intersect(UnqueuedPeerIds).ToList();
       State.Assert(conflictingPeerIds.Count == 0,
-                   $"The best-effort endpoint '{Configuration.Name}' declares {string.Join(", ", conflictingPeerIds)} both as a peer it requires ({nameof(RequirePeers)}) and as one it queues no tevents for ({nameof(DoNotQueueTeventsFor)}). All it publishes is best-effort, so nothing would be held for the peer. Declare the peer in one of the two. If tevents must be held for it, declare an exactly-once endpoint, which holds its exactly-once tevents for a peer in both.");
+                   $"The best-effort endpoint '{Configuration.Name}' declares {string.Join(", ", conflictingPeerIds)} both as a peer that it requires ({nameof(RequirePeers)}) and as a peer for which it queues no tevents ({nameof(DoNotQueueTeventsFor)}). It publishes only best-effort tevents, so nothing would be held for the peer. Declare the peer in only one of the two. If exactly-once tevents must be held for the peer, declare an exactly-once endpoint, which can declare a peer in both.");
    }
 
    private protected override void RegisterTierComponents() => NoInboxAdministration.RegisterWith(Registrar);
@@ -29,7 +29,7 @@ public sealed class BestEffortEndpointBuilder : EndpointBuilder
    {
       var exactlyOnceTessageTypes = handlerMap.GetRegisteredTypesRequiringExactlyOnceDelivery();
       State.Assert(exactlyOnceTessageTypes.Count == 0,
-                   $"This best-effort endpoint wires no exactly-once delivery machinery — no inbox to persist, dedup, and retry with — but handlers are registered for tessage types whose declared contract demands it: {string.Join(", ", exactlyOnceTessageTypes.Select(it => it.FullName))}. A subscription takes the tessage type's full declared guarantee (observation included: observing a remote exactly-once tevent still requires receiving it exactly-once), and an endpoint that cannot honor a guarantee must not advertise for it. Declare an exactly-once endpoint instead, or handle tessage types that declare no exactly-once contract.");
+                   $"A best-effort endpoint cannot handle or observe tessage types that require exactly-once delivery, because it has no inbox in which to store, deduplicate and retry them. Handlers or observers are registered for these types: {string.Join(", ", exactlyOnceTessageTypes.Select(it => it.FullName))}. Declare an exactly-once endpoint instead, or handle only tessage types that do not require exactly-once delivery.");
 
       return base.ValidateHandlerMapAndGetAdvertisedTypeIds(handlerMap);
    }

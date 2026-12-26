@@ -448,7 +448,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
          builder.Registrar.LocalTessagingEngine(_ => {});
          Invoking(() => builder.Registrar.LocalTessagingEngine(_ => {}))
             .Must().Throw<Exception>()
-            .Which.Message.Must().Contain("exactly one engine per container");
+            .Which.Message.Must().Contain("This container already has a LocalTessagingEngine. A container can have only one.");
       }
    }
 

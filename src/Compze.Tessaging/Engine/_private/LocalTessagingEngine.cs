@@ -51,7 +51,7 @@ sealed partial class LocalTessagingEngine : ILocalTessagingEngine, IDisposable
 
    internal void AssertStopAllowed(UnitOfWorkId? unitOfWork, string stopCaller, string stopTarget) =>
       State.Assert(!Admission.HasAdmitted(unitOfWork),
-                   $"{stopCaller} was called in a unit of work that has published or sent through {stopTarget}, so it could never complete: it waits for every such unit of work to commit or roll back, and this one can't end until the stop has. Call it once the unit of work has ended.");
+                   $"{stopCaller} was called in a unit of work that has published or sent through {stopTarget}, so it could never complete. The stop waits for each such unit of work to commit or roll back, but this one cannot end until the stop has completed. Call it after the unit of work has ended.");
 
    void AssertDynamicObserverSubscriptionCovered(TeventObserverRegistration observer) => _endpointLifecycle?.AssertDynamicObserverSubscriptionCovered(observer);
 

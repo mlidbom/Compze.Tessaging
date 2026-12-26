@@ -372,13 +372,13 @@ public abstract partial class Given_an_exactly_once_endpoint_with_a_deferred_tom
          await DisposeHostWithoutAwaitingTessagesInFlightAsync();
 
          async Task AwaitShutdownAfterTimeoutAsync() =>
-            (await InvokingAsync(() => _endpoint.Stopped.WaitAsync(TimeSpan.FromSeconds(30))).Must().ThrowAsync<TimeoutException>()).Which.Message.Must().Contain("after forced stop");
+            (await InvokingAsync(() => _endpoint.Stopped.WaitAsync(TimeSpan.FromSeconds(30))).Must().ThrowAsync<TimeoutException>()).Which.Message.Must().Contain("after its stop was forced");
       }
 
       [PCT] public void the_stops_timeout_names_the_step_the_unit_of_work_sent() => _stopException.Must().Contain($"one that sent the tommand {typeof(DeferredStep).FullName}");
 
       [PCT] public void and_says_to_stop_that_work_or_wait_for_it_to_end_before_stopping_the_endpoint() =>
-         _stopException.Must().Contain("Stop that work, or wait for it to end, before stopping the endpoint");
+         _stopException.Must().Contain("Stop that work, or wait for it to end, before you stop the endpoint");
    }
 
    protected class StepHandlingAttempt(int stepNumber, int attemptNumber)

@@ -98,7 +98,7 @@ public abstract partial class Endpoint : IEndpoint
    public async Task StartAsync(CancellationToken cancellationToken = default)
    {
       State.Assert(Transaction.Current == null,
-                   $"Endpoint '{_configuration.Name}' ({Id}) was started inside a transaction, and starting an endpoint can't take part in one: it claims the endpoint, announces it and begins to handle tessages, none of which a rollback would undo. Nothing has started. Start it outside the transaction.");
+                   $"Endpoint '{_configuration.Name}' ({Id}) cannot be started inside a transaction, because a rollback could not undo the start. Nothing has been started. Start it outside the transaction.");
       Task? stopping;
       try
       {
@@ -132,7 +132,7 @@ public abstract partial class Endpoint : IEndpoint
       if(stopping == null) return;
       //Surface a fatal or timed-out stop without holding the gate another caller needs to force that stop.
       await stopping.caf();
-      State.Assert(false, $"Endpoint '{_configuration.Name}' ({Id}) has stopped, and a stopped endpoint never starts again: build a new endpoint from its declaration instead.");
+      State.Assert(false, $"Endpoint '{_configuration.Name}' ({Id}) has stopped. A stopped endpoint cannot be started again. Build a new endpoint from its declaration instead.");
    }
 
    bool IsStartupResponsibleForCleanup => _isListening && !_startCompleted && !_engine.HasStopStarted;
@@ -264,7 +264,7 @@ public abstract partial class Endpoint : IEndpoint
       //Asserted rather than waited for: readiness measures the world outside the endpoint, and an endpoint that has not
       //started cannot see that world - its router discovers nothing before the sending phase - so awaiting readiness on it
       //would time out with a message blaming the deployment for what is a startup-ordering mistake here.
-      State.Assert(IsRunning, () => "Readiness is awaited on a started endpoint: start the endpoint (or the host that owns it) first.");
+      State.Assert(IsRunning, () => "Readiness can be awaited only on a started endpoint. Start the endpoint, or the host that owns it, first.");
       await _handlerAvailability.AwaitHandlersAsync(readinessTypes, timeout, cancellationToken).caf();
    }
 
@@ -310,7 +310,7 @@ public abstract partial class Endpoint : IEndpoint
 
    public async Task HandOverToSuccessorAsync(TimeSpan successorAnnouncementTimeout, CancellationToken cancellationToken = default)
    {
-      Argument.Assert(successorAnnouncementTimeout > TimeSpan.Zero, $"A successor announces the endpoint some time after the retraction, so the time it has is positive: {successorAnnouncementTimeout}.");
+      Argument.Assert(successorAnnouncementTimeout > TimeSpan.Zero, $"The timeout for the successor to announce the endpoint must be positive, but it is {successorAnnouncementTimeout}.");
       _engine.AssertStopAllowed(UnitOfWorkId.Current, $"{nameof(IEndpoint)}.{nameof(IEndpoint.HandOverToSuccessorAsync)}", $"endpoint '{_configuration.Name}' ({Id})");
       ExpectSuccessor(successorAnnouncementTimeout);
       await _engine.StartOrJoinStopAsync(LocalTessagingEngine.StopTrigger.ExplicitStop, cancellationToken).caf();
@@ -422,7 +422,7 @@ public abstract partial class Endpoint : IEndpoint
       failures.Add(_engine.GetUnreportedStopFailures(timedOutAttempt));
       failures.Add(GetFailures(containerDisposal));
       if(FindUnreportedFailures() is {} unreportedFailures) failures.Add(unreportedFailures);
-      failures.ThrowIfAny($"Endpoint '{_configuration.Name}' ({Id}) was disposed with several failures. Of what its stop failed on that no other call reported, the failure releasing its resources and the failures on background threads, these are the ones that occurred, in that order.");
+      failures.ThrowIfAny($"Endpoint '{_configuration.Name}' ({Id}) was disposed with several failures. They are listed in this order: failures of its stop that no other call has reported, failures to release its resources, and failures on background threads.");
 
       static IEnumerable<Exception> GetFailures(Task task) => task.IsCanceled ? [new TaskCanceledException(task)] : task.Exception?.InnerExceptions ?? [];
    }

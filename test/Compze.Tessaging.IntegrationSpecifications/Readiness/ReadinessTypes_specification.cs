@@ -15,12 +15,12 @@ public class ReadinessTypes_specification
       Invoking(() => ReadinessTypes.From(typeof(SampleBestEffortTevent)))
          .Must().Throw<Exception>()
          .Which.Message.Must().Contain(nameof(SampleBestEffortTevent))
-         .Contain("not a remotable single-handler tessage type");
+         .Contain("is not a type whose readiness can be awaited. These are concrete remotable tessage types with exactly one handler: tueries, typermedia tommands and exactly-once tommands.");
 
    [XF] public void an_explicit_empty_set_fails_loud() =>
       Invoking(() => ReadinessTypes.From([]))
          .Must().Throw<Exception>()
-         .Which.Message.Must().Contain("Awaiting readiness for nothing");
+         .Which.Message.Must().Contain("No tessage types were given");
 
    [XF] public void a_reflected_assembly_set_contains_the_assemblys_single_handler_types_and_nothing_else()
    {
@@ -36,7 +36,7 @@ public class ReadinessTypes_specification
       //System.Private.CoreLib contains no tessage types at all.
       Invoking(() => ReadinessTypes.FromAssemblyContaining<object>())
          .Must().Throw<Exception>()
-         .Which.Message.Must().Contain("contains no remotable single-handler tessage types");
+         .Which.Message.Must().Contain("contains no types whose readiness can be awaited");
 
    [XF] public void a_namespace_set_contains_the_namespace_subtrees_single_handler_types()
    {

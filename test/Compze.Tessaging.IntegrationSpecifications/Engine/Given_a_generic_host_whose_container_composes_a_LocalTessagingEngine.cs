@@ -96,7 +96,7 @@ public class Given_a_generic_host_whose_container_composes_a_LocalTessagingEngin
       }
 
       [PCT] public void disposing_the_host_throws_saying_to_stop_the_engine_first() =>
-         _disposalFailure.ToString().Must().Contain($"Stop it first, with {nameof(ILocalTessagingEngine)}.{nameof(ILocalTessagingEngine.StopAsync)}");
+         _disposalFailure.ToString().Must().Contain($"First stop it with {nameof(ILocalTessagingEngine)}.{nameof(ILocalTessagingEngine.StopAsync)}");
    }
 
    static void UseContainerAsServiceProvider(IHostBuilder hostBuilder, IContainerBuilder builder)

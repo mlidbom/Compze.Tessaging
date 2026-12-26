@@ -96,7 +96,7 @@ public class Given_a_started_exactly_once_endpoint : UniversalTestBase
 
       [PCT] public async Task starting_it_again_fails_loud_stating_that_a_stopped_endpoint_never_starts_again() =>
          (await InvokingAsync(async () => await _endpoint.StartAsync()).Must().ThrowAsync<InvalidOperationException>())
-           .Which.Message.Must().Contain("a stopped endpoint never starts again");
+           .Which.Message.Must().Contain("A stopped endpoint cannot be started again");
 
       public class and_an_endpoint_with_the_same_identity_then_starts_on_another_host : after_it_stops
       {

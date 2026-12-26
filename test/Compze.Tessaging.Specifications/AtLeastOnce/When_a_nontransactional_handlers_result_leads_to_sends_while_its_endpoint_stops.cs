@@ -54,7 +54,7 @@ public abstract class When_a_nontransactional_handlers_result_leads_to_sends_whi
 
       [PCT] public void the_stop_reports_a_fatal_failure_caused_by_a_NoHandlerForTessageTypeException_that_says_that_the_endpoint_was_stopping()
       {
-         _stopFailure.Message.Must().Contain("stopped on a fatal failure");
+         _stopFailure.Message.Must().Contain("stopped on an internal fatal failure");
          var cause = _stopFailure.Flatten().InnerExceptions.Single().InnerException!;
          cause.Must().BeAssignableTo<NoHandlerForTessageTypeException>();
          cause.Message.Must().Contain("the endpoint was stopping");

@@ -76,7 +76,7 @@ public class EndpointHost : IEndpointHost
    public async Task StartAsync(CancellationToken cancellationToken = default)
    {
       State.Assert(Transaction.Current == null,
-                   () => "The host cannot be started inside a transaction, because a rollback could not undo the start of its endpoints. No endpoint has been started. Start the host outside the transaction.");
+                   () => "The host cannot be started inside a transaction, because a rollback could not undo the start of its endpoints. No endpoint has been started. Start it outside the transaction.");
       State.Assert(!_isStarted, Endpoints.None(endpoint => endpoint.IsRunning));
       this.Log().Info($"Starting with {Endpoints.Count} endpoint(s)");
 

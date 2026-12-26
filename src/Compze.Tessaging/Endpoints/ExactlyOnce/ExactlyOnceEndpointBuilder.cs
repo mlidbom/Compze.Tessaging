@@ -138,10 +138,10 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    public ExactlyOnceEndpointBuilder EnableProcessHandover(WaitTimeout timeout)
    {
       AssertCompositionOpen();
-      State.Assert(_handoverTimeout is null, () => "The endpoint already declared that it hands over between processes: it declares it once.");
+      State.Assert(_handoverTimeout is null, () => "The endpoint already declared that it hands over between processes. This can be declared only once.");
       Argument.Assert(!timeout.IsInfinite && timeout.Value > TimeSpan.Zero,
-                      () => "A start that requests the endpoint waits for the process running it to stop and hand it over: as long as that process's whole stop may take, and no longer. "
-                          + "So it waits some time, and not without end, which would hide a process that never hands over, such as one that doesn't declare it, and keep every other process that requests it meanwhile waiting behind it.");
+                      () => "The handover timeout must be positive and finite. It must cover the whole time that the running process needs to stop and hand over the endpoint. "
+                          + "An infinite timeout would hide a process that never hands over, such as one that does not declare handover, and would block all other processes that request the endpoint.");
       _handoverTimeout = timeout;
       return this;
    }
@@ -205,10 +205,10 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    {
       base.AssertConfigurationComplete();
       State.Assert(_registerDomainDatabase is not null,
-                   () => "The endpoint declares no domain database. An exactly-once endpoint's durable vertical — inbox, outbox, durably stored known peers — lives in the domain database it joins: declare it in the environment's ConfigureDomainDatabase, e.g. endpointBuilder.ConfigurePersistence(registrar => registrar.PgSqlDomainDatabase(...).PgSqlTessagingSqlLayer()). An endpoint that deliberately persists nothing is a best-effort endpoint instead (BestEffortEndpointDeclaration).");
+                   () => "The endpoint declares no domain database. An exactly-once endpoint stores its inbox, its outbox and its known peers in a domain database. Declare it in the environment's ConfigureDomainDatabase, for example with endpointBuilder.ConfigurePersistence(registrar => registrar.PgSqlDomainDatabase(...).PgSqlTessagingSqlLayer()). If the endpoint does not need to store anything, declare it as a best-effort endpoint instead (BestEffortEndpointDeclaration).");
       State.Assert(_handoverRequestCallbacks.Count == 0 || _handoverTimeout != null,
-                   () => $"The endpoint declares work to run when requested to hand over ({nameof(OnHandoverRequested)}), but not that it hands over between processes ({nameof(EnableProcessHandover)}): "
-                       + "no process requests it to hand over, so the work would never run. Declare both, or neither, as in a build of the application that never gives up the endpoint.");
+                   () => $"The endpoint declares work to run on a handover request ({nameof(OnHandoverRequested)}), but does not declare that it hands over between processes ({nameof(EnableProcessHandover)}). "
+                       + "It therefore receives no handover requests, and the work would never run. Declare both, or neither.");
    }
 
    private protected override void RegisterTierComponents()

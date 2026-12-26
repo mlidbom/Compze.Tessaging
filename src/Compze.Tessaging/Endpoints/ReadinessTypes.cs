@@ -23,7 +23,7 @@ public class ReadinessTypes
    {
       var assembly = typeof(TTessage).Assembly;
       var types = assembly.GetTypes().Where(IsRemotableSingleHandlerTessageType).ToList();
-      State.Assert(types.Count > 0, $"The assembly {assembly.GetName().Name} contains no remotable single-handler tessage types (tueries, typermedia tommands, exactly-once tommands) — awaiting readiness for nothing is a composition error.");
+      State.Assert(types.Count > 0, $"The assembly {assembly.GetName().Name} contains no types whose readiness can be awaited. These are remotable tessage types with exactly one handler: tueries, typermedia tommands and exactly-once tommands.");
       return new([..types]);
    }
 
@@ -39,14 +39,14 @@ public class ReadinessTypes
       State.NotNull(tessageNamespace);
       var namespaceLevels = tessageNamespace.Split('.');
       State.Assert(ancestorLevels < namespaceLevels.Length,
-                   $"Walking up {ancestorLevels} levels from the namespace {tessageNamespace} walks above the namespace root.");
+                   $"The namespace {tessageNamespace} has no ancestor {ancestorLevels} levels above it.");
       var rootNamespace = string.Join('.', namespaceLevels[..^ancestorLevels]);
 
       var types = typeof(TTessage).Assembly.GetTypes()
                                   .Where(type => type.Namespace is {} typeNamespace && (typeNamespace == rootNamespace || typeNamespace.StartsWithOrdinal(rootNamespace + ".")))
                                   .Where(IsRemotableSingleHandlerTessageType)
                                   .ToList();
-      State.Assert(types.Count > 0, $"The namespace subtree {rootNamespace} contains no remotable single-handler tessage types (tueries, typermedia tommands, exactly-once tommands) — awaiting readiness for nothing is a composition error.");
+      State.Assert(types.Count > 0, $"The namespace {rootNamespace} and the namespaces below it contain no types whose readiness can be awaited. These are remotable tessage types with exactly one handler: tueries, typermedia tommands and exactly-once tommands.");
       return new([..types]);
    }
 
@@ -56,10 +56,10 @@ public class ReadinessTypes
    /// another kind.</exception>
    public static ReadinessTypes From(params Type[] tessageTypes)
    {
-      State.Assert(tessageTypes.Length > 0, () => "Awaiting readiness for nothing is a composition error.");
+      State.Assert(tessageTypes.Length > 0, () => "No tessage types were given. Pass at least one type whose readiness is to be awaited.");
       foreach(var tessageType in tessageTypes)
          State.Assert(IsRemotableSingleHandlerTessageType(tessageType),
-                      $"{tessageType.GetFullNameCompilable()} is not a remotable single-handler tessage type. Readiness is awaited on concrete tueries, typermedia tommands, and exactly-once tommands — tevents are multi-subscriber, have no one handler to await, and their delivery is fully served by the peer topology's queue-while-down machinery.");
+                      $"{tessageType.GetFullNameCompilable()} is not a type whose readiness can be awaited. These are concrete remotable tessage types with exactly one handler: tueries, typermedia tommands and exactly-once tommands. The readiness of a tevent type cannot be awaited, because a tevent can have any number of subscribers.");
       return new([..tessageTypes]);
    }
 

@@ -160,7 +160,7 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
          [PCT] public void that_failure_holds_only_what_the_work_threw() => _callbackFailureMessages.Must().Satisfy(it => it is [CallbackFailureMessage]);
 
          [PCT] public void that_failure_says_the_endpoint_handed_itself_over_all_the_same() =>
-            _firstStopFailure.Must().Satisfy(it => it.Single().Contains("The endpoint handed itself over all the same", StringComparison.Ordinal));
+            _firstStopFailure.Must().Satisfy(it => it.Single().Contains("The endpoint handed itself over anyway", StringComparison.Ordinal));
       }
 
       public class when_another_instance_that_hands_over_waiting_two_seconds_starts_and_the_firsts_handover_request_callback_waits_for_its_token_to_be_cancelled : that_hands_over_between_processes
