@@ -21,8 +21,8 @@ In the tables, "stores" is the version that marks the row as succeeded, and "del
   from 07:54 to 09:12 CET. Five orphaned Dropbox crash handlers used about 5 of the 32 logical processors all the time.
 - **Databases:** PostgreSQL, MySQL 9.7 and SQL Server on threadripper, through its DbPool service. Every commit waited for the
   disk, as in production. For MySQL, this was its durable server, on port 3306.
-- **Code:** one build measured both versions. An environment variable switched the inbox's `MarkAsSucceededAsync` between an
-  `UPDATE` of the status and a `DELETE` of the same row. That code was only for the measurements.
+- **Code:** one build measured both versions. An environment variable determined whether the inbox completed a handled tessage with
+  an `UPDATE` of its row's status, or with a `DELETE` of the row. That code was only for the measurements.
 - **Facts:** `ExactlyOnceThroughputPerformanceTests`, with each timed run 20 times longer than usual, 3 to 12 seconds. A class
   that existed only for these measurements covered the rest. Debug build, Microsoft DI, named pipes.
 - **The body of each tevent had 70 characters.** Longer bodies make the tables larger, but not the indexes.
