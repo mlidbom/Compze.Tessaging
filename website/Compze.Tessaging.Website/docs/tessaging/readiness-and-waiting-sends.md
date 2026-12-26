@@ -107,7 +107,7 @@ down, the send doesn't fail, and the tommand waits in the outbox.
 This section describes what an endpoint that is stopping sends to others. For the calls that others send to it, see
 [above](#when-the-endpoint-stops-normally).
 
-An endpoint that stops first handles the tessages in its inbox, with [some exceptions](endpoints.md#stopping). From the moment when the
+When an endpoint stops, it first handles the tessages in its inbox, with [some exceptions](endpoints.md#stopping). From the moment when the
 stop begins, no send waits for another endpoint to be discovered or connected, so that a waiting handler doesn't delay the stop. A handler
 can still send a tommand to another endpoint:
 

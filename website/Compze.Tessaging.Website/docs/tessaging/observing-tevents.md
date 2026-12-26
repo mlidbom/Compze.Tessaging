@@ -16,7 +16,8 @@ observer gets tevents after they have been committed, and runs outside every tra
 - **Once.** An observer never gets the same tevent twice.
 - **No transaction.** Each call runs in a new scope of the container, without a transaction.
 - **Failures are reported, not retried.** If an observer throws, the exception is logged as an error, and the observer
-  continues with its next tevent.
+  continues with its next tevent. In an endpoint, [disposal](endpoints.md#when-a-stop-times-out-or-fails) also throws the
+  exception.
 
 For a tevent that arrives from another endpoint, the order in which observers and handlers run is not defined.
 
@@ -28,8 +29,8 @@ Declare observers that live as long as the container next to the handlers, with 
 
 `ForTeventsPerUnitOfWork` gets all tevents of a committed unit of work in one list, in the order they were
 published. Use it when each call is expensive, such as refreshing a view or writing a read model to a database. The list is
-never empty. A tevent that was published through `IIndependentTeventPublisher`, or that arrived from another endpoint, comes
-in a list of its own, because no unit of work is known for it.
+never empty. A tevent from another endpoint comes in a list of its own, even if other tevents were published in the same unit
+of work.
 
 An observer can have up to two more parameters, which are resolved from its scope.
 
@@ -49,10 +50,10 @@ There are two ways to end a dynamic observer. Both drop the tevents that are que
 - **`Dispose` doesn't wait** for a call that is already running. So a view that is disposed on its UI thread can't deadlock
   with an observer that waits for that thread. A stop of the engine or the endpoint, and
   [waiting for the observers](#waiting-for-the-observers), still wait for that call.
-- **`EndAsync` waits,** without blocking a thread, until no call to the observer is running. Use it to end an observer that
-  publishes before you stop the engine or the endpoint, because the stop rejects all publishes, including those of
-  observers. The task completes on the thread that finishes the observer's last call, so a synchronous callback may block on
-  it. If the observer itself calls `EndAsync`, it throws, because it would wait for itself.
+- **`EndAsync` waits,** without blocking a thread, until no call to the observer is running. Use it if the observer itself
+  publishes tevents. A stop of the engine or the endpoint rejects all publishes, including those of observers, so await
+  `EndAsync` before you begin the stop. The task completes on the thread that finishes the observer's last call, so a
+  synchronous callback may block on it. If the observer itself calls `EndAsync`, it throws, because it would wait for itself.
 
 [!code-csharp[](observing-tevents.cs#ending_a_dynamic_observer_that_publishes)]
 

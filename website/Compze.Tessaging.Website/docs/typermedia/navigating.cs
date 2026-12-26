@@ -59,9 +59,9 @@ static class NavigatingExample
 
       #region get_and_select
       var graceEmail = NavigationSpecification.Get(AccountsApi.Start)
-                                               .Get(start => start.Account(grace.AccountId))
-                                               .Select(account => account.Email)
-                                               .NavigateOn(navigator);
+                                              .Get(start => start.Account(grace.AccountId))
+                                              .Select(account => account.Email)
+                                              .NavigateOn(navigator);
       #endregion
 
       Console.WriteLine($"{ada.Email}, {graceEmail}");

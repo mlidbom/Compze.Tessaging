@@ -73,7 +73,9 @@ both for an endpoint and for a container without endpoints. See
 [Tessaging in one process](in-one-process.md#composing-the-engine).
 
 A best-effort endpoint's declaration has no overrides for exactly-once handlers, because the endpoint has no database. If you
-register a subscription in the wrong override, building the endpoint throws an exception that names the correct one.
+register a subscription in the wrong override, building the endpoint throws an exception that names the correct one. Be careful
+with a subscription to a base type, such as `IRemotableTevent`, in a best-effort endpoint: it can match exactly-once tevents,
+which the endpoint [rejects](delivery-guarantees.md#receivers).
 
 ### What handlers depend on
 
@@ -249,8 +251,9 @@ registers a `FakeTimeProvider` ends them by advancing it.
 ### When a stop times out or fails
 
 - **`StopAsync` can time out.** If work still uses the endpoint's resources five seconds after the stop was forced,
-  `StopAsync` throws a `TimeoutException`. It names the current phase of the stop, when each phase began, and the first tessage
-  of each unit of work of the application's that the stop is waiting for.
+  `StopAsync` throws a `TimeoutException`. It names the current phase of the stop, and when each phase began. If the stop is
+  waiting for units of work that the application itself runs, the exception also identifies each one, by the first tessage that
+  it published or sent.
 - **The stop then continues in the background,** and `IEndpoint.Stopped` stays pending until it has finished. Work that is still
   running retains its scopes. An exactly-once endpoint holds its process lock until all work that writes to its database has
   finished. If waiting for that work fails, the endpoint holds the lock until its process exits.

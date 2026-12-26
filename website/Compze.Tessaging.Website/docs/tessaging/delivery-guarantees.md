@@ -1,8 +1,9 @@
 # Delivery guarantees
 
 The type of a tessage declares its delivery guarantee, and the endpoints honor it. Neither the code that publishes or sends
-the tessage nor the code that handles it chooses the guarantee. If an endpoint can't honor what a type declares, an exception
-is thrown when the endpoint is built or when the tessage is published. Compze never silently weakens a guarantee.
+the tessage nor the code that handles it chooses the guarantee. Compze never silently weakens a guarantee. If an endpoint can't
+honor what a type declares, an exception is thrown when the endpoint is built or when the tessage is published. If this shows
+only when a tessage arrives, the endpoint [rejects the tessage](#receivers).
 
 ## The four ways a tevent reaches a handler
 
@@ -47,6 +48,11 @@ commit once.
   discovered yet, unless the publisher requires that endpoint. See [Required endpoints](#required-endpoints).
 - **A tommand is bound to one receiver when it is sent.** This is the connected endpoint that handles its type or, if none is
   connected, the one known endpoint that handles it. If that endpoint is down, the tommand waits for it.
+- **A best-effort endpoint can't receive exactly-once tevents,** because it has no inbox. If it subscribes to an exactly-once
+  type, building it throws an exception. But a subscription to a base type, such as `IRemotableTevent`, can match an exactly-once
+  tevent that another endpoint publishes. The best-effort endpoint rejects that tevent when it arrives. The tevent stays in the
+  publisher's outbox, and the publisher logs a warning and retries the delivery. Later exactly-once tevents for that endpoint wait
+  behind it. To receive such tevents, use an exactly-once endpoint.
 
 ### Order
 
