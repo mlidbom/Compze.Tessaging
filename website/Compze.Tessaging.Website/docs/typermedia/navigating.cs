@@ -18,7 +18,7 @@ using Compze.TypeIdentifiers.DependencyInjection;
 namespace Compze.Tessaging.Typermedia.Documentation.Navigating;
 
 #region navigating_endpoint
-//Serves nothing: it navigates the API the AccountsApi endpoint serves.
+//Serves no API itself. It navigates the API that the AccountsApi endpoint serves.
 class AccountsAdminEndpoint : BestEffortEndpointDeclaration<AccountsAdminEndpoint>, IEndpointIdentity
 {
    public static string Name => "AccountsAdmin";
