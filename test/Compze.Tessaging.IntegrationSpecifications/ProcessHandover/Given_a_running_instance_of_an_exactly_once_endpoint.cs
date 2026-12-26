@@ -421,7 +421,7 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
             _rejection.Message.Must().Contain($"its process lock in the domain database {DomainDatabase.GetDatabaseDescription()} is still held for running the endpoint");
 
          [PCT] public void the_rejection_says_only_a_process_declaring_handover_responds() =>
-            _rejection.Message.Must().Contain($"responds only if it declares {nameof(ExactlyOnceEndpointBuilder)}.{nameof(ExactlyOnceEndpointBuilder.EnableProcessHandover)}");
+            _rejection.Message.Must().Contain($"responds to a request only if it declares {nameof(ExactlyOnceEndpointBuilder)}.{nameof(ExactlyOnceEndpointBuilder.EnableProcessHandover)}");
 
          [PCT] public void the_first_runs_on() => FirstInstance.Endpoint.IsRunning.Must().BeTrue();
 
