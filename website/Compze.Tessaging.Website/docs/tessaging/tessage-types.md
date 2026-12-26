@@ -73,6 +73,23 @@ that a subscriber to it receives them all:
 
 Declare an interface that isn't a tevent outside the hierarchy.
 
+### Tevents of several publishers
+
+Several publishers can publish the same type of tevent, such as when taggregates inherit from or contain each other. The type of
+the tevent alone then doesn't tell a subscriber which of them published it.
+
+So every tevent is published in a *wrapper*, an `IPublisherTevent<TTevent>`, whose own type identifies the publisher. Declare a
+wrapper interface for each publisher, with a covariant (`out`) type parameter:
+
+[!code-csharp[](tessage-types.cs#publisher_wrappers)]
+
+- A subscriber to `IBorn` receives every birth, whoever published it.
+- A subscriber to `IMammalTevent<IBorn>` receives the births of zebras and tigers, but not of other animals. Its handler gets
+  the wrapper, whose `Tevent` property is the tevent.
+
+Compze.Teventive's base classes wrap the tevents of taggregates automatically. If the publisher doesn't wrap a tevent, Compze
+wraps it in a `PublisherTevent<TTevent>`, which doesn't identify the publisher.
+
 ### What a tevent's type promises about its delivery
 
 Three interfaces declare where a tevent is delivered, and with which guarantees. Neither the publisher nor the subscribers

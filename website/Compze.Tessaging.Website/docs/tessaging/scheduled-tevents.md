@@ -7,8 +7,8 @@ payment deadline and schedule a tevent for that time, in the same unit of work:
 publisher.PublishAt(new PaymentDeadlineElapsed(order.Id), order.PaymentDeadline);
 ```
 
-Here, `publisher` is the unit of work's `IUnitOfWorkTeventPublisher`. Pass an `IExactlyOnceTevent` without a publisher wrapper,
-and the `DateTimeOffset` when it is due. The order and the schedule commit together, or roll back together. `PublishAtAsync` does
+Here, `publisher` is the unit of work's `IUnitOfWorkTeventPublisher`. Pass an `IExactlyOnceTevent` without a
+[publisher wrapper](tessage-types.md#tevents-of-several-publishers), and the `DateTimeOffset` when it is due. The order and the schedule commit together, or roll back together. `PublishAtAsync` does
 the same, and accepts a cancellation token.
 
 The endpoint stores the schedule in its inbox when the unit of work commits. A waiting schedule uses no handling slot and no database

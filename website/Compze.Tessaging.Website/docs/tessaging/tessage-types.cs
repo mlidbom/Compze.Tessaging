@@ -86,6 +86,15 @@ public class AccountEmailChanged(Guid accountId, string email) : IAccountEmailCh
 }
 #endregion
 
+#region publisher_wrappers
+public interface IBorn : ITevent;
+
+public interface IAnimalTevent<out TTevent> : IPublisherTevent<TTevent> where TTevent : ITevent;
+public interface IMammalTevent<out TTevent> : IAnimalTevent<TTevent> where TTevent : ITevent;
+public interface IZebraTevent<out TTevent> : IMammalTevent<TTevent> where TTevent : ITevent;
+public interface ITigerTevent<out TTevent> : IMammalTevent<TTevent> where TTevent : ITevent;
+#endregion
+
 #region delivery_contracts
 //Delivered only in the container that publishes it.
 public interface IAccountCacheInvalidated : ITevent;

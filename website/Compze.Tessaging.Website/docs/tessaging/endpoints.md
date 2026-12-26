@@ -176,8 +176,12 @@ of work. It publishes an `AccountRegistered`, which is delivered to the WelcomeE
 `RecordWelcomeEmailSentTommand` back. [Delivery guarantees](delivery-guarantees.md) explains why the first tommand isn't sent
 through the transport and the other tessages are.
 
-Application code outside handlers accesses an endpoint's components through its `ServiceLocator`, as the example does. You
-don't need a host: `Build(containerBuilder, environment)` on the declaration builds an endpoint that you start and stop
+Application code outside handlers accesses an endpoint's components through its `ServiceLocator`, as the example does.
+
+If one of a host's endpoints stops on a failure, the host stops its other endpoints too. `IEndpointHost.Stopped` then faults
+with the failure.
+
+You don't need a host: `Build(containerBuilder, environment)` on the declaration builds an endpoint that you start and stop
 yourself.
 
 ## The lifecycle
@@ -207,8 +211,15 @@ During a stop, the endpoint accepts no new work from other endpoints, retracts i
 accepted. Its inbox handlers and observers can still call the endpoint itself while they finish. The stop has a grace period
 of 30 seconds in total. After that, the stop is *forced*: the cancellation tokens of running calls and inbox handling
 attempts are cancelled. Cancelling the token passed to `StopAsync` forces the stop immediately, and so does a fatal failure
-of the endpoint. The handling attempts of [nontransactional tommand handlers](nontransactional-tommand-handlers.md) are
-cancelled as soon as any stop begins.
+of the endpoint.
+
+An exactly-once endpoint handles the tessages in its inbox before it stops, except the following ones. It handles these when it
+is started again:
+
+- a tessage that is waiting to be retried, and the tessages ordered after it
+- the tessages of an [offline ordering partition](offline-ordering-partitions.md)
+- the tommands of [nontransactional handlers](nontransactional-tommand-handlers.md), whose running handling attempts are
+  cancelled as soon as any stop begins, which doesn't count as a failed attempt
 
 The time limits of a stop use the endpoint's clock, the `TimeProvider` that is registered in its container. A test that
 registers a `FakeTimeProvider` ends them by advancing it.
@@ -245,8 +256,7 @@ registers a `FakeTimeProvider` ends them by advancing it.
   finished. If waiting for that work fails, the endpoint holds the lock until its process exits.
 - **A fatal failure is reported even if work is still running.** `IEndpoint.Stopped` and `IEndpointHost.Stopped` then fault
   when those five seconds have passed, or immediately if the failure occurs later. The exception contains the failure, the
-  phase that is still running, and whether the endpoint still holds its process lock. The host's other endpoints begin to
-  stop.
+  phase that is still running, and whether the endpoint still holds its process lock.
 - **Disposal after a timeout.** If work is still running when you dispose the endpoint or its host, the disposal throws the
   `TimeoutException`. When the work has ended, the endpoint disposes its container on the thread pool, and then releases its
   process lock. A host releases its own resources when all its endpoints have been disposed. You don't need to retry, but a
@@ -255,6 +265,9 @@ registers a `FakeTimeProvider` ends them by advancing it.
   the endpoint on that thread. A stop alone never disposes the container, not even if it times out.
 - **A failed stop.** `IEndpoint.Stopped` faults with the failure, and `IEndpoint.StopAsync` throws it. Disposal throws it only
   if the disposal itself started the stop. The same applies to a host's disposal, for each of its endpoints.
+- **Disposal also throws failures from while the endpoint ran.** An exception from a tevent observer, or from the handler of a
+  best-effort tevent from another endpoint, is logged when it occurs. When the endpoint is disposed, the disposal throws an
+  `AggregateException` that contains all of them.
 
 ### One process at a time
 

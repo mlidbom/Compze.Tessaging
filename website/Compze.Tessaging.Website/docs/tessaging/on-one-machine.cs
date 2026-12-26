@@ -2,10 +2,12 @@
 
 #region usings
 using System.Diagnostics;
+using System.Net;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Microsoft;
 using Compze.Hosting;
+using Compze.Hosting.AcrossMachines;
 using Compze.Hosting.SameMachine;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.BestEffort;
@@ -134,6 +136,27 @@ static class DesktopStarter
       #region looking_up
       if(await registry.GetAddressAsync(DesktopEndpoint.Id) is null) Process.Start(desktopProgram.FullName);
       #endregion
+   }
+}
+
+static class AcrossMachinesExample
+{
+   internal static async Task HostRegistryServerAsync(Task applicationExit)
+   {
+      #region registry_server
+      await using var server = EndpointRegistryServer.StartListeningAt(new IPEndPoint(IPAddress.Parse("192.168.1.10"), 7540));
+      #endregion
+
+      await applicationExit;
+   }
+
+   internal static async Task OpenRegistryAsync(Task applicationExit)
+   {
+      #region network_registry
+      await using var registry = NetworkEndpointRegistry.Open("Shop", new DnsEndPoint("registry.example.com", 7540));
+      #endregion
+
+      await applicationExit;
    }
 }
 

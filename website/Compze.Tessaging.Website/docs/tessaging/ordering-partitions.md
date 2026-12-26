@@ -58,8 +58,7 @@ The partitioner returns an `OrderingPartitionId`. Create it from what the tessag
 - **Deterministic.** It must return the same result for the same tessage as long as the process runs. It must use only the
   tessage, and do no input or output. The endpoint calls it once for each tessage, when the tessage enters the handling order, and
   again after a restart. Partitions aren't stored, so a new deployment of the endpoint can partition differently.
-- **It gets a tommand, or a tevent as it was published,** without the `IPublisherTevent<TTevent>` wrapper in which Compze delivers
-  it.
+- **It gets a tommand, or a tevent** without its [publisher wrapper](tessage-types.md#tevents-of-several-publishers).
 - **It must not throw.** The endpoint can't determine the order of its tessages without it. So if it throws, the endpoint stops
   with a fatal failure, which `IEndpoint.Stopped` reports. Fix the partitioner, and start the endpoint again.
 

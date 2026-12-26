@@ -123,3 +123,24 @@ reaches endpoints on other machines.
 The interprocess registry lists the endpoints of one machine. For endpoints at addresses that you know, such as on a server, use
 `IEndpointRegistry.FromAddresses(...)`. It is a registry that always lists the addresses that you pass. A `TypermediaClient`, or an
 endpoint with `DiscoverEndpointsThrough`, finds the endpoints through it, including those that start later.
+
+If you don't know the addresses in advance, endpoints on several machines can discover each other through a registry server. One
+process hosts the server, at an address that all the machines can connect to:
+
+[!code-csharp[](on-one-machine.cs#registry_server)]
+
+The other processes open a registry on the server by name. Their endpoints use it like the interprocess registry, with
+`ParticipateIn(registry)`:
+
+[!code-csharp[](on-one-machine.cs#network_registry)]
+
+- **The name identifies the application.** Processes discover each other's endpoints only if they open the same name on the same server.
+- **An address is listed while the process that announced it is connected to the server.** If the process ends, its addresses are removed
+  immediately. If its machine fails or loses the network, they are removed after about ten seconds.
+- **You can start the server last.** A registry that isn't connected to the server tries to connect every second, and announces its
+  endpoints when it succeeds.
+- **The server must keep running.** A registry that isn't connected to the server lists no endpoints. The endpoints that use it then lose
+  their connections to each other, and connect again when the server is back.
+- **The server can stop by itself,** if the operating system doesn't let it accept connections. Its `Stopped` task then faults.
+- **The connections are neither authenticated nor encrypted,** and the same applies to the TCP transport. Use both only on networks where
+  this is acceptable.

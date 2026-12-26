@@ -2,7 +2,8 @@
 
 A [nontransactional tommand handler](nontransactional-tommand-handlers.md), and `OnGivingUp` in its
 [execution policy](tommand-execution-policies.md), return a `TommandHandlerResult`: the tessages for the inbox to publish and send. It
-can contain any number of exactly-once tevents, without a publisher wrapper, and at-least-once tommands, including exactly-once ones,
+can contain any number of exactly-once tevents, without a [publisher wrapper](tessage-types.md#tevents-of-several-publishers), and
+at-least-once tommands, including exactly-once ones,
 in the order to issue them. An empty result only completes the original tommand.
 
 The inbox issues them through the ordinary publisher and sender, in one short transaction, which also marks the original tommand as

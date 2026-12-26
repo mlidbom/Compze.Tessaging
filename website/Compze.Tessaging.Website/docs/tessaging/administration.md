@@ -26,7 +26,8 @@ tommands that you can continue with, such as the next page and the retry:
   `IAdministrationTeventsDropped.EarliestDroppedAt`.
 - **To get the tessages themselves,** use `EndpointAdministration.FailedTessagesOf<TTessage>(markedSince)`. The time is optional. The
   pages contain only tessages of the type, including derived types. The endpoint deserializes each entry's `Tessage`. For a tevent, this is
-  the tevent without its publisher wrapper. If a matching tessage can't be deserialized, the typed read fails, but an untyped read still
+  the tevent without its [publisher wrapper](tessage-types.md#tevents-of-several-publishers). If a matching tessage can't be deserialized,
+  the typed read fails, but an untyped read still
   returns its stored body and retry tommand. If another process runs the endpoint, a typed read first refreshes the endpoint's type
   catalog, to include types that the running process has marked.
 - **To find a tessage by its id,** use `EndpointAdministration.FailedTessageWithId(id)` or `FailedTessageWithId<TTessage>(id)`. They return
