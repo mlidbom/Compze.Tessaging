@@ -4,26 +4,21 @@ using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.Endpoints;
 
-///<summary>The tessage types a readiness await names: "complete when this endpoint can reach handlers for these types"<br/>
-/// (<see cref="IEndpoint.AwaitReadinessAsync"/>). A set contains only remotable single-handler tessage types — tueries,<br/>
-/// typermedia tommands, exactly-once tommands — because those are the kinds for which "a handler is available" means<br/>
-/// anything: a tevent is multi-subscriber, has no one handler to await, and its delivery is fully served by the peer<br/>
-/// topology's queue-while-down machinery. Anything else in a set fails loud here, at composition — never as a timeout later.</summary>
-///<remarks>The reflection factories exist because hand-enumerating types has a classic failure mode: the one forgotten type<br/>
-/// that surfaces as a handler-availability timeout in production. Reflect over the assembly or namespace the types live in —<br/>
-/// the same idiom type-id mapping uses (<c>MapTypesFromAssemblyContaining</c>) — and every type is covered, including the<br/>
-/// ones added after the readiness await was written.</remarks>
+///<summary>The tessage types whose handlers <see cref="IEndpoint.AwaitReadinessAsync"/> waits for: remotable<br/>
+/// tueries and tommands.</summary>
+///<remarks>Prefer <see cref="FromAssemblyContaining{TTessage}"/> or <see cref="FromNamespaceOf{TTessage}"/> to<br/>
+/// <see cref="From"/>: they include types that are added later. A tevent type cannot be included, since it can<br/>
+/// have any number of handlers.</remarks>
 public class ReadinessTypes
 {
-   ///<summary>The remotable single-handler tessage types this readiness await covers.</summary>
+   ///<summary>The tessage types.</summary>
    public IReadOnlyList<Type> Types { get; }
 
    ReadinessTypes(IReadOnlyList<Type> types) => Types = types;
 
-   ///<summary>Every remotable single-handler tessage type in the assembly containing <typeparamref name="TTessage"/> —<br/>
-   /// tueries, typermedia tommands, exactly-once tommands; every other type in the assembly is simply not a readiness<br/>
-   /// concern and is filtered out. An assembly containing none fails loud: awaiting readiness for nothing is a<br/>
-   /// composition error, not an instantly-ready endpoint.</summary>
+   ///<summary>All concrete remotable tuery and tommand types in the assembly that contains<br/>
+   /// <typeparamref name="TTessage"/>.</summary>
+   ///<exception cref="InvalidOperationException">The assembly contains no such types.</exception>
    public static ReadinessTypes FromAssemblyContaining<TTessage>()
    {
       var assembly = typeof(TTessage).Assembly;
@@ -32,11 +27,12 @@ public class ReadinessTypes
       return new([..types]);
    }
 
-   ///<summary>Every remotable single-handler tessage type in <typeparamref name="TTessage"/>'s namespace subtree: starting<br/>
-   /// from <typeparamref name="TTessage"/>'s own namespace, walk up <paramref name="ancestorLevels"/><br/>
-   /// namespace levels, then include every qualifying type in that namespace and every namespace below it (within<br/>
-   /// <typeparamref name="TTessage"/>'s assembly). A subtree containing none fails loud, exactly like<br/>
-   /// <see cref="FromAssemblyContaining{TTessage}"/>.</summary>
+   ///<summary>All concrete remotable tuery and tommand types in a namespace and the namespaces below it, in the<br/>
+   /// assembly that contains <typeparamref name="TTessage"/>.</summary>
+   ///<param name="ancestorLevels">How many levels above the namespace of <typeparamref name="TTessage"/> to start.<br/>
+   /// 0 starts at that namespace itself.</param>
+   ///<exception cref="InvalidOperationException">The namespaces contain no such types, or<br/>
+   /// <paramref name="ancestorLevels"/> is too large.</exception>
    public static ReadinessTypes FromNamespaceOf<TTessage>(int ancestorLevels = 0)
    {
       var tessageNamespace = typeof(TTessage).Namespace;
@@ -54,9 +50,10 @@ public class ReadinessTypes
       return new([..types]);
    }
 
-   ///<summary>An explicitly enumerated set. Every type must be a remotable single-handler tessage type — a tuery, a<br/>
-   /// typermedia tommand, or an exactly-once tommand — and anything else fails loud here, at composition. Prefer the<br/>
-   /// reflection factories: an explicit list rots by omission.</summary>
+   ///<summary>The given types.</summary>
+   ///<param name="tessageTypes">At least one type. Each must be a concrete remotable tuery or tommand type.</param>
+   ///<exception cref="InvalidOperationException"><paramref name="tessageTypes"/> is empty, or contains a type of<br/>
+   /// another kind.</exception>
    public static ReadinessTypes From(params Type[] tessageTypes)
    {
       State.Assert(tessageTypes.Length > 0, () => "Awaiting readiness for nothing is a composition error.");

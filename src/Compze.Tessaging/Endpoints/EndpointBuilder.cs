@@ -31,30 +31,11 @@ using Compze.Tessaging.Validation._internal;
 
 namespace Compze.Tessaging.Endpoints;
 
-///<summary>
-/// What everything declares on while an endpoint is built: an <see cref="EndpointDeclaration{TIdentity}"/>'s build template
-/// runs the <see cref="IEndpointEnvironment"/>'s configuration first, then the declaration's registration overrides, then
-/// the tier's general <c>Declare</c> override, which receives this builder whole. An endpoint is an engine given identity
-/// and a wire, and this builder declares all three: the engine (<see cref="RegisterTessageBusHandlers"/>,
-/// <see cref="RegisterTypermediaHandlers"/>, <see cref="ObserveTevents"/>: the <see cref="ILocalTessagingEngineBuilder"/> a plain
-/// container's LocalTessagingEngine is declared through too, so one method that takes it declares an application's handlers
-/// for an endpoint or a plain container),
-/// the identity (<see cref="Configuration"/>, from the declaration's <see cref="IEndpointIdentity"/>), and the wire: the
-/// transport protocol (<see cref="ConfigureTransport"/>), and the topology declarations (<see cref="ParticipateIn{TRegistry}"/> /
-/// <see cref="DiscoverEndpointsThrough"/> / <see cref="AnnounceAddressTo"/>, <see cref="RequirePeers"/>,
-/// <see cref="DoNotQueueTeventsFor"/>). These choices are parameters, not plugins: the implementation packages offer
-/// their choices as extension methods over this builder (e.g. <c>NamedPipeEndpointTransport()</c>), each filling the one
-/// parameter it names. The format of what the endpoint sends and receives is no choice: it is Compze's serializer.
-///
-/// The builder exists only inside the build: the declaration's <c>Build</c> creates it, everything declares on it, the
-/// build closes the handler map, and any attempt to declare afterward explodes. Domain components register through <see cref="Registrar"/>,
-/// and store integrations (a tevent store's <c>HandleTaggregate</c>, a document db's <c>HandleDocumentType</c>) plug into
-/// this same builder — handler contributors like any other.
-///
-/// Type-id mappings are not declared here: a component declares the assemblies whose type identity it needs where it is
-/// registered, through <c>Registrar.RequireMappedTypesFromAssemblyContaining&lt;T&gt;()</c>, and the endpoint's container
-/// composes one <see cref="ITypeMap"/> from every such declaration.
-///</summary>
+///<summary>Configures an endpoint while it is being built. Passed to <see cref="IEndpointEnvironment.Configure"/><br/>
+/// and to the <c>Declare</c> method of an endpoint declaration.</summary>
+///<remarks>Its methods throw an <see cref="InvalidOperationException"/> once the endpoint has been built. It is an<br/>
+/// <see cref="ILocalTessagingEngineBuilder"/>, so a method that takes one can register the same handlers for an<br/>
+/// endpoint and for a container without endpoints.</remarks>
 public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
 {
    readonly IContainerBuilder _containerBuilder;
@@ -67,7 +48,8 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
 
    readonly BestEffortSubscriptionDeclarations _subscriptionDeclarations;
 
-   ///<summary>Registers local handlers for best-effort tevent delivery from a publisher starting or resuming.</summary>
+   ///<summary>Registers handlers that run when best-effort delivery from another endpoint starts, or resumes after<br/>
+   /// tevents may have been lost.</summary>
    public IBestEffortSubscriptionNotifications BestEffortSubscriptionNotifications => _subscriptionDeclarations;
 
    readonly List<EndpointId> _unqueuedPeers = [];
@@ -89,13 +71,11 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
       Configuration = configuration;
    }
 
-   ///<summary>Registers the endpoint's components with its container — domain components, query models, whatever the endpoint's application code needs.</summary>
+   ///<summary>Registers components in the endpoint's container.</summary>
    public IComponentRegistrar Registrar => _containerBuilder.Registrar;
 
-   ///<summary>The chainable form of <see cref="Registrar"/>: registers components without breaking out of the declaration<br/>
-   /// chain — the same shape as <see cref="ConfigureTransport"/>. This is where an endpoint's<br/>
-   /// components declare the type identity they need, through<br/>
-   /// <c>RegisterComponents(registrar =&gt; registrar.RequireMappedTypesFromAssemblyContaining&lt;T&gt;())</c>.</summary>
+   ///<summary>Registers components in the endpoint's container, and the type mappings the endpoint needs, with<br/>
+   /// <c>registrar.RequireMappedTypesFromAssemblyContaining&lt;T&gt;()</c>.</summary>
    public EndpointBuilder RegisterComponents(Action<IComponentRegistrar> register)
    {
       AssertCompositionOpen();
@@ -103,12 +83,10 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
       return this;
    }
 
-   ///<summary>The endpoint's identity and naming; also registered in the container so the endpoint's services can know which endpoint they serve.</summary>
+   ///<summary>The identity of the endpoint.</summary>
    public EndpointConfiguration Configuration { get; }
 
-   ///<summary>Declares handlers for the TessageBus kinds — tevents and exactly-once tommands — through the<br/>
-   /// <see cref="ITessageBusHandlerRegistrar"/>; see <see cref="ILocalTessagingEngineBuilder.RegisterTessageBusHandlers"/>, whose<br/>
-   /// declaration idiom this is.</summary>
+   ///<summary>Registers handlers of tevents and exactly-once tommands.</summary>
    public EndpointBuilder RegisterTessageBusHandlers(Action<ITessageBusHandlerRegistrar> register)
    {
       AssertCompositionOpen();
@@ -116,9 +94,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
       return this;
    }
 
-   ///<summary>Declares handlers for the Typermedia kinds — tueries and navigated tommands, with or without a result — through the<br/>
-   /// <see cref="ITypermediaHandlerRegistrar"/>; see <see cref="ILocalTessagingEngineBuilder.RegisterTypermediaHandlers"/>, whose<br/>
-   /// declaration idiom this is.</summary>
+   ///<summary>Registers handlers of tueries and typermedia tommands.</summary>
    public EndpointBuilder RegisterTypermediaHandlers(Action<ITypermediaHandlerRegistrar> register)
    {
       AssertCompositionOpen();
@@ -126,8 +102,8 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
       return this;
    }
 
-   ///<summary>Declares composed tevent observers — observation, the deliberately transaction-ignoring watch surface, under its own verb<br/>
-   /// so the distinct semantics are visible at the declaration site — see <see cref="ILocalTessagingEngineBuilder.ObserveTevents"/>.</summary>
+   ///<summary>Registers observers of committed tevents, which run outside any transaction. See<br/>
+   /// <see cref="ITeventObservationRegistrar"/>.</summary>
    public EndpointBuilder ObserveTevents(Action<ITeventObservationRegistrar> registerObservations)
    {
       AssertCompositionOpen();
@@ -139,9 +115,9 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    ILocalTessagingEngineBuilder ILocalTessagingEngineBuilder.RegisterTypermediaHandlers(Action<ITypermediaHandlerRegistrar> register) => RegisterTypermediaHandlers(register);
    ILocalTessagingEngineBuilder ILocalTessagingEngineBuilder.ObserveTevents(Action<ITeventObservationRegistrar> observe) => ObserveTevents(observe);
 
-   ///<summary>Declares observers of the administration tevents the endpoint publishes about itself, such as a failed attempt to handle a<br/>
-   /// tessage: see <see cref="IAdministrationTeventObservationRegistrar"/>. Unlike <see cref="ObserveTevents"/>, whose<br/>
-   /// observers watch committed facts only, an administration tevent may report a unit of work that rolled back.</summary>
+   ///<summary>Registers observers of the tevents that the endpoint publishes about itself, such as a failed<br/>
+   /// handling attempt. See <see cref="IAdministrationTeventObservationRegistrar"/>. Unlike the tevents of<br/>
+   /// <see cref="ObserveTevents"/>, these can report a unit of work that rolled back.</summary>
    public EndpointBuilder ObserveAdministrationTevents(Action<IAdministrationTeventObservationRegistrar> observe)
    {
       AssertCompositionOpen();
@@ -153,20 +129,12 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
       return this;
    }
 
-   ///<summary>Subscribes this endpoint, from its start, to tevents compatible with <typeparamref name="TTevent"/>, subtypes<br/>
-   /// included, for its dynamic observers: those created through <see cref="IDynamicTeventObservers.ObserveTevents"/>, which come<br/>
-   /// and go while the endpoint runs. They then observe such tevents wherever they are published, in this endpoint's process or<br/>
-   /// another endpoint's. It registers no observer itself.</summary>
-   ///<remarks>An endpoint requests the tevent types it subscribes to from its peers, once, when it starts: its handlers' and its<br/>
-   /// composed observers' types, and these. A dynamic observer, created later, can't add to that without a round trip to every<br/>
-   /// peer, during which tevents would be missed. So in an endpoint, a dynamic observer is rejected unless each of its tevent<br/>
-   /// types is compatible with one subscribed here, even when the tevents it wants are only ever published in the endpoint's own<br/>
-   /// process: when it is created, nothing can determine that no peer publishes them. It is rejected at once, rather than observing its<br/>
-   /// own process's tevents and silently none of the others'. A dynamic observer is then in effect the moment<br/>
-   /// <see cref="IDynamicTeventObservers.ObserveTevents"/> returns, with no round trip: one created before a trigger can't miss a<br/>
-   /// tevent published right after it. A subscribed tevent that arrives while no dynamic observer observes it is dropped. A plain<br/>
-   /// container has no other endpoints, and subscribes nothing for its dynamic observers. An endpoint declaration subscribes in<br/>
-   /// its tier's <c>Declare</c> override.</remarks>
+   ///<summary>Subscribes the endpoint to tevents compatible with <typeparamref name="TTevent"/>, so that dynamic<br/>
+   /// observers can observe them. See <see cref="IDynamicTeventObservers"/>. It registers no observer itself.</summary>
+   ///<remarks>An endpoint subscribes to other endpoints' tevents only when it starts. So in an endpoint, creating<br/>
+   /// a dynamic observer throws unless its tevent type is compatible with a type subscribed to here, even if only<br/>
+   /// this endpoint publishes it. A tevent that arrives while no dynamic observer observes it is not queued for<br/>
+   /// later ones.</remarks>
    public EndpointBuilder SubscribeForDynamicObservers<TTevent>() where TTevent : ITevent
    {
       AssertCompositionOpen();
@@ -176,9 +144,8 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    }
 
    //todo: This just taking an IComponentRegistrar feels iffy. Can we make setting up the protocol easier and safer to do?
-   ///<summary>Declares the endpoint's transport protocol — the strategy behind the endpoint's one transport server and its<br/>
-   /// transport client. Declared exactly once, through a protocol package's named extension<br/>
-   /// (<c>NamedPipeEndpointTransport()</c> or <c>TcpEndpointTransport(listenAddress)</c>).</summary>
+   ///<summary>Configures the endpoint's transport. Usually called through <c>NamedPipeEndpointTransport()</c> or<br/>
+   /// <c>TcpEndpointTransport(listenAddress)</c>. Must be called exactly once.</summary>
    public EndpointBuilder ConfigureTransport(Action<IComponentRegistrar> registerTransport)
    {
       AssertCompositionOpen();
@@ -187,11 +154,8 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
       return this;
    }
 
-   ///<summary>Declares the registry through which this endpoint discovers the endpoints it converses with — the read side of<br/>
-   /// discovery, whose write side is <see cref="AnnounceAddressTo"/>. The endpoint's router keeps reconciling its connections<br/>
-   /// against the registry's membership. Declaring none means the endpoint discovers nothing: it serves whatever reaches it,<br/>
-   /// and its own handler map serves its sends inline (a tommand in the handler map executes in the sender's execution, needing no<br/>
-   /// discovery and no wire) — but it connects to no other endpoint.</summary>
+   ///<summary>Sets the registry through which the endpoint discovers other endpoints. An endpoint can have only<br/>
+   /// one. Without a registry, it connects to no other endpoint, but still serves those that connect to it.</summary>
    public EndpointBuilder DiscoverEndpointsThrough(IEndpointRegistry registry)
    {
       AssertCompositionOpen();
@@ -201,12 +165,9 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
       return this;
    }
 
-   ///<summary>Declares that the endpoint announces where it listens to <paramref name="announcer"/>. The announcement is made<br/>
-   /// in the endpoint's announcing phase — after its listening phase and before its sending phase — so an announced address<br/>
-   /// is always one that is actually listening; it is retracted in the mirror phase, before the endpoint's sending stops, so<br/>
-   /// the address stops being advertised before anything goes deaf. An endpoint<br/>
-   /// announces to every announcer declared; declaring none means the endpoint is found some other way (a fixed address<br/>
-   /// list) or only serves.</summary>
+   ///<summary>Announces the endpoint's address to <paramref name="announcer"/>, so that others can discover the<br/>
+   /// endpoint. Can be called for several announcers. The address is announced once the endpoint listens at it,<br/>
+   /// and retracted when the endpoint begins to stop.</summary>
    public EndpointBuilder AnnounceAddressTo(IEndpointAddressAnnouncer announcer)
    {
       AssertCompositionOpen();
@@ -214,10 +175,8 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
       return this;
    }
 
-   ///<summary>Declares that the endpoint participates in <paramref name="registry"/>: it discovers the other endpoints through<br/>
-   /// it (<see cref="DiscoverEndpointsThrough"/>) AND announces its own listening address to it (<see cref="AnnounceAddressTo"/>) —<br/>
-   /// the composition a same-machine application suite uses, where every process both finds the others and is found by them.<br/>
-   /// Declare the two sides separately instead when a deployment is asymmetric.</summary>
+   ///<summary>Both discovers other endpoints through <paramref name="registry"/> and announces this endpoint in<br/>
+   /// it. The same as calling <see cref="DiscoverEndpointsThrough"/> and <see cref="AnnounceAddressTo"/>.</summary>
    public EndpointBuilder ParticipateIn<TRegistry>(TRegistry registry) where TRegistry : IEndpointRegistry, IEndpointAddressAnnouncer
    {
       DiscoverEndpointsThrough(registry);
@@ -225,18 +184,20 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
       return this;
    }
 
-   ///<summary>Declares peers this endpoint requires: peers it works with whose <see cref="EndpointId"/> the composition knows.<br/>
-   /// Each time the endpoint starts, every remotable tevent it publishes is held for each required peer until it has discovered that<br/>
-   /// peer. Then those that the peer subscribes to are delivered, in order, and the rest are dropped. So nothing that a<br/>
-   /// required peer should see is lost to which of the two starts first. Publishing never waits for a required peer.</summary>
-   ///<remarks>An <see cref="IExactlyOnceTevent"/> is held in the outbox, stored in the publishing transaction. It stays held when the endpoint<br/>
-   /// restarts, and nothing limits how many are: what is held for a peer that never comes grows. Any other tevent is held in<br/>
-   /// memory, within the bound of the peer's queue, and is lost when the endpoint's process ends.</remarks>
-   ///<remarks>The peer's first advertisement since the endpoint started settles which of the held tevents it gets. From then on, until the<br/>
-   /// endpoint restarts, its stored subscriptions decide as each tevent is published, as they do for a peer that isn't required.</remarks>
-   ///<remarks>An exactly-once endpoint can also declare a required peer with <see cref="DoNotQueueTeventsFor"/>. Then only the exactly-once<br/>
-   /// tevents are held for it, and the others are sent to it only while it is connected. A best-effort endpoint can't declare a peer with<br/>
-   /// both: it publishes no exactly-once tevents, so nothing would be held for the peer.</remarks>
+   ///<summary>Declares endpoints that must not miss tevents because this endpoint has not discovered them yet.<br/>
+   /// Each time this endpoint starts, it holds every remotable tevent it publishes for each required endpoint<br/>
+   /// until it has discovered that endpoint. It then delivers, in order, those that the required endpoint<br/>
+   /// subscribes to, and drops the rest. Publishing never waits for a required endpoint.</summary>
+   ///<remarks>
+   /// <para>An <see cref="IExactlyOnceTevent"/> is held in the outbox. It stays there when this endpoint restarts,<br/>
+   /// and there is no limit to how many are held. Other tevents are held in memory. They are lost when the process<br/>
+   /// ends, and publishing throws a <see cref="TessageBus.Exceptions.BestEffortTeventQueueOverflowException"/><br/>
+   /// when 10,000 are held for one endpoint.</para>
+   /// <para>From the discovery until this endpoint restarts, the required endpoint is treated as any other.</para>
+   /// <para>An exactly-once endpoint can declare the same endpoint here and with<br/>
+   /// <see cref="DoNotQueueTeventsFor"/>. Then only exactly-once tevents are held for it. Building a best-effort<br/>
+   /// endpoint that does so throws.</para>
+   ///</remarks>
    public EndpointBuilder RequirePeers(params EndpointId[] requiredPeers)
    {
       AssertCompositionOpen();
@@ -245,15 +206,11 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
       return this;
    }
 
-   ///<summary>Declares peers this endpoint deliberately queues no best-effort tevents for — the per-peer opt-down from queue-while-down<br/>
-   /// (see <c>src/Compze.Tessaging/dev_docs/peers.md</c>). Ephemerality is a property of the relationship, not of the endpoint:<br/>
-   /// an application that requires its billing peer may genuinely not care whether the statistics collector is up. A best-effort tevent for<br/>
-   /// a not-queued-for peer is delivered only while the peer is connected: published while it is down, the tevent is dropped,<br/>
-   /// and a delivery failure drops the peer's queued stream whole — the subscriber resumes from tevents published after its<br/>
-   /// return. Every peer not declared here gets queue-while-down.</summary>
-   ///<remarks>An <see cref="IExactlyOnceTevent"/> isn't affected: it waits in the outbox for a peer that is away. So an exactly-once endpoint can<br/>
-   /// declare a peer both here and with <see cref="RequirePeers"/>, when the peer must get every exactly-once tevent and reads the<br/>
-   /// current state of the rest as it returns. A best-effort endpoint can't: there the two contradict each other.</remarks>
+   ///<summary>Declares endpoints for which best-effort tevents are not queued while they are disconnected. A<br/>
+   /// tevent published while such an endpoint is disconnected is dropped for that endpoint. When a delivery to it<br/>
+   /// fails, the tevents queued for it are dropped too.</summary>
+   ///<remarks>It does not affect <see cref="IExactlyOnceTevent"/>s, which wait in the outbox for an endpoint that<br/>
+   /// is disconnected. See <see cref="RequirePeers"/> for declaring an endpoint in both.</remarks>
    public EndpointBuilder DoNotQueueTeventsFor(params EndpointId[] peers)
    {
       AssertCompositionOpen();
@@ -262,10 +219,8 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
       return this;
    }
 
-   ///<summary>Declares the endpoint's handler-availability timeout: how long a send whose type has no live, unambiguous<br/>
-   /// route right now waits for one to appear — a first contact, a known peer's return, an ambiguity resolving — before<br/>
-   /// failing loud. Declared at most once; defaults to a flat 30 seconds<br/>
-   /// (see <c>src/Compze.Tessaging/dev_docs/peers.md</c>).</summary>
+   ///<summary>Sets how long a send waits when no handler of the tuery or tommand can be reached, or several<br/>
+   /// endpoints handle its type, before it throws. The default is 30 seconds. Can be called only once.</summary>
    public EndpointBuilder SetHandlerAvailabilityTimeout(TimeSpan timeout)
    {
       AssertCompositionOpen();

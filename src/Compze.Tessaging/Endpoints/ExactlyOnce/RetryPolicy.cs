@@ -5,37 +5,33 @@ using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.Endpoints.ExactlyOnce;
 
-///<summary>How an exactly-once endpoint retries a tessage whose handling fails: with a delay that grows, until it gives up and<br/>
-/// marks the tessage failed, <see cref="GiveUpAfter"/> a time, 5 minutes unless the endpoint declares otherwise, or never, with<br/>
-/// <see cref="RetryForever"/>. Declared on the endpoint, through <see cref="ExactlyOnceEndpointBuilder.UseRetryPolicy"/> or<br/>
+///<summary>How long an exactly-once endpoint retries a tessage whose handling fails, before it gives up and marks<br/>
+/// the tessage failed. The default is 5 minutes. Set it with<br/>
+/// <see cref="ExactlyOnceEndpointBuilder.UseRetryPolicy"/> or<br/>
 /// <see cref="ExactlyOnceEndpointDeclaration{TIdentity}.RetryPolicy"/>.</summary>
-///<remarks>An exactly-once endpoint handles its exactly-once tessages one at a time, in the order they arrived, so every<br/>
-/// tessage behind one that is being retried waits for it. Marking a tessage failed lets the endpoint go on with them, and<br/>
-/// takes the failed tessage out of the order: it isn't handled again, not after a restart either, until an<br/>
-/// administrator retries it, once the cause of its failure is fixed. <see cref="RetryForever"/> preserves the order whatever it<br/>
-/// costs the tessages behind it.<br/>
-/// A tessage whose body the endpoint can't deserialize is marked failed at its first handling attempt, whatever time the policy allows: no<br/>
-/// attempt can fix that. <see cref="RetryForever"/> retries it all the same, for a deployment that can read it to handle it.</remarks>
-///<remarks>The time that counts is the time spent retrying: how long the tessage's handling has been failing while the endpoint<br/>
-/// runs and can reach its database. It carries across restarts. Neither the time the endpoint is down counts, nor the time its<br/>
-/// own database is unreachable: then it is the endpoint that is failing, not the tessage. As the policy gives up, the last attempt<br/>
-/// is made. The delays between the attempts are the endpoint's to choose: they begin short and grow.</remarks>
+///<remarks>
+/// <para>The delay between the attempts begins short and grows. Until the tessage is handled or marked failed, the<br/>
+/// tessages ordered behind it wait. A tessage that is marked failed is not handled again, not after a restart<br/>
+/// either, until it is retried through <see cref="Administration.ITessagingAdministration"/>.</para>
+/// <para>Only time during which the endpoint runs and can reach its database counts. It adds up across restarts.</para>
+/// <para>A tessage that the endpoint cannot deserialize is marked failed at its first handling attempt, unless the<br/>
+/// policy is <see cref="RetryForever"/>.</para>
+///</remarks>
 public sealed class RetryPolicy : IRetryPolicy<IAtLeastOnceTommand>
 {
    readonly TimeSpan? _maxRetryDuration;
 
    RetryPolicy(TimeSpan? maxRetryDuration) => _maxRetryDuration = maxRetryDuration;
 
-   ///<summary>Retries a tessage whose handling fails until it has been retried for <paramref name="maxRetryDuration"/>, then gives<br/>
-   /// up and marks it failed. <see cref="TimeSpan.Zero"/> gives up at its first failure.</summary>
+   ///<summary>Retries a tessage for <paramref name="maxRetryDuration"/>, and then marks it failed.<br/>
+   /// <see cref="TimeSpan.Zero"/> marks it failed at its first failure.</summary>
    public static RetryPolicy GiveUpAfter(TimeSpan maxRetryDuration)
    {
       Argument.Assert(maxRetryDuration >= TimeSpan.Zero);
       return new RetryPolicy(maxRetryDuration);
    }
 
-   ///<summary>Retries a tessage whose handling fails until it is handled, however long that takes: the endpoint never gives up<br/>
-   /// on a tessage, and nothing behind it is handled until it is.</summary>
+   ///<summary>Retries a tessage until it is handled, however long that takes. The tessages ordered behind it wait.</summary>
    public static RetryPolicy RetryForever { get; } = new(maxRetryDuration: null);
 
    internal static RetryPolicy Default { get; } = GiveUpAfter(TimeSpan.FromMinutes(5));
