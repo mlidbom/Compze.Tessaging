@@ -169,10 +169,13 @@ handle.
 
 ### When another endpoint takes over a handler
 
-The type of a TessageBus tommand can have only one connected handler. If a second one is connected, adding its route
-fails (`TessagingRouter.RegisterDeliveryRoutes`), and this is a fatal failure. A pass reads the registry, then drops the
-connections to unregistered addresses, and then uses the responses. So when a new endpoint has replaced one that is
-gone, the old one's route is removed before the new one's is added.
+A pass reads the registry, then drops the connections to unregistered addresses, and then uses the responses. So when a
+new endpoint has replaced one that is gone, the old one's route is removed before the new one's is added.
+
+The two can also be connected at the same time, because the old endpoint still runs. Discovering several connected
+endpoints that handle the same type causes no failure. A send of that type waits until only one of them is connected,
+for at most the handler-availability timeout. Then it throws an exception that names them. This applies to every kind of
+tessage with a single handler, except a call that is addressed to one of the endpoints.
 
 ### Calls that couldn't reach a process
 

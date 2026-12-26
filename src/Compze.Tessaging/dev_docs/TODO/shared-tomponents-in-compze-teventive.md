@@ -2,7 +2,7 @@
 
 **This concerns code in [Compze's repository](https://github.com/mlidbom/Compze), not in this one.** The document came here in
 December 2026, as a part of the plan for routing tevents by the type of their wrapper. That plan is built: see [the tevent
-delivery model](../tevent-delivery-model.md#the-publisher-identifying-wrapper-carries-identity-nothing-else). The items below are
+delivery model](../tevent-delivery-model.md#the-wrapper-identifies-the-publisher-and-nothing-else). The items below are
 what was left of it, and were still open in Compze's code on 2026-12-26.
 
 A **shared tomponent** is written once, and used by many classes of taggregates. Its owner publishes each of its tevents in an

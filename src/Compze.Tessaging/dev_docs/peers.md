@@ -61,8 +61,8 @@ exactly-once tevents for required peers](holding-exactly-once-tevents-for-requir
 
 ### Exactly-once tommands: bound to one receiver when they are sent
 
-When an exactly-once tommand is sent, it is bound to one receiver: the connected endpoint that handles its type or, if
-none is connected, the only known peer that handles it (`IPeerRegistry.GetHandlerIds`). All tessages between a sender
+When an exactly-once tommand is sent, it is bound to one receiver: the only connected endpoint that handles its type or,
+if none is connected, the only known peer that handles it (`IPeerRegistry.GetHandlerIds`). All tessages between a sender
 and a receiver go through the one ordered delivery stream of this pair, and the receiver deduplicates them. **This
 structure ensures exactly-once, in-order delivery.** It has these consequences:
 
@@ -76,10 +76,13 @@ structure ensures exactly-once, in-order delivery.** It has these consequences:
     (2026-07-16), because it breaks exactly-once delivery when an endpoint is replaced. A receiver deduplicates only
     what it has received itself. If an endpoint had admitted a tommand, and its acknowledgement was lost, the tommand
     could be delivered to the new endpoint and be handled a second time.
-- **If several known peers handle the type and none is connected, the send waits.** This happens when an endpoint has
-  been replaced, and the old one is still known. As soon as one of them connects, the tommand can be bound to it. If the
-  timeout expires first, the send throws a `Dispatching.MultipleHandlersForTessageTypeException`. It names the peers,
-  and says to start the current handler. The exception type is internal on purpose: it reports a problem in the
+- **If several connected endpoints handle the type, the send waits** until only one of them is connected. Discovering
+  them causes no failure.
+- **If several known peers handle the type and none is connected, the send waits too.** This happens when an endpoint
+  has been replaced, and the old one is still known. As soon as exactly one of them is connected, the tommand can be
+  bound to it. In both cases, if the timeout expires first, the send throws a
+  `Dispatching.MultipleHandlersForTessageTypeException`, which names the peers. If none of them is connected, the
+  solution is to start the current handler. The exception type is internal on purpose: it reports a problem in the
   deployment that must be fixed, and that callers shouldn't catch.
 - **A tommand that the sending endpoint itself handles isn't bound to a peer.** Its handler runs immediately, within the
   sender's unit of work or, if it is deferred, through the endpoint's own inbox.

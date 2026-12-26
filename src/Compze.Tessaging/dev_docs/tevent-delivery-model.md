@@ -566,12 +566,12 @@ and asynchronously. It is sent with `IUnitOfWorkTommandSender.SendAsync`, or its
   order in which their senders committed, unless the handler is unordered. A row in the inbox's admissions table
   represents the endpoint's stream to itself. Each sender locks this row, so units of work that send to the endpoint
   itself commit one after another.
-- **Another endpoint handles it.** The tommand is bound to one receiver when it is sent: the connected endpoint that
-  handles its type or, if none is connected, the only known peer that handles it. So the send doesn't fail if a known
-  handler is down, and the handler gets the tommand when it returns. All tessages between the two endpoints go through
-  their one ordered delivery stream, and the receiver deduplicates them. So delivery is exactly-once and in order. If
-  the receiver is replaced by an endpoint with another `Endpoints.EndpointId`, a tommand that has already been sent
-  still waits for its own receiver. Only new ones are bound to the new endpoint. See
+- **Another endpoint handles it.** The tommand is bound to one receiver when it is sent: the only connected endpoint
+  that handles its type or, if none is connected, the only known peer that handles it. So the send doesn't fail if a
+  known handler is down, and the handler gets the tommand when it returns. All tessages between the two endpoints go
+  through their one ordered delivery stream, and the receiver deduplicates them. So delivery is exactly-once and in
+  order. If the receiver is replaced by an endpoint with another `Endpoints.EndpointId`, a tommand that has already been
+  sent still waits for its own receiver. Only new ones are bound to the new endpoint. See
   [peers](peers.md#exactly-once-tommands-bound-to-one-receiver-when-they-are-sent).
 
 A request that is executed immediately in the same process, without delivery, is a strictly local tommand of Typermedia.

@@ -345,10 +345,11 @@ declarations](endpoint-declarations.md#the-build).
 Each endpoint has one router (`Routing.TessagingRouter`). It adds delivery to `Routing.TypermediaRouter`, which is also
 the base class of the router of a `Client.TypermediaClient`. The router has one connection for each
 `Endpoints.EndpointId`. The advertisements of the peers determine the routes. A tevent matches a subscription if its
-type is assignable to the subscribed type. For all other kinds, the type must be exactly the same. If several connected
-endpoints handle a tuery or a typermedia tommand, the router never chooses one silently. The call waits until only one
-is connected, and its exception names the endpoints. For TessageBus tommands, only one connected endpoint may handle a
-type. If a second one connects, the router can't add its route, which is a fatal failure of the endpoint.
+type is assignable to the subscribed type. For all other kinds, the type must be exactly the same. Several connected
+endpoints can handle a type that must have a single handler, such as when one endpoint replaces another. Discovering
+them causes no failure, and the router never chooses one of them silently. A send waits until only one of them is
+connected. If the handler-availability timeout expires first, it throws an exception that names them. This applies to
+tueries, typermedia tommands and TessageBus tommands. A call that is addressed to one of the endpoints doesn't wait.
 
 Discovery needs only one query. Every endpoint responds to it through its transport server, with its name, its
 `Endpoints.EndpointId` and its advertisement, which contains all kinds of tessages.
