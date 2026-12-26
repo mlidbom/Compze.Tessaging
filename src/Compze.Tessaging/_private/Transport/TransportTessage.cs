@@ -26,6 +26,7 @@ static class TransportTessage
 
       internal ITessage? DeserializedApplicationTessage => _wrappedTevent ?? _tessage;
 
+      ///<summary>Null also if the tessage has not been deserialized yet.</summary>
       internal TypeId? WrappedTeventTypeId => _wrappedTevent is {} tevent && _typeMap.TryGetId(tevent.GetType(), out var id) ? id : null;
 
       internal ITessage GetOrDeserializeTessage()

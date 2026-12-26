@@ -21,6 +21,8 @@ sealed class TommandExecutionJournal(ITessagingSqlLayer.IInboxSqlLayer sql, Tomm
       internal int? PreviousAttemptWithoutOutcome { get; } = previousAttemptWithoutOutcome;
    }
 
+   ///<returns>Null if the tommand is no longer unhandled. A claim in phase <see cref="Phase.AwaitingPolicy"/> or <see cref="Phase.Retry"/><br/>
+   /// grants no handling attempt, and only contains the stored state.</returns>
    internal async Task<Claim?> ClaimAsync(TessageId id, DateTime now, CancellationToken stopping)
    {
       Claim? granted = null;
