@@ -141,8 +141,9 @@ Each tommand type and each tuery type has exactly one handler. Registering a sec
 registration. A tevent type can have any number of handlers.
 
 Compze also rejects a type that contradicts itself, such as one that is both a tommand and a tevent, or both remotable and
-strictly local. It checks a type the first time that a tessage of the type is published or sent, or that a handler is registered for it.
-To check all your types at once in a test, pass the assemblies that declare them to `TessageTypeDesignRules`:
+strictly local. It checks a type the first time that a tessage of the type is published or sent, or that a handler is
+registered for it. To check all your types at once in a test, pass the assemblies that declare them to
+`TessageTypeDesignRules`:
 
 [!code-csharp[](tessage-types.cs#checking_the_vocabulary)]
 

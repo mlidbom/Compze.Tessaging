@@ -101,8 +101,8 @@ Stop the engine before you dispose the container:
 
 [!code-csharp[](in-one-process.cs#stopping_the_engine)]
 
-- **What a stop does.** From the moment the stop begins, the engine rejects every unit of work that hasn't published through
-  it before, and every tommand navigated to it. It waits, without blocking a thread, until the units of work that have
+- **What a stop does.** From the moment the stop begins, the engine rejects publishes from units of work that haven't published
+  through it before, and every tommand navigated to it. It waits, without blocking a thread, until the units of work that have
   published have committed or rolled back, and until the observers have observed every committed tevent.
 - **A stop is final.** The engine can't be started again. Calling `StopAsync` again joins the same stop.
 - **Timeout.** After 30 seconds, the stop is forced. If it still hasn't finished five seconds later, `StopAsync` throws a

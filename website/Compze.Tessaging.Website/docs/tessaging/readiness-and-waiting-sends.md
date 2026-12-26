@@ -106,9 +106,9 @@ endpoint is known but down, the send doesn't fail, and the tommand waits in the 
 This section describes what an endpoint that is stopping sends to others. For the calls that others send to it, see
 [above](#when-the-endpoint-stops-normally).
 
-An endpoint that stops first finishes the tessages that it has begun to handle. From the moment when the stop begins, no send waits for
-another endpoint to be discovered or connected, so that a waiting handler doesn't delay the stop. A handler can still send a tommand to
-another endpoint:
+An endpoint that stops first handles the tessages in its inbox, with [some exceptions](endpoints.md#stopping). From the moment when the
+stop begins, no send waits for another endpoint to be discovered or connected, so that a waiting handler doesn't delay the stop. A handler
+can still send a tommand to another endpoint:
 
 - **If the endpoint knows an endpoint that handles the tommand,** the tommand is stored in the outbox when the handler's unit of work commits,
   as usual. It is delivered after the endpoint has started again, exactly once, and after everything that was sent to that endpoint before it.
