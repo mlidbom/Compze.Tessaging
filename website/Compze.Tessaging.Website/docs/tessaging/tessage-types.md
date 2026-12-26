@@ -1,24 +1,24 @@
 # Tessage types: the type is the contract
 
-Every tessage is an instance of a .NET type, and that type says everything about it: its kind, who may receive it,
-whether it may leave its process, and what its delivery guarantees. The interfaces it implements, all in the
-`Compze.Tessaging.TessageTypes` namespace, are how it says so.
+Every tessage is an instance of a .NET type. The interfaces that the type implements determine its kind, which handlers
+receive it, whether it can leave its process, and what its delivery guarantees. The interfaces are in the
+`Compze.Tessaging.TessageTypes` namespace.
 
 ## Tevents: interfaces in a hierarchy
 
-A tevent says that something happened. Declare tevents as interfaces that inherit each other, each adding the meaning
-that sets it apart:
+A tevent says that something happened. Declare tevents as interfaces that inherit from each other. Each one adds what
+distinguishes it from the interface it inherits:
 
 [!code-csharp[](tessage-types.cs#tevent_hierarchy)]
 
-Classes implement them. Only the code that publishes a tevent knows its class:
+Classes implement the interfaces. Only the code that publishes a tevent uses its class:
 
 [!code-csharp[](tessage-types.cs#tevent_classes)]
 
 ### Routing by type
 
-A tevent is delivered to every handler whose subscribed type it is compatible with: the rule is .NET's own type
-compatibility, so routing is polymorphism. Given these subscriptions:
+A tevent is delivered to every handler whose subscribed type is compatible with the tevent's type, by .NET's own rules of
+type compatibility. Given these subscriptions:
 
 [!code-csharp[](tessage-types.cs#routing_by_type)]
 
@@ -28,26 +28,26 @@ compatibility, so routing is polymorphism. Given these subscriptions:
 | `AccountImported` | ✔ | ✔ | ✔ |
 | `AccountEmailChanged` | ✔ | | |
 
-That is what makes a hierarchy of tevents worth designing: a subscriber says precisely what it cares about, and keeps
-receiving it whatever is added later. A new kind of registration, `IAccountRegisteredBySupport : IAccountRegistered`,
-reaches the `IAccountRegistered` subscribers with no change to them. Routing configuration, and type checks in
-handlers, have nothing left to do.
+A subscriber subscribes to exactly the tevents it needs, and also receives matching types that are added later. If you add
+`IAccountRegisteredBySupport : IAccountRegistered`, the subscribers to `IAccountRegistered` receive it without any change.
+You need no routing configuration, and no type checks in handlers.
 
 > [!TIP]
-> Subscribe to interfaces, never to tevent classes. A subscriber to a class misses every tevent of the classes added
-> later, and the classes are the publisher's implementation detail to refactor as it likes.
+> Subscribe to interfaces, never to tevent classes. A subscriber to a class misses the tevents of classes that are added
+> later. The classes are also an implementation detail of the publisher, which may refactor them.
 
-Designing a hierarchy of tevents, for an entity that publishes them, is what
-[Teventive](~/Compze/Teventive/Taggregates/_docs/definition.md) is about.
+[Teventive](~/Compze/Teventive/Taggregates/_docs/definition.md) explains how to design a hierarchy of tevents for an entity
+that publishes them.
 
 ### Tevents nest only in tevents
 
-A tevent hierarchy is named by nesting its interfaces, each in the tevent interface it is a kind of, as the
-[tevent naming](~/Compze/Teventive/Taggregates/_docs/tevent-naming.md) page shows: read from its root down, a tevent's name
-says what it is, and everything nested in a tevent interface is a kind of it, which a subscriber to it gets.
-Compze.Tessaging.Abstractions' package gives your compiler analyzers that warn of what breaks that nesting, in every project
-that references the package, itself or through another package. A line in your `.editorconfig`'s `[*.cs]` section turns one off,
-such as `dotnet_diagnostic.CompzeTeventive0013.severity = none`.
+Declare each tevent interface nested in the tevent interface that it is a kind of, as
+[tevent naming](~/Compze/Teventive/Taggregates/_docs/tevent-naming.md) shows. The full name of a tevent then describes it,
+from the root of the hierarchy down. A subscriber to a tevent interface receives every tevent nested in it.
+
+The package Compze.Tessaging.Abstractions contains analyzers that warn about code that breaks this rule. They run in every
+project that references the package, directly or through another package. To turn one off, add a line to the `[*.cs]`
+section of your `.editorconfig`, such as `dotnet_diagnostic.CompzeTeventive0013.severity = none`.
 
 <a id="CompzeTeventive0013"></a>
 
@@ -55,9 +55,9 @@ such as `dotnet_diagnostic.CompzeTeventive0013.severity = none`.
 
 [!code-csharp[](tevent-nesting.cs#CompzeTeventive0013)]
 
-A class groups nothing a subscriber can subscribe to, and its name reads as part of the tevent's. If the tevent is a kind of
-another tevent, nest it in that tevent's interface, and have it extend that interface. If it roots tevents of its own,
-declare it in a namespace.
+Nobody can subscribe to the class that contains the tevent, and the name of the class reads as part of the tevent's name.
+If the tevent is a kind of another tevent, nest it in that tevent's interface, and inherit from that interface. If the
+tevent is the root of a hierarchy, declare it directly in a namespace.
 
 <a id="CompzeTeventive0014"></a>
 
@@ -65,65 +65,68 @@ declare it in a namespace.
 
 [!code-csharp[](tevent-nesting.cs#CompzeTeventive0014)]
 
-`IAccountTevent.INamed` reads as a kind of account tevent, yet it is none. Where it says what several tevents have in
-common, make it a tevent interface that extends the one it is nested in, and nest those tevents in it, so that a subscriber
-to it gets them all:
+`IAccountTevent.INamed` reads as a kind of account tevent, but isn't one. If the interface describes what several tevents
+have in common, make it a tevent interface that inherits from the one it is nested in. Then nest those tevents in it, so
+that a subscriber to it receives them all:
 
 [!code-csharp[](tevent-nesting.cs#CompzeTeventive0014-fixed)]
 
-An interface that is no tevent belongs outside the hierarchy.
+Declare an interface that isn't a tevent outside the hierarchy.
 
 ### What a tevent's type promises about its delivery
 
-Three interfaces declare how far a tevent travels and what its delivery guarantees. The publisher and the subscribers
-choose none of it:
+Three interfaces declare where a tevent is delivered, and with which guarantees. Neither the publisher nor the subscribers
+configure this:
 
 [!code-csharp[](tessage-types.cs#delivery_contracts)]
 
-| The tevent implements | It travels | Its delivery |
+| The tevent implements | It is delivered | Guarantee |
 |---|---|---|
-| `ITevent` | Within the process that publishes it. | Its handlers there run within the publisher's transaction. |
-| `IRemotableTevent` | Also to the endpoints that subscribe to it. | Best-effort: no store, no deduplication, no retries. |
-| `IExactlyOnceTevent` | Also to the endpoints that subscribe to it. | Exactly once: stored in the publisher's transaction, deduplicated by its `Id`, its handling retried when it fails. |
+| `ITevent` | Only in the process that publishes it. | Its handlers there run within the publisher's transaction. |
+| `IRemotableTevent` | Also to the endpoints that subscribe to it. | Best-effort: not stored, deduplicated or retried. |
+| `IExactlyOnceTevent` | Also to the endpoints that subscribe to it. | Exactly once: stored in the publisher's transaction, deduplicated by its `Id`, and retried when its handling fails. |
 
-[Delivery guarantees](delivery-guarantees.md) says what each guarantee means in full.
+[Delivery guarantees](delivery-guarantees.md) describes each guarantee in full.
 
 ## Tommands: exactly one handler
 
-A tommand tells its one handler to do something. An exactly-once tommand's transactional effects commit once.
-The `Remotable.ExactlyOnce.Tommand` base class supplies the identity used for deduplication.
+A tommand tells its one handler to do something. The transactional effects of an exactly-once tommand commit once.
+The base class `Remotable.ExactlyOnce.Tommand` supplies the id that is used for deduplication.
 
 [!code-csharp[](tessage-types.cs#tommand)]
 
-It is sent through `IUnitOfWorkTommandSender` or `IIndependentTommandSender`, which exactly-once endpoints provide: see
+Send it through `IUnitOfWorkTommandSender` or `IIndependentTommandSender`, which exactly-once endpoints provide. See
 [Endpoints](endpoints.md).
 
-For a step that acts outside the database, declare an `IAtLeastOnceTommand` and give it a stable `TessageId`.
-The same senders admit it durably. Its outside method can run again and its result commits once.
-[Nontransactional tommand handlers](nontransactional-tommand-handlers.md)
+For work outside the database, declare an `IAtLeastOnceTommand` with a stable `TessageId`. The same senders send it, and the
+receiving endpoint stores it durably. The work can run more than once, but its result commits once. See
+[Nontransactional tommand handlers](nontransactional-tommand-handlers.md).
 
-Typermedia has tommands of its own, whose callers wait for them to be handled, and may get a result: strictly-local
-tommands, executed in-process, and two kinds of remotable typermedia tommand, executed by the endpoint that serves them:
-at-most-once typermedia tommands, in a unit of work, and non-transactional typermedia tommands, outside any: see
-[Typermedia](~/docs/typermedia/introduction.md).
+Typermedia has its own tommands. Their callers wait until they are handled, and may get a result. There are three kinds:
+
+- **Strictly-local tommands** are executed in the caller's process.
+- **At-most-once typermedia tommands** are executed by the endpoint that serves them, in a unit of work.
+- **Non-transactional typermedia tommands** are executed by the endpoint that serves them, outside any unit of work.
+
+See [Typermedia](~/docs/typermedia/introduction.md).
 
 ## Tueries: a question with one answer
 
-A tuery asks its one handler for an answer, and changes nothing. Its type declares the type of its result:
+A tuery asks its one handler for a result, and changes nothing. Its type declares the type of the result:
 
 [!code-csharp[](tessage-types.cs#tuery)]
 
-Tueries are Typermedia's: see [Typermedia](~/docs/typermedia/introduction.md).
+Tueries are part of [Typermedia](~/docs/typermedia/introduction.md).
 
-## One handler, and declarations that fail loud
+## One handler, and design rules for types
 
-A tommand type and a tuery type have exactly one handler each: declaring a second handler for one fails when it is
-declared. A tevent type has any number.
+Each tommand type and each tuery type has exactly one handler. Registering a second one throws an exception at the
+registration. A tevent type can have any number of handlers.
 
-The framework also rejects a type that contradicts itself, such as one that is both a tommand and a tevent, or both
-remotable and strictly local. It checks a type the first time the type is sent or subscribed to. To check a whole
-vocabulary at once, from a test, point `TessageTypeDesignRules` at the assemblies that declare it:
+Compze also rejects a type that contradicts itself, such as one that is both a tommand and a tevent, or both remotable and
+strictly local. It checks a type the first time that a tessage of the type is published or sent, or that a handler is registered for it.
+To check all your types at once in a test, pass the assemblies that declare them to `TessageTypeDesignRules`:
 
 [!code-csharp[](tessage-types.cs#checking_the_vocabulary)]
 
-It reports every violating type in one failure.
+It reports all types that break a rule in one failure.

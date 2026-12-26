@@ -87,16 +87,16 @@ public class AccountEmailChanged(Guid accountId, string email) : IAccountEmailCh
 #endregion
 
 #region delivery_contracts
-//Never leaves the process that publishes it.
+//Delivered only in the process that publishes it.
 public interface IAccountCacheInvalidated : ITevent;
 
-//May cross to other endpoints, best-effort: no store, no deduplication, no retries.
+//Also delivered to other endpoints, best-effort: not stored, deduplicated or retried.
 public interface IAccountsOnlineCountChanged : IRemotableTevent
 {
    int AccountsOnline { get; }
 }
 
-//Crosses to other endpoints exactly once: stored, deduplicated, its handling retried when it fails.
+//Also delivered to other endpoints, exactly once: stored, deduplicated, and retried when its handling fails.
 public interface IAccountClosed : IExactlyOnceTevent
 {
    Guid AccountId { get; }
@@ -104,7 +104,7 @@ public interface IAccountClosed : IExactlyOnceTevent
 
 public class AccountClosed(Guid accountId) : IAccountClosed
 {
-   public TessageId Id { get; private set; } = TessageId.New(); //What the receiving endpoint deduplicates on.
+   public TessageId Id { get; private set; } = TessageId.New(); //The receiving endpoint deduplicates by this id.
    public Guid AccountId { get; private set; } = accountId;
 }
 #endregion
