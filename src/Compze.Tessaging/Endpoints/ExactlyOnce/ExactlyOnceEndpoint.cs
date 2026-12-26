@@ -109,7 +109,7 @@ public class ExactlyOnceEndpoint : Endpoint
                          CollectFailureAsync(() => CancelCallbacksOnRequestEndAsync(callbackCancellation, pollCancellation.Token))).caf();
 
       return failures.IsEmpty ? null : new AggregateException(
-         $"Another process requested endpoint '{Name}' ({Id}), and the work that the endpoint's declaration declares with "
+         $"Another process requested endpoint '{Name}' ({Id}), and the work that the endpoint declares with "
        + $"{nameof(ExactlyOnceEndpointBuilder)}.{nameof(ExactlyOnceEndpointBuilder.OnHandoverRequested)} failed. The endpoint handed itself over anyway. "
        + "So work of the application that still used the endpoint may have been rejected, or may have failed because the endpoint's container was disposed.", failures);
 

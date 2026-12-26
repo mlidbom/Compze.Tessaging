@@ -15,7 +15,7 @@ public class ReadinessTypes_specification
       Invoking(() => ReadinessTypes.From(typeof(SampleBestEffortTevent)))
          .Must().Throw<Exception>()
          .Which.Message.Must().Contain(nameof(SampleBestEffortTevent))
-         .Contain("is not a type whose readiness can be awaited. These are concrete remotable tessage types with exactly one handler: tueries, typermedia tommands and exactly-once tommands.");
+         .Contain("is not a type whose readiness can be awaited. These are concrete remotable tessage types with exactly one handler: tueries, typermedia tommands, exactly-once tommands and at-least-once tommands.");
 
    [XF] public void an_explicit_empty_set_fails_loud() =>
       Invoking(() => ReadinessTypes.From([]))

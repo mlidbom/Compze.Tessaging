@@ -85,7 +85,7 @@ class EndpointProcessLock
       if(await _catalog.TryTakeProcessLockAsync(LockName, Purpose, ReportLockLoss).caf() is not {} hold)
          throw new EndpointAlreadyRunningInAnotherProcessException(
             $"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) is already running in another process: its process lock {await GetDatabaseDescriptionAsync().caf()} is held {await GetHolderDescriptionAsync().caf()}. "
-          + "An endpoint can run in only one process at a time. Waiting does not help: that process is still running, because the lock is released automatically when a process ends. "
+          + "An endpoint can run in only one process at a time. Waiting does not help: the lock is released automatically when a process ends, so that process is still running. "
           + "The usual cause is that the endpoint has been deployed twice. "
           + $"To let one process take the endpoint over from another, declare {nameof(ExactlyOnceEndpointBuilder)}.{nameof(ExactlyOnceEndpointBuilder.EnableProcessHandover)} in both.");
       TrackLockHandle(hold);

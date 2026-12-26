@@ -89,12 +89,12 @@ static class UnitOfWorkTeventPublisherRegistrar
       {
          case IPublisherTevent<IExactlyOnceTevent> exactlyOnceTevent:
             if(_exactlyOnceDeliveryLeg is not {} exactlyOnceDeliveryLeg)
-               return AssertInProcessOnlyAndSkipRemoteDelivery(exactlyOnceTevent.Tevent, unwiredLeg: "exactly-once delivery, which only exactly-once endpoints support");
+               return AssertInProcessOnlyAndSkipRemoteDelivery(exactlyOnceTevent.Tevent, unwiredLeg: "exactly-once delivery (supported only by exactly-once endpoints)");
             AssertValidForRemotePublication(exactlyOnceTevent);
             return new RemoteDelivery.ExactlyOnce(exactlyOnceDeliveryLeg, exactlyOnceTevent);
          case IPublisherTevent<IRemotableTevent> bestEffortTevent:
             if(_bestEffortDeliveryLeg is not {} bestEffortDeliveryLeg)
-               return AssertInProcessOnlyAndSkipRemoteDelivery(bestEffortTevent.Tevent, unwiredLeg: "best-effort delivery, which both best-effort and exactly-once endpoints support");
+               return AssertInProcessOnlyAndSkipRemoteDelivery(bestEffortTevent.Tevent, unwiredLeg: "best-effort delivery (supported by best-effort and exactly-once endpoints)");
             AssertValidForRemotePublication(bestEffortTevent);
             return new RemoteDelivery.BestEffort(bestEffortDeliveryLeg, bestEffortTevent);
          default:
@@ -111,7 +111,7 @@ static class UnitOfWorkTeventPublisherRegistrar
    RemoteDelivery? AssertInProcessOnlyAndSkipRemoteDelivery(ITevent tevent, string unwiredLeg)
    {
       State.Assert(_exactlyOnceDeliveryLeg == null && _bestEffortDeliveryLeg == null,
-                   $"{tevent.GetType().FullName} cannot be published by this endpoint. Its type requires {unwiredLeg}, but this endpoint does not. Declare an endpoint that supports the delivery, or publish a tevent whose type does not require it.");
+                   $"{tevent.GetType().FullName} cannot be published by this endpoint. Its type requires {unwiredLeg}, which this endpoint does not support. Declare an endpoint that supports it, or publish a tevent whose type does not require it.");
       return null;
    }
 }

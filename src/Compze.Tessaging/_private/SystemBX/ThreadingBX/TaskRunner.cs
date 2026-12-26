@@ -65,7 +65,7 @@ static class TaskRunnerRegistrar
 
       public Task RunOnNamedThreadAsync(string threadName, ThreadStart threadLoop, ThreadPriority priority = ThreadPriority.Normal)
       {
-         Argument.Assert(priority >= ThreadPriority.Normal, $"The thread {threadName} cannot have the priority {priority}. The priority must not be lower than {ThreadPriority.Normal}: a stop waits for the thread to end, and a thread with a lower priority might not run for seconds while other threads use all processors.");
+         Argument.Assert(priority >= ThreadPriority.Normal, $"The thread {threadName} cannot have the priority {priority}. The priority must not be lower than normal: a stop waits for the thread to end, and a thread with a lower priority might not run for seconds while other threads use all processors.");
          //Continuations run asynchronously, so code awaiting the thread's end never runs on the ending thread itself.
          var threadEnded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
          var thread = new Thread(() =>
