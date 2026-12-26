@@ -1,17 +1,16 @@
 # Tommand handler results
 
-A `TommandHandlerResult` holds the tessages a successful nontransactional handler, or its terminal failure
-callback, returns for the inbox to dispatch. Supply any number of bare exactly-once tevents and at-least-once
-tommands, including exactly-once tommands, in the order to issue them. An empty result completes the original
-tommand without sending anything.
+A [nontransactional tommand handler](nontransactional-tommand-handlers.md) returns a `TommandHandlerResult`, which contains the
+tessages for the inbox to publish and send. `OnGivingUp`, in the [execution policy](tommand-execution-policies.md), returns one too. A
+result can contain any number of exactly-once tevents, without a publisher wrapper, and at-least-once tommands, including
+exactly-once ones. The inbox issues them in the order in which you pass them. An empty result only completes the original tommand.
 
-The inbox publishes the tevents and sends the tommands through the ordinary scoped publisher and sender in one
-short transaction. That transaction also marks the original tommand succeeded or terminally failed. A local
-participation handler therefore takes part in the same commit, and every remote output takes its normal place
-in its bound receiver's stream. If an output fails before commit, earlier outputs roll back as well.
-[Delivery guarantees](delivery-guarantees.md)
+The inbox publishes the tevents and sends the tommands through the ordinary publisher and sender, in one short transaction. The same
+transaction marks the original tommand as succeeded or failed. So local participating handlers are part of the same commit, and each
+tessage to another endpoint gets its normal place in the order of delivery to its receiver. If one of them fails before the commit,
+the earlier ones roll back too. See [Delivery guarantees](delivery-guarantees.md).
 
-A result exists in the worker's memory until it commits. If the worker dies in that interval, the outside step
-can run again. A committed result survives a lost acknowledgement and restarts. Records the step committed
-separately through `ITommandHandlingAttempt.CommitRecord` also survive.
-[Tommand handling attempts](tommand-handling-attempts.md)
+Until it is committed, a result exists only in the memory of the process. If the process ends before the commit, the handler can run
+again. A committed result survives restarts, even if the database's confirmation of the commit was lost. Records that the handler
+committed through `ITommandHandlingAttempt.CommitRecord` also survive. See
+[Tommand handling attempts](tommand-handling-attempts.md).
