@@ -100,8 +100,8 @@ instance in the listening phase, before that instance announces or discovers any
 endpoint over, so the two never run at the same time either. See [the process lock](storage.md#the-process-lock).
 
 Two instances can discover each other only if they store their state in different domain databases. This is a wrong
-configuration, in which neither instance has the endpoint's complete state. The instance that discovers the other one
-stops.
+configuration, in which neither instance is the endpoint's one correct instance. The instance that discovers the other
+one stops.
 
 ## Two instances in one process
 

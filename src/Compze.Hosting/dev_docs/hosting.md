@@ -199,9 +199,9 @@ can change both. Any number of endpoints can join a domain database.
   unless the endpoint [hands over between
   processes](../../Compze.Tessaging/dev_docs/storage.md#handover-between-processes).
 - **The lock is released last when the endpoint is disposed,** after its container. At that point, nothing in the
-  process publishes to or sends through the domain database any more, and everything that the container held has been
-  released, such as the table of a memory image state store. A stopped endpoint still holds the lock. So a host that
-  starts the same endpoint again in the same process must dispose the old instance first.
+  process publishes or sends through the endpoint any more, and everything that the container held has been released,
+  such as the table of a memory image state store. A stopped endpoint still holds the lock. So a host that starts the
+  same endpoint again in the same process must dispose the old instance first.
 - **Endpoints that start at the same time can create the shared tables at the same time.** A lock of the database server
   makes this safe across connections and processes.
 
