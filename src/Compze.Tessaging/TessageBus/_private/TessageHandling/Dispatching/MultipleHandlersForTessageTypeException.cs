@@ -9,6 +9,6 @@ class MultipleHandlersForTessageTypeException : Exception
    MultipleHandlersForTessageTypeException(string message) : base(message) {}
 
    internal static MultipleHandlersForTessageTypeException Create(Type tommandType, IReadOnlyList<EndpointId> knownHandlerIds, HandlerWaitEndReason waitEndReason) => new(
-      $"More than one known peer handles the tommand type {tommandType.GetFullNameCompilable()} ({string.Join(", ", knownHandlerIds)}), and none of them is connected. {waitEndReason.Description} "
-      + "A tommand is bound to one receiver when it is sent, and the intended receiver cannot be determined. This happens when an endpoint has replaced another one that is still known. Start the endpoint that is to handle the type. When it is connected, the tommand can be sent, and is bound to it.");
+      $"More than one known peer advertises handling the tommand type {tommandType.GetFullNameCompilable()} ({string.Join(", ", knownHandlerIds)}), and none of them is live. {waitEndReason.Description} "
+      + "A tommand binds to one specific receiver at send time, and with several known handlers there is no way to know which is current. This happens after a handler replacement whose retired endpoint is still known: bring the current handler up, so the send binds to the live one.");
 }
