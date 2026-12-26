@@ -159,7 +159,8 @@ accepts any traffic instead, await the endpoint's readiness:
 to wait:
 
 - **A type that the endpoint itself handles** is always ready.
-- **An exactly-once tommand** is ready when exactly one endpoint that handles it is connected, or when none is and exactly one is known.
+- **An exactly-once or at-least-once tommand** is ready when exactly one endpoint that handles it is connected, or when none is and exactly one is
+  known.
 - **A tuery or typermedia tommand** is ready when exactly one endpoint that handles it is connected.
 - **An [endpoint-addressed](~/docs/typermedia/endpoint-addressed-tessages.md) type,** which several endpoints can handle, is ready when at
   least one of them is connected.
