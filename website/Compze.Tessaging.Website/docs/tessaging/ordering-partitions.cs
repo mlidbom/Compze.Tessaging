@@ -26,9 +26,9 @@ class OrderReadModelEndpoint : ExactlyOnceEndpointDeclaration<OrderReadModelEndp
    public static string Name => "OrderReadModel";
    public static EndpointId Id { get; } = new(Guid.Parse("8B3E5D21-6C4F-4A97-B1E0-2D7F9A6C3E58"));
 
-   //Each order's tevents are handled one at a time, in the order they arrived, and different orders' at the same time.
-   //For every other ordered tessage, such as a replaced price list, which changes how every order is priced, it returns
-   //null: such a tessage is ordered among all the others.
+   //The tevents of each order are handled one at a time, in the order in which they arrived. Those of different orders are handled
+   //concurrently. For every other tessage, the partitioner returns null, so the tessage is ordered relative to all others. An
+   //example is a replaced price list, which affects every order.
    protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.PartitionHandlingOrderBy(tessage => tessage switch
    {
       IOrderTevent tevent => tevent.OrderId,
