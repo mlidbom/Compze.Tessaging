@@ -17,9 +17,13 @@ public interface IBestEffortTeventHandlerRegistrar
    /// unit of work rolls back, and the tevent is not handled again. The exception is logged, and thrown when the<br/>
    /// endpoint is disposed. The handler's token is cancelled when the endpoint's stop is forced<br/>
    /// (<see cref="Endpoints.IEndpoint.StopAsync"/>).</para>
-   /// <para>If <typeparamref name="TTevent"/> is a base type of exactly-once tevents, an exactly-once endpoint<br/>
-   /// handles those from other endpoints too, as described for <see cref="IExactlyOnceTeventHandlerRegistrar"/>. A<br/>
-   /// best-effort endpoint rejects them, and they stay undelivered in the publisher's outbox.</para>
+   /// <para>If <typeparamref name="TTevent"/> is a remotable base type of exactly-once tevents, such as<br/>
+   /// <see cref="IRemotableTevent"/>, an exactly-once endpoint handles those from other endpoints too, as<br/>
+   /// described for <see cref="IExactlyOnceTeventHandlerRegistrar"/>. A best-effort endpoint rejects them, and<br/>
+   /// they stay undelivered in the publisher's outbox.</para>
+   /// <para>A handler of a type that is not remotable, such as <see cref="ITevent"/>, does not subscribe the<br/>
+   /// endpoint to other endpoints' tevents. It gets the tevents that this endpoint publishes, and those that<br/>
+   /// arrive from other endpoints because of another subscription.</para>
    ///</remarks>
    ///<param name="handler">Gets the tevent, and a resolver for the components it needs.</param>
    ///<param name="order">Whether exactly-once tevents from other endpoints are handled in the order the endpoint<br/>
