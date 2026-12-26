@@ -4,7 +4,7 @@ All notable changes to Compze.Tessaging.MicrosoftSql will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 0.121.2-alpha
 
 - **The package's description no longer says "For Compze internal use only".** Reference the package directly if your exactly-once endpoints store their data in
   SQL Server.

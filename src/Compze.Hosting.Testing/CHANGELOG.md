@@ -4,7 +4,7 @@ All notable changes to Compze.Hosting.Testing will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 0.121.2-alpha
 
 - **The documentation comments and the README are rewritten,** and nearly every public type and member has a documentation comment now. No public type or member
   changed.

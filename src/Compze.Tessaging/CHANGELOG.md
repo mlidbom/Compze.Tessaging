@@ -4,7 +4,7 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 0.121.2-alpha
 
 - **Fixed: an endpoint stopped when it was connected to two endpoints that handle the same exactly-once or at-least-once tommand type,** as when a handler
   moves to another endpoint and both endpoints run for a while. Any endpoint that knew the type and discovered both stopped with an `ArgumentException`, also
