@@ -4,7 +4,7 @@ All notable changes to Compze.Tessaging.Hosting.Testing will be documented in th
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 0.121.3-alpha
 
 - **The texts of some exceptions are reworded,** in shorter sentences and standard technical English. The exception types and the values in the
   messages are unchanged. If your tests look for a text, check them.

@@ -4,7 +4,7 @@ All notable changes to Compze.Tessaging.Abstractions will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 0.121.3-alpha
 
 - **The texts of the exceptions and of the analyzer's warnings are reworded,** in shorter sentences and standard technical English. The exception
   types and the ids of the warnings, CompzeTeventive0013 and CompzeTeventive0014, are unchanged. If your code or your tests look for a text, check them.

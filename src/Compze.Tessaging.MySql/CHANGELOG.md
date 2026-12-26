@@ -4,6 +4,10 @@ All notable changes to Compze.Tessaging.MySql will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.121.3-alpha
+
+- No changes of its own: every release publishes all the packages of Compze.Tessaging's repository.
+
 ## 0.121.2-alpha
 
 - **The package's description no longer says "For Compze internal use only".** Reference the package directly if your exactly-once endpoints store their data in
