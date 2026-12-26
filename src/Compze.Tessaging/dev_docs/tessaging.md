@@ -1,205 +1,203 @@
 # Tessaging
 
-This document takes a developer who is new to the Tessaging code from zero to understanding what the system
-*is* — the paradigm, its consistency model, the engine at its heart, and the endpoints built around it. Its
-companions each take one part deeper: [the tevent delivery model](tevent-delivery-model.md) (how tevents
-travel and what each guarantee means), [peers](peers.md) (which peers an endpoint knows
-and how it uses their advertisements), [storage](storage.md)
-(the domain database and what Tessaging stores in it), [the wire protocol](the-wire-protocol.md) (what the
-transports send each other), and
-[Compze hosting](../../Compze.Hosting/dev_docs/hosting.md) (what running all of this looks
-like, in production and in tests).
+This document introduces the code of Tessaging to a developer who is new to it: what Tessaging is, its consistency
+model, the engine at its center, and the endpoints built around the engine. The website describes the same for users,
+beginning with [Tessaging](https://compze.net/docs/tessaging/introduction.html). These documents explain one part each:
 
-## Tessaging and its two siblings
+- [The tevent delivery model](tevent-delivery-model.md): how tevents are delivered, and what each guarantee means
+- [Peers](peers.md): which peers an endpoint knows, and how it uses their advertisements
+- [Storage](storage.md): the domain database, and what Tessaging stores in it
+- [The wire protocol](the-wire-protocol.md): what the transports send
+- [Compze hosting](../../Compze.Hosting/dev_docs/hosting.md): how endpoints are built and hosted, in production and in
+  tests
 
-**Tessaging** is the common paradigm: conversation through **tessages** — messages routed by their .NET
-type. A tessage's type is its whole contract: its kind, its delivery guarantee, its transactionality, its
-remotability, and its synchrony are all declared by the interfaces the type extends
-(`Compze.Tessaging.Abstractions`, `_TessageTypes..Interfaces.cs`), and the machinery that carries a tessage is chosen
-by reading its type.
+## Tessaging, Typermedia and the TessageBus
 
-Two siblings are built on the paradigm:
+In **Tessaging**, code communicates through *tessages*, messages that are routed by their .NET type. The type of a
+tessage determines everything about it: its kind, its delivery guarantee, whether it is sent and handled in a
+transaction, whether it can be sent to other endpoints, and whether its sender waits for it. The interfaces that the
+type implements declare this (`TessageTypes/_TessageTypes..Interfaces.cs` in Compze.Tessaging.Abstractions). They also
+determine which code delivers it.
 
-- **Typermedia** — the request/response style: hypermedia re-founded on types. A caller executes
-  **tueries** and **typermedia tommands** and follows the typed results to the next step. Ask now, get an
-  answer now.
-- **TessageBus** — the asynchronous style: the message bus re-founded on tessages. Handlers publish
-  **tevents** (multi-subscriber facts, routed by type compatibility) and send **tommands** (single-handler
-  instructions). Tell the world what happened — or direct one receiver — and trust it arrives.
+There are two communication styles:
 
-The delivery-guarantee ladder — best-effort, at-most-once, exactly-once — is declared in the shared type
-hierarchy and spans both siblings: a typermedia tommand is at-most-once; a TessageBus tommand is
-exactly-once; a tevent's type declares whether it is best-effort or exactly-once.
+- **Typermedia** is request and response. It applies the principle of hypermedia, to navigate an API by following links,
+  to .NET types. A caller executes **tueries** and **typermedia tommands**, waits for the typed results, and follows
+  them to the next step.
+- **The TessageBus** is asynchronous messaging. Handlers publish **tevents**, which any number of subscribers receive
+  according to their type, and send **tommands**, which have exactly one handler. The sender doesn't wait for handlers
+  in other endpoints.
 
-## The consistency law
+The interfaces for the delivery guarantees are shared by both styles. A tevent is best-effort or exactly-once. A
+TessageBus tommand is exactly-once or, for a handler that runs outside any transaction, at-least-once. A typermedia
+tommand is at-most-once, or nontransactional.
 
-**The consistency boundary is the endpoint in space and the execution in time: after each completed
-execution, the endpoint is consistent. Not eventually consistent — consistent.**
+## The consistency model
 
-The law is definitional and universal: every endpoint, of every tier, obeys it, which is what lets a
-reader determine the consistency model of any system by reading its topology and its handler registrations,
-and nothing else.
+**After each unit of work, an endpoint is consistent, and not only eventually consistent.** Everything that the handling
+of a tessage changes within the endpoint is committed in one transaction.
 
-What the law means concretely:
+This applies to every endpoint, of both kinds. So the consistency of a system can be seen from two things alone: which
+endpoints it has, and where and how each handler is registered. Comments in the code call this *the consistency law*.
 
-- **Consistency is decided by where a handler lives, and how it is registered there:** which side of the
-  endpoint boundary it lives on, and, on an exactly-once endpoint, whether its registration defers it. A
-  tessage's kind decides the *shape* of the conversation — a fact fans out, an instruction has one
-  receiver, a tuery returns a value. The handler's *home* and *registration* decide the when and the
-  atomicity.
-- **In-boundary is immediate and transactional.** Every handler in the endpoint's handler map that responds to
-  something raised within an execution runs *inside* that execution: tevent handlers participate in the
-  publisher's transaction; a tommand whose handler is in the handler map executes inline, in the sender's
-  execution. The endpoint's entire state — domain consequences, query models, tessaging bookkeeping —
-  commits atomically, once, per execution. In-boundary failure fails the execution: everything rolls back
-  together, which is precisely what the law demands.
-- **Unless the handler is deferred.** A deferred tommand handler (`RegisterDeferredTessageBusHandlers`, on
-  an exactly-once endpoint) never runs in its sender's execution. The endpoint admits the tommand to its
-  own inbox inside the sender's transaction — no outbox, no delivery stream, no transport — and handles it
-  in an execution of its own once the sender has committed: exactly once, the endpoint's sends to itself in
-  the order their senders committed, retried on failure according to the endpoint's retry policy. The
-  endpoint is consistent after each of the two executions, one after the other. It is how work of several
-  durable steps runs on one endpoint: each step's handler sends the next step to the endpoint itself.
-- **Cross-boundary is eventual, carried by the guarantee the tessage's type declares** and the delivery
-  machinery the receiving tier provides. Cross-boundary failure retries at the receiver; the sender's
-  execution is unaffected.
-- **The delivery-guarantee ladder is the orthogonal axis.** The tier (best-effort vs exactly-once) governs
-  what crossing the boundary guarantees; the law governs what happens within. A best-effort endpoint with
-  no durable state satisfies the law trivially — inline handling *is* its consistency.
+- **Where a handler is registered, and how, determines its consistency:** whether it is in the endpoint that publishes
+  or sends, and whether it is deferred, which is possible only in an exactly-once endpoint. The kind of a tessage
+  determines something else: how many handlers it has, and whether it has a result.
+- **Within the endpoint, handlers run immediately, in the same transaction.** The handlers of a tevent participate in
+  the publisher's transaction. A tommand that the endpoint itself handles runs in the sender's unit of work. So all
+  changes are committed together: to the domain's data, to query models, and to Tessaging's own tables. If a handler
+  fails, everything rolls back.
+- **A deferred tommand handler is an exception.** It is registered with
+  `ExactlyOnceEndpointBuilder.RegisterDeferredTessageBusHandlers`, and never runs in its sender's unit of work. The
+  endpoint stores the tommand in its own inbox, within the sender's transaction. The outbox, delivery streams and the
+  transport aren't involved. After the commit, the endpoint handles the tommand in a unit of work of its own: exactly
+  once, in the order in which the senders committed, and with retries according to the endpoint's retry policy. The
+  endpoint is consistent after each of the two units of work. Use this for work with several durable steps in one
+  endpoint: the handler of each step sends the next step to the endpoint itself.
+- **In another endpoint, changes become consistent eventually.** The type of the tessage declares the guarantee with
+  which it is delivered. If its handler fails, the receiving endpoint retries it, and the sender isn't affected.
+- **The kind of endpoint is independent of this.** Whether an endpoint is best-effort or exactly-once determines what is
+  guaranteed for tessages between endpoints. Within a best-effort endpoint, which stores nothing itself, handlers still
+  run immediately, in the sender's or publisher's unit of work.
 
-Because the handler map is fixed per endpoint instance, a given tommand type is *always*-inline,
-*always*-deferred or *never*-inline for that instance — there is no per-send lottery. Moving a handler
-across an endpoint boundary, and deferring a tommand handler, are therefore the framework's two consistency
-levers, and both are deliberately visible: in the topology, and where the handler is registered. Moving a
-handler is a real consistency refactoring, identical in meaning for tevents and tommands. `IStrictlyLocalTessage` kinds are
-the *pinned* ones — the type-level promise that their handlers may never leave the boundary at all — where
-an ordinary tommand is location-flexible and inherits whatever consistency its current home implies.
+The handler map of an endpoint instance never changes. So for this instance, a type of tommand is always handled
+immediately, always deferred, or always sent to another endpoint. There are two ways to change the consistency of a
+handler: to move it to another endpoint, or to defer it. Both are visible, in the topology or in the registration, and
+both change the behavior of the system, for tevents and tommands alike. A type that implements
+`TessageTypes.IStrictlyLocalTessage` can be handled only in the endpoint that sends it. The handler of any other tommand
+can be moved, and its consistency then follows from where it is.
 
-**The price tag, stated up front:** an execution is one transaction, so everything in-boundary sums — every
-participating handler adds latency and lock-hold time, and locks are held across the awaits of async
-handlers. The boundary is a performance boundary too. The sanctioned responses all live inside the model,
-at per-relationship granularity, each visible in structure:
+**What it costs.** A unit of work is one transaction, so the durations of all participating handlers add up. Each makes
+it take longer and hold its locks longer. Locks are also held while an asynchronous handler awaits something. So the
+endpoint is also a boundary for performance. If this costs too much, there are three solutions within the model, each
+for a specific handler, and each visible in the code:
 
-1. **Split the endpoint** — buy an eventual-consistency seam, deliberately, exactly where scale demands
-   it. Endpoints are cheap by design (see "Domains, endpoints, processes").
-2. **Observe instead of participate** — for reactions the endpoint's consistency does not depend on.
-3. **Defer across the seam** — send a tommand to another endpoint (including a purpose-built worker
-   endpoint) when the work is genuinely new work.
+1. **Divide the endpoint.** Exactly where it is needed, consistency then becomes eventual. Endpoints are designed to be
+   cheap: see [domains, endpoints and processes](#domains-endpoints-and-processes).
+2. **Observe instead of participating,** for a reaction on which the endpoint's consistency doesn't depend.
+3. **Send a tommand to another endpoint, or to a deferred handler,** if the work is a separate task. The other endpoint
+   can exist only for such work.
 
-**The law's limit, stated plainly:** it is a *handling* boundary, not a data prison. The framework enforces
-it absolutely over its own machinery — in-boundary there is no eventual path at all, and every endpoint's
-tessaging state is segregated — but domain data is the domain designers' business, and nothing stops domain
-code in one endpoint from touching tables another endpoint considers its own. The boundary has the same
-status as an aggregate boundary in DDD: a discipline the framework supports structurally and cannot police.
+**What isn't ensured.** The model applies to the handling of tessages. Tessaging ensures it completely for what it
+controls: within an endpoint, nothing is handled eventually unless it is deferred, and each endpoint has its own tables.
+But it can't control the domain's data. Code in one endpoint can still change tables that another endpoint considers its
+own. In this respect, an endpoint is like an aggregate in DDD: a rule that the framework supports with its structure,
+but can't enforce.
 
 ## The LocalTessagingEngine
 
-The **LocalTessagingEngine** is the tessage-conversing heart of one container — one set of wiring. It is
-what every Tessaging application composes, and for many applications it is all of Tessaging they ever
-compose: tevents restructuring the internal flow of one process, local navigation structuring its request
-handling, all of it on the caller's execution, in the caller's execution context.
+The **LocalTessagingEngine** handles tessages within one container. Every application that uses Tessaging has one,
+either directly or in an endpoint. For many applications, it is all of Tessaging that they need: they publish tevents to
+structure the flow within a process, and use local navigation to structure the handling of requests. Handlers run in the
+caller's context, as part of the call.
 
-- **Exactly one per container.** Composing a second explodes at build time.
-- **It is not an endpoint.** It has no identity, no address, no peers, no advertisement. An endpoint is
-  an engine plus identity and a wire (see "Endpoints" below).
-- **It has no lifecycle phases.** Its only background machinery is observation dispatch — created with it,
-  drained at its disposal; everything else it does happens on its callers' executions.
+- **A container has exactly one.** Registering a second one throws an exception.
+- **It isn't an endpoint.** It has no identity, no address, no peers and no advertisement. An endpoint is an engine with
+  an identity and a transport: see [Endpoints](#endpoints).
+- **It has no start.** It works as soon as the container has been built. Only observers run in the background.
+- **It has one stop, which is final** (`LocalTessagingEngine.StopOperation`). The engine rejects units of work that
+  begin to publish or send. It waits for those that have begun, and then until its observers have observed every
+  committed tevent. If the engine itself fails, the same stop begins, and is forced.
+- **An endpoint adds its own phases to the stop of its engine** (`_private.IEndpointLifecycle`,
+  `LocalTessagingEngine.AttachEndpointLifecycle`). Before the engine's own phases, they stop everything that is
+  connected to other endpoints. After them, they settle who owns the process lock. So `IEndpoint.StopAsync`,
+  `IEndpoint.Stopped` and the stop after a fatal failure belong to the engine. Each guarantee about a stop is
+  implemented once, for endpoints and for containers without one. The endpoint can't simply stop itself and then the
+  engine. Nearly every fatal failure of an endpoint occurs in its router, inbox, transport or process lock, and those
+  must then be stopped first.
 
-The engine owns four things:
+The engine has four parts:
 
-1. **The handler map** — the closed set of what this component understands.
-2. **The executor** — the one implementation of handler execution.
-3. **The application-facing interfaces** — the publishers and navigators application code injects.
-4. **Tevent observation** — the transaction-ignoring watch surface.
+1. **The handler map** contains all registered handlers.
+2. **The executors** run the handlers.
+3. **The interfaces for the application** are the publishers and navigators that application code gets from the
+   container.
+4. **The observation of tevents** runs outside every transaction.
 
 ### The handler map
 
-The `TessageHandlerMap` is an immutable map from tessage type to handler, produced when the engine is
-built and never modified afterward:
+`HandlerRegistration.TessageHandlerMap` maps each tessage type to its handlers. It is created when the container or the
+endpoint is built, and never changes.
 
-- **Tevent handlers** are multi-subscriber: a published tevent reaches every handler whose subscribed type
-  it is compatible with, through the type hierarchy.
-- **Tueries and tommands** (of either sibling) have exactly one handler each; declaring a second handler
-  for the same type explodes at build.
-- The handler map is the single source of truth for the engine's **advertisement**: the remotable types it
-  serves, as canonical type-id strings, computed once. An engine's advertisement can only change by
-  building a new engine — which is what a process restart does.
+- **Any number of handlers can subscribe to a tevent.** A published tevent runs every handler whose subscribed type is
+  compatible with its type.
+- **Each tuery type and each tommand type has exactly one handler.** Registering a second one throws an exception.
+- **The advertisement of an endpoint is derived from it.** It contains the type ids of all remotable types that the
+  endpoint handles or subscribes to, and is computed once. So it can change only when a new endpoint is built, as after
+  a restart.
 
-### The executor
+### The executors
 
-One choreography — the `TessageHandlerExecutor` — executes **the handler map's full response** to a tessage in
-one execution context:
+`_private.TessageHandlerExecutor` runs handlers for the engine:
 
-- a **tevent**'s response is *every* compatible handler, all within the one unit of work — the tessage is
-  the unit of handling, so its handlers commit or retry as a whole; partial handling is unrepresentable;
-- a **tommand** handler runs in a unit of work — it receives an `IUnitOfWorkResolver`;
-- a **tuery** handler runs in a scope — it receives an `IScopeResolver`.
+- **A tevent** runs all matching handlers, in one unit of work. They commit together or are retried together, so a
+  tevent is never handled only partly.
+- **A tommand** runs its handler in a unit of work. The handler can get the `UnitOfWork.IUnitOfWorkResolver`.
+- **A tuery** runs its handler in a scope. The handler can get the `Abstractions.IScopeResolver`.
 
-Every arrival path calls this one executor: the application-facing interfaces (including a tommand send whose handler is in
-the handler map — the inline path the consistency law mandates), an endpoint's inbox, an endpoint's transport
-server. There is exactly one implementation of "run this handler map's response correctly", and therefore
-exactly one policy for its failures: a tessage of a single-handler kind that reaches an engine with no
-handler for it raises the no-handler exception family — which, per
-[peers](peers.md), indicates that the handler-availability timeout expired.
+The interfaces for the application, the inbox, and the dispatcher of best-effort tevents use this class. Two others
+exist:
 
-### The application-facing interfaces
+- **`_private.TypermediaHandlerExecutor`** runs the handlers of the tueries and typermedia tommands that an endpoint
+  serves, for calls from other endpoints and clients, and for calls that the endpoint makes to itself. It adds what such
+  a call requires: a deadline, a cancellation, and a classification of failures. If the database selects a tommand's
+  transaction as the victim of a deadlock, it runs the handler again, up to five times in total.
+- **`AtLeastOnce.NonTransactionalTommandRunner`** runs nontransactional tommand handlers: see [the tommand
+  runner](storage.md#the-tommand-runner).
 
-Application code never touches the engine directly; it injects these interfaces:
+If a tuery or tommand without a handler reaches the handler map, it throws an `Exceptions.NoHandlerException`. A send to
+other endpoints throws other exceptions, usually after its timeout: see [peers](peers.md#waiting-sends).
 
-- `IUnitOfWorkTeventPublisher` / `IIndependentTeventPublisher` — publishing tevents from inside a unit of
-  work, or from code that must not be inside one.
-- `ILocalTypermediaNavigatorSession` / `IIndependentLocalTypermediaNavigator` — executing strictly-local
-  tueries and tommands in the caller's session, or independently.
+### The interfaces for the application
 
-The UnitOfWork/Independent axis is
-[the unit of work](https://github.com/mlidbom/Compze.Infrastructure/blob/main/src/Compze.UnitOfWork/dev_docs/unit-of-work.md): the prefix
-names the weakest context the whole surface requires, and the Independent* interfaces assert no ambient transaction.
+Application code never uses the engine's classes directly. It uses these interfaces. The last four require an endpoint
+or a client:
 
-Every published tevent gets in-boundary participation — delivery to this engine's subscribed handlers,
-inside the publisher's execution, per the consistency law. Whether a tevent *also* travels further is a
-property of its type, honored by whatever delivery machinery the composition possesses; the publisher
-is the same either way (see [the tevent delivery model](tevent-delivery-model.md)).
-
-The whole set — including the remote-facing interfaces an endpoint adds — by need:
-
-| Need | Interface | Requires |
+| To do this | Use | Requires |
 |---|---|---|
-| Publish a tevent inside my unit of work | `IUnitOfWorkTeventPublisher` | Ambient transaction (asserted) |
-| Publish a tevent as its own unit of work | `IIndependentTeventPublisher` | No ambient transaction (asserted) |
-| Send an exactly-once tommand inside my unit of work | `IUnitOfWorkTommandSender` | Exactly-once tier |
-| Send an exactly-once tommand as its own unit of work | `IIndependentTommandSender` | Exactly-once tier |
-| Execute strictly-local tueries/tommands in my session | `ILocalTypermediaNavigatorSession` | — |
-| Execute strictly-local tueries/tommands independently | `IIndependentLocalTypermediaNavigator` | — |
-| Navigate another endpoint's typermedia | `IRemotableTypermediaNavigator` | An endpoint (any tier) |
-| Navigate typermedia from outside any endpoint | `TypermediaClient` | A registry that lists the endpoints, or their addresses |
+| Publish a tevent in the current unit of work | `TessageBus.IUnitOfWorkTeventPublisher` | An ambient transaction, which is asserted |
+| Publish a tevent in its own unit of work | `TessageBus.IIndependentTeventPublisher` | No ambient transaction, which is asserted |
+| Execute strictly local tueries and tommands in the current session | `Typermedia.ILocalTypermediaNavigatorSession` | |
+| Execute strictly local tueries and tommands independently | `Typermedia.IIndependentLocalTypermediaNavigator` | |
+| Send a TessageBus tommand in the current unit of work | `TessageBus.IUnitOfWorkTommandSender` | An exactly-once endpoint |
+| Send a TessageBus tommand in its own unit of work | `TessageBus.IIndependentTommandSender` | An exactly-once endpoint |
+| Navigate the typermedia of endpoints, from an endpoint | `Typermedia.IRemotableTypermediaNavigator` | An endpoint of either kind |
+| Navigate the typermedia of endpoints, from outside any endpoint | `Client.TypermediaClient` | A registry that lists the endpoints, or their addresses |
 
-### Tevent observation
+The prefix of a name shows the context that all members of the interface require. `UnitOfWork…` means that there is a
+unit of work. `Independent…` means that there is none, which these interfaces assert. See [the document on units of
+work](https://github.com/mlidbom/Compze.Infrastructure/blob/main/src/Compze.UnitOfWork/dev_docs/unit-of-work.md).
 
-Observation is the deliberately transaction-ignoring watch surface — and it is the one in-boundary surface
-*explicitly outside the consistency model*: watching, never participating.
+Every published tevent runs the subscribed handlers in the same container, within the publisher's unit of work. Its type
+determines whether it is also sent to other endpoints. The publisher is the same in both cases: see [the tevent delivery
+model](tevent-delivery-model.md).
 
-- **Observers observe committed facts only.** A tevent published within an execution is queued for its
-  observers at commit and dispatched after — an uncommitted tevent is not yet a fact, and an observer must
-  never watch an execution that never happened.
-- **Observation runs off-thread** (the engine's `TeventObservationDispatcher`), isolated from the caller in
-  both directions: an observer's failure never fails the caller, and an observer's latency never blocks the
-  caller. Dispatch is per-observer FIFO, so an observing read model still sees order.
-- **Observer failures are never swallowed**: they route to the background-exception reporter — production
-  logs loud, and the testing host's disposal rethrows them. The testing host's wait for no tessages in flight covers the
-  observation queues, so a test cannot pass with observation work in flight.
+### Observing tevents
 
-Observation is declared through the same builder as everything else, under its own verb (`ObserveTevents`),
-so the distinct semantics are visible at the declaration site. The full observation contract — what an
-observer accepts by dropping to this rung — is in
-[the tevent delivery model](tevent-delivery-model.md).
+An observer only gets tevents, and doesn't participate. It is the only thing within an endpoint that isn't part of the
+consistency model.
+
+- **Observers get only committed tevents.** A tevent is queued for its observers when its unit of work commits. An
+  observer never gets a tevent from a unit of work that rolled back.
+- **They run on background threads** (`_private.TeventObservationDispatcher`). A failing or slow observer never affects
+  the publisher. Each observer has its own queue, so it gets tevents in order.
+- **Their failures are reported.** They are logged, and the disposal of an endpoint or a testing host throws them. The
+  testing host also waits for the observers before it reports that no tessages are in flight, so a test can't pass while
+  they still have work.
+- **A stop also rejects what an observer publishes while the observers finish.** By then, an endpoint has already
+  stopped delivering. So such a tevent would reach no other endpoint, and nobody would notice. An observer that
+  publishes must be ended before the stop, with `IDynamicTeventObservation.EndAsync`.
+
+Observers are registered with a separate method, `ILocalTessagingEngineBuilder.ObserveTevents`, so that the difference
+is visible in the code. [The tevent delivery model](tevent-delivery-model.md#observetevents-observation) describes
+everything that an observer can rely on.
 
 ## Building an engine
 
-The engine is declared through its **builder** in one visible block, and the declaration is the one and
-only way anything gets into the engine.
+Everything in an engine is declared through its **builder**, in one place. Only dynamic observers can be created later,
+with `TessageBus.IDynamicTeventObservers`.
 
-**Every registration surface follows one idiom**: a builder method takes an `Action` over a short-lived
-registrar and returns the builder —
+**All registration methods work in the same way.** They take a callback, which gets a registrar, and return the builder:
 
 ```csharp
 ILocalTessagingEngineBuilder RegisterTessageBusHandlers(Action<ITessageBusHandlerRegistrar> register);
@@ -207,17 +205,16 @@ ILocalTessagingEngineBuilder RegisterTypermediaHandlers(Action<ITypermediaHandle
 ILocalTessagingEngineBuilder ObserveTevents(Action<ITeventObservationRegistrar> observe);
 ```
 
-`ILocalTessagingEngineBuilder` is what a plain container's engine is declared through, and `EndpointBuilder`
-implements it too, retaining methods of its own that return `EndpointBuilder` for its chains: one method that
-takes it declares an application's handlers for either composition.
+`Engine.ILocalTessagingEngineBuilder` is the builder for a container without endpoints. `Endpoints.EndpointBuilder`
+implements it too, and has methods of its own that return an `Endpoints.EndpointBuilder`, so that calls can be chained.
+So one method that takes an `Engine.ILocalTessagingEngineBuilder` can register an application's handlers for both.
 
-The registrar exists only inside the callback. Nothing can hold a registrar and mutate the engine later:
-the callback's end is the registration's end, the build closes the handler map, and any attempt to register
-afterward explodes. Encapsulation and chainability come from the same shape.
+A registrar can be used only within its callback. So no code can keep a registrar and change the engine later. After the
+build, every attempt to register something throws an exception.
 
-There is one handler registrar per communication style: the TessageBus's takes tevents and exactly-once
-tommands, Typermedia's takes tueries and typermedia tommands. Within each, the tessage's own type carries its
-kind, guarantee, and synchrony, so the verbs differ only by handler shape:
+There is one registrar for each communication style: one for tevents and TessageBus tommands, and one for tueries and
+typermedia tommands. Each has a member for each kind of tessage. The type of the tessage determines its kind and its
+guarantee, so the methods of a registrar differ only in the parameters of the handler:
 
 ```csharp
 container.Registrar.LocalTessagingEngine(engine => engine
@@ -235,214 +232,220 @@ container.Registrar.LocalTessagingEngine(engine => engine
       .ForTevent((IAccountTevent tevent) => ...)));
 ```
 
-Type mappings are not declared on the engine builder: a component declares the assemblies whose type
-identities it needs where it is registered, through the registrar
-(`registrar.RequireMappedTypesFromAssemblyContaining<T>()`), and the container composes one type map from every
-such declaration — serving persistent stores and, when an endpoint wraps the engine, the wire. Store integrations (a tevent store's `HandleTaggregate`, a document db's
-`HandleDocumentType`) plug into this same registration surface: they are handler contributors like any
-other, arriving before the build like everything else.
+**Type mappings aren't declared on this builder.** Each component declares which assemblies' mappings it needs where it
+is registered, with `registrar.RequireMappedTypesFromAssemblyContaining<T>()`. The container composes one type map from
+all these declarations. Stores use it, and endpoints use it for what they send.
 
-The same declaration block is the surface *everywhere* — a plain container, a best-effort endpoint, an
-exactly-once endpoint — so an application's handler registrations run unchanged under any composition.
+**Stores register handlers in the same way.** The tevent store's `HandleTaggregate` and the document db's
+`HandleDocumentType` register their handlers with the same registrars, before the build.
 
-## Synchrony follows the call
+The same registrations work in a container without endpoints, a best-effort endpoint and an exactly-once endpoint, as
+long as the endpoint can honor the guarantees of the types.
 
-Every door has a synchronous form beside its asynchronous one — `Publish`/`PublishAsync`, `Send`/`SendAsync`,
-`Execute`/`ExecuteAsync`, `Get`/`GetAsync`, `Post`/`PostAsync` — and every handler kind has a synchronous
-registration form beside its asynchronous one, exactly-once kinds included:
+## Synchronous and asynchronous calls
 
-- **A synchronous call runs only handlers registered in their synchronous form.** It runs them on the calling
-  thread, and waiting there for an asynchronous one would need a free thread-pool thread, which stalls while
-  the pool is busy. If it encounters an asynchronous registration, it fails before any handler runs, saying to make
-  the asynchronous call or register the synchronous form. The check goes by the form a handler was
-  registered in, never by whether its task happened to be complete, so it fails the same way every time.
-- **An asynchronous call runs either kind.**
-- **The synchronous paths are synchronous down to the database:** an exactly-once tevent's outbox rows, a
-  tommand's outbox or inbox rows, and the bind of a tommand to its receiver, each on the calling thread,
-  with the same rows, transaction and order as the asynchronous path. Never a multi-statement command on
-  PostgreSQL, whose second statement Npgsql would send from the pool.
-- **The administration surfaces are async** — readiness is an awaitable by nature.
+Every method that publishes, sends or executes has a synchronous and an asynchronous form: `Publish` and `PublishAsync`,
+`Send` and `SendAsync`, `Execute` and `ExecuteAsync`, `Get` and `GetAsync`, `Post` and `PostAsync`. Every kind of
+handler can also be registered in a synchronous and an asynchronous form.
 
-The unit-of-work choreography is async-flow-safe: the ambient transaction flows across awaits. The
-consequence the consistency law makes explicit — locks held across the awaits of in-boundary handlers — is
-part of the law's price tag, addressed by its three alternatives, never by weakening a handler's transactionality.
+- **A synchronous call runs only handlers that were registered in their synchronous form.** They run on the calling
+  thread. To wait for an asynchronous handler there would require a free thread-pool thread, and the call could hang
+  while the thread pool is busy. If a handler was registered in its asynchronous form, the call throws an exception
+  before any handler runs. The message says to use the asynchronous call, or to register the synchronous form. Only the
+  form of the registration counts, and not whether the handler's task happened to be complete. So the call always fails
+  in the same way.
+- **An asynchronous call runs both.**
+- **The synchronous calls are synchronous down to the database.** The outbox rows of an exactly-once tevent, the outbox
+  or inbox rows of a tommand, and the binding of a tommand to its receiver are all executed on the calling thread. The
+  rows, the transaction and the order are the same as in the asynchronous form. On PostgreSQL, no command contains
+  several statements, because Npgsql would send the second one from a thread-pool thread.
+- **The administration is only asynchronous.** So is awaiting readiness.
 
-The Teventive taggregate model raises tevents synchronously from constructors and domain methods, and the
-store publishes them with `Publish` where they are raised, exactly-once tevents too. So a participation
-handler of a taggregate's tevents is registered in its synchronous form.
+In an asynchronous unit of work, the ambient transaction flows across each `await`. So its locks are held while a
+handler awaits something. This is part of [what consistency costs](#the-consistency-model). The three solutions there
+apply. A handler never becomes less transactional to avoid it.
 
-## Domains, endpoints, processes
+Taggregates of Compze.Teventive publish tevents synchronously, from constructors and methods. The store publishes each
+immediately, with `Publish`, also exactly-once tevents. So a participating handler of a taggregate's tevents must be
+registered in its synchronous form.
 
-Three concepts, deliberately orthogonal:
+## Domains, endpoints and processes
 
-- **The domain (or subdomain)** owns the database and the model. **A database belongs to a domain — never
-  to an endpoint.** The domain's aggregates, query models, and stores live in it, shared among the domain's
-  endpoints as the domain designers see fit — domain data is not Tessaging's business.
-- **The endpoint** is a consistency-and-handling unit *within* a domain: its own container, engine, handler map,
-  identity, address, and segregated tessaging state. An endpoint can be a microservice inside a
-  potentially huge domain, knowing almost nothing of the rest of it — it declares its own type mappings and
-  its own serializer, which is what makes extracting it to its own process a deployment act rather than an
-  untangling. **Any number of endpoints live in one domain, and adding one is a handful of lines of code.**
-- **The process** is pure deployment. A domain's endpoints may span processes; one process may host
-  endpoints of several domains; the choice is free — except that **an endpoint runs in exactly one
-  process at a time**. Two processes claiming the same endpoint is a misconfiguration that fails loud
-  at startup (the endpoint catalog's process lock — see [storage](storage.md));
-  tolerating it — failover, fault tolerance — is its own future design effort.
+These three concepts are independent of each other:
 
-A **host** (`EndpointHost`, in `Compze.Hosting`) is an optional convenience owning several endpoints'
-lifecycles in one process. Endpoints are first-class; a host adds nothing an endpoint cannot do alone, and
-co-hosted endpoints converse exactly as separated ones do — through real transport connections, never
-through a same-process shortcut.
+- **A domain, or subdomain,** has a database and a model. **A database belongs to a domain, and never to an endpoint.**
+  It contains the domain's aggregates, query models and stores. The designers of the domain decide how its endpoints
+  share them. Tessaging isn't involved in this.
+- **An endpoint** is a unit of consistency and handling within a domain. It has its own container, engine, handler map,
+  identity and address, and its own tables for Tessaging. In a large domain, an endpoint can be like a microservice,
+  with almost no knowledge of the rest. It declares its own type mappings. So moving it to another process is only a
+  matter of deployment. **A domain can have any number of endpoints, and a new one takes only a few lines of code.**
+- **A process** is only a matter of deployment. The endpoints of a domain can be distributed among several processes,
+  and one process can host endpoints of several domains. There is one restriction: **an exactly-once endpoint runs in
+  only one process at a time.** If a second process starts it, the start fails, or the first process hands the endpoint
+  over to it: see [the process lock](storage.md#the-process-lock). There is no failover to a second process that is
+  already running.
 
-## Tessaging storage within the domain database
+A **host** (`Compze.Hosting.EndpointHost`) is optional. It controls the lifecycles of several endpoints in one process,
+and does nothing that an endpoint can't do alone. Endpoints in the same host communicate through their transports,
+exactly as endpoints in different processes do.
 
-The exactly-once machinery's atomicity *is* its co-location with domain data: the outbox row commits inside
-the sending execution's transaction, and the inbox's handled-bookkeeping commits inside the receiving
-execution's transaction. Every endpoint's tessaging state therefore lives in the **same database as the
-domain data its executions touch** — segregated per endpoint: each endpoint owns a prefixed table-set (its
-inbox, outbox, and durably stored known peers, under the endpoint's name as prefix), the domain-level tables
-(type-id interner, tevent store, document db, endpoint catalog) are shared by every endpoint that joins,
-and the endpoint catalog enforces name uniqueness and the one-process-per-endpoint rule. A best-effort
-endpoint has no database and none of the above; the law and the boundary hold for it unchanged. The whole
-story — the prefix rule, the catalog, the process lock, schema creation — is
-[storage](storage.md).
+## Tessaging's tables in the domain database
+
+An exactly-once endpoint writes to its outbox in the same transaction in which the sending unit of work changes the
+domain's data, and to its inbox in the same transaction in which the handling unit of work changes it. This is possible
+only because all of it is in the **same database**. Each endpoint has its own tables for its inbox, its outbox and its
+known peers. Their names begin with the endpoint's name. All endpoints in the database share the tables of the domain:
+the type id interner, the tevent store, the document db and the endpoint catalog. The catalog ensures that endpoint
+names are unique, and the process lock that only one process at a time runs an endpoint. A best-effort endpoint has no
+database, and nothing of this. The consistency model applies to it in the same way. [Storage](storage.md) describes all
+of it.
 
 ## Endpoints
 
-An **endpoint** is an engine given identity and a wire: an `EndpointId` (stable identity across restarts),
-one transport server with one address, discovery and announcement, the router, known peers, and the
-TessageBus delivery machinery of its tier. There are exactly two endpoint types
-(`Compze.Tessaging.Endpoints`), and they differ **only in their TessageBus rung** — what crossing the
-boundary guarantees:
+An **endpoint** is an engine with an identity and a transport. It has an `Endpoints.EndpointId`, which stays the same
+across restarts, one transport server with one address, discovery, a router, and known peers. The two kinds
+(`Compze.Tessaging.Endpoints`) differ in **what they guarantee for tessages between endpoints**:
 
-- **`BestEffortEndpoint`.** No database. Known peers tracked for the process's lifetime; per-peer best-effort tevent
-  queues that outlive connections (queue-while-down, `RequirePeers` queues for peers that must be discovered before
-  anything is dropped, a bound per peer, `DoNotQueueTeventsFor` opt-down); arriving tessages dispatch
-  through the engine's executor.
-- **`ExactlyOnceEndpoint`.** Everything above, plus the durable vertical in its domain's database:
-  the inbox (receiver dedup, transactional retry), the outbox (durable rows, recovery backlog, per-peer
-  exactly-once in-order delivery streams, and tevents held for `RequirePeers` peers until they are discovered), durably
-  stored known peers, and the tommand senders —
-  `IUnitOfWorkTommandSender` / `IIndependentTommandSender`.
+- **`BestEffort.BestEffortEndpoint`** has no database. It stores its known peers in memory, until its process ends. It
+  has a queue in memory for each peer, which isn't tied to a connection, contains at most 10,000 best-effort tevents,
+  and can be turned off for a peer with `EndpointBuilder.DoNotQueueTeventsFor`. With `EndpointBuilder.RequirePeers`, it
+  holds tevents for a peer that hasn't been discovered yet. The engine's executor runs the handlers of arriving tevents.
+- **`ExactlyOnce.ExactlyOnceEndpoint`** has all of this, and more in the domain database: an inbox, which deduplicates
+  and retries; an outbox, with an exactly-once, in-order delivery stream for each peer; exactly-once tevents that are
+  held for required peers; and stored known peers. It also provides `TessageBus.IUnitOfWorkTommandSender` and
+  `TessageBus.IIndependentTommandSender`.
 
-Both endpoint types serve **all four message kinds, unconditionally**. What an endpoint understands is its
-handler map; what it announces to peers is its advertisement; which machinery carries a given tessage is decided by the
-tessage's type *and the consistency law*: a send whose handler is in the handler map executes inline, in the
-sender's execution — exactly-once by construction, no delivery machinery involved — unless the handler is
-deferred, when the endpoint's own inbox handles it after the sender commits, and a send whose handler lives
-elsewhere crosses the boundary through the tier's machinery. Typermedia behaves identically
-on both tiers — request/response neither queues nor persists. A send whose guarantee the composition cannot
-honor fails loud, never silently downgrades.
+Both kinds publish and receive best-effort tevents, and serve and call typermedia, in the same way. Only an exactly-once
+endpoint can publish and receive exactly-once tevents, and send and handle TessageBus tommands. If a type requires a
+guarantee that the endpoint can't honor, an exception is thrown. The guarantee is never weakened silently.
 
-An endpoint also extends the set with the remote-facing interfaces: `IRemotableTypermediaNavigator` for
-navigating other endpoints' typermedia, and (on the exactly-once tier) the tommand senders.
+**How a tessage is delivered depends on its type, and on where its handler is:**
 
-The third composed shape is the **pure client** — `TypermediaClient`: a navigator and a transport client
-with no server, for a program that calls endpoints' typermedia and is no endpoint itself. It finds the endpoints through a
-registry, and its navigator behaves as an endpoint's: it waits for the endpoint that a call goes to, also while a new process
-replaces the current one.
+- If the endpoint itself handles a tommand, the handler runs immediately, in the sender's unit of work, without any
+  delivery. If the handler is deferred, the endpoint's own inbox handles the tommand after the sender's commit.
+- If another endpoint handles it, it is delivered through the outbox.
+- If the endpoint itself handles a tuery or typermedia tommand that it sends with
+  `Typermedia.IRemotableTypermediaNavigator`, `_private.TypermediaLoopback` executes it in the same way as a call from
+  another endpoint, but without the transport.
 
-Each endpoint type is a plain composition root: it openly lists its parts, and composition choices are
-parameters filled through its builder (`ExactlyOnceEndpointBuilder` /
-`BestEffortEndpointBuilder`) — see the composition walk-through in
-[Compze hosting](../../Compze.Hosting/dev_docs/hosting.md).
+`Client.TypermediaClient` is for a program that calls the typermedia of endpoints, and isn't an endpoint itself. It has
+a navigator and a transport client, and no server. It discovers the endpoints through a registry. Its navigator behaves
+like that of an endpoint: a call waits for its endpoint, also while a new process replaces the current one.
+
+An endpoint's parts are registered openly, in one place (`Endpoints.EndpointBuilder`). What can be chosen is set with
+the methods of `ExactlyOnce.ExactlyOnceEndpointBuilder` or `BestEffort.BestEffortEndpointBuilder`. See [endpoint
+declarations](endpoint-declarations.md#the-build).
 
 ### One router, one advertisement
 
-Each endpoint runs one router (`TessagingRouter`), which adds delivery to the router of a `TypermediaClient` (`TypermediaRouter`). Connections are keyed by `EndpointId`; routes are
-derived from peers' advertisements — tevent subscriptions by type-assignability, single-handler kinds by
-exact type — with one route policy across all kinds: several known handlers for a single-handler type
-is a diagnosable send-time condition whose remedy is bringing the current handler up, never a crash and
-never a silent pick.
+Each endpoint has one router (`Routing.TessagingRouter`). It adds delivery to `Routing.TypermediaRouter`, which is also
+the base class of the router of a `Client.TypermediaClient`. The router has one connection for each
+`Endpoints.EndpointId`. The advertisements of the peers determine the routes. A tevent matches a subscription if its
+type is assignable to the subscribed type. For all other kinds, the type must be exactly the same. If several connected
+endpoints handle a tuery or a typermedia tommand, the router never chooses one silently. The call waits until only one
+is connected, and its exception names the endpoints. For TessageBus tommands, only one connected endpoint may handle a
+type. If a second one connects, the router can't add its route, which is a fatal failure of the endpoint.
 
-Discovery is one question: every endpoint serves the endpoint-information query over its one transport
-server, responding with its name, its `EndpointId`, and its advertisement. One advertisement describes
-everything the endpoint serves, for every message kind.
+Discovery needs only one query. Every endpoint responds to it through its transport server, with its name, its
+`Endpoints.EndpointId` and its advertisement, which contains all kinds of tessages.
 
-Routes lead only to *other* endpoints. Nothing self-addressed ever crosses the wire: the handler map serves
-tommands inline and tevents by in-boundary participation, so the router maintains no connection to self.
+Routes lead only to other endpoints. An endpoint never sends anything to itself through the transport, so its router has
+no connection to itself.
 
 ### Known peers and administration
 
-An endpoint records the identity and latest advertisement of every peer it discovers. A best-effort endpoint
-holds these in memory for the process's lifetime. An exactly-once endpoint stores them in its database.
-The endpoint uses known peers for fan-out, receiver binding, queue-while-down and waiting. When
-a peer removes types from its advertisement, pending tessages of those types are stranded and reported. The
-whole story is
-[peers](peers.md).
+An endpoint stores the identity and the latest advertisement of every peer that it discovers, in memory or in its
+database. They determine who gets a tevent, to whom a tommand is bound, for which peers tevents are queued, and whether
+a send must wait. If a peer's new advertisement lacks earlier types, the undelivered tessages of these types are
+stranded, which is logged. See [peers](peers.md).
 
-Administration surfaces:
+For observing and administering an endpoint, there are:
 
-- **Known peers, read-only** (`IKnownPeers`): the known peers, for observation and waiting. Retiring a
-  departed peer deliberately — resolving what is held for it, removing it from the peer registry — is future design,
-  deliberately unimplemented: [removing known peers](peers.md#removing-known-peers-future-design-deliberately-unimplemented).
-- **Readiness** (`IEndpoint.AwaitReadinessAsync`): awaitable "handlers for these types are available" —
-  safe to start taking traffic.
-- **The administration bus** (`ITessagingAdministration`): every endpoint's own administration. Today, in the
-  endpoint's own process: its tessages marked failed, listed and retried through a typermedia API of its own
-  (`IAdministrationNavigator`), and administration tevents (`ITessageHandlingAttemptFailed`, `ITessageMarkedFailed`) delivered to the
-  observers it declares with `ObserveAdministrationTevents`. Increment 1 of
-  [the administration bus's design](TODO/tessaging-administration-bus.md), which grows it into a bus of its own, beside
-  the application's, sharing nothing with it.
+- **The known peers** (`Peers.IKnownPeers`), which can only be read. There is no operation to remove a peer that no
+  longer exists, and to decide what happens to the tessages for it: see [removing known
+  peers](peers.md#removing-known-peers-not-implemented).
+- **Readiness** (`IEndpoint.AwaitReadinessAsync`), which completes when the endpoint can reach a handler for each given
+  type, so that the application can begin to accept traffic.
+- **The administration of the endpoint** (`Administration.ITessagingAdministration`), within its own process. It lists
+  the tessages that are marked failed, and retries them, through a typermedia API
+  (`Administration.IAdministrationNavigator`). It also publishes administration tevents, such as
+  `Administration.ITessageHandlingAttemptFailed` and `Administration.ITessageMarkedFailed`, to observers that are
+  registered with `EndpointBuilder.ObserveAdministrationTevents`. This is the first increment of [the administration
+  bus](TODO/tessaging-administration-bus.md). The plan is a separate bus beside that of the application, which shares
+  nothing with it.
 
-Readiness's sibling on the way down — quiescence, an awaitable "no volatile work is in flight across the
-suite" — is sketched in
-[the style-substrate evaluation](DONE/style-substrate-and-hosting-evaluation.md) and awaits its own design
-effort; today the testing host's tessages-in-flight tracker serves the need for tests only.
+The counterpart of readiness is *quiescence*: an awaitable that completes when no endpoint of the application has any
+work in flight that a stop would lose. It isn't built. It is planned as [increment 5 of the administration
+bus](TODO/tessaging-administration-bus.md#quiescence). Until then, only the testing host can wait for this, with its
+tracker of the tessages in flight.
 
-## What is parameterized
+## What can be configured
 
-Composition choices are parameters and strategies, not plugins:
+These choices are parameters. They aren't plugins:
 
-- **The tier** — best-effort or exactly-once endpoint (or no endpoint at all: just the engine).
-- **The transport protocol** — named pipes or TCP; a strategy behind the one transport server and
-  client.
-- **The domain database an exactly-once endpoint joins** — which engine backs it; typed so the pairing is
-  routed by the compiler (`MsSqlDomainDatabase(...)` and kin).
-- **The serializer** — one parameter, per endpoint.
-- **Topology declarations** — `ParticipateIn(registry)` / `DiscoverEndpointsThrough` / `AnnounceAddressTo`;
-  `RequirePeers`; `DoNotQueueTeventsFor`.
-- **The DI container** — pluggable underneath everything, orthogonal to all of the above.
+- **What to build:** a best-effort endpoint, an exactly-once endpoint, or only the engine.
+- **The transport:** named pipes or TCP. Both use the same transport server and client.
+- **The domain database of an exactly-once endpoint.** There is a separate method for each database engine, such as
+  `MsSqlDomainDatabase(...)`. So the compiler ensures that its parts belong together.
+- **How the endpoint relates to others:** `EndpointBuilder.ParticipateIn`, `EndpointBuilder.DiscoverEndpointsThrough`,
+  `EndpointBuilder.AnnounceAddressTo`, `EndpointBuilder.RequirePeers` and `EndpointBuilder.DoNotQueueTeventsFor`.
+- **The dependency injection container,** independently of everything else.
+
+**There is no way to add another communication style.** Magnus decided on 2026-07-17 that there will never be a third
+one beside Typermedia and the TessageBus. So every endpoint has both, and nothing in an endpoint is built to be
+independent of them.
 
 ## Lifecycle and topology
 
-Each endpoint drives its own phases: `StartAsync` runs listen → announce → send in order, and `StopAsync` —
-which disposal runs unless the endpoint already stopped — runs the mirror: retract → stop sending → stop
-listening, which loses no call: [how an endpoint stops serving its callers](how-an-endpoint-stops-serving-its-callers.md). An announced address is always one that is actually
-listening, in every process topology, because the ordering is per-endpoint; there is deliberately no
-ordering *between* endpoints, co-hosted or not. Startup order is nobody's problem: readiness fronts the
-wait where an application wants it paid, waiting sends absorb the churn windows, and queue-while-down and
-`RequirePeers` hold one-way tessages for peers not yet discovered (see [peers](peers.md)).
+Each endpoint controls its own lifecycle. `IEndpoint.StartAsync` listens, then announces the address, and then starts to
+send. `IEndpoint.StopAsync` retracts the address, stops sending, and stops listening. Disposal does this too, if the
+endpoint hasn't stopped yet. A normal stop loses no calls: see [how an endpoint stops serving its
+callers](how-an-endpoint-stops-serving-its-callers.md).
 
-**Addresses come in two deployment strategies; identity is the `EndpointId` in both:**
+Because of this order, an announced address is always one on which the endpoint listens, whichever processes the
+endpoints run in. There is no order between endpoints, on purpose, also not within a host. So nobody has to ensure that
+endpoints start in a certain order. An application that wants to wait at its start awaits readiness. Waiting sends cover
+the time in which an endpoint restarts. For tevents, there are the queues for disconnected peers and
+`EndpointBuilder.RequirePeers`. See [peers](peers.md).
 
-- **Generated** — the same-machine deployment: a fresh address per start (a new pipe name, a dynamic
-  port), distributed by the interprocess registry, zero configuration. The address is the instance;
-  restarts move it; discovery follows.
-- **Configured** — the network deployment: the endpoint listens at the configured address — a stable hostname and
-  port, DNS, a load balancer — and discovery is a fixed address list or whatever registry the environment
-  provides. No firewall rule ever chases a random port. **Not built yet** (2026-11-24): every transport on main
-  listens on a generated address; the work toward it is
-  [TCP transport and discovery across machines](TODO/tcp-transport-and-discovery-across-machines.md).
+**An endpoint is identified by its `Endpoints.EndpointId`, and never by its address.** At each start, it listens on a
+new address, and announces it in a registry:
 
-Topology is continuous convergence either way: every router continuously reconciles its connections
-against what its registry says now, so endpoints appearing, disappearing, and restarting are followed — at
-signal latency where the registry signals, at the reconcile interval where it cannot. A fixed address list
-converges once and stays, though a process that starts, or is replaced, at one of its addresses is found there. How that works, and keeps
-exactly-once delivery in order: [how endpoints are discovered](how-endpoints-are-discovered.md). The same-machine story — the named-pipe transport, the interprocess registry, the
-reconciliation — is
-[on one machine](https://compze.net/docs/tessaging/on-one-machine.html). An endpoint behaves
-identically whether its peers share its process, its machine, or neither.
+- **With named pipes,** the address is a new pipe name.
+- **With TCP,** the endpoint listens at the IP address that the environment passes to `TcpEndpointTransport`, on a port
+  that the operating system chooses.
+
+So an address belongs to one instance of the endpoint. On one machine, `SameMachine.InterprocessEndpointRegistry`
+distributes the addresses without any configuration. Across machines, `AcrossMachines.NetworkEndpointRegistry` does,
+through a registry server.
+
+An endpoint can't listen on a configured port yet. This would be needed for a deployment with a stable host name and
+port, DNS or a load balancer, in which a firewall rule can name the port, and discovery uses a fixed list of addresses:
+see [TCP transport and discovery across machines](TODO/tcp-transport-and-discovery-across-machines.md).
+
+**The router continuously compares its connections with the registry.** So it follows endpoints that appear, disappear
+and restart. It does so immediately if the registry signals a change, and otherwise after at most a second. A fixed list
+of addresses never changes, but a process that starts, or is replaced, at one of them is discovered there. [How
+endpoints are discovered](how-endpoints-are-discovered.md) explains how this works, and why delivery stays exactly-once
+and in order. For the use on one machine, see [Processes on one
+machine](https://compze.net/docs/tessaging/on-one-machine.html). An endpoint behaves in the same way whether its peers
+are in the same process, on the same machine, or on another one.
 
 ## Testing
 
-Tests host real endpoints with the real pipelines: the production announce/discover registry, real
-transports, real (throwaway, pooled) databases — no mocks. Per-tier test wiring passes each endpoint its
-test concerns (the tessages-in-flight tracker, the pooled database, the matrix-selected transport and
-serializer) at construction. A test cannot pass while work is silently in flight: disposal waits until the
-tracker reports no tessages in flight, including in observation queues, and rethrows background exceptions no assertion
-observed. The testing host and the pluggable-component matrix are described in
-[Compze hosting](../../Compze.Hosting/dev_docs/hosting.md). The specs live in
-`test/Compze.Tessaging.Specifications` (the project's own: storage rules, typermedia navigation, the pure
-client) and `test/Compze.Tessaging.IntegrationSpecifications` (the black-box conversation suite, known peer specifications, readiness,
-same-machine real-process specs), on shared fixtures from `test/Compze.Tessaging.Tests.Infrastructure`.
+Tests host real endpoints, with production's registry, transports and databases. The databases come from a pool, and are
+used only by the test. Nothing is mocked. The testing host passes each endpoint what is specific to tests when it builds
+it: the tracker of the tessages in flight, the pooled database, and the transport. The transport, the database engine
+and the dependency injection container come from the test matrix. When the testing host is disposed, it waits until the
+tracker reports that no tessages are in flight, which includes tevents that wait for observers. It then throws the
+background exceptions that no assertion has observed. So a test can't pass while work is still in flight. See [Compze
+hosting](../../Compze.Hosting/dev_docs/hosting.md#hosting-in-tests).
+
+The specifications are in these projects:
+
+- `test/Compze.Tessaging.Specifications`: Tessaging through its public API.
+- `test/Compze.Tessaging.IntegrationSpecifications`: endpoints that communicate with each other, known peers, readiness,
+  and endpoints in several processes.
+- `test/Compze.Tessaging.InternalSpecifications`: what can be specified only with access to the internals.
+- `test/Compze.Tessaging.Tests.Infrastructure`: the fixtures that they share.

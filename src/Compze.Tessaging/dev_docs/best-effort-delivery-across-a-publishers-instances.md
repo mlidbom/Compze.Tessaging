@@ -21,7 +21,7 @@ loss.
 A publisher instance sends a subscriber two things: its best-effort tevents, and *start notices*. A start notice
 (`BestEffortDelivery.DeliveryStartedOrResumedNotice`) says that delivery to the subscriber has started, or has resumed
 after tevents may have been lost. The subscriber then runs its *notification handlers*, which it registered with
-`BestEffortSubscriptionNotifications.OnDeliveryStartedOrResumedFrom`.
+`IBestEffortSubscriptionNotifications.OnDeliveryStartedOrResumedFrom`.
 
 The subscriber stores, for each publishing endpoint, which instance is its **delivering instance**. This is the only
 instance whose best-effort tevents and start notices the subscriber accepts. In a **handover**, a newer instance becomes

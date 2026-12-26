@@ -16,8 +16,8 @@ registry, and therefore every peer, then lists only the newer one.
 ## Discovering another instance
 
 An instance discovers another one when its router queries an address that the registry lists, and the endpoint there
-responds with the same `EndpointId`. Another instance of the same endpoint is never a peer: the router doesn't connect
-to it, and doesn't record it in the peer registry. What happens depends on what was discovered:
+responds with the same `Endpoints.EndpointId`. Another instance of the same endpoint is never a peer: the router doesn't
+connect to it, and doesn't record it in the peer registry. What happens depends on what was discovered:
 
 - **The same instance:** the endpoint connected to itself, because the address that it announced isn't the one on which
   its transport server listens. This is a bug, and an assertion fails.
@@ -105,10 +105,11 @@ stops.
 
 ## Two instances in one process
 
-`IEndpointAddressAnnouncer.RetractEndpointAddress` takes both the `EndpointId` and the `Discovery.EndpointAddress` of
-the instance that stops, and both registries remove only an entry with this address. So when an older instance stops in
-a process that also runs a newer one, the newer one stays listed. If a retraction contained only the `EndpointId`, it
-would remove the newer instance's address, and the endpoint would no longer be listed.
+`IEndpointAddressAnnouncer.RetractEndpointAddress` takes both the `Endpoints.EndpointId` and the
+`Discovery.EndpointAddress` of the instance that stops, and both registries remove only an entry with this address. So
+when an older instance stops in a process that also runs a newer one, the newer one stays listed. If a retraction
+contained only the `Endpoints.EndpointId`, it would remove the newer instance's address, and the endpoint would no
+longer be listed.
 
 The specifications are
 `BestEffortEndpointInstances.When_the_older_instance_stops_after_a_newer_instance_started_in_its_process`, for each

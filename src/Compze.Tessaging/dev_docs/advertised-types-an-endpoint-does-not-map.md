@@ -24,8 +24,8 @@ without an exception.
   - It runs again on an outbox row, before `Outbox.PeerLifecycleObserver` decides that the peer no longer accepts the
     tevent. The row may come from an earlier process of the endpoint, which mapped more types.
 - **What the type closure contains.** A subscription is a type that is assignable to
-  `IPublisherTevent<IRemotableTevent>`, and that the published wrapper type is assignable to. So it is either a
-  supertype of the wrapper type, or such a supertype with other type arguments, which variance allows:
+  `TessageTypes.IPublisherTevent<IRemotableTevent>`, and that the published wrapper type is assignable to. So it is
+  either a supertype of the wrapper type, or such a supertype with other type arguments, which variance allows:
   - *A covariant type argument* can be replaced by any of its supertypes with which the surrounding type is still a
     subscription. The type closure includes these.
   - *The argument of an invariant type parameter, or an argument that is a value type,* can't be replaced.

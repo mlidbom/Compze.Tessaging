@@ -9,8 +9,8 @@ sends](https://compze.net/docs/tessaging/readiness-and-waiting-sends.html).
 
 ## The concepts
 
-- **A peer** is another endpoint, as seen from this one. It is identified by its `EndpointId`, and has a lifecycle: it
-  is discovered, and its advertisement can change. An endpoint can declare that it requires a peer
+- **A peer** is another endpoint, as seen from this one. It is identified by its `Endpoints.EndpointId`, and has a
+  lifecycle: it is discovered, and its advertisement can change. An endpoint can declare that it requires a peer
   (`EndpointBuilder.RequirePeers`). An endpoint is never its own peer, because its own handler map handles its tessages.
 - **An advertisement** lists all remotable tessage types that an endpoint handles or subscribes to, for both the
   TessageBus and Typermedia.
@@ -68,10 +68,14 @@ structure ensures exactly-once, in-order delivery.** It has these consequences:
 
 - **A known handler that is down gets the tommand when it returns.** The send doesn't fail because the handler is down.
 - **A bound tommand is never moved to another endpoint's stream.** If an endpoint is replaced by one with a new
-  `EndpointId`, the undelivered tommands wait for the endpoint that they are bound to, and new ones are bound to the new
-  endpoint when it is connected. If a receiver never returns, its tommands wait until someone decides explicitly what
-  happens to them: see [removing known peers](#removing-known-peers-not-implemented). Tessaging never delivers them to
-  another endpoint on an assumption.
+  `Endpoints.EndpointId`, the undelivered tommands wait for the endpoint that they are bound to, and new ones are bound
+  to the new endpoint when it is connected. If a receiver never returns, its tommands wait until someone decides
+  explicitly what happens to them: see [removing known peers](#removing-known-peers-not-implemented). Tessaging never
+  delivers them to another endpoint on an assumption.
+  - *Rejected: choosing the receiver at each delivery attempt.* This was built, and removed on the same day
+    (2026-07-16), because it breaks exactly-once delivery when an endpoint is replaced. A receiver deduplicates only
+    what it has received itself. If an endpoint had admitted a tommand, and its acknowledgement was lost, the tommand
+    could be delivered to the new endpoint and be handled a second time.
 - **If several known peers handle the type and none is connected, the send waits.** This happens when an endpoint has
   been replaced, and the old one is still known. As soon as one of them connects, the tommand can be bound to it. If the
   timeout expires first, the send throws a `Dispatching.MultipleHandlersForTessageTypeException`. It names the peers,
@@ -218,6 +222,8 @@ the tuery.
   `EndpointBuilder.SetHandlerAvailabilityTimeout`. All waits of one call share it. The time in which an endpoint has the
   call before it rejects it doesn't count. The time in which connecting fails does count
   (`HandlerAvailabilityTimeout.Countdown`).
+- **It is the same whether the handler's endpoint is known and down, or no endpoint that handles the type is known**
+  (Magnus, 2026-07-17). Only the exception differs.
 - **It starts only when each registered address has been tried once.** For an endpoint, this has happened when its start
   completes. A client can be used as soon as it is built, so its first calls wait for this first.
 - **A `Client.TypermediaClient` waits in the same way,** with the same code. It discovers endpoints through a registry
@@ -302,6 +308,10 @@ route. So readiness means exactly that a send wouldn't have to wait.
   - A mistake in the deployment is detected once, at the start, instead of by every call that times out.
 - **When the timeout expires,** it throws an `Exceptions.EndpointNotReadyException`. This names each type that isn't
   available, and says whether a known peer handles it or no peer that has ever been discovered does.
+
+**`EndpointBuilder.RequirePeers` is still needed,** although awaiting readiness makes it unnecessary in many cases
+(Magnus, 2026-07-17). It covers two cases that readiness can't: a peer that only subscribes, so that there is no handler
+to await, and an endpoint that must publish immediately after its start.
 
 ### Calls that never wait
 

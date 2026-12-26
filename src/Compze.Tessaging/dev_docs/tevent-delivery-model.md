@@ -23,11 +23,11 @@ Two questions determine how a tevent is delivered:
 - **Is it remotable?** That is, may it leave its process at all?
 - **What is its delivery guarantee?**
 
-These are independent of each other by design. `IRemotableTevent` says only that the tevent may be sent to other
-endpoints, and nothing about how. The guarantees are separate interfaces: `IMustBeSentTransactionally`,
-`IMustBeHandledTransactionally`, `IAtMostOnceTessage` and `IExactlyOnceTessage`. An earlier version of Compze treated
-the two as one, so that every tevent that was sent to another endpoint was also durable and transactional. That was a
-mistake.
+These are independent of each other by design. `TessageTypes.IRemotableTevent` says only that the tevent may be sent to
+other endpoints, and nothing about how. The guarantees are separate interfaces:
+`TessageTypes.IMustBeSentTransactionally`, `TessageTypes.IMustBeHandledTransactionally`,
+`TessageTypes.IAtMostOnceTessage` and `TessageTypes.IExactlyOnceTessage`. An earlier version of Compze treated the two
+as one, so that every tevent that was sent to another endpoint was also durable and transactional. That was a mistake.
 
 ### The one design rule
 
@@ -37,8 +37,8 @@ Everything below follows from one rule:
 > can only choose the full guarantee, or observation, which has none.**
 
 - **The type declares the guarantee.** Neither the publisher nor the subscriber chooses it. Every delivery honors the
-  interfaces of the tevent. Publishing an `IExactlyOnceTevent` means that it is delivered exactly once to its
-  subscribers, and no parameter can weaken this.
+  interfaces of the tevent. Publishing an `TessageTypes.IExactlyOnceTevent` means that it is delivered exactly once to
+  its subscribers, and no parameter can weaken this.
 - **The endpoint provides the mechanisms, and throws if one is missing.** The kind of the endpoint determines which
   mechanisms it has: the outbox, the inbox, and best-effort delivery. If a tevent requires one that the endpoint doesn't
   have, building the endpoint or publishing the tevent throws an exception. The guarantee is never weakened silently,
@@ -63,8 +63,8 @@ above it:
 What determines the way:
 
 - **A handler in the publishing endpoint always participates.**
-- **For a handler in another endpoint, the tevent's type decides.** An `IExactlyOnceTevent` is delivered exactly once.
-  Any other remotable tevent is delivered best-effort. The subscriber can't choose.
+- **For a handler in another endpoint, the tevent's type decides.** An `TessageTypes.IExactlyOnceTevent` is delivered
+  exactly once. Any other remotable tevent is delivered best-effort. The subscriber can't choose.
 - **An observer always observes,** whatever the type of the tevent.
 
 **The receivers of an exactly-once tevent are known peers.** These are the peers whose stored advertisement subscribes
@@ -82,33 +82,34 @@ tommand's handler runs in a transaction. Only observation runs without one.
 
 The interfaces are in `Compze.Tessaging.TessageTypes`, in the package Compze.Tessaging.Abstractions:
 
-- **`ITevent`:** a type-routed event. By itself, it only allows participation, and never leaves its process.
-- **`IRemotableTevent`, which extends `ITevent`:** it may be sent to other endpoints, with no further guarantee. **This
-  is the interface for best-effort delivery.** There is no `IBestEffortTevent`, on purpose. "Best-effort" is the name of
-  a delivery mechanism. As part of a type's name, it would mix the two independent properties again. "Remotable, with no
-  other interface" and "delivered best-effort" mean the same.
-- **`IExactlyOnceTevent`, which extends `IRemotableTevent` and `IExactlyOnceTessage`:** it is certain to arrive. It is
-  sent through the outbox, within the publisher's transaction, and handled through the inbox, in a transaction. It is
-  deduplicated by its `ITessageWithIdentity.Id`. Its handling is retried when it fails, for as long as the receiving
-  endpoint's `ExactlyOnce.RetryPolicy` allows: see [when the handling of a tessage
-  fails](#when-the-handling-of-a-tessage-fails).
+- **`TessageTypes.ITevent`:** a type-routed event. By itself, it only allows participation, and never leaves its
+  process.
+- **`TessageTypes.IRemotableTevent`, which extends `TessageTypes.ITevent`:** it may be sent to other endpoints, with no
+  further guarantee. **This is the interface for best-effort delivery.** There is no `IBestEffortTevent`, on purpose.
+  "Best-effort" is the name of a delivery mechanism. As part of a type's name, it would mix the two independent
+  properties again. "Remotable, with no other interface" and "delivered best-effort" mean the same.
+- **`TessageTypes.IExactlyOnceTevent`, which extends `TessageTypes.IRemotableTevent` and
+  `TessageTypes.IExactlyOnceTessage`:** it is certain to arrive. It is sent through the outbox, within the publisher's
+  transaction, and handled through the inbox, in a transaction. It is deduplicated by its `ITessageWithIdentity.Id`. Its
+  handling is retried when it fails, for as long as the receiving endpoint's `ExactlyOnce.RetryPolicy` allows: see [when
+  the handling of a tessage fails](#when-the-handling-of-a-tessage-fails).
 - **The interfaces that these are built from:**
-  - `IMustBeSentTransactionally`: sending it is part of a transaction, which requires the outbox.
-  - `IMustBeHandledTransactionally`: its handling is atomic. For an exactly-once tessage, the transaction also contains
-    the record in the inbox that it has been handled.
-  - `IAtMostOnceTessage`: it has a `TessageId`, and the transactional effects of its handler are committed at most once
-    each time it is sent. It says nothing about how it is sent. Calls of at-most-once typermedia tommands aren't
-    deduplicated: if a caller posts the same tommand twice, it is executed twice.
+  - `TessageTypes.IMustBeSentTransactionally`: sending it is part of a transaction, which requires the outbox.
+  - `TessageTypes.IMustBeHandledTransactionally`: its handling is atomic. For an exactly-once tessage, the transaction
+    also contains the record in the inbox that it has been handled.
+  - `TessageTypes.IAtMostOnceTessage`: it has a `Tessaging.TessageId`, and the transactional effects of its handler
+    are committed at most once each time it is sent. It says nothing about how it is sent. Calls of at-most-once
+    typermedia tommands aren't deduplicated: if a caller posts the same tommand twice, it is executed twice.
 
 ### The wrapper identifies the publisher, and nothing else
 
-Every tevent is wrapped in an `IPublisherTevent<TTevent>` before it is routed.
+Every tevent is wrapped in an `TessageTypes.IPublisherTevent<TTevent>` before it is routed.
 
-- **If a tevent is published without a wrapper, Compze wraps it** in a `PublisherTevent<TTevent>` of its runtime type
-  (`PublisherTevent.WrapIfNeeded`).
+- **If a tevent is published without a wrapper, Compze wraps it** in a `TessageBus.PublisherTevent<TTevent>` of its
+  runtime type (`PublisherTevent.WrapIfNeeded`).
 - **Routing uses only the type of the wrapper.** A subscription to a tevent type `T` is translated to a subscription to
-  `IPublisherTevent<T>` (`PublisherTevent.GetWrapperInterfaceType`). The type parameter is covariant. So this
-  subscription matches the wrapper of every tevent that is assignable to `T`.
+  `TessageTypes.IPublisherTevent<T>` (`PublisherTevent.GetWrapperInterfaceType`). The type parameter is covariant. So
+  this subscription matches the wrapper of every tevent that is assignable to `T`.
 - **The wrapper is removed only when the tevent is delivered** to a subscriber that subscribed to the type of the tevent
   itself. A subscriber that subscribed to a wrapper type gets the wrapper.
 - **The whole wrapped tevent is stored and sent,** with the type id of the complete wrapper type. Magnus rejected
@@ -119,7 +120,7 @@ Every tevent is wrapped in an `IPublisherTevent<TTevent>` before it is routed.
 The wrapper identifies only the publisher. It declares no delivery guarantee:
 
 - **The inner tevent declares the guarantee.** Because of covariance, a wrapper of an exactly-once tevent is an
-  `IPublisherTevent<IExactlyOnceTevent>`, and that is what the outbox and the router require.
+  `TessageTypes.IPublisherTevent<IExactlyOnceTevent>`, and that is what the outbox and the router require.
 - **The tevent's `ITessageWithIdentity.Id` is used for deduplication.** The outbox reads it once, where the type of the
   tevent is known statically. From there on, the request contains it separately.
 
@@ -130,8 +131,9 @@ scope with one ambient transaction. They begin and complete together: see [the d
 Compze.Infrastructure](https://github.com/mlidbom/Compze.Infrastructure/blob/main/src/Compze.UnitOfWork/dev_docs/unit-of-work.md).
 Code in a unit of work uses the unit-of-work publisher, which joins it. Other code uses the independent publisher, which
 runs each publish in its own unit of work. The other interfaces for applications have the same two forms:
-`IUnitOfWorkTommandSender` and `IIndependentTommandSender` send tommands, and `ILocalTypermediaNavigatorSession` and
-`IIndependentLocalTypermediaNavigator` navigate the local typermedia API.
+`TessageBus.IUnitOfWorkTommandSender` and `TessageBus.IIndependentTommandSender` send tommands, and
+`Typermedia.ILocalTypermediaNavigatorSession` and `Typermedia.IIndependentLocalTypermediaNavigator` navigate the local
+typermedia API.
 
 ### `IUnitOfWorkTeventPublisher`: publishing in the caller's unit of work
 
@@ -140,8 +142,8 @@ interfaces that the tevent's type implements determine where it goes:
 
 - always to the handlers in the publishing endpoint, immediately, within the caller's transaction, which is
   participation
-- for an `IExactlyOnceTevent`, also to the outbox, from which it is delivered after the commit
-- for any other `IRemotableTevent`, also to best-effort delivery, after the commit
+- for an `TessageTypes.IExactlyOnceTevent`, also to the outbox, from which it is delivered after the commit
+- for any other `TessageTypes.IRemotableTevent`, also to best-effort delivery, after the commit
 - for a tevent that isn't remotable, to nothing else
 
 **The synchronous and the asynchronous form differ only in how handlers run.** `PublishAsync` awaits the participating
@@ -169,8 +171,8 @@ The reasons for this design:
   asserted, and the outbox, whose rows are part of that transaction. The tevent store uses this to commit its own
   changes and the tevent atomically, but publishing doesn't require it.
 - **There is no publication mode of an endpoint.** Whether a tevent is sent to other endpoints, and with which
-  guarantee, depends only on its type. Each endpoint has one `IUnitOfWorkTeventPublisher`. If a tevent requires a
-  delivery mechanism that the endpoint doesn't have, publishing it throws an exception.
+  guarantee, depends only on its type. Each endpoint has one `TessageBus.IUnitOfWorkTeventPublisher`. If a tevent
+  requires a delivery mechanism that the endpoint doesn't have, publishing it throws an exception.
 
 ### `IIndependentTeventPublisher`: publishing in a unit of work of its own
 
@@ -181,7 +183,7 @@ The difference between the two forms is the same as above.
 
 If it is called within an ambient transaction, it throws an exception. Otherwise, `TransactionScopeOption.Required`
 would silently join that transaction, and the publish wouldn't be independent. In a unit of work, use
-`IUnitOfWorkTeventPublisher`.
+`TessageBus.IUnitOfWorkTeventPublisher`.
 
 ### Scheduled tevents
 
@@ -204,11 +206,11 @@ tommand by publishing the tevent. The same unit of work deletes the row from the
 This is on purpose, because nothing needs it. It could be useful for tracing or monitoring that must publish
 immediately, whatever happens to the surrounding transaction. But without a real use, it isn't clear how it should work:
 whether the tevent should be delivered in the caller's scope or in its own unit of work, and whether it should accept a
-tevent that implements `IMustBeSentTransactionally`.
+tevent that implements `TessageTypes.IMustBeSentTransactionally`.
 
-A caller that needs this can suppress the ambient transaction, and publish through `IIndependentTeventPublisher`. This
-makes it visible in the code that the publish doesn't depend on the caller's transaction. If a real need arises, its
-requirements will determine the design.
+A caller that needs this can suppress the ambient transaction, and publish through
+`TessageBus.IIndependentTeventPublisher`. This makes it visible in the code that the publish doesn't depend on the
+caller's transaction. If a real need arises, its requirements will determine the design.
 
 ## Subscribing
 
@@ -218,11 +220,11 @@ Registering a handler with `ForTevent` says only that the endpoint handles these
 determines its guarantee:
 
 - **A tevent that is published in the same endpoint:** the handler participates, within the publisher's transaction.
-- **An `IExactlyOnceTevent` from another endpoint:** it goes through the inbox. The inbox admits it in the order of the
-  delivery stream, and stores it. It is handled in its own transaction, which first claims its row, and it is retried
-  while its handling fails. The sender gets its acknowledgement when the tevent has been admitted, and never sends it
-  again. So the receiving endpoint must ensure that it is handled, even after a crash. When the endpoint starts, it
-  queues every tessage in the inbox that was admitted and not handled.
+- **An `TessageTypes.IExactlyOnceTevent` from another endpoint:** it goes through the inbox. The inbox admits it in the
+  order of the delivery stream, and stores it. It is handled in its own transaction, which first claims its row, and it
+  is retried while its handling fails. The sender gets its acknowledgement when the tevent has been admitted, and never
+  sends it again. So the receiving endpoint must ensure that it is handled, even after a crash. When the endpoint
+  starts, it queues every tessage in the inbox that was admitted and not handled.
 - **A best-effort tevent from another endpoint:** its handlers run immediately, in their own unit of work. Their changes
   are atomic, but the tevent isn't deduplicated or retried.
 
@@ -237,9 +239,9 @@ work. An observer can rely on the following:
   has already been committed by its publisher, so it is queued when it arrives. An exactly-once tevent is queued when
   the inbox has stored it, after deduplication and before it is handled. Whether its handling succeeds makes no
   difference to observers.
-- **It runs on separate threads.** `TeventObservationDispatcher` calls observers, and never does so on the publisher's
-  thread or a thread of the transport. So a failing observer never makes the publisher fail, and a slow one never delays
-  it.
+- **It runs on separate threads.** `_private.TeventObservationDispatcher` calls observers, and never does so on the
+  publisher's thread or a thread of the transport. So a failing observer never makes the publisher fail, and a slow one
+  never delays it.
 - **It gets tevents in the order of their commits.** Each observer has its own queue. So a read model that is updated by
   an observer gets the tevents in order, and a slow observer delays only itself. Tevents from the same endpoint come in
   the order in which their units of work committed and, within one, in the order in which they were published. Tevents
@@ -272,28 +274,29 @@ itself. It can report a unit of work that rolled back. When its queue is full, t
 reported. They can be observed only through `EndpointBuilder.ObserveAdministrationTevents`, and never through
 `ObserveTevents`. See section 3 of [the design of the administration bus](TODO/tessaging-administration-bus.md).
 
-Administration tevents are queued in a `DroppingDispatchQueue`, and not in a .NET channel. The reason is that every drop
-must be reported, even if no tevent is published after it. `ChannelWriter.TryWrite` reports a drop outside the lock of
-the channel. So the reader could empty the channel and begin to wait before the drop is recorded, and it would never be
-reported. `DroppingDispatchQueue` records it under the same lock that protects its items.
+Administration tevents are queued in a `Tevents.DroppingDispatchQueue`, and not in a .NET channel. The reason is
+that every drop must be reported, even if no tevent is published after it. `ChannelWriter.TryWrite` reports a drop
+outside the lock of the channel. So the reader could empty the channel and begin to wait before the drop is recorded,
+and it would never be reported. `Tevents.DroppingDispatchQueue` records it under the same lock that protects its
+items.
 
 ### What is checked, and when
 
 - **A subscription that requires more than the endpoint can provide makes the build fail.** This applies to a handler or
-  an observer of an `IExactlyOnceTevent`, and to a handler of an `IExactlyOnceTommand`, in an endpoint without an inbox.
-  It applies to observers too, although observing itself needs no inbox. The subscription of an observer is part of the
-  endpoint's advertisement, and the inbox does the deduplication that an observer can rely on. An endpoint must not
-  advertise a subscription whose guarantee it can't honor.
+  an observer of an `TessageTypes.IExactlyOnceTevent`, and to a handler of an `TessageTypes.IExactlyOnceTommand`, in an
+  endpoint without an inbox. It applies to observers too, although observing itself needs no inbox. The subscription of
+  an observer is part of the endpoint's advertisement, and the inbox does the deduplication that an observer can rely
+  on. An endpoint must not advertise a subscription whose guarantee it can't honor.
 - **Every advertised type must have a possible route.** When the endpoint is built, it asserts that each advertised
   tevent subscription is to a wrapper of a remotable type, and each advertised TessageBus tommand is exactly-once or
   at-least-once. Otherwise, the subscription would silently never receive anything. Each router checks the same for the
   advertisements that it receives.
 - **An endpoint that can do more than a tevent requires is fine.** An exactly-once endpoint delivers best-effort tevents
   as best-effort. A container without endpoints has no remote delivery at all, and all its subscribers participate.
-- **Some cases can be detected only when a tevent arrives.** A subscription to a base type, such as `IRemotableTevent`,
-  can match an exactly-once tevent that another endpoint publishes. If the subscribing endpoint has no inbox, it rejects
-  the tevent. The delivery then fails at the sender, and the tevent stays in the sender's outbox. It is never delivered
-  with a weaker guarantee.
+- **Some cases can be detected only when a tevent arrives.** A subscription to a base type, such as
+  `TessageTypes.IRemotableTevent`, can match an exactly-once tevent that another endpoint publishes. If the subscribing
+  endpoint has no inbox, it rejects the tevent. The delivery then fails at the sender, and the tevent stays in the
+  sender's outbox. It is never delivered with a weaker guarantee.
 
 ## Ordering
 
@@ -406,7 +409,7 @@ instances](best-effort-delivery-across-a-publishers-instances.md).
 ### When best-effort delivery starts or resumes
 
 A subscriber can register a handler for a publisher with
-`BestEffortSubscriptionNotifications.OnDeliveryStartedOrResumedFrom`. It is notified when the publisher has started its
+`IBestEffortSubscriptionNotifications.OnDeliveryStartedOrResumedFrom`. It is notified when the publisher has started its
 best-effort delivery to the subscriber, and again each time when the subscriber may have missed a tevent. The handler
 then reads the publisher's state again. The website describes this in [Refreshing a subscriber after a
 gap](https://compze.net/docs/tessaging/delivery-guarantees.html#refreshing-a-subscriber-after-a-gap).
@@ -492,13 +495,13 @@ change, and queues the tessage like any other. With `HandlingOrder.Ordered`, it 
   tessage is queued, its status is `UnHandled`, and the next start queues it.
 - **A failed tessage belongs to the endpoint whose inbox admitted it,** as an outbox row belongs to its receiver. If
   someone uses a `FailedTessageResource.Retry` from before a restart, it reaches the endpoint's next process, which has
-  the same `EndpointId`.
+  the same `Endpoints.EndpointId`.
 
 ### Unordered handling and ordering partitions
 
 **A handler registration can select unordered handling.** Each registration method for handlers of exactly-once tessages
-has a parameter of the type `HandlingOrder`. With the default, `HandlingOrder.Ordered`, tessages are handled as
-described above. With `HandlingOrder.Unordered`, the inbox handles a tessage as soon as possible, at the same time as
+has a parameter of the type `TessageBus.HandlingOrder`. With the default, `HandlingOrder.Ordered`, tessages are handled
+as described above. With `HandlingOrder.Unordered`, the inbox handles a tessage as soon as possible, at the same time as
 others.
 
 - **A tevent is unordered only if all its handlers in the endpoint are.** A tevent without handlers is ordered, because
@@ -551,8 +554,8 @@ of that unit of work.
 ## Tommands are different
 
 A tommand has one sender and exactly one handler. So its type determines everything, and its receiver can't choose
-anything. The type of an `IExactlyOnceTommand` declares that it is delivered exactly once, in transactions, and
-asynchronously. It is sent with `IUnitOfWorkTommandSender.SendAsync`, or its synchronous form
+anything. The type of an `TessageTypes.IExactlyOnceTommand` declares that it is delivered exactly once, in transactions,
+and asynchronously. It is sent with `IUnitOfWorkTommandSender.SendAsync`, or its synchronous form
 `IUnitOfWorkTommandSender.Send`. There are three cases:
 
 - **The sending endpoint handles it.** Its handler runs immediately, within the sender's unit of work. No delivery
@@ -567,8 +570,8 @@ asynchronously. It is sent with `IUnitOfWorkTommandSender.SendAsync`, or its syn
   handles its type or, if none is connected, the only known peer that handles it. So the send doesn't fail if a known
   handler is down, and the handler gets the tommand when it returns. All tessages between the two endpoints go through
   their one ordered delivery stream, and the receiver deduplicates them. So delivery is exactly-once and in order. If
-  the receiver is replaced by an endpoint with another `EndpointId`, a tommand that has already been sent still waits
-  for its own receiver. Only new ones are bound to the new endpoint. See
+  the receiver is replaced by an endpoint with another `Endpoints.EndpointId`, a tommand that has already been sent
+  still waits for its own receiver. Only new ones are bound to the new endpoint. See
   [peers](peers.md#exactly-once-tommands-bound-to-one-receiver-when-they-are-sent).
 
 A request that is executed immediately in the same process, without delivery, is a strictly local tommand of Typermedia.

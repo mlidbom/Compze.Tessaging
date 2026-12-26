@@ -169,7 +169,8 @@ handle.
 
 ### When another endpoint takes over a handler
 
-The type of an exactly-once tommand can have only one connected handler. A pass reads the registry, then drops the
+The type of a TessageBus tommand can have only one connected handler. If a second one is connected, adding its route
+fails (`TessagingRouter.RegisterDeliveryRoutes`), and this is a fatal failure. A pass reads the registry, then drops the
 connections to unregistered addresses, and then uses the responses. So when a new endpoint has replaced one that is
 gone, the old one's route is removed before the new one's is added.
 

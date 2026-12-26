@@ -162,9 +162,9 @@ What an endpoint does in each phase:
    from the outbox.
 
 **An endpoint has one transport server with one address,** for everything that it handles. So a registry can map an
-`EndpointId` to one address. The server also responds to discovery queries, with the endpoint's name, its `EndpointId`
-and its advertisement. The advertisement comes from the handler map, and contains all kinds of tessages.
-`IEndpoint.Address` is null until the endpoint listens.
+`Endpoints.EndpointId` to one address. The server also responds to discovery queries, with the endpoint's name, its
+`Endpoints.EndpointId` and its advertisement. The advertisement comes from the handler map, and contains all kinds of
+tessages. `Endpoint.Address` is null until the endpoint listens.
 
 ## Readiness and waiting sends
 

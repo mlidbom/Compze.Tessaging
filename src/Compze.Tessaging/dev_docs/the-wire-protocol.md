@@ -20,7 +20,7 @@ finishes first sends its response first. The classes that both transports use ar
 - **The name of a named pipe** is `Compze.v8.` followed by a GUID. The version in the name comes from the same constant
   as the version byte.
 - **The client instance id** identifies one instance of the transport client, across all its connections. A
-  `Client.TypermediaClient`, which has no `EndpointId`, has a client instance id too. The id isn't used for
+  `Client.TypermediaClient`, which has no `Endpoints.EndpointId`, has a client instance id too. The id isn't used for
   authorization.
 
 ## A frame
@@ -54,6 +54,14 @@ the beginning.
   that the handler threw, as a length-prefixed UTF-8 string.
 - **A response with outcome 7, rejected because a predecessor is missing,** contains the same two strings, and then the
   sequence number of the last tessage that the receiver's inbox admitted from the sender, as an int64.
+
+## When a machine vanishes
+
+A machine can be paused, or lose its power or its network. Then nothing closes its TCP connections. So both ends of each
+connection use TCP keepalive (`Transport.VanishedMachineDetection`). After 5 seconds without any data, the connection is
+probed every second. After 5 probes without a response, it ends. So a call that has been sent fails after about ten
+seconds, with an unknown outcome. Connecting to a machine that doesn't respond ends after 5 seconds. The call then
+wasn't executed. This was tested between two machines on 2026-12-02 and 2026-12-03.
 
 ## The deadline
 
