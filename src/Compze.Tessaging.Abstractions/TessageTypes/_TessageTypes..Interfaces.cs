@@ -15,6 +15,8 @@ public interface ITessage;
 ///<summary>A tessage that reports that something has happened. It can have any number of handlers.</summary>
 public interface ITevent : ITessage;
 
+///<summary>A tessage that is handled by exactly one handler: a tommand or a tuery. Registering a second handler of<br/>
+/// the same type in an endpoint throws.</summary>
 public interface IExactlyOneReceiverTessage : ITessage;
 
 ///<summary>A tessage that tells its one handler to do something.</summary>
@@ -26,13 +28,29 @@ public interface ITommand : IExactlyOneReceiverTessage;
 //public interface IFireAndForgetTommand : ITommand;
 
 //Transactional behavior marker interfaces
+///<summary>A tessage that must be sent, published or executed inside a transaction. Without an ambient<br/>
+/// transaction, that throws, and no handler runs.</summary>
+///<remarks>Publishers, senders and navigators whose names begin with <c>IIndependent</c> create the transaction<br/>
+/// themselves.</remarks>
 public interface IMustBeSentTransactionally : ITessage;
+///<summary>A tessage whose handler must run in a transaction. Registering a handler that runs outside any<br/>
+/// transaction throws.</summary>
 public interface IMustBeHandledTransactionally : ITessage;
+///<summary>A tessage that must be both sent and handled in a transaction. See<br/>
+/// <see cref="IMustBeSentTransactionally"/> and <see cref="IMustBeHandledTransactionally"/>.</summary>
 public interface IMustBeSentAndHandledTransactionally : IMustBeSentTransactionally, IMustBeHandledTransactionally;
+///<summary>A tessage that cannot be sent to an endpoint inside a transaction, because what the receiver does would<br/>
+/// not be part of that transaction. <c>IRemotableTypermediaNavigator</c> throws a<br/>
+/// <see cref="Validation.Exceptions.TransactionPolicyViolationException"/>, even if the calling endpoint handles<br/>
+/// the tessage itself.</summary>
+///<remarks>It does not apply to an <see cref="IStrictlyLocalTessage"/>, which is never sent to an endpoint and can<br/>
+/// be executed inside a transaction.</remarks>
 public interface ICannotBeSentRemotelyFromWithinTransaction : ITessage;
 
 //Typermedia
 //todo:review: should the version without a type parameter remain? Could ITypermediaTessage<object> replace what it does today?
+///<summary>A tuery or tommand whose caller waits until its handler has completed, instead of only sending it.<br/>
+/// Implement one of the interfaces that extend it.</summary>
 public interface ITypermediaTessage : ICannotBeSentRemotelyFromWithinTransaction, IExactlyOneReceiverTessage;
 ///<summary>A tessage whose handler returns a <typeparamref name="TResult"/> to the caller. The handler must not<br/>
 /// return null.</summary>
@@ -40,34 +58,66 @@ public interface ITypermediaTessage<out TResult> : ITypermediaTessage where TRes
 {
    internal Type ResultType => typeof(TResult);
 }
+///<summary>A tommand whose handler returns a <typeparamref name="TResult"/> to the caller.</summary>
 public interface ITommand<out TResult> : ITommand, ITypermediaTessage<TResult> where TResult : class;
 
 //todo:review: should the version without a type parameter remain? Could ITuery<object> replace what it does today?
+///<summary>A tessage that asks its one handler for a result. The handler must only read. Implement<br/>
+/// <see cref="ITuery{TResult}"/>, which declares the type of the result.</summary>
 public interface ITuery : ITypermediaTessage;
+///<summary>A tuery whose handler returns a <typeparamref name="TResult"/> to the caller. Implement<br/>
+/// <see cref="IRemotableTuery{TResult}"/> or <see cref="IStrictlyLocalTuery{TTuery,TResult}"/>, which declare<br/>
+/// where it is executed.</summary>
 public interface ITuery<out TResult> : ITuery, ITypermediaTessage<TResult> where TResult : class;
 
 ///<summary>A tuery that creates its own result, from the data it contains. It needs no handler, and is not sent to<br/>
 /// another endpoint.</summary>
 public interface IResultCreatingTuery<out TResult> : ITuery<TResult> where TResult : class
 {
+   ///<summary>Creates the result. Must not return null.</summary>
    TResult CreateResult();
 }
 
 //Note that when you look at a strictly local tessage you have guarantees about its behavior that you don't have looking at just tessage with the absence of an explicit IRemotable declaration.
 //The concrete types implementing the interfaces might have been remotable, making for lost guarantees.
 //With the strictly local message types we can implement behavioral guarantees in frameworks, forbidding nonsensical combinations.
+///<summary>A tessage that is executed only in the process of its caller, by a handler in the same container. It<br/>
+/// needs no type mapping, and does not have to be serializable.</summary>
+///<remarks>A type cannot be both an <see cref="IStrictlyLocalTessage"/> and an <see cref="IRemotableTessage"/>.<br/>
+/// Using such a type throws.</remarks>
 public interface IStrictlyLocalTessage;
 
 
 //todo:review: Should the commented out type below exist?
 //public interface IStrictlyLocalTevent : ITevent, IStrictlyLocalTessage;
 //todo:review: should this inherit IMustBeSentTransactionally?
+///<summary>A tommand that is executed in the process of its caller, in a unit of work. Execute it with<br/>
+/// <c>ILocalTypermediaNavigatorSession</c> in the caller's unit of work, or with<br/>
+/// <c>IIndependentLocalTypermediaNavigator</c> in one of its own.</summary>
 public interface IStrictlyLocalTommand : ITommand, IMustBeSentTransactionally, IStrictlyLocalTessage;
+///<summary>An <see cref="IStrictlyLocalTommand"/> whose handler returns a <typeparamref name="TResult"/> to the<br/>
+/// caller.</summary>
 public interface IStrictlyLocalTommand<out TResult> : ITommand<TResult>, IStrictlyLocalTommand where TResult : class;
+///<summary>A tuery that is executed in the process of its caller. Execute it with<br/>
+/// <c>ILocalTypermediaNavigatorSession</c> in the caller's scope, or with<br/>
+/// <c>IIndependentLocalTypermediaNavigator</c> in one of its own. <typeparamref name="TTuery"/> is the type of the<br/>
+/// tuery itself.</summary>
 public interface IStrictlyLocalTuery<TTuery, out TResult> : ITuery<TResult>, IStrictlyLocalTessage where TTuery : IStrictlyLocalTuery<TTuery, TResult> where TResult : class;
+///<summary>A tessage that can be sent to other endpoints. It must be serializable, and its type needs a type<br/>
+/// mapping, which each endpoint that uses it must register.</summary>
 public interface IRemotableTessage : ITessage;
+///<summary>A tevent that is also delivered to other endpoints that subscribe to it, if the publisher's unit of<br/>
+/// work commits. Unless it is an <see cref="IExactlyOnceTevent"/>, it is delivered best-effort: it is not stored,<br/>
+/// deduplicated or retried, and can be lost.</summary>
 public interface IRemotableTevent : ITevent, IRemotableTessage;
+///<summary>A tommand that can be sent to other endpoints. Implement one of the interfaces that extend it, which<br/>
+/// declare how it is delivered and handled: <see cref="IExactlyOnceTommand"/>, <see cref="IAtLeastOnceTommand"/>,<br/>
+/// <see cref="IAtMostOnceTypermediaTommand"/> or <see cref="INonTransactionalTypermediaTommand"/>. A tommand that<br/>
+/// is none of them cannot be sent.</summary>
 public interface IRemotableTommand : ITommand, IRemotableTessage;
+///<summary>An <see cref="IRemotableTommand"/> whose handler returns a <typeparamref name="TResult"/> to the<br/>
+/// caller. Implement <see cref="IAtMostOnceTypermediaTommand{TResult}"/> or<br/>
+/// <see cref="INonTransactionalTypermediaTommand{TResult}"/>.</summary>
 public interface IRemotableTommand<out TResult> : ITommand<TResult>, IRemotableTommand where TResult : class;
 ///<summary>A tuery that can be sent to other endpoints. It is executed by the endpoint that handles its type.</summary>
 ///<remarks>Its handler must only read, since it can run twice for one call: if the connection is lost before the<br/>
@@ -75,8 +125,11 @@ public interface IRemotableTommand<out TResult> : ITommand<TResult>, IRemotableT
 public interface IRemotableTuery<out TResult> : ITuery<TResult>, IRemotableTessage where TResult : class;
 
 //Clients that are not .NET types need to send the query to the closest .NET endpoint before that will bounce the result back.
+///<summary>An <see cref="IRemotableTuery{TResult}"/> that creates its own result, so it is not sent to an endpoint<br/>
+/// and needs no handler. See <see cref="IResultCreatingTuery{TResult}"/>.</summary>
 public interface IRemotableResultCreatingTuery<out TResult> : IRemotableTuery<TResult>, IResultCreatingTuery<TResult> where TResult : class;
 
+///<summary>A tessage with an id, which stays the same wherever the tessage is sent or stored.</summary>
 public interface ITessageWithIdentity : ITessage
 {
    ///<summary>Identifies the tessage. Set it when the tessage is created, and never change it: endpoints use it to<br/>
@@ -106,7 +159,17 @@ public interface IRemotableTypermediaTommand : IRemotableTommand, ITypermediaTes
 public interface IRemotableTypermediaTommand<out TResult> : IRemotableTypermediaTommand, IRemotableTommand<TResult> where TResult : class;
 
 //todo:review: should the version without a type parameter remain?
+///<summary>A typermedia tommand whose handler runs in a unit of work of its own. The handler's transactional<br/>
+/// effects commit at most once each time the tommand is posted.</summary>
+///<remarks>
+/// <para>If the handler throws, the unit of work rolls back, and the caller gets the failure. The handler is run<br/>
+/// again only if the database chose its unit of work as the victim of a deadlock.</para>
+/// <para>Posting the same tommand twice executes it twice: typermedia tommands are not deduplicated by their<br/>
+/// <see cref="ITessageWithIdentity.Id"/>.</para>
+///</remarks>
 public interface IAtMostOnceTypermediaTommand : IAtMostOnceTessage, IRemotableTypermediaTommand;
+///<summary>An <see cref="IAtMostOnceTypermediaTommand"/> whose handler returns a <typeparamref name="TResult"/> to<br/>
+/// the caller.</summary>
 public interface IAtMostOnceTypermediaTommand<out TResult> : IAtMostOnceTypermediaTommand, IRemotableTypermediaTommand<TResult> where TResult : class;
 
 ///<summary>A typermedia tommand whose handler runs outside any transaction. Use it for work outside the database,<br/>
@@ -152,12 +215,21 @@ public interface IEndpointAddressedTypermediaTommand<out TResult> : IEndpointAdd
 /// outside the transaction can happen more than once.</remarks>
 public interface IExactlyOnceTessage : IMustBeSentAndHandledTransactionally, IAtMostOnceTessage, IAtLeastOnceTessage;
 
+///<summary>A tevent that is delivered exactly once to each endpoint that the publisher knows subscribes to it,<br/>
+/// even if either endpoint restarts. It is stored in the publisher's transaction. See<br/>
+/// <see cref="IExactlyOnceTessage"/>.</summary>
+///<remarks>An endpoint that the publisher has not discovered yet does not get it, unless the publisher requires that<br/>
+/// endpoint. A best-effort endpoint can neither publish it nor receive it from other endpoints.</remarks>
 public interface IExactlyOnceTevent : IRemotableTevent, IExactlyOnceTessage;
 ///<summary>A tommand that is stored, and delivered to its one receiver, even across restarts. Its handler can run<br/>
 /// again if a handling attempt fails or is interrupted. The tessages that its handler returns are published and<br/>
 /// sent once.</summary>
 public interface IAtLeastOnceTommand : IRemotableTommand, IAtLeastOnceTessage, IMustBeSentTransactionally;
 
+///<summary>A tommand whose handler's transactional effects commit exactly once. It is stored in the sender's<br/>
+/// transaction, and delivered to its one receiver, even if either endpoint restarts. See<br/>
+/// <see cref="IExactlyOnceTessage"/>. Send it with <see cref="TessageBus.IUnitOfWorkTommandSender"/> or<br/>
+/// <see cref="TessageBus.IIndependentTommandSender"/>.</summary>
 public interface IExactlyOnceTommand : IAtLeastOnceTommand, IExactlyOnceTessage;
 
 ///<summary>A tevent that wraps another tevent, and identifies the wrapped tevent's publisher by its own type.<br/>
@@ -177,5 +249,6 @@ public interface IExactlyOnceTommand : IAtLeastOnceTommand, IExactlyOnceTessage;
 public interface IPublisherTevent<out TTevent> : ITevent
    where TTevent : ITevent
 {
+   ///<summary>The wrapped tevent.</summary>
    TTevent Tevent { get; }
 }

@@ -8,5 +8,8 @@ namespace Compze.Tessaging.TessageBus.AtLeastOnce;
 /// no side effects.</remarks>
 public interface IRetryPolicy<in TTommand> where TTommand : IAtLeastOnceTommand
 {
+   ///<summary>Decides whether <paramref name="tommand"/> is attempted again after<br/>
+   /// <paramref name="failedAttempt"/>. Return <see cref="ITommandRetryDecision.RetryAfter"/> or<br/>
+   /// <see cref="ITommandRetryDecision.GiveUp"/>.</summary>
    ITommandRetryDecision Decide(TTommand tommand, IFailedTommandHandlingAttempt failedAttempt);
 }

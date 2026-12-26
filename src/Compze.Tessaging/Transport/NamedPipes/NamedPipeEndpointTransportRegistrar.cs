@@ -8,6 +8,7 @@ using Compze.Tessaging._private.Transport.Advertisement;
 
 namespace Compze.Tessaging.Transport.NamedPipes;
 
+///<summary>Registers the named-pipe transport, which connects processes on the same machine.</summary>
 public static class NamedPipeEndpointTransportRegistrar
 {
    ///<summary>Registers the named-pipe transport for an endpoint. It connects processes on the same machine.</summary>

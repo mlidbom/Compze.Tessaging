@@ -9,6 +9,7 @@ using Compze.Tessaging.Typermedia.Client;
 
 namespace Compze.Tessaging.Transport.Tcp;
 
+///<summary>Registers the TCP transport, which connects processes on the same machine or on different machines.</summary>
 public static class TcpEndpointTransportRegistrar
 {
    ///<summary>Registers the TCP transport for an endpoint. It connects processes on the same machine or on<br/>
