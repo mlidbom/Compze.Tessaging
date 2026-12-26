@@ -17,7 +17,9 @@ public sealed class HandlingFailure
    ///<summary>The full name of the exception's type.</summary>
    public string ExceptionType { get; }
 
+   ///<summary>The message of the exception.</summary>
    public string Message { get; }
+   ///<summary>The stack trace of the exception. Empty if it has none.</summary>
    public string StackTrace { get; }
 
    public override string ToString() => $"{ExceptionType}: {Message}{Environment.NewLine}{StackTrace}";

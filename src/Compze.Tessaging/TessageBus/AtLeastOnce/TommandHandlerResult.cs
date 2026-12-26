@@ -10,6 +10,11 @@ public sealed class TommandHandlerResult
 {
    internal IReadOnlyList<IAtLeastOnceTessage> Tessages { get; }
 
+   ///<summary>Creates a result of <paramref name="tessages"/>, in the order in which they are to be published and<br/>
+   /// sent.</summary>
+   ///<exception cref="ArgumentException">A tessage is neither an <see cref="IExactlyOnceTevent"/> nor an<br/>
+   /// <see cref="IAtLeastOnceTommand"/>. A tevent must not have an <see cref="IPublisherTevent{TTevent}"/><br/>
+   /// wrapper.</exception>
    public TommandHandlerResult(params IAtLeastOnceTessage[] tessages)
    {
       Argument.NotNull(tessages);

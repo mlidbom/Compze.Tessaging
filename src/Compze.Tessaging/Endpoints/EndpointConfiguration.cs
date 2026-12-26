@@ -4,5 +4,6 @@ namespace Compze.Tessaging.Endpoints;
 public class EndpointConfiguration(string name, EndpointId id)
 {
    internal string Name { get; } = name;
+   ///<summary>The id of the endpoint.</summary>
    public EndpointId Id { get; } = id;
 }

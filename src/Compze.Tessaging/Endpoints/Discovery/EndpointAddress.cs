@@ -5,7 +5,9 @@ namespace Compze.Tessaging.Endpoints.Discovery;
 ///<summary>The address that an endpoint listens at. Two addresses are equal if their URIs are equal.</summary>
 public class EndpointAddress : IEquatable<EndpointAddress>
 {
+   ///<summary>The address as a URI.</summary>
    public Uri Uri { get; }
+   ///<summary>Creates an address from <paramref name="uri"/>.</summary>
    public EndpointAddress(Uri uri)
    {
       Argument.NotNullEmptyOrWhitespace(uri.AbsoluteUri);

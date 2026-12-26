@@ -23,6 +23,7 @@ public class FailedTessageResource
       if(failed.CanBeRetried) Retry = new RetryFailedTessageTommand(endpoint, Id);
    }
 
+   ///<summary>The id of the tessage.</summary>
    public TessageId Id { get; }
 
    ///<summary>The endpoint that sent the tessage. It is the administered endpoint itself for a tessage that the<br/>

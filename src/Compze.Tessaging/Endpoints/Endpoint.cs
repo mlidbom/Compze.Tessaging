@@ -86,15 +86,19 @@ public abstract partial class Endpoint : IEndpoint
 
    internal string Name => _configuration.Name;
 
+   ///<inheritdoc/>
    public IRootResolver ServiceLocator { get; }
 
    ///<summary>The address the endpoint listens at. Null while it is not listening.</summary>
    public EndpointAddress? Address => _transportServer.Address;
 
+   ///<inheritdoc/>
    public bool IsRunning => _isListening && _isSending;
 
+   ///<inheritdoc/>
    public Task Stopped => _engine.Stopped;
 
+   ///<inheritdoc/>
    public async Task StartAsync(CancellationToken cancellationToken = default)
    {
       State.Assert(Transaction.Current == null,
@@ -257,6 +261,7 @@ public abstract partial class Endpoint : IEndpoint
    }
 
 #pragma warning disable CA1068 // Magnus, topic 70 (2026-12-02): callers pass the optional timeout more rarely than the cancellation token.
+   ///<inheritdoc/>
    public async Task AwaitReadinessAsync(ReadinessTypes readinessTypes, CancellationToken cancellationToken = default, TimeSpan? timeout = null)
 #pragma warning restore CA1068
    {
@@ -302,12 +307,14 @@ public abstract partial class Endpoint : IEndpoint
 
    private protected virtual CancellationTokenRegistration RegisterInboxStopOnCancellation(CancellationToken cancellationToken) => default;
 
+   ///<inheritdoc/>
    public async Task StopAsync(CancellationToken cancellationToken = default)
    {
       _engine.AssertStopAllowed(UnitOfWorkId.Current, $"{nameof(IEndpoint)}.{nameof(IEndpoint.StopAsync)}", $"endpoint '{_configuration.Name}' ({Id})");
       await _engine.StartOrJoinStopAsync(LocalTessagingEngine.StopTrigger.ExplicitStop, cancellationToken).caf();
    }
 
+   ///<inheritdoc/>
    public async Task HandOverToSuccessorAsync(TimeSpan successorAnnouncementTimeout, CancellationToken cancellationToken = default)
    {
       Argument.Assert(successorAnnouncementTimeout > TimeSpan.Zero, $"A successor announces the endpoint some time after the retraction, so the time it has is positive: {successorAnnouncementTimeout}.");

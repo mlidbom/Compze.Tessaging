@@ -11,7 +11,10 @@ public sealed class TommandExecutionPolicy<TTommand> where TTommand : IAtLeastOn
    /// handler that ignores the token still counts toward <see cref="MaximumConcurrentHandlingAttempts"/> until it<br/>
    /// returns, and its result is discarded.</summary>
    public required TimeSpan HandlingAttemptTimeout { get; init; }
+   ///<summary>How many handling attempts of this handler can run at the same time in the endpoint. Must be at<br/>
+   /// least 1.</summary>
    public required int MaximumConcurrentHandlingAttempts { get; init; }
+   ///<summary>Decides whether and when a tommand is attempted again after a failed attempt.</summary>
    public required IRetryPolicy<TTommand> RetryPolicy { get; init; }
 
    ///<summary>Creates the result of a tommand that <see cref="RetryPolicy"/> has given up on. Its tessages are<br/>
