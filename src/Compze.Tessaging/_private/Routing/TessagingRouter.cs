@@ -53,8 +53,9 @@ class TessagingRouter : TypermediaRouter<TessagingConnection>, ITessagingRouter
    readonly ITaskRunner _taskRunner;
    readonly FatalFailures _fatalFailures;
 
-   //Multi-entry, deliberately, as the typermedia routes are: several connected endpoints handling one tommand type is a diagnosable
-   //send-time condition (MultipleHandlersForTessageTypeException), never a failure to connect and never a silent pick.
+   //Each type has a list, because several connected endpoints may handle the same tommand type. That must not prevent the
+   //endpoint from connecting to them, and none of them may be picked silently. It is reported when a tommand is sent
+   //(MultipleHandlersForTessageTypeException).
    readonly Dictionary<Type, List<TessagingConnection>> _tommandHandlerRoutes = [];
    EndpointAddressAnnouncement? _ownAnnouncement;
 

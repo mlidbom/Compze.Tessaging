@@ -36,7 +36,7 @@ public abstract partial class MovedTommandHandlerSpecification
          await _endpoint.StartAsync();
       }
 
-      internal async Task StopAsync() => await _endpoint!.DisposeAsync(); //Only disposal releases the process lock, without which the endpoint can't start again.
+      internal async Task StopAsync() => await _endpoint!.DisposeAsync(); //The endpoint can start again only when its process lock has been released, and only disposal releases it.
 
       internal async Task<IReadOnlyList<string>> AwaitNextHandledAsync(int count)
       {

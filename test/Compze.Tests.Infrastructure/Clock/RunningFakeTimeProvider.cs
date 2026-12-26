@@ -14,8 +14,9 @@ public sealed class RunningFakeTimeProvider : FakeTimeProvider, IDisposable
 
    public Task AwaitTimerCreationAsync(TimeSpan dueTime) => AwaitTimerCreationAsync(it => it == dueTime);
 
-   ///<summary>Use this one for a timer that is set to what is left of a timeout, such as a condition wait's: the clock can advance<br/>
-   /// between the start of the wait and the creation of its timer, which is then due a little sooner than the timeout.</summary>
+   ///<summary>Use this overload for a timer whose due time is what remains of a timeout, such as the timer of a wait for a condition.<br/>
+   /// The clock can advance between the start of the wait and the creation of the timer. The due time is then slightly shorter than<br/>
+   /// the timeout.</summary>
    public Task AwaitTimerCreationAsync(Func<TimeSpan, bool> isAwaitedDueTime) => _monitor.Locked(() =>
    {
       var created = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
