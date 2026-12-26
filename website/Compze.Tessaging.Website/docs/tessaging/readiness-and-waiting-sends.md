@@ -98,8 +98,9 @@ endpoint. So a `TypermediaClient` that was built while the server was down throw
 
 [!code-csharp[](readiness-and-waiting-sends.cs#server_is_down)]
 
-An exactly-once tommand fails with a `NoHandlerForTessageTypeException` if no endpoint that handles its type has been discovered. If the
-endpoint is known but down, the send doesn't fail, and the tommand waits in the outbox.
+An exactly-once tommand fails with a `NoHandlerForTessageTypeException` if no endpoint that handles its type has been discovered. If several
+have been and none of them is connected, the send fails too, and the exception's message lists them. If the only one that has been discovered is
+down, the send doesn't fail, and the tommand waits in the outbox.
 
 ## Sending while the endpoint stops
 
@@ -113,8 +114,8 @@ can still send a tommand to another endpoint:
 - **If the endpoint knows an endpoint that handles the tommand,** the tommand is stored in the outbox when the handler's unit of work commits,
   as usual. It is delivered after the endpoint has started again, exactly once, and after everything that was sent to that endpoint before it.
   If several known endpoints handle it, it goes to the one that was connected when the endpoint stopped.
-- **If the endpoint knows none, or knows several and none of them is connected,** the send throws a `NoHandlerForTessageTypeException`
-  immediately, even if it was already waiting.
+- **If the endpoint knows none,** the send throws a `NoHandlerForTessageTypeException` immediately, even if it was already waiting. If it
+  knows several and none of them is connected, the send also fails immediately.
 
 A failed send has the same consequences as while the endpoint runs. In a transactional handler, the handling attempt fails, and the
 endpoint's retry policy decides what happens next. In a handler of a tevent that a nontransactional handler returned, the failure is fatal:

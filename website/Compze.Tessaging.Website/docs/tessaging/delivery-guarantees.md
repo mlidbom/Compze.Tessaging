@@ -1,8 +1,8 @@
 # Delivery guarantees
 
 The type of a tessage declares its delivery guarantee, and the endpoints honor it. Neither the code that publishes or sends
-the tessage nor the code that handles it chooses the guarantee. If an endpoint can't honor what a type declares, it throws an
-exception when the handler is declared or when the tessage is published. Compze never silently weakens a guarantee.
+the tessage nor the code that handles it chooses the guarantee. If an endpoint can't honor what a type declares, an exception
+is thrown when the endpoint is built or when the tessage is published. Compze never silently weakens a guarantee.
 
 ## The four ways a tevent reaches a handler
 

@@ -40,9 +40,9 @@ The WelcomeEmails endpoint sends a welcome email for each registered account, an
 ### Identity
 
 A declaration is usually also its own identity: it implements `IEndpointIdentity`, with a static `Name` and `Id`. The `Name`
-is for humans. The `Id` identifies the endpoint across processes and restarts. So it is a fixed `Guid`, which you generate once
-and never change. Code refers to another endpoint through its identity type, such as `AccountsEndpoint.Id`, so the compiler
-checks the reference.
+is for humans. The `Id`, an `EndpointId`, identifies the endpoint across processes and restarts. So it is a fixed `Guid`,
+which you generate once and never change. Code refers to another endpoint through its identity type, such as
+`AccountsEndpoint.Id`, so the compiler checks the reference.
 
 If several processes must refer to an endpoint that only one of them declares, make the identity a type of its own, in a
 [tapi](~/docs/concepts.md#tapi) that they share. See [Processes on one machine](on-one-machine.md).
@@ -251,7 +251,7 @@ registers a `FakeTimeProvider` ends them by advancing it.
 - **`StopAsync` can time out.** If work still uses the endpoint's resources five seconds after the stop was forced,
   `StopAsync` throws a `TimeoutException`. It names the current phase of the stop, when each phase began, and the first tessage
   of each unit of work of the application's that the stop is waiting for.
-- **The stop then continues in the background,** and `IEndpoint.Stopped` completes when it has finished. Work that is still
+- **The stop then continues in the background,** and `IEndpoint.Stopped` stays pending until it has finished. Work that is still
   running retains its scopes. An exactly-once endpoint holds its process lock until all work that writes to its database has
   finished. If waiting for that work fails, the endpoint holds the lock until its process exits.
 - **A fatal failure is reported even if work is still running.** `IEndpoint.Stopped` and `IEndpointHost.Stopped` then fault

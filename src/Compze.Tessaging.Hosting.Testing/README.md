@@ -57,7 +57,7 @@ await host.AwaitNoTessagesInFlightAsync();
 
 - **A best-effort tevent** is in flight in the publisher's host until the subscriber acknowledges it, which it does after handling it, or until it is dropped. In the subscriber's host, it is in flight from its arrival until it has been handled or dropped, even if the connection ends meanwhile. If one host runs both endpoints, it waits for both.
 - **A tessage in an offline ordering partition** isn't in flight. It is again when the partition is online.
-- **A tessage that waits for its next handling attempt** is in flight if it is ordered. An unordered one is in flight again when the attempt is due.
+- **A tessage that waits for its next handling attempt** is in flight. The exceptions are an unordered tommand of a nontransactional handler, and a scheduled tevent. They are in flight again when they are due.
 - **The result is only valid while nothing else publishes tessages or puts work in flight again.**
 
 ## Await the failure a test expects

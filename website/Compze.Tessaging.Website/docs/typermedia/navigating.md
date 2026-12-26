@@ -89,10 +89,9 @@ or add more steps.
 - **A server that stops normally loses no calls,** such as when a new version of its process replaces it. It executes the calls that had arrived
   when its stop began, and sends their responses. Every later call waits for its next process. See
   [Calls during a restart](~/docs/tessaging/readiness-and-waiting-sends.md#calls-during-a-restart).
-- **A [forced stop](~/docs/tessaging/readiness-and-waiting-sends.md#when-the-endpoint-stops-normally) doesn't wait for handlers.** A stop is
-  forced, for example, if a handler is still running after 30 seconds. The call of a tommand can then fail with a
-  `TessageOutcomeUnknownException`, and a tuery can be sent again, while the handler is still running. The endpoint keeps the handler's scope
-  alive until the handler finishes.
+- **A [forced stop](~/docs/tessaging/readiness-and-waiting-sends.md#when-the-endpoint-stops-normally) can end a call while its handler is still
+  running.** A stop is forced, for example, if a handler is still running after 30 seconds. The call of a tommand can then fail with a
+  `TessageOutcomeUnknownException`, and a tuery can be sent again. The endpoint retains the handler's scope until the handler finishes.
 - **A tuery is sent once more if its connection is lost.** This doesn't happen in a normal stop. It happens if the server's process crashes or is
   killed, if its stop is forced, or if the network fails, before the result has arrived. The tuery is sent to the same process if that still
   exists, and otherwise to the server's next process. In a navigation of several steps, only this tuery is repeated. If the connection is lost a
