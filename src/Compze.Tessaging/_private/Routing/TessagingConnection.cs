@@ -9,7 +9,7 @@ using Compze.Threading.Tasks;
 
 namespace Compze.Tessaging._private.Routing;
 
-partial class TessagingConnection : EndpointConnection, ITessagingInboxConnection, IAsyncDisposable
+partial class TessagingConnection : EndpointConnection, IAsyncDisposable
 {
    internal override bool RequiresRediscovery() => _bestEffortStream.ConsumeRediscoveryRequest() || base.RequiresRediscovery();
 

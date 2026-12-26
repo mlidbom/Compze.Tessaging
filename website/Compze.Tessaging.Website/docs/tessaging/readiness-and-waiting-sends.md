@@ -18,7 +18,7 @@ A send waits when no handler for its tessage can be reached:
 - **A tuery or tommand that is [addressed to an endpoint](~/docs/typermedia/endpoint-addressed-tessages.md)** waits when that endpoint
   isn't connected.
 - **An exactly-once tommand** waits when it can't be bound to one endpoint. This is the case when no endpoint that handles it has been
-  discovered, or when several have been and none of them is connected.
+  discovered, when several connected endpoints handle it, or when several known endpoints do and none of them is connected.
 
 A send waits for at most the endpoint's *handler-availability timeout*. The default is 30 seconds, and the declaration can change it:
 
@@ -30,6 +30,10 @@ waits. The send always continues immediately when a handler becomes available, e
 A tuery or typermedia tommand is sent as soon as one endpoint that handles its type is connected. If several are, and it isn't addressed
 to one of them, it waits until only one is. So you notice that several endpoints handle a type only when more than one of them is
 connected.
+
+The same applies to an exactly-once tommand. For example, when its handler moves to another endpoint, both endpoints may be connected for a
+while. A send then waits until only one of them is, and the tommand is bound to that one. The tommands that were bound to one of them earlier
+are still delivered to it, in order.
 
 When the timeout expires, the send fails. See [When no handler comes in time](#when-no-handler-comes-in-time). A send that can never
 succeed, such as of a type that isn't remotable, fails immediately.
@@ -98,9 +102,14 @@ endpoint. So a `TypermediaClient` that was built while the server was down throw
 
 [!code-csharp[](readiness-and-waiting-sends.cs#server_is_down)]
 
-An exactly-once tommand fails with a `NoHandlerForTessageTypeException` if no endpoint that handles its type has been discovered. If several
-have been and none of them is connected, the send fails too, and the exception's message lists them. If the only one that has been discovered is
-down, the send doesn't fail, and the tommand waits in the outbox.
+The send of an exactly-once tommand fails with a `NoHandlerForTessageTypeException` if no endpoint that handles its type has been discovered.
+It also fails in these cases, with an exception whose message lists the endpoints:
+
+- **Several connected endpoints handle the type.** Stop the one that should no longer handle it, or replace it with a version that no longer
+  does.
+- **Several known endpoints handle the type, and none of them is connected.** Start the one that should handle it.
+
+If exactly one endpoint that handles the type has been discovered, and it is down, the send doesn't fail, and the tommand waits in the outbox.
 
 ## Sending while the endpoint stops
 
@@ -115,7 +124,7 @@ can still send a tommand to another endpoint:
   as usual. It is delivered after the endpoint has started again, exactly once, and after everything that was sent to that endpoint before it.
   If several known endpoints handle it, it goes to the one that was connected when the endpoint stopped.
 - **If the endpoint knows none,** the send throws a `NoHandlerForTessageTypeException` immediately, even if it was already waiting. If it
-  knows several and none of them is connected, the send also fails immediately.
+  knows several, and none of them is connected or more than one is, the send also fails immediately.
 
 A failed send has the same consequences as while the endpoint runs. In a transactional handler, the handling attempt fails, and the
 endpoint's retry policy decides what happens next. In a handler of a tevent that a nontransactional handler returned, the failure is fatal:
@@ -151,7 +160,7 @@ accepts any traffic instead, await the endpoint's readiness:
 to wait:
 
 - **A type that the endpoint itself handles** is always ready.
-- **An exactly-once tommand** is ready when an endpoint that handles it is connected, or when exactly one is known.
+- **An exactly-once tommand** is ready when exactly one endpoint that handles it is connected, or when none is and exactly one is known.
 - **A tuery or typermedia tommand** is ready when exactly one endpoint that handles it is connected.
 - **An [endpoint-addressed](~/docs/typermedia/endpoint-addressed-tessages.md) type,** which several endpoints can handle, is ready when at
   least one of them is connected.

@@ -47,7 +47,8 @@ commit once.
   the types that each of them handles and subscribes to. A tevent isn't stored for a subscriber that the publisher hasn't
   discovered yet, unless the publisher requires that endpoint. See [Required endpoints](#required-endpoints).
 - **A tommand is bound to one receiver when it is sent.** This is the connected endpoint that handles its type or, if none is
-  connected, the one known endpoint that handles it. If that endpoint is down, the tommand waits for it.
+  connected, the one known endpoint that handles it. If that endpoint is down, the tommand waits for it. If several connected endpoints
+  handle the type, [the send waits](readiness-and-waiting-sends.md#waiting-sends) until only one is.
 - **A best-effort endpoint can't receive exactly-once tevents,** because it has no inbox. If it subscribes to an exactly-once
   type, building it throws an exception. But a subscription to a base type, such as `IRemotableTevent`, can match an exactly-once
   tevent that another endpoint publishes. The best-effort endpoint rejects that tevent when it arrives. The tevent stays in the
