@@ -27,7 +27,7 @@ public abstract class When_an_endpoint_serving_over_TCP_stops : UniversalTestBas
       await serverSideConnection.OperationAwaitingCancellation.WaitAsync(TestTimeout);
 
       var disposalTask = _endpoint.DisposeHostAsync();
-      await _endpoint.Clock.AdvanceUntilCompletedAsync(disposalTask, step: TimeSpan.FromSeconds(5)); //The time that the clients have to close their connections.
+      await _endpoint.Clock.AdvanceUntilCompletedAsync(disposalTask, step: TimeSpan.FromSeconds(5)); //The step is the time that the clients have to close their connections.
       _hostDisposalException = await disposalTask;
    }
 

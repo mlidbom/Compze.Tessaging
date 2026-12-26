@@ -98,7 +98,8 @@ public class When_best_effort_delivery_is_interrupted
          (await topology.AwaitNextBaselineReadAsync()).Must().Be(0);
          topology.State = 1;
       });
-      // The publisher now owes another read on this very attachment while its first exchange is still awaiting a reply.
+      // The publisher must now send another notice for this same attachment, so that the subscriber reads the baseline again. The
+      // first notice is still waiting for its reply.
       var nextReply = relay.Interrupt(Exchange.DeliveryStartedOrResumedNotice, ExchangePhase.Reply);
       firstReply.Forward();
       await nextReply.Arrived;
@@ -175,10 +176,10 @@ public class When_best_effort_delivery_is_interrupted
          await topology.ConnectPublisherAsync(connected.Address);
          await topology.PublishAsync(1);
          (await topology.AwaitNextTeventAsync()).Must().Be(1);
-         topology.PublisherDiscovery.Registry.AnnounceEndpointAddress(EndpointId.New(), other.Address); //Under another id, since the registry lists only one address for each.
-      } //Nothing listens there any more, though the registry still lists it.
+         topology.PublisherDiscovery.Registry.AnnounceEndpointAddress(EndpointId.New(), other.Address); //Announced under another id, because the registry lists only one address for each id.
+      } //Nothing listens at the address any more, although the registry still lists it.
 
-      await topology.PublishAsync(2); //The publisher may lose it, as the one that it is sending when it finds that the connection is gone.
+      await topology.PublishAsync(2); //This tevent may be lost, because it may be the one that the publisher is sending when it discovers that the connection is closed.
       await topology.PublishAsync(3);
       while(await topology.AwaitNextTeventAsync() != 3) {}
    }

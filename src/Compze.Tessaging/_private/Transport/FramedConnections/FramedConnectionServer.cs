@@ -46,7 +46,7 @@ sealed class FramedConnectionServer : IAsyncDisposable
       _listening = false;
       _handlers.CloseRemoteAdmission();
       await _handlers.AwaitRemoteExecutionsAsync().caf();
-      //Before waiting for the connections to end, so that no new one can keep the wait going.
+      //Listening stops before the wait for the connections to end, so that no new connection can prolong the wait.
       try { await _listener.StopListeningAsync().caf(); }
       finally
       {
@@ -134,8 +134,8 @@ sealed class FramedConnectionServer : IAsyncDisposable
       {
          this.Log().Warning(exception, "Closed a connection with an invalid protocol frame.");
       }
-      catch(OperationCanceledException) when(_stopAccepting.IsCancellationRequested) {} //The stop ended the negotiation, or no longer waits for the client to close the connection.
-      catch(IOException exception) when(ConnectionErrors.IsDisconnect(exception)) {} //The server closed the connection, or the client closed its end or vanished mid-conversation. The client side is the one that observes and handles the failure.
+      catch(OperationCanceledException) when(_stopAccepting.IsCancellationRequested) {} //The stop cancelled the negotiation, or the wait for the client to close the connection.
+      catch(IOException exception) when(ConnectionErrors.IsDisconnect(exception)) {} //The server closed the connection, the client closed its end, or the client disappeared while it was connected. The client detects and handles the failure.
    }
 
    async Task RejectIncompatibleClientAsync(byte clientProtocolVersion, Stream connection, CancellationToken token)

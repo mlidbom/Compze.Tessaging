@@ -42,7 +42,7 @@ public class Given_an_endpoint_whose_stop_fails_retracting_its_address : Univers
 
    protected override async Task DisposeAsyncInternal()
    {
-      if(FailingEndpoint != null) await FailingEndpoint.DisposeAsync(); //Only when the specification failed before its disposal: a second disposal does nothing.
+      if(FailingEndpoint != null) await FailingEndpoint.DisposeAsync(); //Has an effect only if the specification failed before it disposed the endpoint. A second disposal does nothing.
       await base.DisposeAsyncInternal();
    }
 

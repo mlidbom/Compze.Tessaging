@@ -43,7 +43,7 @@ sealed class CallingEndpoint : Caller
    internal override IRemotableTypermediaNavigator Navigator => Endpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>();
 
    internal override Task StartAsync() => Endpoint.StartAsync();
-   internal override Task AwaitFirstDiscoveryAsync() => Task.CompletedTask; //It's part of the start.
+   internal override Task AwaitFirstDiscoveryAsync() => Task.CompletedTask; //The first discovery is part of the start.
    internal override Task AwaitDiscoveredAsync(ControlledEndpointDiscovery.Peer peer, CancellationToken cancellationToken) => Endpoint.AwaitReadinessAsync(ReadinessTypes.From(peer.Tuery), cancellationToken);
    internal override Task AwaitRouteRetiredAsync(Type tuery, CancellationToken cancellationToken) => ControlledEndpointDiscovery.AwaitRouteRetiredAsync(Endpoint, tuery, cancellationToken);
    internal override Task StopAsync() => Endpoint.StopAsync();

@@ -13,7 +13,7 @@ public static class StrictlyLocal
       ///<summary>The base class of an <see cref="IStrictlyLocalTuery{TTuery,TResult}"/>.<br/>
       /// <typeparamref name="TTuery"/> is the type of the tuery itself.</summary>
       public abstract class StrictlyLocalTuery<TTuery, TResult> : IStrictlyLocalTuery<TTuery, TResult> where TTuery : StrictlyLocalTuery<TTuery, TResult> where TResult : class;
-#pragma warning restore CA1724 //
+#pragma warning restore CA1724
 
       ///<summary>A tuery that gets the entity that <see cref="EntityId"/> identifies.</summary>
       ///<param name="entityId">The id of the entity.</param>

@@ -80,8 +80,8 @@ public class Given_an_endpoint_observing_best_effort_tevents_from_other_endpoint
             Observation.Dispose();
             ObserveAtSubscriber(_secondObserverObservations, _secondObserverGate);
             PublishAtSource(2);
-            //Tevent 2 is queued for the dynamic observers as it arrives, so once the second observer has observed it, the disposed
-            //one had been left out of the arrival's queueing.
+            //Tevent 2 is enqueued for all the dynamic observers when it arrives. So once the second observer has observed it, it
+            //is certain that it was not enqueued for the disposed one.
             await _secondObserverGate.AwaitPassedThroughCountEqualToAsync(1);
          }
 

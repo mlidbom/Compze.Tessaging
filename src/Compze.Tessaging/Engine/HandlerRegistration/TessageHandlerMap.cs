@@ -54,8 +54,8 @@ public class TessageHandlerMap
       _subscribedTeventTypes = subscribedTeventTypes;
       _allowsMissingDependencies = allowsMissingDependencies;
       _typeMap = typeMap;
-      //Computed once, lazily: the projections assert that every advertised type has a type-id mapping, and a strictly-local
-      //composition - which never advertises - must not be forced to map types it never sends anywhere.
+      //Computed when first used, and only once. The computation asserts that every advertised type has a type-id mapping. An
+      //engine that is only used locally advertises nothing, so it must not have to map types that it never sends.
       _handledRemoteTessageBusTypeIds = new Lazy<ISet<TypeId>>(ComputeHandledRemoteTessageBusTypeIds);
       _handledRemoteTypermediaTypeIds = new Lazy<ISet<TypeId>>(ComputeHandledRemoteTypermediaTypeIds);
    }
@@ -160,7 +160,8 @@ public class TessageHandlerMap
 
    internal IReadOnlyList<Type> GetRegisteredTypesRequiringExactlyOnceDelivery()
    {
-      //Both subscription kinds count: an observation subscription joins the advertisement too, and observing a remote exactly-once tevent still requires receiving it exactly-once.
+      //Both kinds of subscriptions count. Observed tevent types are advertised too, and an endpoint that observes an exactly-once
+      //tevent from another endpoint must receive it exactly once.
       var teventTypes = _subscribedTeventTypes
                        .Where(subscribedType => PublisherTevent.GetWrapperInterfaceType(subscribedType).Is<IPublisherTevent<IExactlyOnceTevent>>());
 
@@ -171,16 +172,17 @@ public class TessageHandlerMap
 
    ISet<TypeId> ComputeHandledRemoteTessageBusTypeIds()
    {
-      //A tevent subscription is advertised in its translated form - the wrapper type matching every wrapping of the subscribed type - because that is the type remote
-      //routing matches wrapped tevents against. Advertised = routable: the filter is the exact shape the routers build tevent routes from (wrapper-of-remotable), so a
-      //subscription to a type outside it is a purely local subscription, truthfully absent from the advertisement.
+      //A tevent subscription is advertised as the wrapper type that matches every wrapper of the subscribed type, because the
+      //routing on other endpoints matches wrapped tevents against that type. Only what can be routed is advertised: the routers
+      //build tevent routes only from wrappers of remotable tevents. A subscription to any other type is purely local, and is not
+      //advertised.
       var handledTeventTypes = _subscribedTeventTypes
                               .Select(PublisherTevent.GetWrapperInterfaceType)
                               .Where(wrapperType => wrapperType.Is<IPublisherTevent<IRemotableTevent>>());
 
-      //The TessageBus tommand partition is the exactly-once tommands; typermedia tommands are the typermedia partition's. A remotable
-      //tommand handler of NEITHER kind would advertise a type no route can ever serve - a silently unreachable handler. Every
-      //advertised type must get a route - fail loud instead.
+      //The TessageBus delivers exactly-once tommands, and typermedia delivers typermedia tommands. If a remotable tommand is
+      //neither, its handler would be advertised, but no route could ever lead to it. That must throw here, because every
+      //advertised type must get a route.
       var remotableVoidTommandTypes = _voidTommandHandlers.Keys
                                                           .Where(tommandType => tommandType.Implements<IRemotableTessage>())
                                                           .ToArray();
@@ -229,7 +231,8 @@ public class TessageHandlerMap
                          .ToHashSet();
    }
 
-   //A named registration rather than a bare tuple: the advertisement needs the result type - a remotable tommand's remotable result must have a type-id mapping too.
+   //A named class and not a bare tuple, because the result type is not only used for handling. The advertisement needs it too:
+   //the remotable result of a remotable tommand must have a type-id mapping.
    internal class TommandHandlerWithResult<TContext>(Type resultType, TessageHandlerWithResult<ITommand, TContext, object> handler)
    {
       internal Type ResultType { get; } = resultType;

@@ -195,10 +195,11 @@ public class TestingEndpointHost : EndpointHost
    Task AwaitNoTessagesInFlightUnlessStopTimedOutAsync() =>
       Endpoints.OfType<Endpoint>().Any(it => it.IsWaitingAfterStopTimeout) ? Task.CompletedTask : AwaitNoTessagesInFlightAsync();
 
-#pragma warning disable CA1031 // We want to catch all exceptions and throw an aggregate if there are multiple
+#pragma warning disable CA1031 // Catches every exception, so that all of them are thrown together in one AggregateException.
    internal override async Task ReleaseHostResourcesAsync()
    {
-      //After the endpoints have stopped: a stopping endpoint's inbox drains, and a handling attempt still running then may mark its tessage failed.
+      //Read after the endpoints have stopped, because a handling attempt that is still running while a stopping endpoint's inbox
+      //drains may mark its tessage failed.
       List<Exception> unobservedExceptions = [.._tessagesInFlightTracker.GetUnobservedHandlingExceptions(), ..GetUnobservedFatalStopExceptions()];
 
       if(_ownsRootContainer)
@@ -215,9 +216,10 @@ public class TestingEndpointHost : EndpointHost
 
       try
       {
-         //After the endpoints are disposed: their retracting phase writes to the registry.
+         //Disposed after the endpoints, because they write to the registry when they retract their addresses.
          _endpointRegistry.Dispose();
-         //On real time, whatever clock the root container has: a program lets go of a file in real time, and a test's fake clock can stand still.
+         //Waits on the system clock, not on the root container's clock: a program releases a file in real time, and a test's fake
+         //clock may never advance.
          await EndpointRegistryDirectory.DeleteOnceReleasedAsync(TimeProvider.System).caf();
       }
       catch(Exception e)

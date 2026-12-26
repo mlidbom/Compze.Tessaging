@@ -27,7 +27,8 @@ public class Tevent_observation_at_host_disposal_tests : UniversalTestBase
 #pragma warning restore CA2213
    ExactlyOnceEndpoint _endpoint = null!;
 
-   //TestingEndpointHost.DisposeAsync is idempotent, so the spec that disposes (and catches the rethrown failures) itself is not disturbed by this second call.
+   //TestingEndpointHost.DisposeAsync is idempotent, so this second call doesn't affect the specification that disposes the host
+   //itself and catches the rethrown failures.
    protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync();
 
    void CreateHostWithObservingEndpoint(Action<IGreetingTevent.Requested> observer)
@@ -65,7 +66,7 @@ public class Tevent_observation_at_host_disposal_tests : UniversalTestBase
       var disposeTask = _host.DisposeAsync().AsTask();
       (await observerGate.TryAwaitAsync(it => it.Queued == 1)).Must().BeTrue();
 
-      //Time enough for a disposal that did not wait for the observation to complete.
+      //Long enough for the disposal to complete if it didn't wait for the observation.
       (await disposeTask.TryAwaitCompletionWithinAsync(TimeSpan.FromMilliseconds(500))).Must().BeFalse();
 
       observerGate.Open();
@@ -83,8 +84,9 @@ public class Tevent_observation_at_host_disposal_tests : UniversalTestBase
 
          PublishObservedTevent();
 
-         //No gate and no waiting before the dispose: the wait for no tessages in flight covers the queued observation, so by the time the
-         //endpoints dispose the observer has run and its failure sits in the background-exception reporter.
+         //No gate or wait is needed before the disposal. The disposal waits until no tessages are in flight, and that includes
+         //the enqueued observation. So when the endpoints are disposed, the observer has run and its failure is in the
+         //background-exception reporter.
          (await InvokingAsync(async () => await _host.DisposeAsync()).Must().ThrowAsync<AggregateException>())
             .Which.Flatten().InnerExceptions.Must().Satisfy(it => it.Contains(observerException));
       });

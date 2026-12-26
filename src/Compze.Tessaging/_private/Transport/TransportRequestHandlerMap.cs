@@ -119,7 +119,8 @@ sealed class TransportRequestHandlerMap : IDisposable
       }
       finally { admission.OnExecutionFinished(); }
 
-      //The transport owns the write to completion or disconnect. A suspended reader cannot hold the endpoint drain.
+      //The transport owns the write until it completes or the client disconnects. This wait comes after the execution has been
+      //reported as finished, so a client that has stopped reading can't block the endpoint's draining.
       await replyTask.caf();
    }
 

@@ -35,7 +35,8 @@ public class Given_two_best_effort_endpoints_conversing_in_typermedia : Universa
                                              MatrixBestEffortEnvironment.WithDiscovery(_registry.Registry));
 
       _requestingEndpoint = _host.RegisterEndpoint(new RequestingEndpointDeclaration());
-      //The responding endpoint announces where it listens but declares no discovery: it is reachable, and navigates nowhere.
+      //The responding endpoint announces its address but declares no discovery. So others can reach it, but it can't navigate to
+      //other endpoints.
       _respondingEndpoint = _host.RegisterEndpoint(new RespondingEndpointDeclaration(), MatrixBestEffortEnvironment.WithAnnouncement(_registry.Registry));
    }
 

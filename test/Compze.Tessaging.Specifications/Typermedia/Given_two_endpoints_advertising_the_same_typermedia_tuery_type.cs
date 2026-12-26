@@ -59,7 +59,7 @@ public class Given_two_endpoints_advertising_the_same_typermedia_tuery_type : Un
       await _host.StartAsync().caf();
       _client = MatrixTypermediaClient.Build(IEndpointRegistry.FromAddresses(_firstEndpoint.Address!, _secondEndpoint.Address!), registrar => registrar.RequireTessagingSpecificationTypeMappings(),
                                              handlerAvailabilityTimeout: TimeSpan.Zero);
-      //A call goes out as soon as one endpoint that handles it is connected, so the ambiguity shows only once both are.
+      //A call is sent as soon as one endpoint that handles it is connected, so the ambiguity is detected only when both are.
       await _client.Navigator.GetAsync(new LateEndpointTuery()).caf();
       await _client.Navigator.GetAsync(new SecondEndpointOnlyTuery()).caf();
    }

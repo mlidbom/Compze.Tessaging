@@ -97,7 +97,7 @@ partial class Inbox
 
          void StopDispatchingAfterFatalFailure(HandlerExecutionTask execution)
          {
-            _ = StopDispatchingAsync(); //StopAsync joins the cancellation callbacks.
+            _ = StopDispatchingAsync(); //StopAsync waits for the cancellation callbacks.
             _implementation.Update(it => it.EndExecutionAfterFatalFailure(execution));
          }
 
@@ -383,7 +383,7 @@ partial class Inbox
                if(_delayedWorkQueue.TryPostpone(execution))
                   _tessagesInFlightTracker.HandlingEnded(execution.TransportTessage, _endpointId, exception: null);
                else
-                  _readyQueue.Enqueue(execution); //An immediate retry stays in flight.
+                  _readyQueue.Enqueue(execution); //A tessage that is retried immediately remains in flight.
             }
 
             internal void EnqueuePendingSenderCommit(HandlerExecutionTask execution) => _readyQueue.EnqueuePendingSenderCommit(execution);
@@ -519,7 +519,7 @@ partial class Inbox
 
             internal void EndExecutionAfterFatalFailure(HandlerExecutionTask execution)
             {
-               //Publishing the terminal administration tevent can fail after Failed has already released the execution.
+               //Publishing the last administration tevent can throw after OnFailed has already ended the execution.
                if(_executing.ContainsKey(execution)) StopExecuting(execution);
             }
 

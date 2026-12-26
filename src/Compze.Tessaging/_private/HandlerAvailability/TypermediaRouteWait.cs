@@ -82,8 +82,8 @@ abstract class TypermediaRouteWait : ITypermediaRouteWait
    bool IsSettled()
    {
       _isStopping = Router.IsStopRequested;
-      //A call that has waited, or was sent in vain, looks no more once its endpoint is stopping: by the time it is woken, the stop may
-      //have ended, and the router then rejects every look-up.
+      //Once the endpoint is stopping, a call that has already waited, or that was sent without success, doesn't look for a route
+      //again. By the time the call wakes, the stop may have ended, and the router then rejects every lookup.
       if(!_isStopping || !_hasReadLiveRoutes) ReadLiveRoutes();
       return UsableRoutes.Count == 1 || _isStopping;
    }

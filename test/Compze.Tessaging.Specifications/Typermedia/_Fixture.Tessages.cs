@@ -1,8 +1,8 @@
 using Compze.Abstractions;
 using Compze.Tessaging.TessageTypes;
 
-// ReSharper disable PropertyCanBeMadeInitOnly.Global serialization...
-// ReSharper disable MemberCanBeInternal serialization...
+// ReSharper disable PropertyCanBeMadeInitOnly.Global Used by the serializer.
+// ReSharper disable MemberCanBeInternal Used by the serializer.
 
 // ReSharper disable ClassNeverInstantiated.Global
 #pragma warning disable CA1724 // Type names should not match namespaces

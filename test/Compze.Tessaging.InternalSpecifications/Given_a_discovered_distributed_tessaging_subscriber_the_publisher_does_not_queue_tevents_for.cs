@@ -99,12 +99,13 @@ public class Given_a_discovered_distributed_tessaging_subscriber_the_publisher_d
       PublishTransactionally(sequenceNumber: 1);
       await _subscriberTeventHandlerGate.AwaitPassedThroughCountEqualToAsync(1);
 
-      //Down, cleanly: the subscriber leaves the registry while still serving, then its host goes away.
+      //The subscriber goes down in an orderly way: it leaves the registry while it is still running, and then its host is
+      //disposed.
       _registry.Registry.RetractEndpointAddress(SubscriberEndpointDeclaration.Id, _subscriberEndpoint.Address!);
       await AwaitPublisherDisconnectionAsync();
       await _subscriberHost.DisposeAsync();
 
-      //The opt-down: these are dropped - the publisher declared it queues nothing for this peer.
+      //These tevents are dropped, because the publisher declared that it queues nothing for this peer.
       2.Through(4).ForEach(PublishTransactionally);
 
       _subscriberHost = CreateSubscriberHost();

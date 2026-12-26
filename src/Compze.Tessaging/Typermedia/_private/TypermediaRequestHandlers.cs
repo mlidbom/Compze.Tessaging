@@ -76,7 +76,7 @@ class TypermediaRequestHandlers : ITransportRequestHandlerContribution
       }
    }
 
-#pragma warning disable CA1031 // These two boundaries classify failures from consumer serializers and type maps by when they occurred.
+#pragma warning disable CA1031 // The consumer's serializer and type map can throw anything. Each of the two catches classifies the failure by when it occurred: before the handler ran, or after.
    T Deserialize<T>(TransportRequest request) where T : ITypermediaTessage
    {
       try

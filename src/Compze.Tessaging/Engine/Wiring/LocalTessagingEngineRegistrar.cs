@@ -35,7 +35,7 @@ public static class LocalTessagingEngineRegistrar
       var engineBuilder = new LocalTessagingEngineBuilder();
       build(engineBuilder);
 
-      //A plain container has no testing host to await its at-rest, so the engine's observation bookkeeping reports to the null device.
+      //This tracker does nothing. Only a testing host waits until no tessages are in flight, and a plain container has none.
       @this.RegisterLocalTessagingEngineCore(engineBuilder.HandlerRegistrations, new NullOpTessagesInFlightTracker());
       @this.Register(Singleton.For<TessageHandlerMap>().CreatedBy((TessageHandlerRegistrations registrations, ITypeMap typeMap, IDependencyInjectionContainer container) => BuildCheckedHandlerMap(registrations, typeMap, container)),
                      Singleton.For<ILocalTessagingEngine>().CreatedBy((LocalTessagingEngine engine) => engine));

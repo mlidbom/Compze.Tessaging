@@ -40,9 +40,9 @@ partial class TessagingConnection : EndpointConnection, ITessagingInboxConnectio
       _endpointDiscoveryQueryTransport = endpointDiscoveryQueryTransport;
       _taskRunner = taskRunner;
 
-      //Which delivery streams a connection carries mirrors which delivery machinery the endpoint wires: the best-effort stream -
-      //draining the peer's queue in the endpoint's best-effort delivery wiring - is intrinsic to every connection, while the
-      //exactly-once stream exists exactly when the outbox's wiring granted the router the factory carrying the storage that backs it.
+      //Which delivery streams a connection has depends on what the endpoint has registered. Every connection has a best-effort
+      //stream, which drains this endpoint's queue for the peer. It has an exactly-once stream only if the endpoint has an outbox,
+      //because the outbox registers the factory of these streams, together with the storage that they use.
       _bestEffortStream = bestEffortStreamFactory.Create(this);
       _exactlyOnceStream = exactlyOnceStreamFactory?.Create(this);
    }
@@ -79,8 +79,8 @@ partial class TessagingConnection : EndpointConnection, ITessagingInboxConnectio
 
       _deliveryRunning = false;
       this.Log().Info($"Stopping delivery to endpoint {EndpointInformation.Id}...");
-      //Before the cancellation, and before the loops are joined: this connection stops being the peer's delivery path here, so
-      //here is where its queue must stop accepting - not whenever the send loop's thread gets round to noticing it was cancelled.
+      //Done before the cancellation, and before the wait for the loops to end. From here on, this connection no longer delivers
+      //to the peer. So its queue must stop accepting tevents here, and not when the send loop's thread notices the cancellation.
       _bestEffortStream.DetachFromPeerQueue();
       _cancellationSource.Cancel();
    }
@@ -95,7 +95,8 @@ partial class TessagingConnection : EndpointConnection, ITessagingInboxConnectio
       catch(TimeoutException) when(!retiring.IsCompleted)
       {
          fatalFailures.Report(new TimeoutException($"Delivery to retired endpoint {EndpointInformation.Id} is still running after five seconds."));
-         //StopDeliveryAsync joins this reconciliation pass. A fatal timeout must not orphan the retired writer.
+         //StopDeliveryAsync waits for this reconciliation pass. Even after the fatal timeout, the pass must wait for the retired
+         //connection, so that no writer is left running unobserved.
          await retiring.caf();
       }
    }

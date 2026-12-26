@@ -63,7 +63,8 @@ public class Given_an_endpoint_awaiting_readiness : UniversalTestBase
 
    [PCT] public async Task readiness_awaited_before_the_serving_endpoint_exists_completes_when_it_is_discovered()
    {
-      //The await begins now: no discovered endpoint serves either type - the serving endpoint does not even exist yet.
+      //The wait starts before any endpoint that handles either type has been discovered. The serving endpoint does not even exist
+      //yet.
       var readinessTask = _awaitingEndpoint.AwaitReadinessAsync(
          ReadinessTypes.From(typeof(LateEndpointExactlyOnceTommand), typeof(LateEndpointTuery)));
 

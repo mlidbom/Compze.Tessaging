@@ -24,8 +24,8 @@ public class Given_a_started_exactly_once_endpoint : UniversalTestBase
 
    public Given_a_started_exactly_once_endpoint()
    {
-      //One root container for every host the specifications create: the database pool lives in it, so an endpoint with the
-      //same identity on a second host joins the same domain database - the one the process lock is held in.
+      //The hosts that the specifications create share one root container, because it contains the database pool. So an endpoint
+      //with the same identity in a second host uses the same domain database, in which the process lock is held.
       _rootContainer = TestEnv.DIContainer.CreateTestingContainerBuilder()
                               ._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded())
                               .Build();
@@ -163,7 +163,7 @@ public class Given_a_started_exactly_once_endpoint : UniversalTestBase
             _recorder = _endpoint.ServiceLocator.Resolve<DisposalThreadRecorder>();
             _disposingThreadId = await Task.Run(() =>
             {
-#pragma warning disable VSTHRD002 // Disposing synchronously, to record the thread the endpoint disposes on, is what this specifies.
+#pragma warning disable VSTHRD002 // The specification requires a synchronous disposal, because it records the thread on which the endpoint is disposed.
                _endpoint.DisposeAsync().AsTask().GetAwaiter().GetResult();
 #pragma warning restore VSTHRD002
                return Environment.CurrentManagedThreadId;

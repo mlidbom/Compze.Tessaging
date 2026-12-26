@@ -61,7 +61,7 @@ sealed partial class EndpointDiscovery
                outcomeAvailable.Cancel();
             }
             query._ended.SetResult();
-         }) { IsBackground = true, Name = $"Compze.Tessaging asking who listens at {address}" }.UnsafeStart(); //Unsafe: no transaction of the starting thread flows into it.
+         }) { IsBackground = true, Name = $"Compze.Tessaging asking who listens at {address}" }.UnsafeStart(); //UnsafeStart, so that no transaction of the starting thread flows into the new thread.
          return query;
       }
 
@@ -80,7 +80,7 @@ sealed partial class EndpointDiscovery
                $"The process at {Address.Uri} did not answer in time which endpoint it is.",
                new TimeoutException($"The process at {Address.Uri} did not answer within {QueryTimeout.TotalSeconds:0.#} s which endpoint it is.")));
          }
-#pragma warning disable CA1031 //The loop, which uses the outcome, throws what isn't the failure of an exchange with the process.
+#pragma warning disable CA1031 //The discovery loop reads the outcome. It rethrows the failure unless it is a PeerExchangeFailedException.
          catch(Exception failure) { _failure = ExceptionDispatchInfo.Capture(failure); }
 #pragma warning restore CA1031
       }
@@ -88,7 +88,7 @@ sealed partial class EndpointDiscovery
       void AssertRoutable(EndpointInformation information, ITypeMap typeMap)
       {
          try { _ = new ResolvedAdvertisement(information, typeMap); }
-#pragma warning disable CA1031 //Only the information determines what this throws.
+#pragma warning disable CA1031 //Whether this throws depends only on the information that the peer sent.
          catch(Exception invalid) { throw PeerExchangeFailedException.FromInvalidReply(Address, invalid); }
 #pragma warning restore CA1031
       }

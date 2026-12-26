@@ -73,7 +73,8 @@ public abstract class Given_a_client_instance_whose_connection_an_endpoint_is_se
 
       [PCT] public async Task the_endpoint_accepts_the_connection_with_the_highest_number() => await _newestConnection.ReadAcceptanceAsync(TimeoutToken);
 
-      //The endpoint may have accepted the connection between the two before the newest one superseded it, or not yet.
+      //The endpoint may or may not have accepted the connection whose number is between the other two, before the newest
+      //connection superseded it.
       [PCT] public async Task the_endpoint_closes_the_connection_with_the_number_between_having_said_at_most_its_acceptance() =>
          (await CountNewConnectionBytesUntilDisconnectAsync()).Must().Satisfy(it => it == 0 || it == FramedConnectionWire.Preface.Length + sizeof(ushort));
 

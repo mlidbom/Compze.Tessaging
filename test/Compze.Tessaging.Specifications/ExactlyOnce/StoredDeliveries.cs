@@ -35,7 +35,7 @@ static class StoredDeliveries
          }
          catch(PollAwaitTimeoutException)
          {
-            @this.ReadDeliveriesTo(receiver).Must().SequenceEqual(expected); //Fails with what is stored, which the wait doesn't say.
+            @this.ReadDeliveriesTo(receiver).Must().SequenceEqual(expected); //This assertion fails with a message that shows what is stored, which the timeout exception doesn't.
          }
       }
    }

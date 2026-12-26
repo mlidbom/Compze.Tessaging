@@ -40,7 +40,8 @@ sealed class TcpConnectionListener : IConnectionListener
       if(_acceptLoop is not {} acceptLoop) return;
       _acceptLoop = null;
       await _cancellationSource.CancelAsync().caf();
-      //Closing the listening socket interrupts an accept the token has not yet reached, so the loop unwinds on the cancellation.
+      //Closing the socket also interrupts an accept that the token hasn't cancelled yet, so the loop ends because of the
+      //cancellation in either case.
       ListeningSocket.Dispose();
       await acceptLoop.caf();
    }
@@ -72,7 +73,7 @@ sealed class TcpConnectionListener : IConnectionListener
       {
          connectedSocket = await TcpConnection.AcceptSkippingResetConnectionsAsync(ListeningSocket, _cancellationSource.Token).caf();
       }
-#pragma warning disable CA1031 //The filter makes this narrow: only while stopping — the canceled accept / closed listening socket is the shutdown signal itself, not a failure.
+#pragma warning disable CA1031 //The filter limits this to when the listener is stopping. The cancelled accept or the closed listening socket is then how the stop ends the loop, and not a failure.
       catch(Exception) when(_cancellationSource.IsCancellationRequested)
 #pragma warning restore CA1031
       {

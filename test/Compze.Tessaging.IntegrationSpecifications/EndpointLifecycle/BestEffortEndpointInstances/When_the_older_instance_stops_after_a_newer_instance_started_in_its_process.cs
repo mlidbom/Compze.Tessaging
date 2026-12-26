@@ -63,7 +63,7 @@ public abstract class When_the_older_instance_stops_after_a_newer_instance_start
 
    protected override async Task DisposeAsyncInternal()
    {
-      foreach(var endpoint in _endpoints) await endpoint.DisposeAsync().AsTask().ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing); //The older instance's disposal throws what stopped it.
+      foreach(var endpoint in _endpoints) await endpoint.DisposeAsync().AsTask().ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing); //Disposing the older instance throws the failure that stopped it.
    }
 
    protected TaskStatus OlderInstanceStopStatus => _olderInstance.Stopped.Status;

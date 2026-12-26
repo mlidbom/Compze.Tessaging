@@ -93,7 +93,8 @@ public class When_an_endpoint_releases_its_server_database : UniversalTestBase
                                            pgSql: $"CREATE ROLE {_name} LOGIN PASSWORD '{_password}'",
                                            mySql: $"CREATE USER '{_name}'@'%' IDENTIFIED BY '{_password}'"));
 
-         //The administrator's session is one of its own, unpooled and enlisting in nothing: the application's connections are pooled.
+         //The administrator's session is separate: it is not pooled and doesn't enlist in transactions. These settings are
+         //removed for the application, whose connections are pooled.
          static string GetApplicationConnectionString(DbConnectionStringBuilder settings)
          {
             foreach(var keyword in new[] { "Pooling", "Enlist", "Auto Enlist" })

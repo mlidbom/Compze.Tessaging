@@ -110,7 +110,8 @@ public class Given_an_endpoint_whose_container_cannot_supply_what_a_handler_depe
    {
       [PCT] public async Task the_endpoint_starts_and_its_handlers_run()
       {
-         //The endpoint registers UnresolvableComponent and IndirectlyUnresolvableComponent too, and nothing its handlers take depends on them.
+         //The endpoint also registers UnresolvableComponent and IndirectlyUnresolvableComponent, but none of its handlers'
+         //dependencies depends on them.
          var endpoint = _host.RegisterEndpoint(new TestEndpoint(it => it.RegisterTypermediaHandlers(
             handle => handle.Tueries.ForTuery((NumberTuery _, ResolvableComponent _) => new NumberResource { Value = 1 }))));
          await _host.StartAsync();

@@ -15,7 +15,7 @@ namespace Compze.Tessaging.TessageBus._private.Inbox;
 
 partial class Inbox
 {
-   // ReSharper disable once ArrangeTypeMemberModifiers Resharper is confused. If I remove Internal my code stops compiling.
+   // ReSharper disable once ArrangeTypeMemberModifiers False positive: the code doesn't compile without internal.
    internal partial class HandlerExecutionEngine(
       ITessagesInFlightTracker tessagesInFlightTracker,
       TessageHandlerExecutor executor,
@@ -95,7 +95,7 @@ partial class Inbox
          _disposed = true;
 
          await _coordinator.StopAsync().caf();
-         //The endpoint's stop already rejected new admissions, unless it failed before it could.
+         //The endpoint's stop has already done this, unless the stop failed before it got this far.
          await _coordinator.CloseSelfSendAdmissionAsync(static _ => {}).caf();
          if(_dispatchLoop != null)
          {

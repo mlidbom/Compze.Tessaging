@@ -40,7 +40,7 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
       var successorConnectionTask = successorReceiptPipe.WaitForConnectionAsync(token);
 
       await using var control = (NpgsqlConnection)await database.OpenIndependentSessionAsync();
-      //The previous worker's are the only sessions in this reservation's database that hold a process lock yet.
+      //At this point, only the previous worker's sessions hold a process lock in this reservation's database.
       int[] terminatedSessionIds;
       await using(var terminateSessionsCommand = control.CreateCommand())
       {
@@ -49,7 +49,7 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
       }
       terminatedSessionIds.Must().NotBeEmpty();
 
-      //The old endpoint has cancelled the invocation, which deliberately stays alive until its receipt arrives.
+      //The old endpoint has cancelled the invocation, which deliberately continues until its receipt arrives.
       using var cancellationWatch = new FileSystemWatcher(_workDirectory.Directory.FullName, $"{step.Id}.stopping");
       var cancellationObserved = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
       cancellationWatch.Created += (_, _) => cancellationObserved.TrySetResult();

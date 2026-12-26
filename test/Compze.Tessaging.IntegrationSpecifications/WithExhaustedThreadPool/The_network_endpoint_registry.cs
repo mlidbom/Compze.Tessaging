@@ -33,7 +33,7 @@ public class The_network_endpoint_registry : UniversalTestBase
       _registryServerProcess = EndpointHostProcessHandle.StartRegistryServer(_workDirectory.Directory);
       _announcingRegistry = OpenRegistry();
       _announcingRegistry.AnnounceEndpointAddress(new EndpointId(Guid.NewGuid()), _announcedAddress);
-      _announcingRegistry.AwaitListedAddresses(_announcedAddress); //By now the server has the announcement.
+      _announcingRegistry.AwaitListedAddresses(_announcedAddress); //The server has received the announcement by now.
    }
 
    protected override async Task DisposeAsyncInternal()

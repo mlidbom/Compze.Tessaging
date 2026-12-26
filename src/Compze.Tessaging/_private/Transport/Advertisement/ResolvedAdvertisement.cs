@@ -24,8 +24,9 @@ class ResolvedAdvertisement
          var tessageType = typeId.Type;
          if(tessageType.Is<ITevent>())
          {
-            //Covariance determines whether the tevents a subscription matches may travel remotely at all. Which delivery leg a
-            //matching tevent travels is not routing's concern: the published tevent's own type decides that (see IUnitOfWorkTeventPublisher).
+            //IPublisherTevent is covariant, so this asserts that the subscription can match only remotable tevents. How a
+            //matching tevent is delivered is not determined here, but by the type of the published tevent (see
+            //IUnitOfWorkTeventPublisher).
             State.Assert(tessageType.Is<IPublisherTevent<IRemotableTevent>>(),
                          $"Endpoint {advertiser} advertises the tevent subscription {tessageType.FullName}, which no route can serve: an advertised tevent subscription is the wrapper type matching every wrapping of a remotable tevent type ({nameof(IPublisherTevent<>)}<{nameof(IRemotableTevent)}>). Every advertised type must get a route — a subscription must never be silently dropped.");
             _teventSubscriptions.Add(tessageType);

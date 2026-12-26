@@ -50,7 +50,7 @@ static class UnitOfWorkTeventPublisherRegistrar
 
    public void Publish(ITevent tevent)
    {
-      var wrappedTevent = PublisherTevent.WrapIfNeeded(tevent); //Routing operates on the publisher-identifying wrapper's type.
+      var wrappedTevent = PublisherTevent.WrapIfNeeded(tevent); //Tevents are routed by the type of the wrapper, which identifies the publisher.
       var unitOfWork = AdmitPublishingUnitOfWork(wrappedTevent);
       var remoteDelivery = FindRemoteDelivery(wrappedTevent);
       EnqueueForObservationOnCommit(unitOfWork, wrappedTevent);
@@ -60,7 +60,7 @@ static class UnitOfWorkTeventPublisherRegistrar
 
    public async Task PublishAsync(ITevent tevent, CancellationToken cancellationToken = default)
    {
-      var wrappedTevent = PublisherTevent.WrapIfNeeded(tevent); //Routing operates on the publisher-identifying wrapper's type.
+      var wrappedTevent = PublisherTevent.WrapIfNeeded(tevent); //Tevents are routed by the type of the wrapper, which identifies the publisher.
       var unitOfWork = AdmitPublishingUnitOfWork(wrappedTevent);
       var remoteDelivery = FindRemoteDelivery(wrappedTevent);
       EnqueueForObservationOnCommit(unitOfWork, wrappedTevent);
@@ -98,7 +98,7 @@ static class UnitOfWorkTeventPublisherRegistrar
             AssertValidForRemotePublication(bestEffortTevent);
             return new RemoteDelivery.BestEffort(bestEffortDeliveryLeg, bestEffortTevent);
          default:
-            return null; //The tevent's type declares no remotability: participation is all the delivery there is.
+            return null; //The tevent's type isn't remotable, so it is delivered only within this endpoint.
       }
    }
 

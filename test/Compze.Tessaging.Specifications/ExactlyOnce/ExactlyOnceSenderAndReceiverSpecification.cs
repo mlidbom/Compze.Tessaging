@@ -261,7 +261,7 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
 
    async Task ObserveAdministrationTeventAsync(IAdministrationTevent tevent)
    {
-      //The observer gets one tevent at a time, so no other call counts while this one does.
+      //The observer gets one tevent at a time, so no other call changes the count during this one.
       _administrationTevents.Enqueue(tevent);
       await AdministrationTeventsGate.AwaitPassThroughAsync();
       if(FailFirstAdministrationObservation && _administrationTevents.Count == 1) throw new IntentionalAdministrationObserverFailureException();
@@ -333,7 +333,7 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
       protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) => handle
          .ForTevent((INumberTevent.Published tevent, IUnitOfWorkResolver _) => _specification.HandleTeventAsync(tevent));
 
-      //The observer has the inbox deserialize an arriving tevent as it registers it, to queue it for observation.
+      //Because of this observer, the inbox deserializes an arriving tevent when it registers it, to enqueue it for observation.
       protected override void ObserveTevents(ITeventObservationRegistrar observe) => observe
          .ForTevent((INumberTevent.Published tevent, IScopeResolver _) => _specification._observedTeventNumbers.Enqueue(tevent.Number));
 

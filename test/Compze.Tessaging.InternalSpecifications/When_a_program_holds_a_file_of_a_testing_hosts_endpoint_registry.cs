@@ -32,7 +32,8 @@ public class When_a_program_holds_a_file_of_a_testing_hosts_endpoint_registry : 
    {
       protected override async Task InitializeAsyncInternal()
       {
-         //A deletion goes on after a file it can't delete, in the order of their names. So once this one is gone, the held one has been tried.
+         //A deletion handles the files in the order of their names, and continues after a file that it can't delete. So once this
+         //last file has been deleted, the deletion of the held file has been attempted.
          var lastFileInDeletionOrder = new FileInfo(Path.Combine(Path.GetDirectoryName(_heldFile.Name)!, "zzz"));
          await lastFileInDeletionOrder.Create().DisposeAsync();
 

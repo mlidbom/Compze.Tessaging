@@ -36,7 +36,7 @@ public abstract class When_the_second_endpoint_of_a_host_fails_to_start_once_the
 
    protected override async Task DisposeAsyncInternal()
    {
-      await Host.DisposeAsync(); //A second disposal, after one a specification made, does nothing.
+      await Host.DisposeAsync(); //Does nothing if a specification has already disposed the host.
       if(!_isFirstRegistryDisposed) _firstAnnouncementRegistry.Dispose();
       await base.DisposeAsyncInternal();
    }

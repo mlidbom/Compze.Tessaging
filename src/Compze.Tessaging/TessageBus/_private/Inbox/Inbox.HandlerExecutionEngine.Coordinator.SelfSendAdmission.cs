@@ -37,7 +37,8 @@ partial class Inbox
                _coordinator._implementation.Update(implementation =>
                {
                   State.Assert(!_senderCommitted, $"The transaction that sent tessage {tessage.TessageId} to the endpoint itself committed before the send had ended: a send must be awaited before its unit of work ends.");
-                  //Its sender's transaction ended without committing, as when it timed out, and its row rolled back with it.
+                  //The sender's transaction ended without committing, for example because it timed out, and the tessage's row was
+                  //rolled back with it.
                   if(_hasEnded) return;
                   if(!implementation.CanEnqueueSelfSends) return;
                   _pendingExecution = execution;

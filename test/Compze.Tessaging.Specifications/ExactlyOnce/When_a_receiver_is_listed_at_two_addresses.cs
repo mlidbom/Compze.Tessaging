@@ -39,7 +39,7 @@ public class When_a_receiver_is_listed_at_two_addresses : RedeployedReceiverSpec
       _senderEndpoint = new Sender().Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment(_discovery));
       _disposables.Insert(0, _senderEndpoint);
       await _senderEndpoint.StartAsync();
-      //Announced under another id, since the registry lists only one address for each.
+      //Announced under another id, because the registry lists only one address for each id.
       _discovery.Registry.AnnounceEndpointAddress(EndpointId.New(), _second.Address);
       await _discovery.ReconcileUntilCompletedAsync(_discovery.DiscoverAsync(_senderEndpoint, new ControlledEndpointDiscovery.Peer(receiverEndpoint, typeof(AddTuery), _first.Address)));
    }
@@ -71,7 +71,7 @@ public class When_a_receiver_is_listed_at_two_addresses : RedeployedReceiverSpec
       await PublishAsync(1);
       (await _receiver.AwaitNextCommitAsync()).Must().Be(1);
       var connected = Relays.Single(it => it.ExactlyOnceDeliveries.Count > 0);
-      await connected.DisposeAsync(); //Nothing listens there any more, though the registry still lists it.
+      await connected.DisposeAsync(); //Nothing listens at the address any more, although the registry still lists it.
 
       await PublishAsync(2);
       var handled = _receiver.AwaitNextCommitAsync();

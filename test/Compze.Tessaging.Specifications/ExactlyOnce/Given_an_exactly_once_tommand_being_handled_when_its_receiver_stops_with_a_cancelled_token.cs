@@ -30,7 +30,8 @@ public class Given_an_exactly_once_tommand_being_handled_when_its_receiver_stops
       await HandledGate.AwaitPassedThroughCountEqualToAsync(1, timeout: HandlingTimeout);
    }
 
-   //A drain would wait its whole 30-second timeout, since the handling attempt would wait a minute for its token.
+   //If the stop drained the inbox, it would wait for its entire 30-second timeout, because the handling attempt would wait a
+   //minute for its token to be cancelled.
    [PCT] public void the_receivers_stop_does_not_wait_for_the_running_handling_attempt() => _stopDuration.Must().BeLessThan(TimeSpan.FromSeconds(10));
 
    [PCT] public void the_handler_of_the_running_attempt_is_cancelled() => CancelledTommandNumbers.Must().SequenceEqual([1]);

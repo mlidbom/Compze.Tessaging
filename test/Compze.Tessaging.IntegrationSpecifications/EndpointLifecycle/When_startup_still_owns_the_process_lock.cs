@@ -48,7 +48,7 @@ public class When_startup_still_owns_the_process_lock
       }
       await InvokingAsync(() => startTask).Must().ThrowAsync<OperationCanceledException>();
       await InvokingAsync(() => endpoint.Stopped.WaitAsync(TimeSpan.FromSeconds(15))).Must().ThrowAsync<TimeoutException>();
-      await endpoint.DisposeAsync(); //Throws nothing: the stop threw the timeout, and Stopped reported it.
+      await endpoint.DisposeAsync(); //Throws nothing, because the stop already threw the timeout and Stopped reported it.
       await successor.StartAsync();
    }
 

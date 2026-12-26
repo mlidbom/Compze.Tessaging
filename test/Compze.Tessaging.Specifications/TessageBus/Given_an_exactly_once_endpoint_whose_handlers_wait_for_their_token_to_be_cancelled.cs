@@ -159,7 +159,8 @@ public abstract class Given_an_exactly_once_endpoint_whose_handlers_wait_for_the
          _sendDuration = Stopwatch.GetElapsedTime(sendStartedAt);
       }
 
-      //A send whose token didn't reach the wait would wait out the endpoint's 30 second handler availability timeout.
+      //If the wait didn't get the token, the send would wait until the endpoint's 30-second handler-availability timeout had
+      //expired.
       [PCT] public void the_send_gives_up_without_waiting_for_a_receiver_to_bind_the_tommand_to() => _sendDuration.Must().BeLessThan(TimeSpan.FromSeconds(10));
    }
 

@@ -208,7 +208,8 @@ partial class MsSqlOutboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlS
                    .AddParameter(DispatchingTable.DeliveryStreamSequenceNumber, sequenceNumber)
                    .ExecuteNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
 
-      //Read rather than counted from the update: an earlier call may have recorded it, which the update then leaves as it is.
+      //The count is read, not taken from the number of rows that the update affected. An earlier call may already have recorded
+      //the tessage, and the update then affects no row.
       var (tessages, recordedTessages) = (await _connectionFactory.ReadRowsAsync(
          command =>
          {

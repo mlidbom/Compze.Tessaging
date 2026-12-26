@@ -35,7 +35,8 @@ public class When_the_older_of_two_instances_starting_at_once_announces_its_addr
 
       await _newerInstance.StartAsync();
       _newerInstanceAddress = _newerInstance.Address!;
-      //The older instance stops in its start when it discovers the newer one there, and on a fatal failure when it discovers it later.
+      //If the older instance discovers the newer one during its start, the start fails and the instance stops. If it discovers it
+      //later, it stops because of a fatal failure.
       _olderInstanceStartup = _olderInstance.StartAsync();
       await _olderInstanceStartup.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
       await _olderInstance.Stopped.WaitAsync(StartupTimeout).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
@@ -50,7 +51,7 @@ public class When_the_older_of_two_instances_starting_at_once_announces_its_addr
 
    protected override async Task DisposeAsyncInternal()
    {
-      foreach(var endpoint in _endpoints) await endpoint.DisposeAsync().AsTask().ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing); //The older instance's disposal throws what stopped it.
+      foreach(var endpoint in _endpoints) await endpoint.DisposeAsync().AsTask().ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing); //Disposing the older instance throws the failure that stopped it.
       _registry.Dispose();
    }
 

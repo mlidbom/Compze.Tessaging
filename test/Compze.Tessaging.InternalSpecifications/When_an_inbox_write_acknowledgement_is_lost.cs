@@ -64,8 +64,8 @@ public class When_an_inbox_write_acknowledgement_is_lost
 
       if(lostAcknowledgement == LostAcknowledgement.FailedMark)
       {
-         //An administrative retry finds the mark durable while the marking turn still owns the head.
-         //After the write loses its acknowledgement, the mark stays in place for restart.
+         //The mark is already stored, but the operation that marks the tessage failed has not ended, so the administrative retry
+         //must wait. After the write has lost its acknowledgement, the mark remains stored for the restart.
          await storage.MarkCommitted.Task.WaitAsync(TestTimeout);
          var retryTask = inbox.RetryAsync(head.Id, CancellationToken.None);
          try { retryTask.IsCompleted.Must().BeFalse(); }
@@ -108,7 +108,7 @@ public class When_an_inbox_write_acknowledgement_is_lost
       await administration.StopAsync();
       if(lostAcknowledgement != LostAcknowledgement.Handling)
       {
-         var fatalStopException = await host.AwaitFatalStopAsync(endpoint, TestTimeout); //Awaited, so disposing the host doesn't throw it.
+         var fatalStopException = await host.AwaitFatalStopAsync(endpoint, TestTimeout); //Awaited, so that disposing the host doesn't throw this failure.
          fatalStopException.Flatten().InnerExceptions.Single().InnerException!.Message.Must().Contain("acknowledgement lost");
       }
 
@@ -151,8 +151,8 @@ public class When_an_inbox_write_acknowledgement_is_lost
       public void Dispose() => throw new IOException("The handling scope ended after its transaction committed.");
    }
 
-   //The real store performs every write and recovery scan. Only delivery of the two successful write
-   //acknowledgements to the engine is interrupted, at boundaries that a transport timing test cannot locate.
+   //The real store performs every write and recovery scan. Only the acknowledgements of two successful writes don't reach the
+   //engine. They are lost at points that a timing test of the transport can't hit.
    sealed class AcknowledgementLosingStorage(Inbox.ITessageStorage inner, LostAcknowledgement lostAcknowledgement) : Inbox.ITessageStorage
    {
       readonly Inbox.ITessageStorage _inner = inner;

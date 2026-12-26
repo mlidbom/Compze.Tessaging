@@ -32,11 +32,11 @@ public static partial class ProductionComponentSubstitutionPolicy
    [
       typeof(TessageTypes.ITessage),                        // every tevent, tommand and tuery
       typeof(Compze.Abstractions.IEntity),                            // the domain's entities
-      typeof(TessageBus.AtLeastOnce.IRetryPolicy<>),                  // the domain decides when to retry its own outside work
-      typeof(Endpoints.IEndpointEnvironment),               // what an endpoint's surroundings supply: transport, serializer, databases
-      typeof(Endpoints.EndpointDeclaration<>),              // what an endpoint is: its identity and its handlers
+      typeof(TessageBus.AtLeastOnce.IRetryPolicy<>),                  // the domain decides when to retry its own work outside the database
+      typeof(Endpoints.IEndpointEnvironment),               // what depends on where an endpoint is deployed: its transport, its discovery and its domain database
+      typeof(Endpoints.EndpointDeclaration<>),              // the declaration of an endpoint: its identity and its handlers
       typeof(Endpoints.IEndpointIdentity),                  // an endpoint's name and id
-      typeof(Endpoints.Discovery.IEndpointRegistry),        // an application's own registry, for specifications of one. Every other specification uses one of ours, such as TemporaryEndpointRegistry
+      typeof(Endpoints.Discovery.IEndpointRegistry),        // an application's own registry, needed only to specify such a registry. Every other specification uses one of ours, such as TemporaryEndpointRegistry
       typeof(Compze.TypeIdentifiers.IAssemblyTypeMapper),                    // an assembly's declaration of the persistent names of its types
       typeof(Compze.DependencyInjection.Abstractions.IComponentSet<>),       // a set of components registered together
       typeof(Compze.Internals.Logging.ILogBackend),                          // the logging backend log statements are written to

@@ -25,7 +25,7 @@ public class When_an_endpoint_is_listed_at_two_addresses : ReplacedServerSpecifi
       _first.Block().EndConnections();
       var call = await StartWaitingCallAsync(navigator => navigator.GetAsync(new NumberTuery()));
 
-      //Announced under another id, since the registry lists only one address for each.
+      //Announced under another id, because the registry lists only one address for each id.
       Discovery.Registry.AnnounceEndpointAddress(EndpointId.New(), _second.Address);
       await ReconcileUntilCompletedAsync(call);
       Server.Executed.Must().SequenceEqual([nameof(NumberTuery)]);

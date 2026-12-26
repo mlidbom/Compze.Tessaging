@@ -52,7 +52,7 @@ public class Given_a_pure_client_whose_registry_cannot_be_read : UniversalTestBa
    {
       _registry.CorruptBackingFile();
       var call = BuildClient().Navigator.GetAsync(new NumberTuery());
-      await Task.Delay(TimeSpan.FromMilliseconds(100)); //Usually long enough for the client's first read to fail. The specification holds if it isn't, too.
+      await Task.Delay(TimeSpan.FromMilliseconds(100)); //Usually long enough for the client's first read to fail. If it isn't, the specification is still valid.
       call.IsCompleted.Must().BeFalse();
       _registry.RestoreBackingFile(_undamagedFile);
       (await call.WaitAsync(CallTimeout)).Value.Must().Be(1);

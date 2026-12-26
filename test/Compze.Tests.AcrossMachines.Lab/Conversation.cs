@@ -35,7 +35,7 @@ sealed class Conversation
          var response = await _navigator.GetAsync(new RemoteLabTuery(_options.ResponsePayloadCharacters, _options.ResponseDelay), deadline: _options.NewTueryDeadline);
          LabReport.WriteLine($"tuery {tueryNumber} received a response from {response.RespondingMachine} in {LabReport.FormatElapsedMilliseconds(tueryTimer)} ms, carrying {response.Payload.Length} characters");
       }
-#pragma warning disable CA1031 // Whatever a tuery fails with is what the lab exists to observe: it is reported, and the conversation goes on to see what the next tuery experiences.
+#pragma warning disable CA1031 // The purpose of the lab is to observe how a tuery fails, whatever it throws. So the failure is reported, and the conversation continues, to show what happens to the next tuery.
       catch(Exception failure)
 #pragma warning restore CA1031
       {

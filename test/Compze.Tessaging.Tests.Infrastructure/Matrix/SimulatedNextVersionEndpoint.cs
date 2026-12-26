@@ -51,7 +51,7 @@ public abstract class SimulatedNextVersionEndpoint : IAsyncDisposable
          {
             await _pipe.WaitForConnectionAsync(_disposing.Token).caf();
          }
-#pragma warning disable CA1031 // Disposal ends the wait, whatever the pipe throws as it stops waiting.
+#pragma warning disable CA1031 // Disposal ended the wait, whatever exception the pipe throws because of it.
          catch(Exception) when(_disposing.IsCancellationRequested) { return; }
 #pragma warning restore CA1031
          RecordConnection();
@@ -84,7 +84,7 @@ public abstract class SimulatedNextVersionEndpoint : IAsyncDisposable
          {
             Socket client;
             try { client = await _listener.AcceptSocketAsync(_disposing.Token).caf(); }
-#pragma warning disable CA1031 // Disposal ends the accept, whatever the socket throws as it stops accepting.
+#pragma warning disable CA1031 // Disposal ended the accept, whatever exception the socket throws because of it.
             catch(Exception) when(_disposing.IsCancellationRequested) { return; }
 #pragma warning restore CA1031
 
@@ -95,7 +95,7 @@ public abstract class SimulatedNextVersionEndpoint : IAsyncDisposable
                await RespondAsync(connection, _disposing.Token).caf();
                await ReadUntilDisconnectAsync(connection, _disposing.Token).caf();
             }
-#pragma warning disable CA1031 // Disposal ends the read or the write, whatever the socket throws: on Windows now and then an IOException, not a cancellation.
+#pragma warning disable CA1031 // Disposal ended the read or the write, whatever exception the socket throws because of it. On Windows that is sometimes an IOException and not a cancellation.
             catch(Exception) when(_disposing.IsCancellationRequested) { return; }
 #pragma warning restore CA1031
          }

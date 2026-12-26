@@ -55,7 +55,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
                 _voidTommandHandlerDependencies.Add(unitOfWork.Resolve<ThirdHandlerDependency>());
                 return Task.CompletedTask;
              });
-            //The endpoint specifications exercise result-bearing overloads with at-most-once typermedia tommands.
+            //The endpoint specifications cover the overloads that return a result, with at-most-once typermedia tommands.
             handle.Tueries.ForTuery((PlainOverloadTuery _) => "returned by the plain overload")
                .ForTuery((OneDependencyOverloadTuery _, FirstHandlerDependency first) => $"resolved: {GetServiceNames(first)}")
                .ForTuery((TwoDependencyOverloadTuery _, FirstHandlerDependency first, SecondHandlerDependency second) => $"resolved: {GetServiceNames(first, second)}")
@@ -130,8 +130,9 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
          (await ExecuteAsync(new AsyncScopeResolverOverloadTuery())).Must().Be($"resolved: {nameof(FourthHandlerDependency)}");
    }
 
-   //The exactly-once ForTommand forms need a tommand sender, which is endpoint-tier machinery — they are exercised in the Hosting specs
-   //(Given_an_exactly_once_tessaging_endpoint_declaring_no_discovery_registry), as are the result-bearing typermedia forms.
+   //The ForTommand overloads for exactly-once tommands need a tommand sender, which only an endpoint has. They are covered by the
+   //Hosting specification Given_an_exactly_once_tessaging_endpoint_declaring_no_discovery_registry, as are the typermedia
+   //overloads that return a result.
    public class with_tessage_bus_handlers_declared_through_every_ForTevent_overload : Given_a_container_composing_a_LocalTessagingEngine
    {
       readonly List<string> _receivingOverloads = [];

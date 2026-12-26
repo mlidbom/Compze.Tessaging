@@ -76,7 +76,8 @@ public class Given_a_domain_database_storing_an_inbox_tessage_retried_until_its_
       await _host.DisposeAsync();
    }
 
-   //Were the failing duration not carried across the restart, the endpoint would make three immediate handling attempts, and then wait to retry.
+   //If the failing duration were not retained across the restart, the endpoint would make three immediate handling attempts and
+   //then wait to retry.
    [PCT] public void the_endpoint_marks_the_tessage_failed_at_its_first_failed_handling_attempt() => _tommandHandlerThreadGate.Passed.Must().Be(1);
    [PCT] public void the_tessage_is_marked_failed_with_the_handlers_failure() => _handlingFailure.Exception.GetType().Name.Must().Be(nameof(IntentionalHandlerFailureException));
 

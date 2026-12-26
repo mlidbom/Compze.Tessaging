@@ -22,8 +22,8 @@ public class When_the_receivers_database_fails_to_register_an_arriving_exactly_o
       await StartHostAsync();
       using(InjectedDatabaseCommandFailure.FailNextCommand(ReceiverDatabase, sql => Regex.IsMatch(sql, @"INSERT INTO \w+_InboxTessages\b")))
       {
-         //In one unit of work, so that the second is in the Sender's outbox before the first can stop the Receiver, and the
-         //host with it.
+         //Sent in one unit of work, so that the second tommand is in the Sender's outbox before the first can stop the Receiver,
+         //and thereby the host.
          await SendInUnitOfWorkAsync(1, 2);
          await AwaitReceiverStopOrConditionAsync(() => HandledTommandNumbers.Count == 2, TestTimeout);
       }
@@ -35,7 +35,8 @@ public class When_the_receivers_database_fails_to_register_an_arriving_exactly_o
       await DisposeHostWithoutAwaitingTessagesInFlightAsync();
       await StartHostAsync();
       await HandledGate.AwaitPassedThroughCountEqualToAsync(2, timeout: WaitTimeout.Seconds(30));
-      //Disposed once no tessages are in flight, so that a tommand delivered again is seen if it is handled again.
+      //Disposes the host only when no tessages are in flight, so that a tommand that is delivered again and handled twice is
+      //detected.
       await DisposeHostAsync();
    }
 

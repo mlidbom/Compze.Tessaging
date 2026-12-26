@@ -11,7 +11,7 @@ public static class AsyncDisposableBX
             await @this.DisposeAsync();
             return null;
          }
-#pragma warning disable CA1031 //What the disposal threw is the specification's subject.
+#pragma warning disable CA1031 //The specification asserts on the exception that the disposal throws, whatever it is.
          catch(Exception failure)
 #pragma warning restore CA1031
          {

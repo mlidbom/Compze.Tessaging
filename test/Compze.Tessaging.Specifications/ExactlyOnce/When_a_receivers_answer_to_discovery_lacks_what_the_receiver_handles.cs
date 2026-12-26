@@ -37,7 +37,7 @@ public class When_a_receivers_answer_to_discovery_lacks_what_the_receiver_handle
       await using var relay = await DeliveryRelay.StartAsync(receiverEndpoint.Address!);
       relay.OmittedAdvertisementPart = "HandledTessageTypes";
       discovery.Registry.AnnounceEndpointAddress(ReceiverId, relay.Address);
-      await discovery.ReconcileUntilAsync(() => relay.DiscoveryQueryCount >= 3); //So the Sender has used the first two answers.
+      await discovery.ReconcileUntilAsync(() => relay.DiscoveryQueryCount >= 3); //After a third query, the Sender has processed the first two responses.
 
       relay.OmittedAdvertisementPart = null;
       var handled = returned.AwaitNextCommitAsync();

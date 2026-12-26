@@ -21,7 +21,8 @@ public abstract class ApplicationDomainDatabase : UniversalTestBase
    protected ApplicationDomainDatabase()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      //The builds compose the database differently, and use it one after another: the pool leaves the schema to them, as production does.
+      //The builds declare different contents for the database, and use it one after another. So the pool leaves the creation of
+      //the schema to them, as in production.
       builder.Registrar.RegisterMatrixDbPoolIfNeeded(TestDatabaseSchemas.CreatedByUsers);
       _root = builder.Build();
    }

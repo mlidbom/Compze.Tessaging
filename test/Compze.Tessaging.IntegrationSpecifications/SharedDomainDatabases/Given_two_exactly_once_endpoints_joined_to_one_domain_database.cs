@@ -34,8 +34,8 @@ public class Given_two_exactly_once_endpoints_joined_to_one_domain_database : Un
 
    public Given_two_exactly_once_endpoints_joined_to_one_domain_database()
    {
-      //The database pool lives in the root container, so every host sharing it resolves DomainDatabaseName to the one
-      //domain database - including the extra hosts the catalog-rule specifications below start endpoints from.
+      //The root container contains the database pool, so every host that shares the container resolves DomainDatabaseName to the
+      //same domain database. That includes the extra hosts that the specifications of the catalog's rules create below.
       _rootContainer = TestEnv.DIContainer.CreateTestingContainerBuilder()
                               ._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded(TestDatabaseSchemas.CreatedByUsers))
                               .Build();

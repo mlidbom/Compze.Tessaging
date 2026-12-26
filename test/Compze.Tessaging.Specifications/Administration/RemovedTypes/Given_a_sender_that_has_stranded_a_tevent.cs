@@ -19,7 +19,7 @@ public abstract class Given_a_sender_that_has_stranded_a_tevent : RestartedSende
       await PublishAsync(Guest("Ada"));
       await AwaitNoTessagesInFlightAsync();
       (await Receiver.AwaitNextHandledAsync(1)).Must().SequenceEqual(["Ada"]);
-      (await OtherReceiver.AwaitNextHandledAsync(1)).Must().SequenceEqual(["Ada"]); //The Sender strands what a receiver no longer handles before it sends it anything.
+      (await OtherReceiver.AwaitNextHandledAsync(1)).Must().SequenceEqual(["Ada"]); //Before the Sender sends a receiver anything, it strands the tessages that the receiver no longer handles.
    }
 
    public class when_the_sender_is_restarted_without_the_tevents_type : Given_a_sender_that_has_stranded_a_tevent
