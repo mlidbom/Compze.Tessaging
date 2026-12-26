@@ -1,6 +1,6 @@
 # Compze.Tessaging
 
-Messaging infrastructure for the [Compze](https://github.com/mlidbom/Compze) framework.
+Type-routed messaging for the [Compze](https://github.com/mlidbom/Compze) framework, within one process and between processes.
 
 ## What is Compze?
 
@@ -8,11 +8,19 @@ Compze is a .NET framework for building expressive domains through **Teventive p
 
 ## What's in this package?
 
-This package provides the messaging infrastructure that powers Compze's type-routed communication:
+This package routes messages by their .NET types. Compze calls such a message a *tessage*. There are three kinds: tevents (events), tommands
+(commands) and tueries (queries). A tessage is delivered to every handler whose subscribed type is compatible with its type.
 
-- **Tommand, tuery, and tevent handling** — Type-routed message dispatch for `ITommand`, `ITuery`, and `ITevent`
-- **Message routing** — Automatic routing based on .NET type compatibility
-- **Three composed shapes** — `LocalTessagingEngine(...)` composes the engine — the synchronous local core everything else rides — into a plain container with no transports at all; a `BestEffortEndpointDeclaration` builds an endpoint giving the engine identity and a wire with nothing persisted anywhere; an `ExactlyOnceEndpointDeclaration` adds the durable vertical (inbox, outbox, durably stored known peers, the tommand senders) through which endpoints converse with delivery guarantees. `TypermediaClient` is the pure client — a navigator and a transport client with no server, for external applications. It finds endpoints through a registry, and waits for them, as an endpoint does
+You can use it in four ways:
+
+- **In one process:** `LocalTessagingEngine(...)` registers the engine in a container. It needs no transport and no endpoint.
+- **A best-effort endpoint,** declared with `BestEffortEndpointDeclaration`, also communicates with other endpoints. It stores nothing.
+- **An exactly-once endpoint,** declared with `ExactlyOnceEndpointDeclaration`, also has an inbox, an outbox and durably stored known peers in a
+  database. It sends tommands, and its tessages can be delivered exactly once.
+- **A client:** `TypermediaClient` calls endpoints from a process that hosts none. It finds them through a registry, and waits for them, as an
+  endpoint does.
+
+[Tessaging](https://compze.net/docs/tessaging/introduction.html) on compze.net is the documentation.
 
 ### Type-routed messaging example
 
@@ -22,7 +30,7 @@ registrar
   .ForTevent<IUserRegistered>(userRegistered => Console.WriteLine("User registered"));
 ```
 
-When an `IUserRegistered` tevent (which implements `IUserTevent`) is published, **both handlers** are called — no manual routing needed.
+When you publish an `IUserRegistered` tevent, which inherits from `IUserTevent`, **both handlers** are called. You configure no routing.
 
 ## Installation
 
