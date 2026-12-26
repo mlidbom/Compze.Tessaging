@@ -61,7 +61,7 @@ partial class Inbox
 
       async Task<BatchRegistration> RegisterInStorageAsync(IReadOnlyList<TransportTessage.Incoming> tessages)
       {
-         var saving = tessages[0];
+         var currentTessage = tessages[0];
          try
          {
             //One transaction, so that the high-water mark's advance and the tessages' rows commit together or not at all. If a
@@ -73,8 +73,8 @@ partial class Inbox
                var registration = new BatchRegistration(admission.RejectedAt);
                for(var index = tessages.Count - admission.NewTessages; index < tessages.Count; index++)
                {
-                  saving = tessages[index];
-                  registration.NewTessages.Add((saving, CreateObserverTevent(saving)));
+                  currentTessage = tessages[index];
+                  registration.NewTessages.Add((currentTessage, CreateObserverTevent(currentTessage)));
                }
                return registration;
             }).caf();
@@ -83,7 +83,7 @@ partial class Inbox
          catch(Exception failure)
 #pragma warning restore CA1031
          {
-            throw StopRegistering(TessageRegistrationFailedException.CreateForStorageFailure(_endpoint, saving, failure));
+            throw StopRegistering(TessageRegistrationFailedException.CreateForStorageFailure(_endpoint, currentTessage, failure));
          }
       }
 

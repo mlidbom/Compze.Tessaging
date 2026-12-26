@@ -31,7 +31,7 @@ static class InboxRegistrar
       => registrar.Register(_private.Inbox.Inbox.RegisterWith);
 
    public static IComponentRegistrar OrderingPartitions(this IComponentRegistrar registrar)
-      => registrar.Register(Singleton.For<IOrderingPartitions>().CreatedBy((Inbox.HandlerExecutionEngine handling) => new OrderingPartitions(handling)));
+      => registrar.Register(Singleton.For<IOrderingPartitions>().CreatedBy((Inbox.HandlerExecutionEngine engine) => new OrderingPartitions(engine)));
 }
 
 #pragma warning disable CA1724 // Type name intentionally matches namespace concept

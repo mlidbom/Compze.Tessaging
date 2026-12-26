@@ -58,7 +58,7 @@ public class When_a_program_holds_a_file_of_a_testing_hosts_endpoint_registry : 
       {
          Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows keeps a file that is open from being deleted.");
          var clock = new FakeTimeProvider();
-         var deletionTask = _registryDirectory.DeleteOnceReleasedAsync(clock);
+         var deletionTask = _registryDirectory.DeleteAfterReleaseAsync(clock);
          while(!deletionTask.IsCompleted)
          {
             clock.Advance(TimeSpan.FromSeconds(1));

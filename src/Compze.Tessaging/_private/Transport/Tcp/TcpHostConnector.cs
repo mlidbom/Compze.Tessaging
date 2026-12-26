@@ -7,15 +7,15 @@ namespace Compze.Tessaging._private.Transport.Tcp;
 
 sealed class TcpHostConnector
 {
-   static readonly WaitTimeout HeadStart = WaitTimeout.Milliseconds(250);
+   static readonly WaitTimeout ConnectionAttemptDelay = WaitTimeout.Milliseconds(250);
    readonly IAwaitableMonitor _outcomes = IAwaitableMonitor.New();
    readonly Queue<(Socket Socket, ExceptionDispatchInfo? Failure)> _finished = new();
 
    internal static Socket Connect(DnsEndPoint host, CancellationToken cancellationToken)
    {
-      var connect = new TcpHostConnector();
-      var addresses = connect.Resolve(host, cancellationToken);
-      return connect.ConnectToFirstAvailableAddress(InterleaveAddressFamilies(addresses, host.Port), cancellationToken);
+      var connector = new TcpHostConnector();
+      var addresses = connector.Resolve(host, cancellationToken);
+      return connector.ConnectToFirstAvailableAddress(InterleaveAddressFamilies(addresses, host.Port), cancellationToken);
    }
 
    IPAddress[] Resolve(DnsEndPoint host, CancellationToken cancellationToken)
@@ -46,7 +46,7 @@ sealed class TcpHostConnector
                                       connected => _finished.Enqueue((connected, null)), failed => _finished.Enqueue((socket, failed)));
             }
 
-            var nextAttemptDelay = addresses.Count == 0 ? WaitTimeout.Infinite : HeadStart;
+            var nextAttemptDelay = addresses.Count == 0 ? WaitTimeout.Infinite : ConnectionAttemptDelay;
             if(!_outcomes.TryUpdateWhen(() => _finished.Count != 0, _finished.Dequeue, out var finished, cancellationToken, nextAttemptDelay)) continue;
             cancellationToken.ThrowIfCancellationRequested();
             pending.Remove(finished.Socket);

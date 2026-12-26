@@ -59,7 +59,7 @@ class TeventTypeClosures
 
          AddMappedTypeId(type);
          if(type.IsArray)
-            foreach(var frameworkType in CovariantPosition.GetFrameworkTypesInConversionsOf(type)) AddMappedTypeId(frameworkType);
+            foreach(var frameworkType in CovariantPosition.GetFrameworkTypesFromArrayConversions(type)) AddMappedTypeId(frameworkType);
 
          if(CovariantPosition.FindContravariantParameterWithReplaceableArgument(type) is {} contravariantParameter)
             throw new InvalidOperationException(FormatContravarianceError(type, contravariantParameter));

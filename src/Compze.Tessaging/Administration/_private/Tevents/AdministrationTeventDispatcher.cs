@@ -37,7 +37,7 @@ sealed partial class AdministrationTeventDispatcher
    }
 
    internal void PublishTessageHandlingAttemptFailed(FailingTessage tessage, Exception failure) =>
-      Publish(_clock.UtcNowToStore, () => TessageHandlingAttemptFailed.Create(_endpointId, tessage, failure));
+      Publish(_clock.UtcNowWithStoragePrecision, () => TessageHandlingAttemptFailed.Create(_endpointId, tessage, failure));
 
    internal void PublishTessageMarkedFailed(FailingTessage tessage, DateTime markedFailedUtc, Exception lastFailure) =>
       Publish(markedFailedUtc, () => TessageMarkedFailed.Create(_endpointId, tessage, markedFailedUtc, lastFailure));

@@ -51,7 +51,7 @@ abstract partial class CovariantPosition
    }
 
    ///<summary>For an array, this doesn't include the types that it can be converted to only because its element type can be converted.<br/>
-   /// <see cref="GetPositionsIn"/> and <see cref="GetFrameworkTypesInConversionsOf"/> lead to the parts of those.</summary>
+   /// <see cref="GetPositionsIn"/> and <see cref="GetFrameworkTypesFromArrayConversions"/> lead to the parts of those.</summary>
    internal static IEnumerable<Type> GetTypeAndSupertypes(Type type) =>
       [..type.ClassInheritanceChain(), ..(type.IsInterface ? [typeof(object)] : Type.EmptyTypes), ..type.GetInterfaces()];
 
@@ -60,7 +60,7 @@ abstract partial class CovariantPosition
    ///<summary><paramref name="arrayType"/> can be converted to types that contain .NET types to which none of its positions leads.<br/>
    /// This returns those .NET types. For example, <c>Derived[]</c> can be converted to <c>IList&lt;Base&gt;</c>, although <see cref="IList{T}"/> is<br/>
    /// invariant, and <c>int[]</c> to <c>uint[]</c>.</summary>
-   internal static IEnumerable<Type> GetFrameworkTypesInConversionsOf(Type arrayType)
+   internal static IEnumerable<Type> GetFrameworkTypesFromArrayConversions(Type arrayType)
    {
       //review: The runtime also converts an array of integers or enums to an array of any enum with the same underlying type, such as int[] to DayOfWeek[], although
       //   C# doesn't. That enum can be in any assembly, so an endpoint that doesn't map it can't know of a subscription to a tevent with such an array.

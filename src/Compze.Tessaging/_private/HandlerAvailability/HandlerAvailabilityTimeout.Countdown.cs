@@ -31,9 +31,9 @@ partial class HandlerAvailabilityTimeout
 
       internal WaitTimeout Remaining =>
          _duration == Timeout.InfiniteTimeSpan ? WaitTimeout.Infinite
-         : Counted < _duration ? new WaitTimeout(_duration - Counted)
+         : UnpausedTime < _duration ? new WaitTimeout(_duration - UnpausedTime)
          : WaitTimeout.Zero;
 
-      TimeSpan Counted => _clock.GetElapsedTime(_startedAt, _pausedAt ?? _clock.GetTimestamp()) - _pausedTime;
+      TimeSpan UnpausedTime => _clock.GetElapsedTime(_startedAt, _pausedAt ?? _clock.GetTimestamp()) - _pausedTime;
    }
 }
