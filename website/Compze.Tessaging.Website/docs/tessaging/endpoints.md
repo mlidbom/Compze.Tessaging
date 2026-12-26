@@ -65,7 +65,7 @@ registrar that accepts only that kind, so you can't register a handler of the wr
 | `ObserveTevents`, `ObserveAdministrationTevents` | [observers](observing-tevents.md), and observers of [administration tevents](administration.md#observing-failures-administration-tevents) | both |
 | `RegisterTueryHandlers`, `RegisterTypermediaTommandHandlers`, `RegisterNonTransactionalTypermediaTommandHandlers` | [Typermedia](~/docs/typermedia/declaring-an-api.md)'s handlers | both |
 | `RegisterComponents` | the endpoint's other components, and the type mappings that it requires | both |
-| `RequiredPeers`, `UnqueuedPeers`, `HandlerAvailabilityTimeout` | how it treats other endpoints: see [Delivery guarantees](delivery-guarantees.md) and [Readiness and waiting sends](readiness-and-waiting-sends.md) | both |
+| `RequiredPeers`, `UnqueuedPeers`, `HandlerAvailabilityTimeout` | the endpoints for which it holds tevents until it discovers them, those for which it queues no tevents while they are disconnected, and how long a send waits for a handler: see [Delivery guarantees](delivery-guarantees.md) and [Readiness and waiting sends](readiness-and-waiting-sends.md) | both |
 | `Declare` | everything else, such as a tevent store, on the endpoint's builder | both |
 
 The builder that `Declare` gets is also an `ILocalTessagingEngineBuilder`. So one method can declare an application's handlers
@@ -313,8 +313,8 @@ process, for at most `timeout`.
   while another process runs the endpoint, and a running process receives no requests.
 - **`timeout` must be finite, and must cover the whole handover:** the `OnHandoverRequested` work, the 30 seconds of the stop,
   and the disposal of the container, which has up to two more minutes.
-- **If the timeout expires,** the exception says that the running process didn't respond or, if another process's request was in
-  progress the whole time, that the new process never made its own.
+- **If the timeout expires,** the start throws an exception. It says that the running process didn't hand over the endpoint in time
+  or, if another process's request was in progress the whole time, that the new process couldn't request the endpoint.
 - **A request can arrive while the endpoint is still starting,** such as during its `OnClaimed` work. The endpoint then hands
   over immediately, without its `OnHandoverRequested` work, and its start throws an exception that says so.
 - **Test clocks.** The running endpoint checks for a request every half second, on its registered `TimeProvider`. A test that

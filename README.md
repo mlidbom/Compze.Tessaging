@@ -7,15 +7,15 @@ documentation is on [compze.net](https://compze.net/docs/tessaging/introduction.
 | Package | What it is |
 |---|---|
 | Compze.Tessaging | Endpoints and the engine that delivers tessages: the tessage bus, typermedia, discovery, the transports over named pipes and TCP, and the pure client. |
-| Compze.Tessaging.Abstractions | The types an application's tessages derive from, with the analyzer that checks how they are declared. What a subsystem's published API needs, without the engine. |
+| Compze.Tessaging.Abstractions | The types that an application's tessages derive from, and the analyzer that checks how they are declared. A project that declares a subsystem's published API needs only this package, not the engine. |
 | Compze.Tessaging.MicrosoftSql, .MySql and .PostgreSql | Where an exactly-once endpoint stores its inbox and outbox: SQL Server, MySQL or PostgreSQL. |
 | Compze.Hosting | Hosts endpoints in a process, and lets them discover each other on one machine or across several. |
 | Compze.Tessaging.Hosting.Testing | Hosts an application's endpoints in its tests. |
 | Compze.Hosting.Testing | Pooled test databases for a container that an application's tests compose. |
 
-Each package's own README.md, in `src/<package>`, says how to use it, and its CHANGELOG.md what changed in each version. Every
-release publishes all of them, at the one version in `CompzeVersion.props`, and each requires the others at exactly that version.
-Their releases up to 0.116.0-alpha, in December 2026, were made from Compze.
+The README.md of each package, in `src/<package>`, describes how to use it, and its CHANGELOG.md lists the changes in each version. A
+release publishes all packages, with the same version, which is set in `CompzeVersion.props`. Each package requires exactly this
+version of the others. The releases up to 0.116.0-alpha, in December 2026, were made from the repository Compze.
 
 Nothing here depends on Compze.Teventive or Compze.DocumentDb, which build on these packages.
 
@@ -52,9 +52,10 @@ to main. On another branch, start it by hand: `gh workflow run ci.yml --ref <bra
 
 1. Describe each change that a package's users notice under `## Unreleased` at the top of the package's CHANGELOG.md, as part of the
    change.
-2. On a branch that has all of main, `C-Prepare-Release` raises the version and gives the changelogs' notes its heading.
-   `C-SimulateRelease` then packs everything, checks it as publishing will, and shows the release notes. `C-Build-Website` checks
-   the links in the pages, which nothing else does before the packages are out. Commit and push.
+2. On a branch that contains all commits of main, run these commands. Then commit and push.
+   - `C-Prepare-Release` increases the version, and replaces the heading `## Unreleased` in each CHANGELOG.md with the new version.
+   - `C-SimulateRelease` creates all packages, makes the same checks as publishing, and shows the release notes.
+   - `C-Build-Website` checks the links in the website's pages. Nothing else checks them before the packages are published.
 3. `C-Verify-ReleaseCommit` waits for a CI run of the pushed commit to pass. Fast-forward main to that commit. If main has changed
    meanwhile, merge it first. The merge needs no CI run of its own if it changes only `.aigents`.
 4. `C-Release -Commit <full SHA>` starts the workflow [Publish](.github/workflows/publish.yml), and waits until the shared feed,
@@ -64,20 +65,21 @@ to main. On another branch, start it by hand: `gh workflow run ci.yml --ref <bra
 
 ## The pages on compze.net
 
-The project Compze.Tessaging.Website, in `website`, is this repository's part of compze.net: the pages on Tessaging and Typermedia, each with its
-sample C# beside it, which the project compiles. It is laid out as the site is, and `compze.net-pages.json` says which of its folders the site gets.
-The rest of the site, such as Concepts and the navigation, is in [Compze.Website](https://github.com/mlidbom/Compze.Website), which assembles it.
+The project Compze.Tessaging.Website, in `website`, contains this repository's part of compze.net: the pages on Tessaging and Typermedia. The C#
+samples of a page are in a file beside it, which the project compiles. Its folders have the same structure as the site, and
+`compze.net-pages.json` specifies which of them the site includes. The rest of the site, such as Concepts and the navigation, is in
+[Compze.Website](https://github.com/mlidbom/Compze.Website), which builds the complete site.
 
 - **To check a change,** `C-Build-Website` builds the site with this checkout's pages, and fails on a broken link in them.
   `C-Build-Website -Serve` also shows it.
 - **A release publishes its pages.** So change a page in the commit that changes what it describes.
 - **To publish a correction between releases,** make it on a branch from the last release's tag, push the branch, and run
-  `gh workflow run publish-pages.yml --ref <branch>`. Merge it into main too, or the next release takes the correction back.
+  `gh workflow run publish-pages.yml --ref <branch>`. Merge it into main too. Otherwise, the next release overwrites the correction.
 
 ## Testing across machines
 
-The specifications run on one machine. [The across-machines lab](dev_docs/across-machines-lab.md) tries endpoints between a virtual
-machine and its host.
+The specifications run on one machine. [The across-machines lab](dev_docs/across-machines-lab.md) tests the communication between
+endpoints on a virtual machine and on its host.
 
 ## License
 

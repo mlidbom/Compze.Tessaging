@@ -23,7 +23,7 @@ For tommands that are sent on the TessageBus, it isn't designed. Build it when a
   `MultipleHandlersForTessageTypeException` when its timeout expires.
 - **`IEndpointAddressedTypermediaTessage` can't be used for it.** A tommand on the TessageBus must be sent in a transaction, and a
   typermedia tessage never is, so the rules for tessage types reject the combination.
-- **Discovery tells only which endpoint it is and what it handles.** `EndpointInformation` contains nothing that the application
+- **Discovery returns only the identity of an endpoint and the types that it handles.** `EndpointInformation` contains nothing that the application
   chooses, such as which workspace an instance has open. Typermedia doesn't need it: an endpoint that knows the instances returns
   resources that lead to them.
 - **Known peers accumulate.** If an instance creates a new `EndpointId` at each start, every exactly-once endpoint that discovers

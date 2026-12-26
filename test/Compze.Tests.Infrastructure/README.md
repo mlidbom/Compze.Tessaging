@@ -1,5 +1,5 @@
 # Compze.Tests.Infrastructure
 
-The neutral part of the test infrastructure: the `[PCT]` matrix of sql layers, containers and transports, its database pool, clocks,
-test processes, diagnostics. It uses no part of Compze, only the packages of the fprojs beneath it. What uses Tessaging is in
-`Compze.Tessaging.Tests.Infrastructure`. Not published to NuGet.
+The part of the test infrastructure that doesn't use Tessaging: the `[PCT]` matrix of sql layers, containers and transports, its
+database pool, clocks, test processes and diagnostics. It uses nothing from this repository, only packages from other repositories.
+The part that uses Tessaging is `Compze.Tessaging.Tests.Infrastructure`. Not published to NuGet.

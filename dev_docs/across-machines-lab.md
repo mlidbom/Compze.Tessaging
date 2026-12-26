@@ -58,7 +58,7 @@ $encrypted = [Security.Cryptography.ProtectedData]::Protect(
   - `-ConversationOptions`: options for the lab program's command `converse`, such as `'--tueries-per-round', '8'`.
   - `-SecondsBeforeInterruption`, `-InterruptionSeconds` and `-SecondsAfterRecovery`: the duration of each part.
   - `-RegistryServerPort`: the port of the registry server, with `-ThroughRegistry`. By default, Windows selects a free one.
-  - `-ShowFullExceptions`: writes the whole exception when a tuery fails in a way for the first time.
+  - `-ShowFullExceptions`: writes the complete exception for the first failure of each kind.
 - **C-VM-RemoveLabMachine** removes the lab machine, its checkpoints and its disk.
 
 All commands also have `-OnThisMachine`, which uses the Hyper-V of this machine.

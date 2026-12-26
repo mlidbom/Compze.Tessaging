@@ -73,8 +73,9 @@ address and start a second instance.
 - **To prevent this, stop the endpoint with `HandOverToSuccessorAsync`.** It stops the endpoint as `StopAsync` does, and marks in the
   registry that a successor will start. The mark is removed when the successor announces the endpoint, or when the time that you pass has
   expired. It remains if the old process exits before that.
-- **An exactly-once endpoint that hands over between processes sets the mark automatically** when its successor requests it. The
-  successor then has as long to announce itself as its start waits for the endpoint. See [Endpoints](endpoints.md#the-lifecycle).
+- **An exactly-once endpoint that hands over between processes sets the mark automatically** when its successor requests the endpoint.
+  The mark then expires after the `timeout` that the stopping endpoint passed to `EnableProcessHandover`. See
+  [Endpoints](endpoints.md#the-lifecycle).
 
 [!code-csharp[](on-one-machine.cs#handing_over)]
 

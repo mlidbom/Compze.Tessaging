@@ -33,10 +33,11 @@ The partitioner is also called for the at-least-once tommands of
   handling attempt, it retains its place in the order, and the tommands after it aren't started.
 - **Its handling attempts count toward the `MaximumConcurrentHandlingAttempts` of its registration,** not toward the 20. The time
   between attempts counts toward neither.
-- **If it returns `null`, the tommand is unordered,** as in an endpoint without a partitioner. It runs whatever arrived before it.
+- **If it returns `null`, the tommand is unordered,** as in an endpoint without a partitioner. It runs without waiting for the
+  tessages that arrived before it.
 
-So you can do the work for one thing, such as delivering messages to one agent, one tommand at a time, in the order the
-tommands arrived, without a transaction that stays open meanwhile.
+So the tommands for one object, such as those that deliver messages to one agent, can run one at a time, in the order in which
+they arrived. No transaction stays open while they run.
 
 ## Taking a partition offline
 

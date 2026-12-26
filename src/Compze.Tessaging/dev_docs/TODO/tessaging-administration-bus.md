@@ -59,18 +59,19 @@ On 2026-12-21:
 | List the failed tessages of other endpoints, and retry them | 3 |
 | Be notified when a handling attempt fails, or a tessage is marked failed, in another endpoint | 4 |
 | Know when the whole application can be stopped: [quiescence](#quiescence) | 5 |
-| Resolve tessages that will never be delivered, separately for tevents and tommands. Archive them. Reject the removal of a peer while anything is owed to it. See [Peers](../peers.md), "Removing known peers" | 6 |
+| Resolve tessages that will never be delivered, separately for tevents and tommands. Archive them. Reject the removal of a peer while any undelivered or stranded tessage is bound to it. See [Peers](../peers.md), "Removing known peers" | 6 |
 | Drop the storage of a retired endpoint. See `ITessagingSqlLayer.IEndpointCatalogSqlLayer` and [storage](../storage.md) | 7 |
 | Authorize callers by type of tessage, above the transport | 3, 8 |
 
 In general, running Tessaging in production requires the following, securely, and across processes and machines:
 
-- **To see** which endpoints there are, which of them run, and where. Which peers each one knows. What each one holds: failed
-  tessages, tessages owed to a peer that is down, stranded tessages, and best-effort queues. Who holds a process lock.
+- **To see** which endpoints exist, which of them run, and where; which peers each one knows; what each one contains: failed
+  tessages, undelivered tessages for a peer that is down, stranded tessages, and best-effort queues; and which process holds a
+  process lock.
 - **To act:** retry a failed tessage, archive what will never be delivered with the decision recorded, remove a peer that is gone
   for good, and drop the storage of a retired endpoint.
 - **To be notified** that a handling attempt failed, a tessage was marked failed, tessages were stranded, or an endpoint lost the
-  session of its process lock. For alerts, a console, an application's log, or an operation that waits for a step. Only the first
+  session of its process lock. For alerts, a console, an application's log, or an operation of the application that waits for a step. Only the first
   two have an administration tevent today.
 - **To stop and start safely:** readiness and quiescence.
 
@@ -81,12 +82,12 @@ In general, running Tessaging in production requires the following, securely, an
   and nothing that the application does can starve administration.
 - **It uses Tessaging's own machinery:** routing by type, advertisements, discovery through a registry, and routers with
   connections by `EndpointId`. It adds only a delivery rule.
-- **Every act can be repeated safely.** It takes effect only if its precondition holds. For example, a retry does so only for a
+- **Every administrative operation can be repeated safely.** It takes effect only if its precondition holds. For example, a retry does so only for a
   tessage that is marked failed.
-- **Nothing is queued for an administering side that isn't connected.** So an administration UI that comes and goes costs the
-  other endpoints nothing durable, and nothing at all while it is away.
-- **No act is an exactly-once tommand.** Besides Magnus's reasons, an ordered one would have to wait in the inbox behind the very
-  tessage that blocks the queue.
+- **Nothing is queued for an administering endpoint that isn't connected.** So an administration UI that is connected only
+  sometimes never causes the other endpoints to store anything, and costs them nothing while it is disconnected.
+- **No administrative operation is an exactly-once tommand.** Besides Magnus's reasons, an ordered tommand would have to wait in
+  the inbox behind the very tessage that blocks the queue.
 
 ## 1. Every endpoint on the administration bus
 
@@ -102,7 +103,7 @@ In general, running Tessaging in production requires the following, securely, an
   publishes, and to the endpoints that it is administering.
 - **It starts first and stops last.** `StartAsync` starts the administration transport before the application's bus, and
   `StopAsync` stops it after. So you can see an endpoint whose start hangs, such as in its recovery scan or while it waits for its
-  database. An act on the inbox is rejected before the recovery scan and after the stop.
+  database. An operation on the inbox is rejected before the recovery scan and after the stop.
 
 ## 2. The administration API
 
@@ -158,7 +159,7 @@ public interface IAdministeredEndpoint
   start, for every tessage that is still marked failed. An observer identifies it by its `TessageId`.
 - **The tevents never enter an inbox or outbox,** and use the administration transport. So they can't affect the delivery order
   between two endpoints.
-- **A retry can race an observer.** For example, an operation that is notified that its step failed can end, while an
+- **A retry can race an observer.** For example, an operation of the application that is notified that its step failed can end, while an
   administrator retries the step. The operation must decide what it means if the step then succeeds.
 
 ## 4. Administering several endpoints
@@ -172,9 +173,9 @@ public interface IAdministeredEndpoint
 ### Quiescence
 
 An application is **quiescent** when no work is in flight that a stop would lose. It can then be stopped or updated safely. The
-idea is Magnus's. It is a sketch, and must be designed properly in increment 5. It is the counterpart of
-[readiness](https://compze.net/docs/tessaging/readiness-and-waiting-sends.html#readiness), which tells that an endpoint can begin
-to take traffic.
+idea is Magnus's. This is only a sketch, and increment 5 must design it in detail. Quiescence is the counterpart of
+[readiness](https://compze.net/docs/tessaging/readiness-and-waiting-sends.html#readiness), which indicates that an endpoint can
+begin to accept traffic.
 
 - **Each endpoint reports its counts of unfinished work,** each marked as *durable* or *volatile*:
   - **Durable** work survives a stop, such as the undelivered rows in the outbox for a peer that is down.
@@ -186,14 +187,14 @@ to take traffic.
   quiescent when every volatile count is zero in two consecutive rounds. One round isn't enough, because a tessage can move from
   one endpoint to another while they are read.
 - **All kinds of tessages count.** A tuery in flight prevents quiescence, as a queued tevent does.
-- **An application first stops producing new work, then waits for quiescence, and then stops.** A later administrative act to
+- **An application first stops producing new work, then waits for quiescence, and then stops.** A later administrative operation to
   pause sending could help with the first step.
 
 ## 5. Authorization
 
 - **Today, no transport authenticates its callers.** A named pipe accepts only the current user (`PipeOptions.CurrentUserOnly`).
-- **The administration bus adds a risk:** it exposes the bodies of failed tessages, which can contain personal data, and it
-  exposes acts.
+- **The administration bus adds a risk:** it gives access to the bodies of failed tessages, which can contain personal data, and to
+  administrative operations.
 - **In increment 3, the default administration transport is named pipes,** whatever transport the application's bus uses, because
   they accept only the current user. They are part of Compze.Tessaging, so the default needs no other package. An endpoint can
   declare another transport, such as in a lab on an isolated network:
@@ -208,37 +209,37 @@ to take traffic.
   application's bus does. See [TCP across machines](tcp-transport-and-discovery-across-machines.md#security). The administration
   bus has its own addresses, so it can then listen on another network interface than the application's bus, as Akka Management
   usually does.
-- **Increment 8 adds authorization for each act,** once a transport authenticates its callers. For example, reading the bodies can
+- **Increment 8 adds authorization for each operation,** once a transport authenticates its callers. For example, reading the bodies can
   need another permission than retrying.
 
 ## 6. Administration of stopped endpoints
 
-A stopped or retired endpoint serves nothing, but its storage is still in its domain database: failed tessages, and rows that it
-owes to its peers.
+A stopped or retired endpoint serves nothing, but its storage is still in its domain database: failed tessages, and undelivered
+tessages for its peers.
 
 - **A process whose endpoint joins the same domain database can act on the storage of another endpoint,** through the SQL layers
   for that endpoint's tables, while it holds that endpoint's process lock.
-- **The lock ensures that the act and the endpoint never run at the same time.** During the act, a start of the endpoint is
-  rejected with an `EndpointAlreadyRunningInAnotherProcessException` that names the administering process. While the endpoint
-  runs, the act is rejected. So the act sees the tables as the endpoint's last process left them, and the next process sees them
-  as the act left them.
-- **Possible acts:** retry a failed tessage by marking it unhandled, so that the recovery scan of the next start enqueues it.
+- **The lock ensures that the operation and the endpoint never run at the same time.** During the operation, a start of the
+  endpoint is rejected with an `EndpointAlreadyRunningInAnotherProcessException` that names the administering process. While the
+  endpoint runs, the operation is rejected. So the operation sees the tables as the endpoint's last process left them, and the
+  next process sees them as the operation left them.
+- **Possible operations:** retry a failed tessage by marking it unhandled, so that the recovery scan of the next start enqueues it.
   Archive a failed tessage. Drop the storage, which is rejected while the tables contain anything unfinished.
 
-## The acts that are left
+## The operations that are left to build
 
-| Act | Endpoint | Who performs it | Increment |
+| Operation | Endpoint | Who performs it | Increment |
 |---|---|---|---|
 | Read and retry failed tessages from another endpoint | Exactly-once | The running endpoint | 3 |
 | Observe failed handling attempts and marks in another endpoint | Exactly-once | Observers on the bus | 4 |
 | Read the counts of unfinished work, and wait for quiescence | Both | Each running endpoint. The administering endpoint adds them up | 5 |
 | Archive a failed tessage | Exactly-once | The running endpoint | 6 |
 | Resolve a stranded or undelivered tessage: archive it, or send it again | Exactly-once | The sending endpoint | 6 |
-| Remove a known peer, rejected while anything is owed to it | Both | The endpoint that knows the peer | 6 |
+| Remove a known peer. Rejected while any undelivered or stranded tessage is bound to it | Both | The endpoint that knows the peer | 6 |
 | Retry or archive the failed tessages of a stopped endpoint | Exactly-once | A process that holds its process lock | 7 |
 | Drop the storage of a retired endpoint | Exactly-once | A process that holds its process lock | 7 |
 
-## What the later acts must ensure for exactly-once delivery in order
+## What the later operations must ensure for exactly-once delivery in order
 
 - **Archiving moves a row to the archive tables** in one transaction of the same database, with the decision and who made it. The
   tessage is never handled or delivered after that.
@@ -255,8 +256,8 @@ owes to its peers.
 - **Metrics and traces** belong to .NET's `System.Diagnostics.Metrics` and `ActivitySource`, which every monitoring tool reads.
   Compze can't improve on them. They would be recorded above the transport, as separate work.
 - **Readiness** stays `IEndpoint.AwaitReadinessAsync`, which the application itself awaits when it starts.
-- **The testing host's tracker of tessages in flight** stays the way for tests to wait until no tessages are in flight. It sees
-  tessages on their way between two endpoints in the same process, which the counts of the endpoints can't show.
+- **The testing host's tracker of tessages in flight** is still what tests use to wait until no tessages are in flight. It also
+  tracks the tessages in transit between two endpoints in the same process, which the endpoints' counts can't include.
 - **The application's discovery** stays on the application's transport.
 
 ## Increments
@@ -278,7 +279,7 @@ specified only through the public API.
 5. **Counts of unfinished work, and quiescence.**
 6. **The archive tables, resolving tessages separately for tevents and tommands, and removing a known peer.**
 7. **Administration of stopped endpoints,** and dropping their storage.
-8. **Authorization for each act,** once a transport authenticates its callers.
+8. **Authorization for each operation,** once a transport authenticates its callers.
 
 ## Calls made on judgment, for Magnus to overrule
 
@@ -290,6 +291,6 @@ specified only through the public API.
 
 - **Moving a failed tessage of a retired endpoint to the inbox of its successor.** This is possible within one domain database,
   outside every delivery stream, if a consumer needs it.
-- **Pausing sends before an update.** This is first of all an act of the application.
+- **Pausing sends before an update.** This is primarily the responsibility of the application.
 - **Failover,** with two processes for one endpoint. [Tessaging](../tessaging.md) leaves it to separate work.
 - **A UI.**

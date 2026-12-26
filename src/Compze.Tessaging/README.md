@@ -20,7 +20,7 @@ You can use it in four ways:
 - **A client:** `TypermediaClient` calls endpoints from a process that hosts none. It finds them through a registry, and waits for them, as an
   endpoint does.
 
-[Tessaging](https://compze.net/docs/tessaging/introduction.html) on compze.net is the documentation.
+For the documentation, see [Tessaging](https://compze.net/docs/tessaging/introduction.html) on compze.net.
 
 ### Type-routed messaging example
 

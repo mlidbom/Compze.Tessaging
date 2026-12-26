@@ -252,9 +252,9 @@ is stopping:
   can't know what the server handles. For a tessage that is addressed to an endpoint, only that endpoint counts.
 - **`HandlerUnavailableException.InnerException` says why the endpoint isn't available.** It is the first of these that
   exists:
-  1. What discovery found at the endpoint's address since a call failed there, such as a process with another protocol
-     version.
-  2. The failure of the last call to that address, also if another call than this one had it
+  1. The failure of discovery's last query to the endpoint's address, if it failed after a call to that address had
+     failed. For example, a process with another protocol version responded.
+  2. The failure of the last call to that address, which isn't necessarily this call
      (`ITypermediaRouter.FindCallBlockingFailure`).
   3. The last failure of this call, before the connection was dropped.
   4. The failure to read the registry, in a client.

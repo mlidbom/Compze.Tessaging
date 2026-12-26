@@ -60,7 +60,7 @@ above it:
 | **Best-effort** | Sent to the other endpoint. The handler runs in its own transaction. Nothing is stored, deduplicated or retried. | It isn't certain to arrive. |
 | **Observation** | Only committed tevents, on separate threads, in order for each observer, without a transaction. | It has no transaction. |
 
-What determines the way:
+The subscriber and the type of the tevent determine how it is delivered:
 
 - **A handler in the publishing endpoint always participates.**
 - **For a handler in another endpoint, the tevent's type decides.** A `TessageTypes.IExactlyOnceTevent` is delivered
@@ -140,8 +140,8 @@ typermedia API.
 `IUnitOfWorkTeventPublisher.Publish` and `IUnitOfWorkTeventPublisher.PublishAsync` publish every kind of tevent. The
 interfaces that the tevent's type implements determine where it goes:
 
-- always to the handlers in the publishing endpoint, immediately, within the caller's transaction, which is
-  participation
+- always to the handlers in the publishing endpoint, which participate: they run immediately, within the caller's
+  transaction
 - for a `TessageTypes.IExactlyOnceTevent`, also to the outbox, from which it is delivered after the commit
 - for any other `TessageTypes.IRemotableTevent`, also to best-effort delivery, after the commit
 - for a tevent that isn't remotable, to nothing else
