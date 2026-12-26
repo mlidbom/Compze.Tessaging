@@ -7,10 +7,15 @@ namespace Compze.Tessaging.TessageBus;
 ///<summary>Registers observers of tevents. An observer runs after the unit of work that published the tevent has<br/>
 /// committed, outside any transaction. Its failure does not affect the publisher. Can be used only until the<br/>
 /// callback it is passed to returns.</summary>
-///<remarks>Each observer gets its tevents one at a time, in the order they were committed, on another thread than<br/>
+///<remarks>
+/// <para>Each observer gets its tevents one at a time, in the order they were committed, on another thread than<br/>
 /// the publisher's. Each call has a new scope. If an observer throws, the call is not retried, and the observer<br/>
 /// continues with its next tevent. The exception is logged, and in an endpoint also thrown when the endpoint is<br/>
-/// disposed.</remarks>
+/// disposed.</para>
+/// <para>In an endpoint, an observer of a type that is not remotable, such as <see cref="ITevent"/>, does not<br/>
+/// subscribe the endpoint to other endpoints' tevents. It gets the tevents that the endpoint publishes, and<br/>
+/// those that arrive from other endpoints because of another subscription.</para>
+///</remarks>
 public interface ITeventObservationRegistrar
 {
    ///<summary>Registers an observer of the tevents compatible with <typeparamref name="TTevent"/>. It gets its<br/>
