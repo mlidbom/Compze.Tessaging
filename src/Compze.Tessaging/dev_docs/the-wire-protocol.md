@@ -97,7 +97,7 @@ the opening for the others.
    withdraw it. A cancelled call never leaves a partial frame in front of another caller's frame.
 3. **The reader matches the response to the request.** It validates the complete response, and completes the request
    that has its id. A request completes only once: with its response, or because the caller abandons it. If the reader
-   has already accepted a response, a later cancellation has no effect. A caller that abandons a request immediately
+   has already accepted a response, a later cancellation has no effect. When a caller abandons a request, it immediately
    gets a `Typermedia.RemoteCallCanceledException`, or the exception for an expired deadline. The request still counts
    as in flight until its response arrives or the connection ends. The late response is discarded.
 4. **A cancellation is sent for an abandoned typermedia request** that the writer had claimed. There is at most one for
@@ -142,11 +142,11 @@ One response is written at a time, in the order in which the executions finish.
   best-effort tevents that have been admitted.
 - **When the endpoint stops,** it stops admitting requests before it retracts its address. It rejects new requests, and
   those that haven't started, with `TransportOutcome.StoppingBeforeExecution`. It writes one stop notice on each
-  connection, or as soon as it has accepted the connection. After that notice, the client writes only cancellations, and
-  closes the connection when every request that it has written has its response. The server's reader continues until
-  then. The stop waits for the admitted executions, and then for up to five seconds for the clients to close their
-  connections. A forced stop closes every connection immediately. See [how an endpoint stops serving its
-  callers](how-an-endpoint-stops-serving-its-callers.md).
+  connection. If a connection is accepted later, it writes the notice immediately after the acceptance. After the
+  notice, the client writes only cancellations, and closes the connection when every request that it has written has its
+  response. The server's reader continues until then. The stop waits for the admitted executions, and then for up to
+  five seconds for the clients to close their connections. A forced stop closes every connection immediately. See [how
+  an endpoint stops serving its callers](how-an-endpoint-stops-serving-its-callers.md).
 
 ## Connection numbers: which connection of a client instance is served
 

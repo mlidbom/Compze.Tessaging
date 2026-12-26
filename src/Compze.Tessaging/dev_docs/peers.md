@@ -93,7 +93,7 @@ and the stream pauses. The tevents behind it stay in the queue, in order. Delive
 probe, which is a discovery query and contains no tevent, or when it connects again. So the publisher loses a queued
 tevent only if it was in flight when a delivery failed, or if the publisher's process ends.
 
-- **At most 10,000 tevents are queued for a peer.** A publish that would exceed this throws a
+- **At most 10,000 tevents are queued for a peer.** A publish that would exceed this throws an
   `Exceptions.BestEffortTeventQueueOverflowException`, which names the peer and the limit. The publisher must then slow
   down or handle the failure, and no tevent is lost silently. The place in the queue is reserved within the publisher's
   transaction, and released if it rolls back.
@@ -153,7 +153,7 @@ tests. Without it, nothing is lost:
 - **A discovered peer stays known.** If it has been replaced by another endpoint, several known peers handle its tommand
   types until the current handler is connected. A `Dispatching.MultipleHandlersForTessageTypeException` then names them.
 - **For a required peer that never starts,** the held tevents accumulate. For best-effort tevents, publishing fails with
-  a `Exceptions.BestEffortTeventQueueOverflowException` when the queue is full. For exactly-once tevents, there is no
+  an `Exceptions.BestEffortTeventQueueOverflowException` when the queue is full. For exactly-once tevents, there is no
   limit, as for any known peer that is down. At each start, the endpoint logs how many are held. It also logs a warning
   when 1,000 are held, and at each tenfold increase.
 - **Undelivered exactly-once tessages for a peer that never returns** stay in the outbox, and have no other effect.

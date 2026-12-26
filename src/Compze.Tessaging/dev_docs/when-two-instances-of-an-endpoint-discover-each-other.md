@@ -43,7 +43,7 @@ instance that is depends on the order in which they announced themselves, not on
 
 - **In a handover,** the older instance is running, and the newer one starts and announces itself. This replaces the
   older one's address. The older instance discovers the newer one, and stops.
-- **Across machines,** a `AcrossMachines.NetworkEndpointRegistry` lists what the registry server last reported. The
+- **Across machines,** an `AcrossMachines.NetworkEndpointRegistry` lists what the registry server last reported. The
   newer instance queries the registered addresses for the first time immediately after it has announced itself, before
   the server has replaced the older instance's address. So the newer instance also discovers the older one. It announces
   itself again and continues to run. The older one stops when it discovers the newer one.

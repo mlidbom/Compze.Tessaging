@@ -52,10 +52,12 @@ endpoints it has, and where and how each handler is registered. Comments in the 
   endpoint stores the tommand in its own inbox, within the sender's transaction. The outbox, delivery streams and the
   transport aren't involved. After the commit, the endpoint handles the tommand in a unit of work of its own: exactly
   once, in the order in which the senders committed, and with retries according to the endpoint's retry policy. The
-  endpoint is consistent after each of the two units of work. Use this for work with several durable steps in one
-  endpoint: the handler of each step sends the next step to the endpoint itself.
+  endpoint is consistent after each of the two units of work. A nontransactional handler doesn't run in its sender's
+  unit of work either. Use a deferred handler for work with several durable steps in one endpoint: the handler of each
+  step sends the next step to the endpoint itself.
 - **In another endpoint, changes become consistent eventually.** The type of the tessage declares the guarantee with
-  which it is delivered. If its handler fails, the receiving endpoint retries it, and the sender isn't affected.
+  which it is delivered. If the handler of an exactly-once tessage fails, the receiving endpoint retries it. The sender
+  is never affected.
 - **The kind of endpoint is independent of this.** Whether an endpoint is best-effort or exactly-once determines what is
   guaranteed for tessages between endpoints. Within a best-effort endpoint, which stores nothing itself, handlers still
   run immediately, in the sender's or publisher's unit of work.
@@ -72,7 +74,7 @@ it take longer and hold its locks longer. Locks are also held while an asynchron
 endpoint is also a boundary for performance. If this costs too much, there are three solutions within the model, each
 for a specific handler, and each visible in the code:
 
-1. **Divide the endpoint.** Exactly where it is needed, consistency then becomes eventual. Endpoints are designed to be
+1. **Divide the endpoint.** Consistency then becomes eventual, exactly where you divide it. Endpoints are designed to be
    cheap: see [domains, endpoints and processes](#domains-endpoints-and-processes).
 2. **Observe instead of participating,** for a reaction on which the endpoint's consistency doesn't depend.
 3. **Send a tommand to another endpoint, or to a deferred handler,** if the work is a separate task. The other endpoint
@@ -323,7 +325,8 @@ guarantee that the endpoint can't honor, an exception is thrown. The guarantee i
 **How a tessage is delivered depends on its type, and on where its handler is:**
 
 - If the endpoint itself handles a tommand, the handler runs immediately, in the sender's unit of work, without any
-  delivery. If the handler is deferred, the endpoint's own inbox handles the tommand after the sender's commit.
+  delivery. If the handler is deferred or nontransactional, the tommand is stored in the endpoint's own inbox, and
+  handled after the sender's commit.
 - If another endpoint handles it, it is delivered through the outbox.
 - If the endpoint itself handles a tuery or typermedia tommand that it sends with
   `Typermedia.IRemotableTypermediaNavigator`, `_private.TypermediaLoopback` executes it in the same way as a call from
