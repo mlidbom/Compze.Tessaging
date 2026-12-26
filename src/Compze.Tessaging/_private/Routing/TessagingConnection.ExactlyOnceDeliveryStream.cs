@@ -37,8 +37,8 @@ partial class TessagingConnection
       readonly Outbox.ITessageStorage _tessageStorage;
       readonly Outbox.Numbering _numbering;
       readonly Outbox.Cleanup _cleanup;
-      //Keyed by delivery stream sequence number: the send loop always leads with the lowest-sequenced undelivered tessage,
-      //and a second offer of an already queued sequence number collapses into the existing entry.
+      //Keyed by delivery stream sequence number. The send loop always sends the undelivered tessage with the lowest number first.
+      //A tessage whose number is already in the queue is not added again.
       readonly IThreadShared<SortedDictionary<long, TransportTessage.Outgoing>> _queue = IThreadShared.New(new SortedDictionary<long, TransportTessage.Outgoing>());
       readonly AutoResetEvent _signal = new(false);
       Task? _sendLoop;
@@ -77,8 +77,8 @@ partial class TessagingConnection
          var sequenceNumber = transportTessage.DeliveryStreamSequenceNumber._assert().NotNull().Value;
          if(queue.TryGetValue(sequenceNumber, out var alreadyQueued))
          {
-            //One sequence number is one tessage - the outbox's numbering assigned it exactly once - so a second offer can only be
-            //the same tessage arriving through the other enqueue path (a round of the numbering vs the recovery backlog load).
+            //The outbox's numbering assigns each sequence number to exactly one tessage. So this can only be the same tessage,
+            //enqueued both by a numbering round and by the loading of the recovery backlog.
             State.Assert(alreadyQueued.TessageId == transportTessage.TessageId);
             return;
          }
@@ -88,10 +88,11 @@ partial class TessagingConnection
 
       internal void Start()
       {
-         //The router still holds its monitor. A visible route has already registered its backlog as work in flight.
+         //The router still holds its monitor. So once the route is visible, the loading of its backlog is already registered as
+         //work in flight.
          _connection._tessagesInFlightTracker.ExactlyOnceBacklogLoadStarted();
-         //Registered before the backlog loads, so that what the outbox's numbering numbers from now on reaches the queue, and what it
-         //numbered before is in the backlog.
+         //Registered before the backlog is loaded. The tessages that the outbox numbers from now on are enqueued here, and those
+         //that it numbered earlier are in the backlog.
          _registeredReceiverId = _connection.EndpointInformation.Id;
          _numbering.Register(_registeredReceiverId, this);
          try { _sendLoop = _connection._taskRunner.RunOnNamedThreadAsync($"ExactlyOnceDelivery-{_connection.EndpointInformation.Id.Value:N}", SendLoop); }
@@ -104,17 +105,17 @@ partial class TessagingConnection
 
       internal Task AwaitSendLoopTerminationAsync() => _sendLoop ?? Task.CompletedTask;
 
-      //In-order delivery survives recovery: each backlog tessage re-enters the queue at its delivery stream sequence number,
-      //so the send loop leads with the oldest undelivered tessage again - the sequence-keyed queue makes the enqueue order,
-      //including a round of the outbox's numbering racing this load, irrelevant. A row the numbering has yet to number is not in
-      //the backlog: the next numbering round enqueues it. The stored body goes out as it is, never deserialized here: this
-      //process may no longer read a body that its receiver reads.
+      //Tessages are delivered in order also after a recovery. Each tessage of the backlog is enqueued at its delivery stream
+      //sequence number, so the send loop starts with the oldest undelivered tessage. The queue is sorted by sequence number, so
+      //the order of enqueueing doesn't matter, even if a numbering round enqueues tessages during this load. A row that has no
+      //sequence number yet is not in the backlog: the next numbering round enqueues it. The stored body is sent as it is and
+      //never deserialized here, because this process may no longer be able to read a body that its receiver can read.
       void LoadUndeliveredTessages()
       {
          _step.StartStep("loading the tessages to the receiver that the endpoint's earlier processes left undelivered");
-         //The stream is a dedicated-thread head-of-line pump, deliberately synchronous - it bridges its storage's async calls
-         //the same way it already bridges the transport post below.
-#pragma warning disable VSTHRD002 // Runs on the delivery stream's own thread, before it sends its first head.
+         //The stream deliberately runs synchronously, on a dedicated thread, and sends nothing further until its first tessages
+         //have been delivered. It blocks that thread on the storage's asynchronous calls, as it does on the transport's below.
+#pragma warning disable VSTHRD002 // Runs on the delivery stream's own thread, before it sends its first tessage.
          var undelivered = _tessageStorage.GetUndeliveredTessagesForEndpointAsync(_connection.EndpointInformation.Id, _connection._cancellationSource.Token).GetAwaiter().GetResult();
 #pragma warning restore VSTHRD002
          if(undelivered.Count == 0) return;
@@ -204,7 +205,7 @@ partial class TessagingConnection
       DeliveryAttemptResult TrySend(IReadOnlyList<TransportTessage.Outgoing> batch)
       {
          var pending = batch[0];
-#pragma warning disable VSTHRD002 // On the delivery stream's own named thread (RunOnNamedThreadAsync): the waits hold no thread-pool thread.
+#pragma warning disable VSTHRD002 // On the delivery stream's own named thread (RunOnNamedThreadAsync): the waits block no thread-pool thread.
          //Stranding can change the predecessor between delivery attempts. Recompute it from storage
          //so a retry after rejection declares the current predecessor.
          _step.StartStep("reading the delivery stream sequence number of its predecessor", pending.TessageId);
@@ -216,13 +217,13 @@ partial class TessagingConnection
          {
             _connection._transportMessagePoster.PostAsync(PairWithPredecessors(batch, predecessorSequenceNumber), _connection.RemoteAddress, _connection._cancellationSource.Token).GetAwaiter().GetResult();
          }
-         //The peer isn't there, or responded with a failure of its own, such as rejecting the tessage until its predecessor has
-         //arrived. Both are the peer's to resolve, and the next attempt delivers the tessage once it has: the receiver drops a
-         //copy it already has.
+         //The peer is unreachable, or responded with a failure, such as rejecting the tessage until its predecessor has arrived.
+         //Only the peer can resolve either. The tessage is delivered by the first attempt after that. If the receiver already has
+         //the tessage, it ignores the copy.
          catch(PeerExchangeFailedException exception)
          {
-            //The stop broke the in-flight send: not a delivery failure. The tessage stays undelivered in the outbox and is
-            //delivered at the next start.
+            //If the stop interrupted the send, this is not a delivery failure. The tessage remains undelivered in the outbox, and
+            //is delivered after the next start.
             _connection._cancellationSource.Token.ThrowIfCancellationRequested();
             _hasFailedToReachPeer = exception.IsPeerUnreachable;
             _deliveryFailures.Report(pending.TessageId, exception);
@@ -241,7 +242,8 @@ partial class TessagingConnection
          _hasFailedToReachPeer = false;
          _deliveryFailures.ReportSuccess(pending.TessageId);
          _unrecordedAdmission = null;
-         //The peer confirmed durable admission. Settle these exact receiver rows before retiring the stream.
+         //The peer confirmed that it has stored the tessages. Their rows for this receiver must be marked as received before the
+         //stream ends.
          _step.StartStep(batch.Count == 1 ? "marking it as received" : $"marking it as received, with the {batch.Count - 1} tessages after it", pending.TessageId);
          _tessageStorage.MarkAsReceivedAsync([..batch.Select(it => it.TessageId)], _connection.EndpointInformation.Id).GetAwaiter().GetResult();
          _cleanup.RequestCleanup(_connection.EndpointInformation.Id);

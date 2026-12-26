@@ -217,7 +217,8 @@ public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
       var replacement = _host.RegisterEndpoint(new UnsubscribedEndpoint(unsubscriptionDiscovered));
       await replacement.StartAsync();
       var sender = _publisher.ServiceLocator.Resolve<IIndependentTommandSender>();
-      //Only the new advertisement serves this tommand. Its receipt witnesses the publisher learning the renunciation.
+      //Only the endpoint with the new advertisement handles this tommand. So when it receives the tommand, the publisher knows
+      //that the subscription has been removed.
       await sender.SendAsync(new NumberedExactlyOnceTommand(1));
       await unsubscriptionDiscovered.Task.WaitAsync(TimeSpan.FromSeconds(30));
       _clock.SetUtcNow(Start.AddDays(1));

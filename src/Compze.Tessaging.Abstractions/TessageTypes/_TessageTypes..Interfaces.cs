@@ -53,9 +53,9 @@ public interface IResultCreatingTuery<out TResult> : ITuery<TResult> where TResu
    TResult CreateResult();
 }
 
-//Note that when you look at a strictly local tessage you have guarantees about its behavior that you don't have looking at just tessage with the absence of an explicit IRemotable declaration.
-//The concrete types implementing the interfaces might have been remotable, making for lost guarantees.
-//With the strictly local message types we can implement behavioral guarantees in frameworks, forbidding nonsensical combinations.
+//A strictly local tessage is guaranteed not to be remotable. A tessage interface that is merely not declared remotable gives no
+//such guarantee, because a class that implements it may be remotable. The guarantee lets frameworks enforce how these tessages
+//are used, and forbid combinations of interfaces that make no sense.
 public interface IStrictlyLocalTessage;
 
 
@@ -74,7 +74,8 @@ public interface IRemotableTommand<out TResult> : ITommand<TResult>, IRemotableT
 /// result arrives, the tuery is sent once more.</remarks>
 public interface IRemotableTuery<out TResult> : ITuery<TResult>, IRemotableTessage where TResult : class;
 
-//Clients that are not .NET types need to send the query to the closest .NET endpoint before that will bounce the result back.
+//A client that is not a .NET application can't create the result itself. It must send the tuery to the closest .NET endpoint,
+//which returns the result.
 public interface IRemotableResultCreatingTuery<out TResult> : IRemotableTuery<TResult>, IResultCreatingTuery<TResult> where TResult : class;
 
 public interface ITessageWithIdentity : ITessage

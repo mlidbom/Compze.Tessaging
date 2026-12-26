@@ -2,7 +2,7 @@ using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.Tests.Infrastructure.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler;
 
 // ReSharper disable UnusedTypeParameter The variance of the type parameter is what the specifications are about.
-#pragma warning disable CA1040 // Marker interfaces used for type-routing — a tevent's interface hierarchy IS its routing
+#pragma warning disable CA1040 // Deliberate marker interfaces: a tevent is routed by its interfaces alone
 
 namespace Compze.Tessaging.IntegrationSpecifications.TypeMappings;
 

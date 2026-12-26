@@ -53,7 +53,7 @@ sealed class DroppingDispatchQueue<TItem>
          {
             await next().caf();
          }
-#pragma warning disable CA1031 //What a call throws is reported, and must never stop the pump from making the calls after it.
+#pragma warning disable CA1031 //Any exception from a call is reported, and must not prevent the pump from making the remaining calls.
          catch(Exception exception)
 #pragma warning restore CA1031
          {
@@ -82,7 +82,7 @@ sealed class DroppingDispatchQueue<TItem>
       {
          if(HasRoom(capacity)) return Enqueue(item, resumeFromUtc);
 
-         //A full queue has its pump running, which reports the drop before it takes the next item.
+         //While the queue is full, its pump is running, and it reports the drop before it dequeues the next item.
          if(_resumeFromUtc == null || resumeFromUtc < _resumeFromUtc) _resumeFromUtc = resumeFromUtc;
          return EnqueueOutcome.Dropped;
       }

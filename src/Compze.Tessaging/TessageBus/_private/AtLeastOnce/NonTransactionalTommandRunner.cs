@@ -70,7 +70,7 @@ sealed class NonTransactionalTommandRunner
       {
          tommand = (IAtLeastOnceTommand)_serializer.DeserializeTessage(input.TessageTypeId.Type, input.Body);
       }
-#pragma warning disable CA1031 //Whatever deserializing the body fails with, the tommand is settled with it: see AtLeastOnce.NonTransactionalTommandDeserializationFailure.
+#pragma warning disable CA1031 //Deserializing the body can throw anything. Whatever it throws is recorded as the tommand's failure: see AtLeastOnce.NonTransactionalTommandDeserializationFailure.
       catch(Exception exception)
 #pragma warning restore CA1031
       {

@@ -35,7 +35,7 @@ public class When_a_sender_starts_with_a_waiting_tevent_it_cannot_deserialize : 
       builder.Registrar.RegisterMatrixDbPoolIfNeeded();
       await using var root = builder.Build();
 
-      //The Sender discovers the Receiver and records its subscription, and publishes once the Receiver is down.
+      //The Sender discovers the Receiver and records its subscription. It publishes only after the Receiver has gone down.
       var originalReceiver = new ReceiverDeclaration();
       var receiverEndpoint = originalReceiver.Build(root.CreateCloneContainerBuilder(), new DiscoveryEnvironment());
       await receiverEndpoint.StartAsync();

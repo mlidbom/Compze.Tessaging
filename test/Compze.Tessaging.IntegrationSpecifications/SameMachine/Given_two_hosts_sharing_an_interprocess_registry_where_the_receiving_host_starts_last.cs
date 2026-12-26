@@ -30,9 +30,10 @@ public class Given_two_hosts_sharing_an_interprocess_registry_where_the_receivin
 
    public Given_two_hosts_sharing_an_interprocess_registry_where_the_receiving_host_starts_last()
    {
-      //Production hosts, and the shared interprocess registry - not a testing host's own registry - is how the endpoints
-      //find each other, exactly as separate processes would. The test databases on a root that outlives the endpoints, as their packages
-      //say: an endpoint's process lock is released after its container's disposal, on a session the pool opened.
+      //The endpoints run in production hosts and find each other through the shared interprocess registry, as separate processes
+      //would, and not through a testing host's own registry. The test databases are registered in a root container that outlives
+      //the endpoints, as the documentation of their packages requires. An endpoint's process lock is released after its container
+      //has been disposed, on a database session that the pool opened.
       _root = TestEnv.DIContainer.CreateTestingContainerBuilder()._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded()).Build();
       _senderHost = EndpointHost.Production.Create(CreateEndpointContainerBuilder, new SharedRegistryEnvironment(_registry.Registry));
       _senderEndpoint = _senderHost.RegisterEndpoint(new SenderEndpointDeclaration());
@@ -96,8 +97,8 @@ public class Given_two_hosts_sharing_an_interprocess_registry_where_the_receivin
 
    [PCT] public async Task a_tommand_sent_by_the_sender_reaches_the_receivers_handler_once_reconciliation_has_discovered_it()
    {
-      //Until the sender's reconciliation loop has discovered the receiver, the handler is unknown and sending fails loud -
-      //the stated contract. The retry loop rides that loudness until discovery completes.
+      //The send waits until the sender's reconciliation loop has discovered the receiver. It throws if that takes longer than the
+      //sender's handler-availability timeout, which is 30 seconds by default. This loop retries a send that throws earlier.
       var retryDeadline = DateTime.UtcNow + TimeSpan.FromSeconds(15);
       while(true)
       {
@@ -106,7 +107,7 @@ public class Given_two_hosts_sharing_an_interprocess_registry_where_the_receivin
             await _senderEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new ReconciliationTommand());
             break;
          }
-#pragma warning disable CA1031 //Retrying until the reconciliation loop discovers the receiver; past the deadline the filter is false and the real exception propagates.
+#pragma warning disable CA1031 //Retries until the deadline. After that the filter is false, and the exception propagates.
          catch(Exception) when(DateTime.UtcNow < retryDeadline)
 #pragma warning restore CA1031
          {

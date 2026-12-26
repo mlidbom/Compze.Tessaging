@@ -26,7 +26,7 @@ public static class EphemeralPortTcpListener
             listener.Start();
             return listener;
          }
-         catch //Resource cleanup, not handling: a listener whose bind failed still holds its socket, and no caller came to own it.
+         catch //This only releases the socket and rethrows. A listener that failed to bind still holds its socket, and no caller has received the listener.
          {
             listener.Dispose();
             throw;

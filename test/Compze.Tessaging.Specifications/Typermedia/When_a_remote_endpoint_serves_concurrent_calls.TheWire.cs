@@ -146,11 +146,12 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
       await peer.AcceptExchangesAsync(window: 2, token);
 
       var calls = new List<(ulong Id, string Name)>();
-      while(calls.Count < 2) //In either order: neither call was sent before the other.
+      while(calls.Count < 2) //The calls arrive in either order, because neither was sent before the other.
       {
          var request = await peer.ReadRequestAsync(token);
-         //When the client noticed only as it sent the first call that the lost connection was gone, that call has used up its one replacement connection on the one that
-         //was dropped. It then waits until discovery has found that the peer can be reached.
+         //If the client discovers only by sending the first call that the lost connection is gone, that call uses its only
+         //replacement connection, which is the one that was dropped. The call then waits until discovery has found that the peer
+         //can be reached.
          if(request.Text.Contains("EndpointInformationQuery", StringComparison.Ordinal)) await ReplyToDiscoveryAsync(peer, request.Id, token);
          else calls.Add((request.Id, request.Text.Contains("\"first\"", StringComparison.Ordinal) ? "first" : "second"));
       }

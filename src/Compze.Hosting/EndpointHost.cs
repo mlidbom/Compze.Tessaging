@@ -85,7 +85,8 @@ public class EndpointHost : IEndpointHost
       if(!starts.Succeeded) throw await RollBackStartupAsync(starts, cancellationToken).caf();
 
       _isStarted = true;
-      //It outlives any TransactionScope of the caller's, such as one that suppresses the transaction.
+      //The monitor outlives any TransactionScope of the caller, including one that suppresses the transaction, so it must run
+      //outside it.
       IReadOnlyList<Endpoint> startedEndpoints = [.._endpoints];
       _fatalStopMonitor = Task.RunOutsideTransactionScopeAsync(() => StopRemainingEndpointsOnFailureAsync(startedEndpoints));
    }
@@ -134,7 +135,7 @@ public class EndpointHost : IEndpointHost
 
    bool _disposed;
    Task? _releaseAfterTimeout;
-#pragma warning disable CA2213 // No OS wait handle is requested. Repeated disposal can still enter the gate.
+#pragma warning disable CA2213 // The semaphore owns no OS handle, because AvailableWaitHandle is never requested. A repeated disposal can still enter the gate.
    readonly SemaphoreSlim _disposalGate = new(1, 1);
 #pragma warning restore CA2213
 

@@ -18,7 +18,7 @@ static partial class FileHolderDiagnostics
          var processIds = GetFileHolderProcessIds(file);
          return processIds.Count == 0 ? "no process" : string.Join(", ", processIds.Select(DescribeProcess));
       }
-#pragma warning disable CA1031 // The description goes into the message of the failure it explains, which must not be lost to a failure to describe it.
+#pragma warning disable CA1031 // The description is part of another failure's message. That failure must be reported even if the description can't be created.
       catch(Exception exception)
 #pragma warning restore CA1031
       {

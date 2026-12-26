@@ -44,9 +44,10 @@ sealed partial class TeventObservationDispatcher
             EnqueuePendingObservations(_dispatcher.GetAllQueues());
             it.StartCommit(this);
          });
-         //Handlers of the completion run in the order they were registered, and an exception thrown by one skips the rest. Registered as the
-         //transaction prepares, after the participants that do their work then, such as the outbox, which can open a connection for
-         //it, this one runs after the handlers that dispose the connections, and skips none of them.
+         //The handlers of TransactionCompleted run in the order in which they were registered, and if one throws, the rest don't
+         //run. This handler is therefore registered last. It is registered while the transaction prepares, after the participants
+         //that do their work then, such as the outbox, which can open a connection. So it runs after the handlers that dispose
+         //the connections, and doesn't prevent any of them from running.
          _transaction.TransactionCompleted += (_, _) => ThrowUnreportedPostCommitFailure();
       }
 

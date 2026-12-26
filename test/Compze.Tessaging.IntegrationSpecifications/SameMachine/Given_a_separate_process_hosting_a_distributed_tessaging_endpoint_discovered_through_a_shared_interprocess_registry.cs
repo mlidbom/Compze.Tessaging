@@ -87,9 +87,10 @@ public class Given_a_separate_process_hosting_a_distributed_tessaging_endpoint_d
 
    [PCT] public void a_best_effort_tevent_published_here_before_discovery_is_handled_there_and_its_reply_tevent_comes_back()
    {
-      //ONE publish, before either process has discovered the other, and no retrying: each process requires the other's endpoint,
-      //so the tevent is held for the endpoint host process until first contact, and its reply is held for this endpoint the same
-      //way - queue-before-first-contact makes the startup race a non-event (see src/Compze.Tessaging/dev_docs/peers.md).
+      //The tevent is published only once, before either process has discovered the other. Each process requires the other's
+      //endpoint. So the tevent is held until the endpoint host process has been discovered, and its reply is held for this
+      //endpoint in the same way. The order in which the processes start therefore doesn't matter (see
+      //src/Compze.Tessaging/dev_docs/peers.md).
       _specificationEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
          unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new SpecificationProcessTevent()));
 

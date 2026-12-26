@@ -35,7 +35,8 @@ public class When_the_receiver_cannot_deserialize_an_arriving_exactly_once_teven
       await DisposeHostWithoutAwaitingTessagesInFlightAsync();
       await StartHostAsync();
       await HandledTeventsGate.AwaitPassedThroughCountEqualToAsync(2, timeout: WaitTimeout.Seconds(30));
-      //Disposed once no tessages are in flight, so that a tevent delivered again is seen if it is handled again.
+      //Disposes the host only when no tessages are in flight, so that a tevent that is delivered again and handled twice is
+      //detected.
       await DisposeHostAsync();
    }
 

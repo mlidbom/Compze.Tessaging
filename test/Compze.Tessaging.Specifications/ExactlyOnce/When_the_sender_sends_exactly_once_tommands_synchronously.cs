@@ -15,7 +15,8 @@ public class When_the_sender_sends_exactly_once_tommands_synchronously() : Exact
       Send(2);
       Send(3);
       await HandledGate.AwaitPassedThroughCountEqualToAsync(3, timeout: WaitTimeout.Seconds(30));
-      //Disposed once no tessages are in flight, so that a tommand delivered again is seen if it is handled again.
+      //Disposes the host only when no tessages are in flight, so that a tommand that is delivered again and handled twice is
+      //detected.
       await DisposeHostAsync();
    }
 

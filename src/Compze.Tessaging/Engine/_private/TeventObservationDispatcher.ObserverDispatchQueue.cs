@@ -96,7 +96,8 @@ sealed partial class TeventObservationDispatcher
 
       void Commit(CommitOrderedQueue<IReadOnlyList<IPublisherTevent<ITevent>>>.Position position)
       {
-         //A position the queue dropped as it ended was reported dispatched then.
+         //If the queue has ended, it has dropped the position and reported its observations as dispatched, so nothing remains to
+         //be done.
          if(_state.Update(it => it.PendingObservations.Commit(position) && it.TryStartPump())) StartPumpWithoutExecutionContext();
       }
 
@@ -195,10 +196,10 @@ sealed partial class TeventObservationDispatcher
 
       async Task<bool> TryDispatchToObserverAsync(IReadOnlyList<IPublisherTevent<ITevent>> observation)
       {
-         //Set within this async method, so it flows into the observer's call and is gone again for the pump once the call returns.
+         //Set in this async method, so the observer's call sees the value, and it is reset for the pump when the method returns.
          CurrentObserverQueue.Value = this;
-         //A fresh scope per invocation: an observer's resolutions belong to no caller's session, and on the context-free pump
-         //there is no transaction for them to join.
+         //Each call gets a new scope. What the observer resolves must not belong to any caller's scope. The pump runs without an
+         //execution context, so there is no ambient transaction to join.
          if(TryBeginScope() is not {} scope) return false;
          try
          {
@@ -206,7 +207,7 @@ sealed partial class TeventObservationDispatcher
             if(!_state.Update(it => it.TryStartCall())) return false;
             await _observer.ObserveAsync(observation, scope.Resolver).caf();
          }
-#pragma warning disable CA1031 //A throwing observer is reported, never retried - and must never stop its queue from dispatching the remaining observations.
+#pragma warning disable CA1031 //An exception from an observer is reported and the call is never retried. It must not prevent the queue from dispatching the remaining observations.
          catch(Exception exception)
 #pragma warning restore CA1031
          {

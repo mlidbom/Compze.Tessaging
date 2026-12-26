@@ -36,7 +36,8 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
          {
             var firstUnitOfWorkTask = Task.RunOnDedicatedThreadAsync(() => Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
             {
-               //Registered before the publish, so that it runs before what the engine registers for the unit of work's completion.
+               //Registered before the publish, so that it runs before the handler that the engine registers for the transaction's
+               //completion.
                Transaction.Current!.TransactionCompleted += (_, _) => _firstCompletionGate.AwaitPassThrough();
                unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new NumberedTevent(1));
             }));
@@ -62,7 +63,8 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
             Invoking(() => Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
                           {
                              unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new NumberedTevent(1));
-                             //Its prepare fails after the engine's, which the publish enlisted first.
+                             //This participant's prepare fails after the engine's participant has prepared, because the publish
+                             //enlisted the engine's first.
                              Transaction.Current!.FailOnPrepare();
                           }))
               .Must().Throw<TransactionAbortedException>();

@@ -157,7 +157,8 @@ public partial class Given_a_best_effort_publication
       var firstCompletionGate = IThreadGate.NewClosed(WaitTimeout.Seconds(30), "AsTheFirstUnitOfWorkCompletes");
       var first = Task.RunOnDedicatedThreadAsync(() => scopes.ExecuteUnitOfWork(work =>
       {
-         //Registered before the publish, so that it runs before what the endpoint registers for the unit of work's completion.
+         //Registered before the publish, so that it runs before the handler that the endpoint registers for the transaction's
+         //completion.
          Transaction.Current!.TransactionCompleted += (_, _) => firstCompletionGate.AwaitPassThrough();
          work.Resolve<IUnitOfWorkTeventPublisher>().Publish(new CountedPublication { Number = 1 });
       }));

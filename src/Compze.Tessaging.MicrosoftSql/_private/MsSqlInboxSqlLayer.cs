@@ -45,8 +45,9 @@ partial class MsSqlInboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlSq
       // Intern before opening a connection: interning may hit the database, and nesting a second connection
       // inside a held one deadlocks the pool.
       var internedTypeId = _typeIdInterner.GetOrInternId(typeId);
-      //The advance and the tessage's row commit together. The advance's row lock is held to the end of the sender's
-      //transaction, so the sends to the endpoint itself commit one after another, in the order of their sequence numbers.
+      //The new sequence number and the tessage's row commit together. The lock on the sequence number's row is held until the
+      //sender's transaction ends, so the endpoint's sends to itself commit one after another, in the order of their sequence
+      //numbers.
       await TransactionScopeBX.ExecuteAsync(async () =>
       {
          AssertSelfSendStreamAdvanced(await _connectionFactory.UseCommandAsync(async command => await ConfigureSelfSendStreamAdvanceCommand(command, endpointId).ExecuteNonQueryAsync(cancellationToken).caf(), cancellationToken).caf());
@@ -60,8 +61,9 @@ partial class MsSqlInboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlSq
       // Intern before opening a connection: interning may hit the database, and nesting a second connection
       // inside a held one deadlocks the pool.
       var internedTypeId = _typeIdInterner.GetOrInternId(typeId);
-      //The advance and the tessage's row commit together. The advance's row lock is held to the end of the sender's
-      //transaction, so the sends to the endpoint itself commit one after another, in the order of their sequence numbers.
+      //The new sequence number and the tessage's row commit together. The lock on the sequence number's row is held until the
+      //sender's transaction ends, so the endpoint's sends to itself commit one after another, in the order of their sequence
+      //numbers.
       TransactionScopeBX.Execute(() =>
       {
          AssertSelfSendStreamAdvanced(_connectionFactory.UseCommand(command => ConfigureSelfSendStreamAdvanceCommand(command, endpointId).ExecuteNonQuery()));
@@ -121,8 +123,9 @@ partial class MsSqlInboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlSq
                   """)
              .AddParameter(Admissions.SenderEndpointId, senderEndpointId.Value);
 
-   //Wait for the row's writer, even after the recovery scan. A write sent by the previous process may have reached
-   //the row only now. Its rollback leaves the head unhandled, so a busy row cannot mean this execution can skip it.
+   //If another transaction has locked the row, this statement waits for it. A write from the previous process may reach the row
+   //this late, even after the recovery scan. If that write is rolled back, the tessage is still unhandled, so a locked row
+   //doesn't mean that this execution can skip the tessage.
    public async Task<bool> TryClaimForHandlingAsync(TessageId tessageId, CancellationToken cancellationToken) =>
       await _connectionFactory.UseCommandAsync(
          async command => null != await command
@@ -276,7 +279,7 @@ partial class MsSqlInboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlSq
    {
       if(!await TryMarkRowForRetryAsync(tessageId, cancellationToken).caf()) return null;
 
-      //Read the row within the retry's transaction, so cancellation before the read completes also withdraws the update.
+      //The row is read in the retry's transaction, so that a cancellation before the read completes also rolls back the update.
       var (senderEndpointId, typeId, body, exceptionCount) = await _connectionFactory.UseReaderAsync(
          command =>
          {

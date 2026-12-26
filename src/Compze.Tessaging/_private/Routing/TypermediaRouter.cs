@@ -18,8 +18,9 @@ abstract class TypermediaRouter<TConnection> : ITypermediaRouter, IDiscoveredEnd
    readonly TimeProvider _clock;
    readonly ConnectionLog _log;
 
-   //Multi-entry, deliberately: several live endpoints advertising one typermedia type is a diagnosable send-time condition
-   //(MultipleHandlersForTypermediaTypeException), never a rebuild failure and never a silent pick.
+   //Each type has a list, because several live endpoints may advertise the same typermedia type. That must not prevent the routes
+   //from being rebuilt, and no endpoint may be picked silently. It is reported when a tessage is sent
+   //(MultipleHandlersForTypermediaTypeException).
    readonly Dictionary<Type, List<TConnection>> _typermediaHandlerRoutes = [];
    bool _hasConnectedToRegisteredEndpoints;
    bool _stopRequested;
@@ -57,7 +58,7 @@ abstract class TypermediaRouter<TConnection> : ITypermediaRouter, IDiscoveredEnd
       {
          var failures = Monitor.Read(() => _connections.Values.Where(it => it.CallFailure != null).ToDictionary(it => it.RemoteAddress, it => it.CallFailure._assert().NotNull()));
          if(_discovery != null)
-            foreach(var (address, failure) in _discovery.FailedConnections) failures[address] = failure; //Discovery has tried the address since the call failed.
+            foreach(var (address, failure) in _discovery.FailedConnections) failures[address] = failure; //Discovery's failure is newer: it has tried the address since the call failed.
          return failures;
       }
    }
@@ -88,7 +89,7 @@ abstract class TypermediaRouter<TConnection> : ITypermediaRouter, IDiscoveredEnd
          ResumeCalls(connectionToProcess, queryResult.QueryNumber);
       else if(connectionToProcess == null || connectionToProcess.HasFailedToReachProcess)
          await ConnectAsync(queryResult, connectionAtAddress, cancellationToken).caf();
-      else if(connectionAtAddress != null) //Another endpoint's process listened there before.
+      else if(connectionAtAddress != null) //Previously, the process of another endpoint listened at this address.
          await DropConnectionAsync(connectionAtAddress).caf();
    }
 
@@ -137,7 +138,7 @@ abstract class TypermediaRouter<TConnection> : ITypermediaRouter, IDiscoveredEnd
 
    public Exception? FindCallBlockingFailure(EndpointId endpointId) => Monitor.Read(() =>
       _connections.GetValueOrDefault(endpointId) is {} connection
-         ? _discovery?.FailedConnections.GetValueOrDefault(connection.RemoteAddress) ?? connection.CallBlockingFailure //Discovery has tried the address since a call failed.
+         ? _discovery?.FailedConnections.GetValueOrDefault(connection.RemoteAddress) ?? connection.CallBlockingFailure //Discovery's failure is newer: it has tried the address since the call failed.
          : null);
 
    public void CloseTypermediaRoute(TypermediaRoute route, PeerExchangeFailedException rejection)
@@ -186,9 +187,8 @@ abstract class TypermediaRouter<TConnection> : ITypermediaRouter, IDiscoveredEnd
 
    private protected abstract void AssertDiscoversEndpoints();
 
-   //The condition may call this router's own lookups: the monitor is reentrant, and the condition always runs on the thread
-   //holding the monitor's lock - whichever thread the wait resumes on - so the nested lock acquisitions are balanced re-entries,
-   //never contention.
+   //The condition may call this router's own lookups, which take the monitor's lock again. They never block: the monitor is
+   //reentrant, and whichever thread the wait resumes on, the condition runs on the thread that holds the lock.
    public async Task<bool> TryAwaitRoutingConditionAsync(Func<bool> condition, WaitTimeout timeout, CancellationToken cancellationToken = default) =>
       await Monitor.TryAwaitAsync(condition, cancellationToken, waitTimeout: timeout).caf();
 

@@ -123,7 +123,7 @@ abstract class DeliveryRelay : IAsyncDisposable
 
    internal void Unblock()
    {
-      _previousConnectionsCancellations.Add(_connectionsCancellation); //Disposed with the relay: a connection just accepted may be about to read its token.
+      _previousConnectionsCancellations.Add(_connectionsCancellation); //Disposed only when the relay is, because a connection that has just been accepted may be about to read its token.
       _connectionsCancellation = new CancellationTokenSource();
       _blockade = null;
    }

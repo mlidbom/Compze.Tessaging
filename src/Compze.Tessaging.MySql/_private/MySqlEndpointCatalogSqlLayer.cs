@@ -30,9 +30,9 @@ partial class MySqlEndpointCatalogSqlLayer(IMySqlConnectionPool connectionFactor
       await _connectionFactory.UseCommandAsync(
          async command => 1 == await command
                    .SetCommandText(
-                       //INSERT IGNORE is MySQL's race-safe insert-if-absent: a racing registration's row makes this one
-                       //affect zero rows instead of erroring. The caveat - it would also swallow an EndpointId-uniqueness
-                       //violation - is covered by the id-consistency read the process lock performs before inserting.
+                       //If another process has registered the endpoint at the same time, INSERT IGNORE affects no row and doesn't
+                       //fail. It would also ignore a violation of the unique EndpointId. That is why the process lock checks that
+                       //the id is unused before it inserts the row.
                        $"""
 
                         INSERT IGNORE INTO {Catalog.TableName}

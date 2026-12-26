@@ -136,7 +136,8 @@ public abstract class Given_an_exactly_once_endpoint_whose_handlers_choose_a_tra
          await AwaitHandledAsync();
       }
 
-      //The tevent's handling transaction gets the longest timeout of its handlers': the default, of the one that chose none.
+      //The transaction that handles the tevent gets the longest timeout of its handlers. One of them chose none, so that is the
+      //default timeout.
       [PCT] public void the_first_handling_attempt_handles_the_tevent() => GetHandlingAttemptCount("tevent").Must().Be(1);
    }
 

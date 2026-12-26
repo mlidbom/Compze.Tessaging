@@ -139,7 +139,7 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
                startTask = _secondInstance.Endpoint.StartAsync();
                await FirstInstance.ContainerDisposalGate.AwaitQueueLengthEqualToAsync(1);
                FirstInstance.Clock.Advance(TimeSpan.FromSeconds(6));
-               await Task.Delay(TimeSpan.FromMilliseconds(500)); //Time enough for a failure that a timer the advance ended raises to show.
+               await Task.Delay(TimeSpan.FromMilliseconds(500)); //Long enough to detect a failure, if advancing the clock ended a timer that causes one.
             }
             finally
             {

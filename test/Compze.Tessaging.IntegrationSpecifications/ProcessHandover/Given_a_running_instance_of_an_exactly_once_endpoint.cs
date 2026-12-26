@@ -102,7 +102,7 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
             await FirstInstance.AppendAttemptGate.AwaitAsync(it => it.Passed >= 2);
             await _secondInstance.Endpoint.StartAsync();
             await _secondInstance.AppendAttemptGate.AwaitPassedThroughCountEqualToAsync(FirstAppendNumbers.Count + SecondClaimAppendNumbers.Count);
-            await Task.Delay(TimeSpan.FromMilliseconds(500)); //Time enough for a tommand handled twice to show.
+            await Task.Delay(TimeSpan.FromMilliseconds(500)); //Long enough to detect a tommand that is handled twice.
          }
 
          [PCT] public void the_second_appends_each_number_once_the_firsts_in_the_order_it_sent_them_then_its_own() => Vocab.Meaning.Must().Be("123456");
@@ -158,7 +158,7 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
                startTask = _secondInstance.Endpoint.StartAsync();
                await FirstInstance.ContainerDisposalGate.AwaitQueueLengthEqualToAsync(1);
                FirstInstance.Clock.Advance(TimeSpan.FromSeconds(36));
-               await Task.Delay(TimeSpan.FromMilliseconds(500)); //Time enough for a failure that a timer the advance ended raises to show.
+               await Task.Delay(TimeSpan.FromMilliseconds(500)); //Long enough to detect a failure, if advancing the clock ended a timer that causes one.
             }
             finally
             {
@@ -201,7 +201,8 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
             {
                FirstInstance.ContainerDisposalGate.Open();
                await startTask;
-               //Once the handover has ended: a disposal before then throws what the stop's attempt failed on.
+               //Waits until the handover has ended. Disposing the endpoint before that would throw the failure of the stop's
+               //attempt.
                await FirstInstance.Endpoint.Stopped.AwaitCompletionWithinAsync(TimeSpan.FromSeconds(30));
             }
          }
@@ -339,8 +340,8 @@ public abstract partial class Given_a_running_instance_of_an_exactly_once_endpoi
                await stopTask;
                await Task.Delay(TimeSpan.FromMilliseconds(500));
                _secondStartupStatusAfterFirstStop = startTask.Status;
-               //On a thread of its own: once the endpoint has stopped, its disposal begins the container's on the calling thread, which the
-               //held component then blocks.
+               //Runs in a separate task. Once the endpoint has stopped, its disposal starts to dispose the container on the
+               //calling thread, and the held component then blocks that thread.
                disposalTask = Task.Run(async () => await FirstInstance.DisposeAsync());
                await FirstInstance.ContainerDisposalGate.AwaitQueueLengthEqualToAsync(1);
                await Task.Delay(TimeSpan.FromMilliseconds(500));

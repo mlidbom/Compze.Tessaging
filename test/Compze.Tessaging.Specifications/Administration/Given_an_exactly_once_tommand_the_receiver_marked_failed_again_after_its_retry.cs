@@ -24,10 +24,10 @@ public class Given_an_exactly_once_tommand_the_receiver_marked_failed_again_afte
    {
       await StartHostAsync();
       await SendAsync(1);
-      //Its failed handling attempt and its mark.
+      //The two tevents report the failed handling attempt and the mark.
       await AdministrationTeventsGate.AwaitPassedThroughCountEqualToAsync(2, timeout: ObservationTimeout);
       await ReceiverAdministration.Navigator.PostAsync((await GetFailedTessagesAsync(ReceiverAdministration)).FailedTessages.Single().Retry._assert().NotNull());
-      //The retry's failed handling attempt and its mark.
+      //The next two report the retry's failed handling attempt and its mark.
       await AdministrationTeventsGate.AwaitPassedThroughCountEqualToAsync(4, timeout: ObservationTimeout);
       _receiverFailedTessages = await GetFailedTessagesAsync(ReceiverAdministration);
       _receiverFailureMessages = [await GetTommandFailureMessageAsync(),

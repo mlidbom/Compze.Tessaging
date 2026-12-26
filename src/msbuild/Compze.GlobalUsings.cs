@@ -1,5 +1,4 @@
-// Global aliases and usings shared across Compze projects.
-// Included via src/Directory.Build.props — only for projects that reference Compze.Unit.
+// Global aliases and usings that Compze projects shared. No build file includes this file any more.
 
 global using unit = Compze.Unit;
 global using Compze;

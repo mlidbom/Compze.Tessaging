@@ -129,7 +129,8 @@ public abstract partial class Given_an_exactly_once_endpoint_with_a_deferred_tom
    async Task ExecuteInEndpointUnitOfWorkAsync(Func<IUnitOfWorkResolver, Task> work) =>
       await _endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(work);
 
-   //Registered before the send, so it runs before the hook with which the send makes the step ready to handle at the commit.
+   //Registered before the send, so that at the commit it runs before the callback with which the send makes the step ready to be
+   //handled.
    async Task SendAsync(DeferredStep step, IUnitOfWorkResolver unitOfWork, CancellationToken cancellationToken)
    {
       unitOfWork.OnCommittedSuccessfully(() => _committedStepSends.Enqueue(step.Number));
@@ -197,7 +198,7 @@ public abstract partial class Given_an_exactly_once_endpoint_with_a_deferred_tom
          await HandledGate.AwaitPassedThroughCountEqualToAsync(1, timeout: HandlingTimeout);
       }
 
-      //Step 1 would be handled before step 2, which its sender sent after it, had it been admitted.
+      //If step 1 had been admitted, it would be handled before step 2, which the sender sent after it.
       [PCT] public void the_handler_handles_only_the_step_whose_sender_committed() => HandledStepNumbers.Must().SequenceEqual([2]);
    }
 

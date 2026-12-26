@@ -27,9 +27,10 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
    readonly EndpointTableSet _tables = tables;
    readonly UndeliveredTessagesOfRemovedTypesSql _undeliveredTessagesOfRemovedTypesSql = new(tables, dialect);
 
-   //Each statement is a command of its own, on both paths: Npgsql sends a command's statements after the first from the thread pool,
-   //so a synchronous command of several statements would wait for a free pool thread. The rows are the same, written in the same
-   //transaction, in the same order.
+   //Each statement is a separate command, in both the synchronous and the asynchronous path. When a command contains several
+   //statements, Npgsql sends all but the first from the thread pool, so a synchronous command would have to wait for a free pool
+   //thread. The result is the same as with a single command: the same rows, written in the same transaction and in the same
+   //order.
    public void SaveTessage(ITessagingSqlLayer.OutboxTessageWithReceivers tessageWithReceivers)
    {
       // Intern before opening a connection: interning may hit the database, and nesting a second connection
@@ -213,7 +214,8 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
                    .AddParameter(DispatchingTable.DeliveryStreamSequenceNumber, sequenceNumber)
                    .ExecutePreparedNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
 
-      //Read rather than counted from the update: an earlier call may have recorded it, which the update then leaves as it is.
+      //The count is read, not taken from the number of rows that the update affected. An earlier call may already have recorded
+      //the tessage, and the update then affects no row.
       var (tessages, recordedTessages) = (await _connectionFactory.ReadRowsAsync(
          command =>
          {

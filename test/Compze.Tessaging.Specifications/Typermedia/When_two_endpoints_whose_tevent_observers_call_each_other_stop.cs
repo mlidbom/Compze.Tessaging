@@ -53,7 +53,8 @@ public class When_two_endpoints_whose_tevent_observers_call_each_other_stop : Un
    protected override async Task DisposeAsyncInternal()
    {
       _callingGate.Open();
-      //Each endpoint subscribes to the other's tevent too, and can stop before it has delivered its own: the tevent then stays in flight.
+      //Each endpoint also subscribes to the other's tevent, and may stop before it has delivered its own. That tevent then
+      //remains in flight.
       await _host.DisposeWithoutAwaitingTessagesInFlightAsync();
    }
 
@@ -83,7 +84,7 @@ public class When_two_endpoints_whose_tevent_observers_call_each_other_stop : Un
       protected override void ObserveTevents(ITeventObservationRegistrar observe) => observe.ForTevent(async (ICountTevent.Published _, IScopeResolver scope) =>
       {
          if(_hasCalled) return;
-         _hasCalled = true; //An observer gets one tevent at a time.
+         _hasCalled = true; //This needs no lock, because an observer gets one tevent at a time.
          await _specification.CallAsync(() => CallOtherEndpointAsync(scope.Resolve<IRemotableTypermediaNavigator>()));
       });
 

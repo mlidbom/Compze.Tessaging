@@ -6,7 +6,7 @@ using static Compze.Must.MustActions;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 #pragma warning disable CA1040 //The deliberately ill-designed fixture tessages below are empty marker interfaces on purpose
-#pragma warning disable CA1812 //The fixture tessages exist as types for the rules to judge - nothing ever instantiates them
+#pragma warning disable CA1812 //The fixture tessages are only types for the rules to check, and are never instantiated
 
 namespace Compze.Tessaging.Specifications.Validation;
 

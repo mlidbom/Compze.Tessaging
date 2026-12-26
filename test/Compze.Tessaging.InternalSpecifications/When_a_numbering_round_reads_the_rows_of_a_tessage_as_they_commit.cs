@@ -64,7 +64,7 @@ public class When_a_numbering_round_reads_the_rows_of_a_tessage_as_they_commit :
 
       var readTask = ReadUnnumberedAsync();
       if(TestEnv.SqlLayer == SqlLayer.MsSql) await database.AwaitLockWaitersAsync(sessions: 1, TimeSpan.FromSeconds(30));
-      else await readTask; //The other engines read what had committed when the read began.
+      else await readTask; //The other database engines read what was committed when the read started.
 
       await WriteRowAsync(unitOfWork, FirstReceiver);
       await unitOfWork.CommitAsync();

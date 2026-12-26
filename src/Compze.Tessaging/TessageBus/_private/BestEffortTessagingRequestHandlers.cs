@@ -43,8 +43,9 @@ class BestEffortTessagingRequestHandlers : ITransportRequestHandlerContribution
 
       return;
 
-      //The acknowledgement is written after the handlers have executed, so one-tessage-in-flight-per-destination preserves send order during handling.
-      //A dropped tevent is acknowledged too: the publisher has nothing to do about it.
+      //The acknowledgement is sent after the handlers have run. A sender has only one tessage in flight to each receiver, so the
+      //tessages are also handled in the order in which they were sent. A dropped tevent is acknowledged too, because the
+      //publisher can't do anything about it.
       async Task<string> DispatchDirectlyAsync(TransportRequest request, RemoteCallLifetime? _, CancellationToken endpointForcedStop)
       {
          receivedTessageTypes.AssertTessageTypeMapped(request);

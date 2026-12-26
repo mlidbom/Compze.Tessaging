@@ -5,4 +5,4 @@ global using Compze.Underscore;
 global using Compze.Internals.SystemBX;
 global using Compze.Internals.SystemBX.LinqBX;
 global using static Compze.Internals.Contracts.Contract;
-global using MatrixTransport = Compze.Tests.Infrastructure.Matrix.Transport; //In a namespace under Compze.Tessaging, Transport is the namespace Compze.Tessaging.Transport.
+global using MatrixTransport = Compze.Tests.Infrastructure.Matrix.Transport; //In namespaces under Compze.Tessaging, the name Transport refers to the namespace Compze.Tessaging.Transport.

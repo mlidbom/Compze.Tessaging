@@ -58,8 +58,9 @@ sealed partial class InboxTessageTypes(StoredTypes storedTypes)
       if(wrapped.Count > 0) conditions.Add($"{Tessage.FailedWrappedTeventTypeId} IN ({FormatSqlList(wrapped)})");
       var typeCondition = $"AND ({string.Join(" OR ", conditions)})";
 
-      //Excludes the wrappers that are gone, rather than select those of the matches: a recovered row may hold an older interned ID
-      //for its wrapper's type than the one its mark included.
+      //This excludes the rows whose wrapper type no longer exists, instead of selecting the rows with the wrapper types of the
+      //matches. A recovered row may contain an older interned id for its wrapper's type than the one that was recorded when it
+      //was marked failed.
       var removedTypeIds = knownTypes.Where(it => it.Value.IsStoredTypeRemoved).Select(it => it.Key.Stored).ToList();
       return removedTypeIds.Count == 0 ? typeCondition : $"{typeCondition} AND {Tessage.TypeId} NOT IN ({FormatSqlList(removedTypeIds)})";
 

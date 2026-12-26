@@ -9,7 +9,7 @@ namespace Compze.Tessaging.Specifications.BestEffort.Handover;
 
 public class When_a_publisher_hands_over_to_a_new_instance_after_the_old_instance_stopped : UniversalTestBase
 {
-   //Far below the ten-second handover timeout, which only an old instance that stays connected makes the subscriber wait.
+   //Much shorter than the ten-second handover timeout, for which the subscriber waits only if the old instance stays connected.
    static readonly TimeSpan MaxStartNoticeDelayAfterDisconnect = TimeSpan.FromSeconds(5);
 
    HandoverTopology _topology = null!;

@@ -83,7 +83,8 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
       try
       {
          GetCallerDeadlineOffset(await first.Entered.Task.WaitAsync(CallTimeout)).Must().Satisfy(IsWithinTransitTimeLimit);
-         //A budget that began again at each step would give the steps after this one deadlines three seconds later.
+         //If the time budget started again at each step, the steps after this one would get deadlines that are three seconds
+         //later.
          await Task.Delay(TimeSpan.FromSeconds(3));
       }
       finally { first.Release.TrySetResult(); }
@@ -93,8 +94,8 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
 
       TimeSpan GetCallerDeadlineOffset(RemoteCallDeadline handlerDeadline) => handlerDeadline.Instant - deadline.Instant;
 
-      //A step carries the time that remained when it was sent, and its receiver counts that from when it arrived: never
-      //earlier than the caller's deadline, and later by the time the step was on its way.
+      //A step contains the time that remained when it was sent, and its receiver counts that time from the step's arrival. So the
+      //receiver's deadline is never earlier than the caller's, and is later by the time that the step took to arrive.
       static bool IsWithinTransitTimeLimit(TimeSpan offset) => offset >= TimeSpan.Zero && offset < TimeSpan.FromSeconds(2);
    }
 

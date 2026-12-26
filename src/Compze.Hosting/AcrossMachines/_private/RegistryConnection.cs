@@ -54,9 +54,10 @@ sealed class RegistryConnection : IAsyncDisposable, IDisposable
       await duplexCancellation.CancelAsync().caf();
       var duplexTask = Task.WhenAll(sendTask, receiveTask);
       await duplexTask.caf(ConfigureAwaitOptions.SuppressThrowing);
-      //Both may have failed, and awaiting them throws only one of their failures: the end of the connection must not hide another.
+      //Both directions may have failed, but awaiting them throws only one of the exceptions. An IOException only says that the
+      //connection ended, so it must not hide a different failure.
       if(duplexTask.Exception?.InnerExceptions.FirstOrDefault(it => it is not IOException) is {} failure) ExceptionDispatchInfo.Throw(failure);
-      await duplexTask.caf(); //Throws what a direction failed with rather than the cancellation that then ended the other one.
+      await duplexTask.caf(); //If one direction failed, this throws its exception and not the cancellation that then ended the other direction.
    }
 
    internal void RunDuplex(Action<CancellationToken> sending, Action<CancellationToken> receiving, CancellationToken cancellationToken)
@@ -72,7 +73,7 @@ sealed class RegistryConnection : IAsyncDisposable, IDisposable
       firstFailure?.Throw();
       return;
 
-#pragma warning disable CA1031 // A direction's whole run, on a thread of its own for the sending: what ended the first is rethrown on the calling thread, and what the closing then made the other throw is what ending it means.
+#pragma warning disable CA1031 // Runs one direction until it ends. Sending runs on its own thread. When one direction ends, the stream is closed, which makes the other one throw too. That is expected: only the first exception is rethrown, on the calling thread.
       void RunDirection(Action<CancellationToken> direction)
       {
          try { direction(duplexCancellation.Token); }

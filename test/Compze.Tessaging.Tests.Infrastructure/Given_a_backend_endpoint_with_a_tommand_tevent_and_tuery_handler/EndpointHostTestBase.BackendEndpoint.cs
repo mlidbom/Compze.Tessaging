@@ -16,19 +16,20 @@ public abstract partial class EndpointHostTestBase
       readonly EndpointHostTestBase _fixture;
       internal BackendEndpointDeclaration(EndpointHostTestBase fixture) => _fixture = fixture;
 
-      //Short deliberately: every send these specs expect to succeed binds instantly (a live handler or the only known handler),
-      //so the only sends that wait are the ones checking handler availability timeouts - which would otherwise wait out
-      //the 30s default. Specs that need a wait to SUCCEED compose their own endpoints with a longer timeout.
+      //Deliberately short. Every send that these specifications expect to succeed binds at once, because there is a live handler
+      //or only one known handler. So the only sends that wait are those that check the handler-availability timeout, and with the
+      //default they would wait for 30 seconds. Specifications in which a wait must succeed declare their own endpoints with a
+      //longer timeout.
       protected override TimeSpan? HandlerAvailabilityTimeout => TimeSpan.FromMilliseconds(500);
 
-      //Marked failed at the first failure: the specifications that make this endpoint's exactly-once handlers throw pin how
-      //a tessage marked failed surfaces through the testing host, and none of them expects a later handling attempt to succeed. The
-      //retries themselves are specified in Compze.Tessaging.Specifications.
+      //A tessage is marked failed at its first failure. The specifications in which this endpoint's exactly-once handlers throw
+      //assert how the testing host reports a tessage that was marked failed, and none of them expects a later handling attempt to
+      //succeed. Compze.Tessaging.Specifications specifies the retries themselves.
       protected override RetryPolicy? RetryPolicy => RetryPolicy.GiveUpAfter(TimeSpan.Zero);
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingTestTypeMappings();
 
-      //The handlers the endpoint's inbox runs pass their gates asynchronously, without blocking a thread while a gate is closed.
+      //The handlers that the endpoint's inbox runs wait at their gates asynchronously, so a closed gate blocks no thread.
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) => handle
          .ForTommand((SampleExactlyOnceTommand _) => _fixture.BackendExactlyOnceTommandHandlerThreadGate.AwaitPassThroughAsync());
 
@@ -58,8 +59,8 @@ public abstract partial class EndpointHostTestBase
              return new SampleTueryResult();
           });
 
-      //Observation - the transaction-ignoring subscription kind: the Backend's own locally published tevents are queued for
-      //this observer when their publishing unit of work commits, and dispatched off-thread.
+      //An observer doesn't participate in the publisher's transaction. The Backend's own tevents are enqueued for this observer
+      //when the unit of work that published them commits, and it runs on another thread.
       protected override void ObserveTevents(ITeventObservationRegistrar observe) => observe
          .ForTevent((IPaymentTevent.Received _) => _fixture.BackendExactlyOnceTeventObserverThreadGate.AwaitPassThrough());
    }

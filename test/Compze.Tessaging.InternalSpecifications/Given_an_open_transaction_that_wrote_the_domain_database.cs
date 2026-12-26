@@ -57,13 +57,14 @@ public class Given_an_open_transaction_that_wrote_the_domain_database : Universa
 
       await TransactionScopeBX.ExecuteAsync(async () =>
       {
-         //The transaction's write: an inbox admission, the same kind of write a handling transaction's claim performs.
+         //The transaction writes an inbox admission, which is the same kind of write as the claim of a handling transaction.
          var position = new DeliveryStreamPosition(AdmittedTommandSenderId, sequenceNumber: 1, predecessorSequenceNumber: 0);
          var batch = new InboxBatch([(tommand.Id, tommandTypeId, serializedTommand, position)]);
          (await inbox.AdmitAsync(batch)).NewTessages.Must().Be(1);
 
-         //Awaited inside the still-open scope: a recording that queued behind the domain database's write path could never
-         //complete before this scope does, so it would burn the whole timeout and fail the specification.
+         //Awaited while the scope is still open. If recording the advertisement had to wait for this transaction's write to the
+         //domain database, it could never complete before the scope does. The timeout would then expire, and the specification
+         //would fail.
          await peerRegistry.RecordAdvertisementAsync(new EndpointInformation("NeverMetPeer", UndiscoveredPeerId, [], new SubscriptionNotificationSupport(Guid.CreateVersion7(), [])), CancellationToken.None)
                            .WaitWithTimeoutDumpAsync(TimeSpan.FromSeconds(10), "recording an undiscovered peer's advertisement inside an open transaction that wrote the domain database");
       });

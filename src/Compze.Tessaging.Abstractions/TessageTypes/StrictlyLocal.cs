@@ -8,7 +8,7 @@ public static class StrictlyLocal
    {
 #pragma warning disable CA1724 //Class name conflicts with namespace name.
       public abstract class StrictlyLocalTuery<TTuery, TResult> : IStrictlyLocalTuery<TTuery, TResult> where TTuery : StrictlyLocalTuery<TTuery, TResult> where TResult : class;
-#pragma warning restore CA1724 //
+#pragma warning restore CA1724
 
       public sealed class EntityLink<TResult>(EntityId entityId) : StrictlyLocalTuery<EntityLink<TResult>, TResult>
          where TResult : class, IEntity

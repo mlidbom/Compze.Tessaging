@@ -48,8 +48,9 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
       var registryName = _workDirectory.Directory.Name;
       _registry = InterprocessEndpointRegistry.OpenOrCreate(registryName, _workDirectory.Directory);
 
-      //The test databases on a root that outlives the endpoint, as their packages say: the endpoint's process lock is released after its
-      //container's disposal, on a session the pool opened.
+      //The test databases are registered in a root container that outlives the endpoint, as the documentation of their packages
+      //requires. The endpoint's process lock is released after its container has been disposed, on a database session that the
+      //pool opened.
       _root = TestEnv.DIContainer.CreateTestingContainerBuilder()._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded(ParentDatabaseReservation)).Build();
       _specificationHost = EndpointHost.Production.Create(() => _root.CreateCloneContainerBuilder(), new SharedRegistryEnvironment(_registry));
       _specificationEndpoint = _specificationHost.RegisterEndpoint(new SpecificationEndpointDeclaration(this));
@@ -175,7 +176,7 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
       {
          await publisher.AwaitReadyToAnnounceAsync(permission);
          await permission.WriteAsync(new byte[] { 1 });
-         //A round trip establishes the child's knowledge of the subscriber before scheduling.
+         //After this round trip, the child process has discovered the subscriber. The tevent is scheduled only then.
          await _specificationEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new HostProcessTommand());
          await _replyTommandGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(30));
          timeout.CancelAfter(TimeSpan.FromSeconds(60));
@@ -219,7 +220,8 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
       catch(Exception replyWaitFailure)
       {
          child.ThrowIfProcessExited();
-         //The send succeeded. Include the child process's diagnostics for handling and return delivery.
+         //The send succeeded. The child process's console output contains its diagnostics about the handling of the tommand and
+         //the delivery of the reply.
          throw new InvalidOperationException($"The reply tommand never arrived, and the endpoint host process is still running.{Environment.NewLine}{child.ConsoleOutput}", replyWaitFailure);
       }
    }

@@ -41,7 +41,7 @@ public abstract class When_a_known_peer_is_discovered_while_the_outbox_numbers_w
          await PublishAsync(Number(2));
          await round.AwaitBlockedAsync(BlockedTimeout);
          await DiscoverAsync(Billing);
-         (await Billing.AwaitNextHandledAsync(1)).Must().SequenceEqual(["number 1"]); //So the stream has loaded what waits. Number 2 had no number then.
+         (await Billing.AwaitNextHandledAsync(1)).Must().SequenceEqual(["number 1"]); //This shows that the stream has loaded its backlog. Tevent 2 had no sequence number then.
       }
 
       [PCT] public async Task the_peer_receives_what_the_round_numbered_and_what_is_published_since()
@@ -63,7 +63,7 @@ public abstract class When_a_known_peer_is_discovered_while_the_outbox_numbers_w
             await PublishInUnitOfWorkAsync(Number(2), Arrival("Ada"));
             await round.AwaitBlockedAsync(BlockedTimeout);
             Announce(Billing);
-            await ShopDatabase.AwaitLockWaitersAsync(TestEnv.SqlLayer == SqlLayer.MySql ? 1 : 2, BlockedTimeout); //MySQL doesn't list the round, which waits for a lock of another kind.
+            await ShopDatabase.AwaitLockWaitersAsync(TestEnv.SqlLayer == SqlLayer.MySql ? 1 : 2, BlockedTimeout); //MySQL doesn't list the numbering round, because the round waits for another kind of lock.
          }
          await DiscoverAsync(Billing);
       }

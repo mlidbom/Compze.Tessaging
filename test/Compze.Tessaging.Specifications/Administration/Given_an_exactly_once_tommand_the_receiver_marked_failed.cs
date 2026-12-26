@@ -220,7 +220,7 @@ public class Given_an_exactly_once_tommand_the_receiver_marked_failed : ExactlyO
       {
          await base.InitializeAsyncInternal();
          await StartHostAsync();
-         //The mark, republished after the Receiver's start.
+         //The third tevent reports the mark again, after the Receiver has started.
          await AdministrationTeventsGate.AwaitPassedThroughCountEqualToAsync(3, timeout: HandlingTimeout);
          _restartedHostDisposalException = await DisposeHostAsync();
       }

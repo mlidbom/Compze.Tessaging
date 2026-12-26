@@ -3,7 +3,7 @@ using Compze.Tessaging._private.Transport;
 
 namespace Compze.Tessaging.TessageBus._private.Outbox;
 
-// ReSharper disable once ClassCannotBeInstantiated rider is plain confused
+// ReSharper disable once ClassCannotBeInstantiated False positive: Outbox..cs creates the instance.
 partial class Outbox
 {
    internal sealed class NumberingRoundResult

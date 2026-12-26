@@ -23,7 +23,7 @@ partial class Inbox
    {
       partial class Coordinator
       {
-         // ReSharper disable once MemberCanBePrivate.Local Resharper is just confused....
+         // ReSharper disable once MemberCanBePrivate.Local False positive.
          internal class HandlerExecutionTask
          {
             internal readonly TransportTessage.Incoming TransportTessage;
@@ -162,7 +162,8 @@ partial class Inbox
                   if(EarliestHandlingTimeUtc is {} earliest)
                   {
                      _accumulatedFailingDuration = delay;
-                     //A clock rewind during a failed handling attempt can put even an immediate retry before the original deadline.
+                     //If the clock was set back during the failed handling attempt, even an immediate retry can be due before the
+                     //originally scheduled time.
                      var retryAt = _failureRecordedUtc + delay;
                      EarliestHandlingTimeUtc = retryAt > earliest ? retryAt : earliest;
                      Step.StartStep("waiting for a scheduled retry");
@@ -197,12 +198,12 @@ partial class Inbox
                try
                {
                   Step.StartStep("starting the unit of work that handles it");
-                  //A unit of work, so that what the handler's work finds from the transaction alone, such as the taggregate
-                  //stores' unit of work, finds this one.
+                  //This must be a unit of work and not only a transaction. Components that the handler uses may look up the unit
+                  //of work from the transaction alone, as the taggregate stores do, and must find this one.
                   await _scopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork =>
                   {
-                     //The claim rides this handling transaction, so it and the handler's work commit or roll back as one:
-                     //a second execution of the same tessage - whatever produced it - skips before running any handler.
+                     //The claim is part of the handling transaction, so the claim and the handler's work commit or roll back
+                     //together. A second execution of the same tessage, whatever caused it, ends here before any handler runs.
                      Step.StartStep("claiming it for handling");
                      if(!await _tessageStorage.TryClaimForHandlingAsync(TransportTessage, _stopping).caf())
                      {
@@ -325,7 +326,8 @@ partial class Inbox
             Func<object, IUnitOfWorkResolver, CancellationToken, Task> CreateTessageTask() =>
                TransportTessage.TessageTypeEnum switch
                {
-                  //The whole wrapped tevent travels the wire, so a received tevent arrives already wrapped; Wrapped normalizes and passes it through unchanged.
+                  //A tevent is sent together with its wrapper, so PublisherTevent.WrapIfNeeded returns a received tevent
+                  //unchanged.
                   TransportTessageType.ExactlyOnceTevent  => (tessage, unitOfWork, cancellationToken) => _executor.ExecuteTeventHandlersAsync(PublisherTevent.WrapIfNeeded((ITevent)tessage), unitOfWork, cancellationToken),
                   TransportTessageType.ExactlyOnceTommand => (tessage, unitOfWork, cancellationToken) => _executor.ExecuteTommandHandlerAsync((IExactlyOnceTommand)tessage, unitOfWork, cancellationToken),
                   TransportTessageType.BestEffortTevent => throw new ArgumentOutOfRangeException(),

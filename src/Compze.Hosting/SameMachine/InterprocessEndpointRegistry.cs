@@ -79,7 +79,7 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
          var initialMembership = _sharedState.Read(GetLiveAddressUris, cancellationToken);
          _sharedState.TryAwait(state => !GetLiveAddressUris(state).SetEquals(initialMembership), cancellationToken, new WaitTimeout(timeout));
       }
-      catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) //Cancellation is the caller stopping its reconciliation — one of this method's three return conditions, not a failure.
+      catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) //The caller cancels the token when it stops reconciling. That is one of this method's three reasons to return, not a failure.
       {
       }
    }

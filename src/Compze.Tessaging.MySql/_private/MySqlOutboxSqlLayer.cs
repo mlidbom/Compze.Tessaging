@@ -94,8 +94,8 @@ partial class MySqlOutboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlS
       await _connectionFactory.UseCommandAsync(
          async command =>
          {
-            //An IN list can scan the receiver's index, locking even the unnumbered rows a round is updating.
-            //Drive one lookup of the whole primary key per acknowledged id, in the batch's order.
+            //With an IN list, MySQL may scan the receiver's index, and lock even the unnumbered rows that a numbering round is
+            //updating. This join instead makes one lookup by the full primary key for each acknowledged id, in the batch's order.
             var ids = Enumerable.Range(0, tessageIds.Count).Select(index => $"SELECT @{DispatchingTable.TessageId}_{index} AS TessageId");
             command.SetCommandText(
                        $"""
@@ -150,8 +150,8 @@ partial class MySqlOutboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlS
                                                                              9223372036854775807)
        """;
 
-   //An IN list can scan the receiver's index, locking even the unnumbered rows a round is updating, as in MarkAsReceivedAsync.
-   //Each statement drives one lookup of a whole unique key per id, in the order of the ids.
+   //As in MarkAsReceivedAsync, an IN list may scan the receiver's index, and lock even the unnumbered rows that a numbering round
+   //is updating. Each statement instead makes one lookup by a full unique key for each id, in the order of the ids.
    public Task DeleteReceivedTessagesAsync(EndpointId receiverId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken) =>
       DeleteTessagesAsync(receiverId, tessageIds, $"d.{DispatchingTable.IsReceived} = 1 AND d.{DispatchingTable.IsStranded} = 0", cancellationToken);
 
@@ -213,7 +213,8 @@ partial class MySqlOutboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlS
                    .AddParameter(DispatchingTable.DeliveryStreamSequenceNumber, sequenceNumber)
                    .ExecuteNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
 
-      //Read rather than counted from the update: an earlier call may have recorded it, which the update then leaves as it is.
+      //The count is read, not taken from the number of rows that the update affected. An earlier call may already have recorded
+      //the tessage, and the update then affects no row.
       var (tessages, recordedTessages) = (await _connectionFactory.ReadRowsAsync(
          command =>
          {

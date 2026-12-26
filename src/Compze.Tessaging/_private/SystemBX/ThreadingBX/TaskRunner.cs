@@ -47,7 +47,7 @@ static class TaskRunnerRegistrar
             {
                await asyncAction().caf();
             }
-#pragma warning disable CA1031 //The boundary where a background task's failure is surfaced: as a fatal failure, which stops the endpoint.
+#pragma warning disable CA1031 //Any failure of a background task is reported here as a fatal failure, which stops the endpoint.
             catch(Exception exception)
             {
 #pragma warning restore CA1031
@@ -57,7 +57,7 @@ static class TaskRunnerRegistrar
          });
 
          _inProgressTasks.Update(it => it.Add(task));
-         _ = task.ContinueWithAsync(_ => _inProgressTasks.Update(it => it.Remove(task))); //While surprising to me, completedTask and task are NOT the same object.
+         _ = task.ContinueWithAsync(_ => _inProgressTasks.Update(it => it.Remove(task))); //Removes the captured task, because the task that is passed to the continuation is not the same object.
          return task;
       }
 
@@ -72,13 +72,14 @@ static class TaskRunnerRegistrar
                          {
                             threadLoop.Invoke();
                          }
-                         //The task runner's own disposal interrupts a thread still running. A loop ends on its own stop's cancellation
-                         //itself, as only it knows its stop's token: a cancellation that escapes it is not its stop's, and fatal.
+                         //The disposal of the task runner interrupts the threads that are still running. A loop handles the
+                         //cancellation of its own stop itself, because only the loop knows the token of its stop. So a
+                         //cancellation that escapes from a loop wasn't caused by its stop, and is fatal.
                          catch(ThreadInterruptedException)
                          {
                             this.Log().Info($"Thread: {threadName} is terminating because the task runner's disposal interrupted it.");
                          }
-#pragma warning disable CA1031 //The boundary where a background loop's failure is surfaced: as a fatal failure, which stops the endpoint.
+#pragma warning disable CA1031 //Any failure of a background loop is reported here as a fatal failure, which stops the endpoint.
                          catch(Exception exception)
                          {
 #pragma warning restore CA1031

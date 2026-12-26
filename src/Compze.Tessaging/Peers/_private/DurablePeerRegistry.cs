@@ -36,11 +36,12 @@ namespace Compze.Tessaging.Peers._private;
    {
       var peer = new KnownPeer(advertisement.Id, advertisement.HandledTessageTypes, _typeMap);
       var previous = _knownPeers.Find(peer.Id);
-      //Store the advertisement independently of the caller's transaction. Observers first reconcile pending
-      //deliveries with changed subscriptions in their own transactions. Only expose the peer for binding
-      //after its advertisement commits. If the process crashes between steps, the next fetch repeats
-      //the reconciliation and records the advertisement again. What the outbox holds for the peer is resolved last: publications
-      //and the outbox's numbering go by the advertisement by then, and the connection to the peer is installed only afterwards.
+      //The advertisement is stored independently of the caller's transaction. The observers first reconcile pending deliveries
+      //with the changed subscriptions, in their own transactions. The peer can be bound as a receiver only after its
+      //advertisement has been committed. If the process crashes between these steps, the next discovery repeats the
+      //reconciliation and records the advertisement again. The tevents that the outbox holds for the peer are resolved last. By
+      //then, publications and the outbox's numbering use the new advertisement. The connection to the peer is installed only
+      //after that.
       await TransactionScopeBX.SuppressAmbientAsync(async () =>
       {
          var advertisementCancellationToken = await _lifecycleObservers.NotifyAdvertisementRecordedAsync(previous, peer, cancellationToken).caf();

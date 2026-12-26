@@ -36,8 +36,9 @@ public class Given_an_exactly_once_endpoint_declaring_its_domain_database_throug
 
    public Given_an_exactly_once_endpoint_declaring_its_domain_database_through_the_public_backend_registrar_extensions()
    {
-      //The test databases on a root that outlives the endpoint, as their packages say: the endpoint's process lock is released after its
-      //container's disposal, on a session the pool opened.
+      //The test databases are registered in a root container that outlives the endpoint, as the documentation of their packages
+      //requires. The endpoint's process lock is released after its container has been disposed, on a database session that the
+      //pool opened.
       _root = CreateRootBuilder().Build();
       _host = EndpointHost.Production.Create(() => _root.CreateCloneContainerBuilder(), new PublicBackendRegistrarEnvironment());
 

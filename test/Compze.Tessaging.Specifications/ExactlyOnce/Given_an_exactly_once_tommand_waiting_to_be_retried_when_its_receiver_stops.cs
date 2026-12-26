@@ -21,13 +21,14 @@ public class Given_an_exactly_once_tommand_waiting_to_be_retried_when_its_receiv
       await StartHostAsync();
       await SendAsync(1);
       await SendAsync(2);
-      //Three immediate handling attempts and one after a second: the first tommand now waits two seconds to be retried.
+      //The endpoint makes three immediate handling attempts and one more after a second. The first tommand now waits two seconds
+      //to be retried.
       await HandlingAttemptsGate.AwaitPassedThroughCountEqualToAsync(4, timeout: HandlingTimeout);
 
       var stopStartedAt = Stopwatch.GetTimestamp();
       _hostDisposalException = await DisposeHostWithoutAwaitingTessagesInFlightAsync();
       _stopDuration = Stopwatch.GetElapsedTime(stopStartedAt);
-      //The stop has joined every handling attempt of the stopped process.
+      //The stop has waited for every handling attempt of the stopped process to end.
       _firstTommandHandlingAttemptsBeforeRestart = GetTommandHandlingAttempts(1).Count;
 
       FirstTommandFailureCount = 0;
@@ -45,7 +46,8 @@ public class Given_an_exactly_once_tommand_waiting_to_be_retried_when_its_receiv
 
    [PCT] public void the_receivers_next_process_handles_the_tommand_before_the_tommand_sent_after_it() => HandledTommandNumbers.Must().SequenceEqual([1, 2]);
 
-   //The stop ends the wait as it drains the inbox, after it has retracted the endpoint's address and stopped its delivery and its
-   //transport: a handling attempt that falls due before then is made, as by any running endpoint, so the stopped process's handling attempts are not counted.
+   //The stop ends the wait for the retry when it drains the inbox. Before that, it retracts the endpoint's address and stops its
+   //delivery and its transport. If the retry becomes due in the meantime, the handling attempt is made, as by any running
+   //endpoint. So the stopped process's handling attempts are not counted.
    [PCT] public void the_receivers_next_process_handles_the_tommand_on_its_first_handling_attempt() => FirstTommandHandlingAttemptsAfterRestart.Must().Be(1);
 }

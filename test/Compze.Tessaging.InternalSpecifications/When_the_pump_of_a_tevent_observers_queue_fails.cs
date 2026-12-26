@@ -41,7 +41,8 @@ public class When_the_pump_of_a_tevent_observers_queue_fails
       failure.Flatten().InnerExceptions[0].InnerException!.Message.Must().Contain(nameof(INumberTevent.Published)).Contain("dropped the 2 observations");
       observer.ObservedSequenceNumbers.Must().SequenceEqual([1]);
 
-      //Disposing it doesn't throw the fatal failure again, which Stopped reported, and releases the process lock, last.
+      //Disposing the host doesn't throw the fatal failure again, because Stopped has reported it. The disposal releases the
+      //process lock last.
       await host.DisposeAsync();
       await using var successorHost = MatrixEndpointHost.Create(root);
       successorHost.RegisterEndpoint(new ObservingEndpoint(new HeldObserver(), new NullOpTessagesInFlightTracker()));

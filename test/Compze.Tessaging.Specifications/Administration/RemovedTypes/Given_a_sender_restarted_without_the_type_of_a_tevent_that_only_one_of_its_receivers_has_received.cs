@@ -16,7 +16,8 @@ public class Given_a_sender_restarted_without_the_type_of_a_tevent_that_only_one
       await PublishAsync(Number(1));
       (await Receiver.AwaitNextHandledAsync(1)).Must().SequenceEqual(["tevent 1"]);
       await AwaitDeliveriesRemainingAfterCleanupAsync(Receiver, "1 received"); //The Sender has recorded that the Receiver received it.
-      //Waits for the Receiver, so the outbox keeps the delivery before it. Once the Receiver had received this one too, the cleanup would delete that one, at any moment.
+      //The next tevent must wait for the Receiver, so that the outbox retains the delivery before it. If the Receiver received
+      //this tevent too, the cleanup could delete that delivery at any moment.
       await Receiver.StopAsync();
       await PublishAsync(Guest("Ada"));
       _rejectedStart = await CaptureRejectedStartAsync(AvailableTypes.Tapi);

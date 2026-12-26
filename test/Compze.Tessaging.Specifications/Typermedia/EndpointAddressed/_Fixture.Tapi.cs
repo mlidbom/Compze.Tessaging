@@ -1,7 +1,7 @@
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.TessageTypes;
 
-// ReSharper disable MemberCanBeInternal serialization...
+// ReSharper disable MemberCanBeInternal Used by the serializer.
 
 namespace Compze.Tessaging.Specifications.Typermedia.EndpointAddressed;
 

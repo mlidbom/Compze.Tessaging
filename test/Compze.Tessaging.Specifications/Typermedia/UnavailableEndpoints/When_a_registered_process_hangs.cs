@@ -40,11 +40,12 @@ public abstract class When_a_registered_process_hangs : CallerSpecification
          var startTask = Caller.StartAsync();
          await AwaitDiscoveryQueryAsync(_hangingProcess);
 
-         //An endpoint calls nobody before it has started, which it has once the process has used up its time to answer.
+         //An endpoint makes no calls before it has started. It starts only when the time that the process has to respond has
+         //passed.
          if(Caller is CallingEndpoint) Clock.Advance(QueryTimeout);
          await startTask.WaitAsync(WaitTimeout);
          var call = Navigator.GetAsync(new NumberTuery());
-         await ReconcileUntilCompletedAsync(call); //The server's time to answer passed too, if it hadn't answered yet as the clock was advanced. It's then asked again.
+         await ReconcileUntilCompletedAsync(call); //If the server hadn't responded yet when the clock was advanced, its time to respond has passed too, and it is then queried again.
          (await call).Value.Must().Be(1);
       }
 
@@ -53,7 +54,7 @@ public abstract class When_a_registered_process_hangs : CallerSpecification
          var startTask = Caller.StartAsync();
          await AwaitDiscoveryQueryAsync(_hangingProcess);
          var passes = 0;
-         await ReconcileUntilAsync(() => ++passes == 5); //The process fails to answer long after the endpoint last asked, so it's asked again at once.
+         await ReconcileUntilAsync(() => ++passes == 5); //After these passes, the endpoint no longer counts its query as recent. So when the process fails to respond, the endpoint queries it again at once.
          Clock.Advance(QueryTimeout - TimeSpan.FromSeconds(1));
          startTask.IsCompleted.Must().BeFalse();
          Clock.Advance(TimeSpan.FromSeconds(1));

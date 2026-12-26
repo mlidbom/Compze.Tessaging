@@ -15,7 +15,8 @@ static class LocalTessagingEngineCoreRegistrar
 {
    internal static IComponentRegistrar RegisterLocalTessagingEngineCore(this IComponentRegistrar registrar, TessageHandlerRegistrations handlerRegistrations, ITessagesInFlightTracker tessagesInFlightTracker)
    {
-      //The handler map is built over the tessage type hierarchy, and the tessages it routes carry entity ids in their payloads.
+      //The type map is registered because the handler map is built from the tessage type hierarchy, and tessages contain entity
+      //ids.
       return registrar
             .RegisterTypeMap()
             .Register(Singleton.For<TessageHandlerRegistrations>().Instance(handlerRegistrations),

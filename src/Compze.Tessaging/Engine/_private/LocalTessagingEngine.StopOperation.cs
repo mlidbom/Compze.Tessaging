@@ -47,7 +47,8 @@ sealed partial class LocalTessagingEngine
 
       internal StopTrigger Trigger { get; }
 
-      //A retry gets the final outcome once both the public report and the independent writer joins are complete.
+      //Once Stopped has reported the stop, and StoppingFinished shows that the wait for the writers has ended, a repeated stop
+      //gets the final outcome.
       internal Task Attempt => _engine.Stopped.IsCompleted && _engine.StoppingFinished.IsCompleted ? _engine.StoppingFinished : _attempt.Task;
       internal bool IsWaitingAfterTimeout => _attempt.Task.IsCompleted && !_engine.StoppingFinished.IsCompleted;
 
@@ -117,7 +118,8 @@ sealed partial class LocalTessagingEngine
 
       async Task<IReadOnlyList<Exception>> HandOverAsync(IEndpointLifecycle endpointLifecycle, Task finalJoinTimeout)
       {
-         //On a thread of the pool, so that a disposal that blocks doesn't hold off the budget, and in no transaction, as the phases.
+         //Runs on a thread-pool thread, so that a disposal that blocks can't delay the timeout. Runs outside any transaction, as
+         //the stop's phases do.
          var handover = Task.Run(() => TransactionScopeBX.SuppressAmbientAsync(() => endpointLifecycle.HandOverAsync(ReportPhase)));
          var handoverWait = Task.WhenAny(handover, finalJoinTimeout).WaitAsync(HandoverTimeout, _engine._clock);
          await handoverWait.caf(ConfigureAwaitOptions.SuppressThrowing);

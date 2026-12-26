@@ -81,7 +81,7 @@ public static class ServerDatabaseSessions
          {
             command.ExecuteNonQuery();
          }
-         catch(DbException failure) when(IsSessionAlreadyClosed(failure)) {} //A session that ended between the listing and its end is ended.
+         catch(DbException failure) when(IsSessionAlreadyClosed(failure)) {} //The session ended by itself after it was listed.
       }
 
       internal static ServerSessions Create(DbConnection control) => control switch

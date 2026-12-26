@@ -38,7 +38,7 @@ public class When_retracting_an_endpoints_address_fails
       }
       finally
       {
-         await endpoint.DisposeAsync(); //Throws nothing: the stop threw the retraction failure.
+         await endpoint.DisposeAsync(); //Throws nothing, because the stop already threw the failure to retract the address.
       }
    }
 

@@ -2,7 +2,7 @@ using System.Text.Json;
 using Compze.Must;
 using Compze.xUnitBDD;
 
-#pragma warning disable CA1052 //I should make an inherited class static? Really?
+#pragma warning disable CA1052 //The class can't be static, because it is inherited.
 
 namespace Compze.Tessaging.Specifications.IdTypes;
 

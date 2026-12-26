@@ -26,7 +26,8 @@ public static class TestProcessDirectory
 
    static void DeleteOnProcessExit(DirectoryInfo directory)
    {
-      //Handlers of ProcessExit run one after another, on one thread, so the first to run is the one that deletes.
+      //The handlers of ProcessExit run sequentially on one thread. The first one deletes the directory, and the others return
+      //here.
       if(AppContext.GetData(CleanupFlagKey) is true) return;
       AppContext.SetData(CleanupFlagKey, true);
 

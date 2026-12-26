@@ -90,9 +90,10 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
          accountDirectory.Create();
          startInfo.Environment[OperatingSystem.IsWindows() ? "LOCALAPPDATA" : "XDG_DATA_HOME"] = accountDirectory.FullName;
       }
-      //Under NCrunch the endpoint host process's dependencies are coverage-instrumented and call into NCrunch runtime assemblies that
-      //live in this test process's base directory but not in the endpoint host process's dependency closure. The endpoint host process
-      //resolves them from the directory this variable names - see Program.EnableNCrunchDependencyResolution in the endpoint host process.
+      //Under NCrunch, the endpoint host process's dependencies are instrumented for coverage and call NCrunch's runtime
+      //assemblies. Those are in this test process's base directory, but are not among the endpoint host process's dependencies.
+      //The endpoint host process resolves them from the directory that this variable names: see
+      //Program.EnableNCrunchDependencyResolution in the endpoint host process.
       if(NCrunchEnvironment.NCrunchIsResident()) startInfo.Environment[EndpointHostProcessProgram.NCrunchRuntimeAssemblyDirectoryVariableName] = AppContext.BaseDirectory;
       foreach(var (name, value) in environmentVariables ?? new Dictionary<string, string?>())
       {
@@ -153,8 +154,8 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
          using var reader = new StreamReader(new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
          return reader.ReadToEnd();
       }
-      //A sharing violation only: the endpoint host process closes the file before renaming it into place, so whoever holds it
-      //is another process, which lets go of it.
+      //Catches only a sharing violation. The endpoint host process closes the file before it renames it into place, so another
+      //process is holding the file, and will release it.
       catch(IOException sharingViolation) when(sharingViolation.HResult == SharingViolation)
       {
          return null;

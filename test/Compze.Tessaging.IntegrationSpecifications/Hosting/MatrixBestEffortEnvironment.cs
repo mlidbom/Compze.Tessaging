@@ -28,5 +28,5 @@ class MatrixBestEffortEnvironment : IEndpointEnvironment
       _configureTopology(endpointBuilder);
    }
 
-   public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) {} //Deliberately binds none: this environment hosts the database-less tier, and an exactly-once endpoint built in it fails loud at the foundation assert.
+   public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) {} //Deliberately configures no database: this environment is for best-effort endpoints, which have none. Building an exactly-once endpoint in it throws, because its domain database isn't declared.
 }

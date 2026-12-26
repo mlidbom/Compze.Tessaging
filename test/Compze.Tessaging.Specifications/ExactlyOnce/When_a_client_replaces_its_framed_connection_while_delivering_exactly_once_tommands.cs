@@ -45,8 +45,8 @@ public abstract class When_a_client_replaces_its_framed_connection_while_deliver
       await _replacement.Stream.WriteAsync(_frames.EncodeBatch(2, 2, 1, _secondTommand), TestTimeout);
       _replacementConnectionOutcomes.Add(await _replacement.ReadOutcomeAsync(TestTimeout));
 
-      //The receiver handles its exactly-once tessages in the order it admitted them, so a first tommand admitted twice
-      //would have been handled twice before the second.
+      //The receiver handles its exactly-once tessages in the order in which it admitted them. So if it had admitted the first
+      //tommand twice, it would have handled it twice before the second.
       await HandledGate.AwaitPassedThroughCountEqualToAsync(2, timeout: HandlingTimeout);
    }
 

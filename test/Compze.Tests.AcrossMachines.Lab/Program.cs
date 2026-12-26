@@ -30,8 +30,8 @@ public static class Program
 
    public static async Task<int> Main(string[] args)
    {
-      //What this program writes to standard output is a timeline of what happened, which Compze's lines belong in;
-      //C-VM-TestLabEndpointInterruptions takes anything on its standard error for a failed conversation.
+      //This program writes a timeline of what happened to standard output, and Compze's log lines belong in it.
+      //C-VM-TestLabEndpointInterruptions treats any output on standard error as a failed conversation.
       CompzeLogger.Backend = ILogBackend.StandardOutput;
       switch(args)
       {

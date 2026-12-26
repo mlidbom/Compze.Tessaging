@@ -159,7 +159,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    public EndpointBuilder DiscoverEndpointsThrough(IEndpointRegistry registry)
    {
       AssertCompositionOpen();
-      if(ReferenceEquals(EndpointRegistry, registry)) return this; //Idempotent: ParticipateIn and a direct declaration may both name the endpoint's one registry.
+      if(ReferenceEquals(EndpointRegistry, registry)) return this; //Idempotent, because both ParticipateIn and DiscoverEndpointsThrough may declare the endpoint's one registry.
       State.Assert(EndpointRegistry is null, () => $"The endpoint already declared the registry it discovers endpoints through — an endpoint discovers through exactly one {nameof(IEndpointRegistry)}.");
       EndpointRegistry = registry;
       return this;
@@ -171,7 +171,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    public EndpointBuilder AnnounceAddressTo(IEndpointAddressAnnouncer announcer)
    {
       AssertCompositionOpen();
-      if(!_addressAnnouncers.Contains(announcer)) _addressAnnouncers.Add(announcer); //Idempotent for the same announcer: ParticipateIn and a direct declaration may both name it.
+      if(!_addressAnnouncers.Contains(announcer)) _addressAnnouncers.Add(announcer); //Idempotent for the same announcer, because both ParticipateIn and AnnounceAddressTo may declare it.
       return this;
    }
 
@@ -269,7 +269,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
       TessagingSerializer.RegisterWith(Registrar);
       TypermediaSerializer.RegisterWith(Registrar);
 
-      //The engine and its application-facing interfaces — the same core a plain container's LocalTessagingEngine composes.
+      //The engine and its interfaces for the application: the same core that a plain container's LocalTessagingEngine has.
       Registrar.RegisterLocalTessagingEngineCore(_engine.HandlerRegistrations, _tessagesInFlightTracker ?? new NullOpTessagesInFlightTracker())
                .Register(Singleton.For<TessageHandlerMap>().CreatedBy((TessageHandlerRegistrations registrations, ITypeMap typeMap) => registrations.BuildHandlerMap(typeMap)))
                .UnitOfWorkTeventPublisher()
@@ -277,9 +277,9 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
                .LocalTypermediaNavigatorSession()
                .IndependentLocalTypermediaNavigator();
 
-      //The transport-speaking substrate: one router, the known peers and their public read view, the waiting sends' availability
-      //machinery, the best-effort tevent delivery leg (the RequirePeers/DoNotQueueTeventsFor declarations are captured by the
-      //lists), and the tier's request handling.
+      //What the endpoint needs to communicate with other endpoints: the router, the known peers and the public view of them, the
+      //waiting for handlers to become available, the delivery of best-effort tevents and the tier's request handling. The two
+      //lists of peers contain what RequirePeers and DoNotQueueTeventsFor declared.
       Registrar.PeerRegistry()
                .KnownPeers()
                .TessagingTransport()
@@ -288,23 +288,23 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
                .TessagingTransportMessagePoster()
                .BestEffortTessagingRequestHandlers();
 
-      //Typermedia's serving and navigating sides ride the same substrate: typermedia tessages route through the endpoint's
-      //one router, and the one advertisement carries the typermedia types beside the TessageBus ones.
+      //Typermedia uses the same components, both to handle tessages and to navigate. Its tessages are routed by the endpoint's
+      //one router, and the endpoint's one advertisement contains the typermedia types together with those of the TessageBus.
       TypermediaHandlerExecutor.RegisterWith(Registrar);
       Registrar.TypermediaTransportServer()
                .TypermediaTransport()
                .TypermediaRouting()
                .RemotableTypermediaNavigator();
 
-      //The endpoint's administration, over the inbox administration the tier registered.
+      //The endpoint's administration, which uses the inbox administration that the tier registered.
       Registrar.TessagingAdministration([.._administrationTeventObservers]);
    }
 
    private protected TBuiltEndpoint BuildEndpoint<TBuiltEndpoint>(Func<IDependencyInjectionContainer, TBuiltEndpoint> createEndpoint) where TBuiltEndpoint : Endpoint
    {
       AssertConfigurationComplete();
-      //The tier registers first: the shared substrate adapts to what the tier declares - the peer registry's durability
-      //follows the tier's declared persistence, so the sql layers must already be registered when it registers.
+      //The tier registers its components first, because the shared core depends on them. For example, the peer registry is
+      //durable only if the tier has already registered a SQL layer for it.
       RegisterTierComponents();
       RegisterSharedEndpointCore();
       _isComposed = true;
@@ -341,12 +341,11 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
 
    TBuiltEndpoint CreateConfiguredEndpoint<TBuiltEndpoint>(IDependencyInjectionContainer container, Func<IDependencyInjectionContainer, TBuiltEndpoint> createEndpoint) where TBuiltEndpoint : Endpoint
    {
-      //Compose the type map here, at composition, so a missing or contradicting type-mapping requirement fails while the
-      //composition is still on the stack rather than when the endpoint first serializes something.
+      //The type map is created here, while the endpoint is built, so that a missing or contradictory type mapping throws now and
+      //not when the endpoint first serializes something.
       container.RootResolver.Resolve<ITypeMap>();
       var handlerMap = container.RootResolver.Resolve<TessageHandlerMap>();
       handlerMap.AssertContainerSuppliesHandlerDependencies(container);
-      //The discovery response includes the endpoint identity and the advertisement from its handler map.
       var advertised = ValidateHandlerMapAndGetAdvertisedTypeIds(handlerMap);
       var discovery = container.RootResolver.Resolve<EndpointInformationQueryExecutor>();
       var handlers = container.RootResolver.Resolve<SubscriptionNotificationHandlers>();
@@ -355,7 +354,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
          new SubscriptionNotificationSupport(container.RootResolver.Resolve<EndpointInstance>().Id, [..handlers.Publishers]));
       discovery.RegisterQueryHandler<EndpointInformationQuery, EndpointInformation>((_, _, _) => advertisement);
       var deliveringPublisherInstances = container.RootResolver.Resolve<DeliveringPublisherInstances>();
-      //A start notice always arrives from another endpoint, over the wire.
+      //This notice always comes from another endpoint, so there is always a sender.
       discovery.RegisterQueryHandler<DeliveryStartedOrResumedNotice, SubscriptionAcknowledgement>((notice, _, sender) => deliveringPublisherInstances.Accept(notice, sender._assert().NotNull()));
       discovery.RegisterQueryHandler<SubscriberConfirmationRequest, SubscriptionAcknowledgement>((request, scope, _) => scope.Resolve<BestEffortAttachments>().Confirm(request));
 

@@ -76,8 +76,8 @@ public class When_an_endpoint_of_a_host_stops_on_a_fatal_failure : UniversalTest
    {
       await _host.StartAsync();
       await _publisherHost.StartAsync();
-      //A best-effort tevent published before the publisher has discovered the subscriber reaches no one, so the publisher publishes
-      //until one arrives.
+      //A best-effort tevent that is published before the publisher has discovered the subscriber reaches nobody. So the publisher
+      //publishes repeatedly, until a tevent arrives.
       var publishingDeadline = DateTime.UtcNow + StopTimeout;
       while(!_host.Stopped.IsCompleted && DateTime.UtcNow < publishingDeadline)
       {

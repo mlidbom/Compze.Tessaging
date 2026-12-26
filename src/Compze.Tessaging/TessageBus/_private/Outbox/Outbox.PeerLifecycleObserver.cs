@@ -11,7 +11,7 @@ using Compze.Tessaging._private.Routing;
 
 namespace Compze.Tessaging.TessageBus._private.Outbox;
 
-// ReSharper disable once ClassCannotBeInstantiated rider is plain confused
+// ReSharper disable once ClassCannotBeInstantiated False positive: Outbox..cs creates the instance.
 partial class Outbox
 {
    internal class PeerLifecycleObserver : IPeerLifecycleObserver
@@ -29,9 +29,10 @@ partial class Outbox
 
       public async Task PeerDiscoveredAsync(KnownPeer peer, CancellationToken cancellationToken)
       {
-         //The registry notifies observers outside any transaction. Only a known peer can have stranded rows,
-         //so the recovery backlog covers every possible binding at first discovery. Tevents held for a required peer aren't in it:
-         //they are bound only once its advertisement is stored, so a crash can't leave one bound to a peer this endpoint doesn't know.
+         //The registry notifies its observers outside any transaction. This read omits stranded rows, but only a peer that is
+         //already known can have any. So at first discovery it returns everything that is bound to the peer. Tevents held for a
+         //required peer are not included. They are bound only once the peer's advertisement is stored, so that a crash can't
+         //leave a tevent bound to a peer that this endpoint doesn't know.
          var existingDeliveries = await _storage.GetUndeliveredTessagesForEndpointAsync(peer.Id, cancellationToken).caf();
          State.Assert(existingDeliveries.Count == 0,
                       $"First contact with peer {peer.Id}, but {existingDeliveries.Count} tessage(s) are already bound to its identity (types: {FormatDistinctTypeNames(existingDeliveries.Select(it => it.TypeId))}). "
@@ -46,8 +47,9 @@ partial class Outbox
 
       public async Task<bool> PeerAdvertisementReplacedAsync(KnownPeer previous, KnownPeer current, CancellationToken cancellationToken)
       {
-         //The registry notifies with no ambient transaction (see IPeerLifecycleObserver): the read runs in no transaction, and only
-         //a genuine shrink proceeds to the stranding below, in a transaction of its own.
+         //The registry notifies its observers without an ambient transaction, so this read runs in no transaction. Only if the
+         //peer no longer subscribes to or handles some of the undelivered tessages are they marked as stranded below, in a
+         //separate transaction.
          var undelivered = await _storage.GetUndeliveredTessagesForEndpointAsync(current.Id, cancellationToken).caf();
          if(undelivered.Count == 0) return false;
 
@@ -57,9 +59,9 @@ partial class Outbox
             var tessageType = tessage.TypeId.Type;
             if(tessageType.Is<ITevent>())
             {
-               //The peer's advertisement leaves out the subscriptions this endpoint doesn't map. The row may have been published
-               //by an earlier run of this endpoint, which mapped more, so it is asserted again that whatever subscription matches
-               //it resolves here: otherwise a subscription left out could strand the tevent.
+               //The peer's advertisement, as this endpoint reads it, omits subscriptions to types that this endpoint doesn't map.
+               //An earlier run of this endpoint, which mapped more types, may have published this row. So the type closure is
+               //asserted again. Otherwise a tevent could be stranded because the subscription that matches it was omitted.
                _teventTypeClosures.AssertTypeClosureMapped(tessageType);
                if(!current.IsSubscribedToWrapperType(tessageType)) renouncedTevents.Add(tessage);
             } else if(!current.CanHandle(tessageType))
@@ -70,8 +72,8 @@ partial class Outbox
 
          if(renouncedTevents.Count == 0 && unsupportedTommands.Count == 0) return false;
 
-         //Both kinds together: the stranding commits or rolls back whole. A row received between the unenlisted read above and the
-         //stranding is left alone.
+         //Both kinds are marked in one transaction, so all of them are stranded or none is. A row that was received between the
+         //read above, which is in no transaction, and this transaction is left as it is.
          await _storage.MarkUndeliveredTessagesAsStrandedAsync(current.Id, [..renouncedTevents.Concat(unsupportedTommands).Select(it => it.TessageId)], cancellationToken).caf();
          LogRenouncedTevents();
          LogUnsupportedTommands();

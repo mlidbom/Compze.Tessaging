@@ -59,7 +59,7 @@ static class TransportTessage
             deserialize();
             return null;
          }
-#pragma warning disable CA1031 //Whatever deserializing the body fails with, the inbox marks the tessage failed with it: see HandlerExecutionTask.MarkFailedOnFirstHandlingAttemptAsync.
+#pragma warning disable CA1031 //Deserializing the body can throw anything. The inbox then marks the tessage failed with the exception: see HandlerExecutionTask.MarkFailedOnFirstHandlingAttemptAsync.
          catch(Exception failure)
 #pragma warning restore CA1031
          {

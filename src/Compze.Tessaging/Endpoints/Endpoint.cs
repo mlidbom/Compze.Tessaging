@@ -31,11 +31,12 @@ public abstract partial class Endpoint : IEndpoint
    readonly IDependencyInjectionContainer _container;
    readonly EndpointConfiguration _configuration;
    readonly IEndpointTransportServer _transportServer;
-#pragma warning disable CA2213 // The endpoint container owns the map; the stopping attempt needs its gate without resolving during a timeout.
+#pragma warning disable CA2213 // The endpoint's container owns the map. The endpoint holds a reference to it because a stop that times out needs the map's gate and must not resolve it then.
    readonly TransportRequestHandlerMap _requestHandlers;
 #pragma warning restore CA2213
    readonly EndpointAddressAnnouncement _addressAnnouncement;
-   //Null when the endpoint declares no discovery registry: it serves whatever reaches it, and its own handler map serves its sends inline, but it connects to no other endpoint.
+   //Null when the endpoint declares no discovery registry. Such an endpoint handles the requests that reach it, and handles
+   //inline what it sends to its own handlers, but it connects to no other endpoint.
    readonly IEndpointRegistry? _endpointRegistry;
    readonly ITessagingRouter _router;
    readonly IPeerRegistry _peerRegistry;
@@ -45,8 +46,8 @@ public abstract partial class Endpoint : IEndpoint
    readonly LocalTessagingEngine _engine;
 #pragma warning restore CA2213
 
-   //Only one startup mutates the endpoint at once. Stop is requested independently, and joins a startup
-   //that already passed its stop check before it runs teardown or releases the process lock.
+   //Only one start at a time changes the endpoint. A stop can be requested at any time. If a start has already passed its check
+   //for a stop, the stop waits for that start before it tears anything down or releases the process lock.
    readonly CancellationTokenSource _startupCancellation = new();
 #pragma warning disable CA2213 // The endpoint never requests AvailableWaitHandle, so the semaphore owns no OS handle. Disposing it would break concurrent and later starts and stops.
    readonly SemaphoreSlim _lifecycleGate = new(1, 1);
@@ -102,13 +103,14 @@ public abstract partial class Endpoint : IEndpoint
       Task? stopping;
       try
       {
-         //What the start leaves running outlives any TransactionScope of the caller's, such as one that suppresses the transaction.
+         //What the start leaves running outlives any TransactionScope of the caller, including one that suppresses the
+         //transaction, so it must run outside it.
          stopping = await Task.RunOutsideTransactionScopeAsync(() => RunStartupUnlessStoppingAsync(cancellationToken)).caf();
       }
       catch(OperationCanceledException cancellation) when(cancellationToken.IsCancellationRequested)
       {
-         //A cancelled start leaves no half-started endpoint: it stops the endpoint, as a forced stop does, which releases what
-         //the start acquired - the process lock last - before the start reports its cancellation.
+         //A cancelled start leaves no partly started endpoint. It stops the endpoint as a forced stop does, which releases
+         //everything that the start acquired, and the process lock last. Only then does it report the cancellation.
          this.Log().Info($"Endpoint '{_configuration.Name}' ({Id}) stopping: its start was cancelled");
          await _engine.StartOrJoinStopAsync(LocalTessagingEngine.StopTrigger.ExplicitStop, cancellationToken).caf();
          throw new OperationCanceledException($"The start of endpoint '{_configuration.Name}' ({Id}) was cancelled, and the endpoint has stopped.", cancellation, cancellationToken);
@@ -123,14 +125,16 @@ public abstract partial class Endpoint : IEndpoint
       }
       catch(Exception failure) when(IsStartupResponsibleForCleanup)
       {
-         //A failed start unwinds as a cancelled one does: what it started stops, and the endpoint's disposal releases the rest.
+         //A failed start is undone as a cancelled one is: the endpoint stops what it had started, and its disposal releases the
+         //rest.
          this.Log().Info($"Endpoint '{_configuration.Name}' ({Id}) stopping: its start failed");
          await StopAfterFailedStartAsync(failure, cancellationToken).caf();
          throw;
       }
 
       if(stopping == null) return;
-      //Surface a fatal or timed-out stop without holding the gate another caller needs to force that stop.
+      //If the stop failed or timed out, this throws. The lifecycle gate isn't held here, because another caller needs it to force
+      //that stop.
       await stopping.caf();
       State.Assert(false, $"Endpoint '{_configuration.Name}' ({Id}) has stopped, and a stopped endpoint never starts again: build a new endpoint from its declaration instead.");
    }
@@ -187,9 +191,9 @@ public abstract partial class Endpoint : IEndpoint
       //   Debug would suit steps that go as planned. (website-and-docs, 2026-11-24)
       this.Log().Info($"Endpoint '{_configuration.Name}' ({Id}) starting to listen");
 
-      //Whether this process may run the endpoint at all is decided before the endpoint touches anything else: a rejected claim
-      //throws out of here with the endpoint still fully un-started, so its teardown has nothing to unwind. However the claim
-      //ends, cancelled included, it either holds the lock, which the stop releases, or holds nothing.
+      //The claim comes first, because it decides whether this process may run the endpoint. If the claim is rejected, this throws
+      //while nothing has started, so there is nothing to stop. However the claim ends, also if it is cancelled, the endpoint
+      //either holds the lock, which the stop releases, or holds nothing.
       cancellationToken.ThrowIfCancellationRequested();
       await ClaimProcessLockAsync(cancellationToken).caf();
       _isListening = true;
@@ -197,8 +201,9 @@ public abstract partial class Endpoint : IEndpoint
       cancellationToken.ThrowIfCancellationRequested();
       await _peerRegistry.StartAsync(cancellationToken).caf();
       await OpenInboxAndStartOutboxAsync(cancellationToken).caf();
-      //Once the endpoint has loaded its known peers and its storage is ready, what the work publishes or sends is delivered as from any
-      //unit of work. Before the endpoint handles anything, its handlers find what that work readied, such as a store's first load.
+      //The endpoint has loaded its known peers and its storage is ready, so what the claim callbacks publish or send is delivered
+      //as from any other unit of work. The endpoint has not handled anything yet, so its handlers find what the callbacks
+      //prepared, such as the data that a store loads first.
       await RunClaimCallbacksAsync(cancellationToken).caf();
       StartHandling();
       cancellationToken.ThrowIfCancellationRequested();
@@ -220,11 +225,11 @@ public abstract partial class Endpoint : IEndpoint
       this.Log().Info($"Endpoint '{_configuration.Name}' ({Id}) starting to send");
       _isSending = true;
 
-      //The router converges on the registry's membership - minus the endpoint's own announced address: routes lead only to
-      //other endpoints, since the handler map serves the tommands in the handler map inline and the endpoint's own tevent subscriptions by
-      //in-boundary participation. The endpoint's own listening phase already ran: the transport server's address exists here,
-      //and so does every durable storage the exactly-once tier initialized - which is what lets the connections' exactly-once
-      //streams load their recovery backlogs when delivery starts.
+      //The router maintains a connection to each endpoint in the registry except this one. Routes lead only to other endpoints.
+      //This endpoint executes inline the tommands that its handler map contains, and runs its own tevent handlers in the
+      //publisher's transaction. The listening phase has already run. So the transport server has an address, and the exactly-once
+      //tier has initialized its storage, from which the connections' exactly-once streams load their recovery backlogs when
+      //delivery starts.
       await _router.StartMaintainingConnectionsAsync(_endpointRegistry, _transportServer.Address._assert().NotNull(), _addressAnnouncement, cancellationToken).caf();
       _router.StartDelivery();
    }
@@ -261,9 +266,9 @@ public abstract partial class Endpoint : IEndpoint
 #pragma warning restore CA1068
    {
       ThrowIfDisposed();
-      //Asserted rather than waited for: readiness measures the world outside the endpoint, and an endpoint that has not
-      //started cannot see that world - its router discovers nothing before the sending phase - so awaiting readiness on it
-      //would time out with a message blaming the deployment for what is a startup-ordering mistake here.
+      //This throws at once instead of waiting. Readiness depends on other endpoints, and the router discovers none until the
+      //endpoint has started to send. If the endpoint hasn't started, the wait would time out with a message that blames the
+      //deployment, although the mistake is the order of startup in the application.
       State.Assert(IsRunning, () => "Readiness is awaited on a started endpoint: start the endpoint (or the host that owns it) first.");
       await _handlerAvailability.AwaitHandlersAsync(readinessTypes, timeout, cancellationToken).caf();
    }
@@ -340,8 +345,9 @@ public abstract partial class Endpoint : IEndpoint
       }
 
       this.Log().Info($"Endpoint '{_configuration.Name}' ({Id}) disposing");
-      //Completes synchronously when the caller stopped the endpoint first, so the container's disposal below begins on the
-      //calling thread - what a caller whose components are bound to one thread stops first for (see IEndpoint.StopAsync).
+      //If the caller stopped the endpoint first, this completes synchronously, so the container's disposal below starts on the
+      //calling thread. A caller whose components must be disposed on a specific thread stops the endpoint first for that reason
+      //(see IEndpoint.StopAsync).
       var stopping = _engine.StartOrJoinStopAsync(LocalTessagingEngine.StopTrigger.Disposal, CancellationToken.None);
       await stopping.caf(ConfigureAwaitOptions.SuppressThrowing);
       var disposal = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -395,8 +401,8 @@ public abstract partial class Endpoint : IEndpoint
 
       try
       {
-         //The container disposes the transport server with the other components it created. The stopping phases have stopped
-         //the server, so disposing it touches none of those, such as the request handler map the server served.
+         //The container disposes the transport server together with the other components it created. The stop's phases have
+         //already stopped the server, so its disposal uses none of those components, such as the request handler map.
          await FailureGatherer.RunEachAsync($"Endpoint '{_configuration.Name}' ({Id}) failed both to dispose its container and to release its process lock.",
                                             () => _container.DisposeAsync().AsTask(),
                                             () => ReleaseProcessLockAsync(reportStep)).caf();

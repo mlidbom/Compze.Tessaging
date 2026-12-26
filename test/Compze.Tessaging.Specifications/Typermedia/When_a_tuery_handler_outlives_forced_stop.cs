@@ -26,7 +26,7 @@ public class When_a_tuery_handler_outlives_forced_stop
       var endpoint = host.RegisterEndpoint(declaration);
       await host.StartAsync();
       var component = endpoint.ServiceLocator.Resolve<DisposalRecorder>();
-      //The client doesn't wait for a next process of the endpoint, to ask it the tuery again.
+      //With this timeout, the call fails instead of waiting to be sent again to the endpoint's next process.
       await using var client = MatrixTypermediaClient.Build(IEndpointRegistry.FromAddresses(endpoint.Address!), registrar => registrar.RequireTessagingSpecificationTypeMappings(), handlerAvailabilityTimeout: TimeSpan.Zero);
       var call = client.Navigator.GetAsync(new NumberTuery());
       var timeout = TimeSpan.FromSeconds(15);

@@ -26,8 +26,8 @@ public abstract class Given_two_hosts_each_starting_an_endpoint_with_the_same_na
 
    protected Given_two_hosts_each_starting_an_endpoint_with_the_same_name_and_id()
    {
-      //One root container shared by both hosts: the database pool lives in it, so both endpoints' declarations resolve the
-      //endpoint id's connection string to the one domain database the lock is contested in - the host-rebuild idiom's setup.
+      //Both hosts share one root container, because it contains the database pool. So both endpoints resolve the endpoint id's
+      //connection string to the same domain database, in which they compete for the lock.
       _rootContainer = TestEnv.DIContainer.CreateTestingContainerBuilder()
                               ._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded())
                               .Build();

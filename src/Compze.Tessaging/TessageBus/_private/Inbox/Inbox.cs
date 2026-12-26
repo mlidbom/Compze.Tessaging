@@ -171,7 +171,7 @@ static class InboxRegistrar
       //Register for completion before writing the row so rollback ends the admission too.
       var admission = _handlerExecutionEngine.StartSelfSendAdmission(DescribeSelfSentTommand(tommand), transaction);
 
-      //The handler gets the tommand as its row holds it, as it would after a restart, never the instance the sender holds.
+      //The handler gets the tommand as its row stores it, as it would after a restart. It never gets the sender's own instance.
       return (admission, new TransportTessage.Incoming(_serializer.SerializeTessage(tommand), _typeMap.GetId(tommand.GetType()).CanonicalString, tommand.Id, _typeMap, _serializer));
    }
 

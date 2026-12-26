@@ -54,7 +54,7 @@ sealed class FramedDeliveryRelay : DeliveryRelay
       {
          Socket socket;
          try { socket = await _tcp.AcceptSocketAsync(stopping); }
-#pragma warning disable CA1031 // Disposal ends the accept, whatever the socket throws as it stops accepting.
+#pragma warning disable CA1031 // Disposal ended the accept, whatever exception the socket throws because of it.
          catch(Exception) when(stopping.IsCancellationRequested) { return null; }
 #pragma warning restore CA1031
          return new NetworkStream(socket, ownsSocket: true);
@@ -62,7 +62,7 @@ sealed class FramedDeliveryRelay : DeliveryRelay
 
       var pipe = new NamedPipeServerStream(_pipe!, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
       try { await pipe.WaitForConnectionAsync(stopping); return pipe; }
-#pragma warning disable CA1031 // Disposal ends the wait, whatever the pipe throws as it stops waiting.
+#pragma warning disable CA1031 // Disposal ended the wait, whatever exception the pipe throws because of it.
       catch(Exception) when(stopping.IsCancellationRequested) { await pipe.DisposeAsync(); return null; }
 #pragma warning restore CA1031
       catch { await pipe.DisposeAsync(); throw; }
@@ -82,7 +82,7 @@ sealed class FramedDeliveryRelay : DeliveryRelay
          {
             using var tcp = new TcpClient();
             try { await tcp.ConnectAsync(IPAddress.Loopback, destination.Port, connectionCancellationToken); }
-#pragma warning disable CA1031 // Disposal ends the relay's pending connect, regardless of the socket exception.
+#pragma warning disable CA1031 // The relay is ending this connection, and with it the pending connect, whatever exception the socket throws because of it.
             catch(Exception) when(IsEnding()) { return; }
 #pragma warning restore CA1031
             catch(SocketException connectFailure) when(connectFailure.SocketErrorCode is SocketError.ConnectionRefused or SocketError.ConnectionReset) { return; } //Nothing listens at the destination any more. A listener that closes during the connect resets it.
@@ -92,24 +92,25 @@ sealed class FramedDeliveryRelay : DeliveryRelay
          {
             await using var pipe = new NamedPipeClientStream(".", destination.AbsolutePath.Trim('/'), PipeDirection.InOut, PipeOptions.Asynchronous);
             try { await pipe.ConnectAsync(PipeConnectTimeout, connectionCancellationToken); }
-#pragma warning disable CA1031 // Disposal ends the relay's pending connect, regardless of the pipe exception.
+#pragma warning disable CA1031 // The relay is ending this connection, and with it the pending connect, whatever exception the pipe throws because of it.
             catch(Exception) when(IsEnding()) { return; }
 #pragma warning restore CA1031
             catch(TimeoutException) { return; } //Nothing listens at the destination any more.
             await ForwardExchangesAsync(pipe);
          }
       }
-      catch(IOException) {} //One end closed its connection, or its process is gone. TCP reports a reset when bytes were still unread.
+      catch(IOException) {} //One end closed its connection, or its process ended. TCP reports a reset if there were still unread bytes.
       catch(OperationCanceledException) when(IsEnding()) {}
 
-      //Asks the tokens themselves: what is cancelled with them can end before the token linked to them has been cancelled.
+      //Checks the original tokens, because an operation that they cancel can end before the token that is linked to them has been
+      //cancelled.
       bool IsEnding() => relayStopping.IsCancellationRequested || allConnectionsCancellationToken.IsCancellationRequested;
 
       async Task ForwardExchangesAsync(Stream server)
       {
          await ForwardBytesAsync(client, server, FramedConnectionWire.Preface.Length + FramedConnectionWire.IntroductionLength, connectionCancellationToken);
          var serverPreface = await ForwardBytesAsync(server, client, FramedConnectionWire.Preface.Length, connectionCancellationToken);
-         if(serverPreface[^1] != TestTransportProtocol.Version) return; //An endpoint of another protocol version says no more.
+         if(serverPreface[^1] != TestTransportProtocol.Version) return; //An endpoint with another protocol version sends nothing more.
          await ForwardBytesAsync(server, client, sizeof(ushort), connectionCancellationToken);
 
          using var forwardingCancellation = CancellationTokenSource.CreateLinkedTokenSource(connectionCancellationToken);
@@ -119,12 +120,13 @@ sealed class FramedDeliveryRelay : DeliveryRelay
          var fromClient = ForwardFromClientAsync(forwardingCancellation.Token);
          var fromServer = ForwardFromServerAsync(forwardingCancellation.Token);
          var first = await Task.WhenAny(fromClient, fromServer);
-         if(first == fromServer) await requestDropDecision.WaitAsync(connectionCancellationToken); //The client's connection lives on while its request is held, also when the server has closed its end.
+         if(first == fromServer) await requestDropDecision.WaitAsync(connectionCancellationToken); //The client's connection stays open while its request is held, even if the server has closed its end.
          await forwardingCancellation.CancelAsync();
          await Task.WhenAll(fromClient, fromServer).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
          await first;
 
-         //Forwards each request only once the reply to the one before it has been passed on, so that an interruption holds what comes after it too.
+         //Forwards each request only after it has forwarded the reply to the previous one, so that an interruption also holds the
+         //requests that follow.
          async Task ForwardFromClientAsync(CancellationToken cancellationToken)
          {
             while(true)
@@ -163,7 +165,7 @@ sealed class FramedDeliveryRelay : DeliveryRelay
    static IReadOnlyList<ExactlyOnceDelivery> ReadExactlyOnceDeliveries(byte[] request)
    {
       using var reader = new BinaryReader(new MemoryStream(request, sizeof(int) + 2 + sizeof(ulong) + sizeof(ushort), request.Length - (sizeof(int) + 2 + sizeof(ulong) + sizeof(ushort))), Encoding.UTF8);
-      ReadString(); //Their sender.
+      ReadString(); //The sender of the deliveries.
       var count = reader.ReadInt32();
       var deliveries = new List<ExactlyOnceDelivery>(count);
       for(var index = 0; index < count; index++) deliveries.Add(ReadOne());

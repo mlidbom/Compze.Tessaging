@@ -5,7 +5,7 @@ namespace Compze.Tessaging.Specifications.TessageBus;
 
 public class CancellationWaitingTommand : Remotable.ExactlyOnce.Tommand;
 
-#pragma warning disable CA1040 // Marker interfaces used for type-routing — a tevent's interface hierarchy IS its routing
+#pragma warning disable CA1040 // Deliberate marker interfaces: a tevent is routed by its interfaces alone
 public interface ICancellationTevent : ITevent
 {
    interface WithCancellationWaitingHandler : ICancellationTevent;
@@ -28,7 +28,7 @@ public class DeferredStep : Remotable.ExactlyOnce.Tommand
       SubsequentStepCount = subsequentStepCount;
    }
 
-   // ReSharper disable PropertyCanBeMadeInitOnly.Global serialization...
+   // ReSharper disable PropertyCanBeMadeInitOnly.Global Used by the serializer.
    public int Number { get; set; }
    public int SubsequentStepCount { get; set; }
    // ReSharper restore PropertyCanBeMadeInitOnly.Global
@@ -45,7 +45,7 @@ public class UnorderedStep : Remotable.ExactlyOnce.Tommand, INumberedTessage
    public UnorderedStep() {}
    public UnorderedStep(int number) => Number = number;
 
-   // ReSharper disable once PropertyCanBeMadeInitOnly.Global serialization...
+   // ReSharper disable once PropertyCanBeMadeInitOnly.Global Used by the serializer.
    public int Number { get; set; }
 }
 
@@ -55,7 +55,7 @@ public class OrderedStep : Remotable.ExactlyOnce.Tommand, INumberedTessage
    public OrderedStep() {}
    public OrderedStep(int number) => Number = number;
 
-   // ReSharper disable once PropertyCanBeMadeInitOnly.Global serialization...
+   // ReSharper disable once PropertyCanBeMadeInitOnly.Global Used by the serializer.
    public int Number { get; set; }
 }
 
@@ -73,7 +73,7 @@ public class KeyedStep : Remotable.ExactlyOnce.Tommand, INumberedTessage
 
    public static KeyedStep CreateUndeserializable(int number, string key) => new(number, key) { _failDeserialization = true };
 
-   // ReSharper disable PropertyCanBeMadeInitOnly.Global serialization...
+   // ReSharper disable PropertyCanBeMadeInitOnly.Global Used by the serializer.
    public int Number { get; set; }
    public string? Key { get; set; }
    // ReSharper restore PropertyCanBeMadeInitOnly.Global
@@ -99,7 +99,7 @@ public class UnorderedTommand : Remotable.ExactlyOnce.Tommand, INumberedTessage
    public UnorderedTommand() {}
    public UnorderedTommand(int number) => Number = number;
 
-   // ReSharper disable once PropertyCanBeMadeInitOnly.Global serialization...
+   // ReSharper disable once PropertyCanBeMadeInitOnly.Global Used by the serializer.
    public int Number { get; set; }
 }
 
@@ -116,7 +116,7 @@ public class UnorderedTevent : IHandlingOrderTevent.Unordered
    public UnorderedTevent() {}
    public UnorderedTevent(int number) => Number = number;
 
-   // ReSharper disable PropertyCanBeMadeInitOnly.Global serialization...
+   // ReSharper disable PropertyCanBeMadeInitOnly.Global Used by the serializer.
    public TessageId Id { get; set; } = TessageId.New();
    public int Number { get; set; }
    // ReSharper restore PropertyCanBeMadeInitOnly.Global
@@ -128,7 +128,7 @@ public class TeventWithOrderedHandler : IHandlingOrderTevent.WithOrderedHandler
    public TeventWithOrderedHandler() {}
    public TeventWithOrderedHandler(int number) => Number = number;
 
-   // ReSharper disable PropertyCanBeMadeInitOnly.Global serialization...
+   // ReSharper disable PropertyCanBeMadeInitOnly.Global Used by the serializer.
    public TessageId Id { get; set; } = TessageId.New();
    public int Number { get; set; }
    // ReSharper restore PropertyCanBeMadeInitOnly.Global
@@ -145,7 +145,7 @@ public class OneSecondTransactionTimeoutStep : Remotable.ExactlyOnce.Tommand, IN
    public OneSecondTransactionTimeoutStep() {}
    public OneSecondTransactionTimeoutStep(string name) => Name = name;
 
-   // ReSharper disable once PropertyCanBeMadeInitOnly.Global serialization...
+   // ReSharper disable once PropertyCanBeMadeInitOnly.Global Used by the serializer.
    public string Name { get; set; } = "";
 }
 
@@ -155,7 +155,7 @@ public class OneSecondTransactionTimeoutTommand : Remotable.ExactlyOnce.Tommand,
    public OneSecondTransactionTimeoutTommand() {}
    public OneSecondTransactionTimeoutTommand(string name) => Name = name;
 
-   // ReSharper disable once PropertyCanBeMadeInitOnly.Global serialization...
+   // ReSharper disable once PropertyCanBeMadeInitOnly.Global Used by the serializer.
    public string Name { get; set; } = "";
 }
 
@@ -172,7 +172,7 @@ public class OneSecondTransactionTimeoutTevent : ITransactionTimeoutTevent.WithO
    public OneSecondTransactionTimeoutTevent() {}
    public OneSecondTransactionTimeoutTevent(string name) => Name = name;
 
-   // ReSharper disable PropertyCanBeMadeInitOnly.Global serialization...
+   // ReSharper disable PropertyCanBeMadeInitOnly.Global Used by the serializer.
    public TessageId Id { get; set; } = TessageId.New();
    public string Name { get; set; } = "";
    // ReSharper restore PropertyCanBeMadeInitOnly.Global
@@ -184,7 +184,7 @@ public class TeventWithOneSecondTimeoutHandler : ITransactionTimeoutTevent.WithO
    public TeventWithOneSecondTimeoutHandler() {}
    public TeventWithOneSecondTimeoutHandler(string name) => Name = name;
 
-   // ReSharper disable PropertyCanBeMadeInitOnly.Global serialization...
+   // ReSharper disable PropertyCanBeMadeInitOnly.Global Used by the serializer.
    public TessageId Id { get; set; } = TessageId.New();
    public string Name { get; set; } = "";
    // ReSharper restore PropertyCanBeMadeInitOnly.Global
@@ -199,6 +199,6 @@ public interface ITaskCompletionTevent : IExactlyOnceTevent
 
 public class DedicatedThreadFirstHandlerCompletionTevent : ITaskCompletionTevent.WithFirstHandlerCompletingOnDedicatedThread
 {
-   // ReSharper disable once PropertyCanBeMadeInitOnly.Global serialization...
+   // ReSharper disable once PropertyCanBeMadeInitOnly.Global Used by the serializer.
    public TessageId Id { get; set; } = TessageId.New();
 }

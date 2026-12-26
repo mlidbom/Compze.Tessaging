@@ -72,8 +72,8 @@ public abstract class When_a_registered_process_gives_an_invalid_answer : Caller
          var call = Navigator.GetAsync(new NumberTuery());
          await AdvanceToEndOfTimeoutAsync(call, remaining: HandlerTimeout);
          var failure = await GetFailureAsync<NoHandlerForTypermediaTypeException>(call);
-         if(!failure.FailedConnections.TryGetValue(_process.Address, out var reason)) continue; //The Caller hasn't read the answer yet.
-         if(reason is TimeoutException) //Nor had it when its clock was advanced past the time that the process has to answer.
+         if(!failure.FailedConnections.TryGetValue(_process.Address, out var reason)) continue; //The Caller hasn't read the response yet.
+         if(reason is TimeoutException) //The Caller hadn't read the response either when its clock was advanced past the time that the process has to respond.
          {
             await ReconcileUntilProcessRespondsAsync();
             continue;

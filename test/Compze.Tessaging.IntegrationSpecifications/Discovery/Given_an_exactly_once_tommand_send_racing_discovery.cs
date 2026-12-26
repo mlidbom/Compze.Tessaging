@@ -45,7 +45,8 @@ public class Given_an_exactly_once_tommand_send_racing_discovery : UniversalTest
 
    [PCT] public async Task A_send_before_the_handling_endpoint_was_ever_discovered_waits_binds_on_first_contact_and_is_delivered()
    {
-      //The send begins now: no discovered endpoint serves the type - the handling endpoint does not even exist yet.
+      //The send starts before any endpoint that handles the type has been discovered. The handling endpoint does not even exist
+      //yet.
       var sendTask = _senderEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new LateEndpointExactlyOnceTommand());
 
       await StartLateHandlerEndpointAsync();
@@ -59,13 +60,14 @@ public class Given_an_exactly_once_tommand_send_racing_discovery : UniversalTest
       //The sender discovered the two peers in separate host generations. Both known peers advertise the same type.
       await DiscoverHandlerInSeparateHostAsync(new RetiredPeerEndpointDeclaration(_retiredPeerThreadGate));
       await DiscoverHandlerInSeparateHostAsync(new LateHandlerEndpointDeclaration(_lateHandlerThreadGate));
-      //...and in this host generation neither of them is live: with no way to know which is current, the send waits instead of binding blind.
+      //In this host generation, neither of them is live. Nothing shows which one is current, so the send waits instead of binding
+      //to an arbitrary one.
       await RestartHostWithSenderOnlyAsync();
 
       var sendTask = _senderEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new LateEndpointExactlyOnceTommand());
 
-      //One of the known handlers connects: live is current by definition, so the send binds to it - the replacement
-      //ambiguity is resolved by the very fact of connecting, and the retired peer's stream never sees the tommand.
+      //One of the known handlers connects. A live endpoint is current by definition, so the send binds to it, and the retired
+      //peer's stream never gets the tommand.
       await StartLateHandlerEndpointAsync();
 
       await sendTask;
@@ -75,8 +77,8 @@ public class Given_an_exactly_once_tommand_send_racing_discovery : UniversalTest
 
    void CreateHostWithSender()
    {
-      //The root container shares the test's database pool across host generations: the sender endpoint retains its identity and
-      //thereby its database - and with it its stored peer advertisements - through every rebuild.
+      //The host generations share the test's database pool through the root container. So the sender endpoint retains its
+      //identity through every rebuild, and thereby its database and the peer advertisements stored in it.
       _rootContainer ??= TestEnv.DIContainer.CreateTestingContainerBuilder()
                                 ._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded())
                                 .Build();

@@ -106,7 +106,7 @@ public class Given_an_inbox_whose_deferred_tommands_fail : UniversalTestBase
       await SendAndObserveFailedStepAsync(2);
       _clock.SetUtcNow(FirstMarkTime.AddMinutes(2));
       await SendAndObserveFailedStepAsync(3);
-      //The later drop represents an earlier mark, as can happen when a restart republishes old marks.
+      //The mark that is dropped last has an earlier time. That can happen when a restart republishes old marks.
       _clock.AdjustTime(FirstMarkTime.AddMinutes(1));
       await SendAndObserveFailedStepAsync(4);
       _clock.SetUtcNow(FirstMarkTime.AddDays(1));

@@ -65,7 +65,7 @@ static class TcpConnection
          VanishedMachineDetection.EnableKeepalive(connectedSocket);
          return new NetworkStream(connectedSocket, ownsSocket: true);
       }
-      catch //Resource cleanup, not handling: no stream came to own the socket, so nothing else will close it.
+      catch //This only releases the socket and rethrows. No stream owns the socket yet, so nothing else would close it.
       {
          connectedSocket.Dispose();
          throw;

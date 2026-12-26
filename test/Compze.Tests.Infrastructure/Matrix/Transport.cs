@@ -1,6 +1,6 @@
 namespace Compze.Tests.Infrastructure.Matrix;
 
-#pragma warning disable CA1724 //We don't much care that there is a namespace somewhere with the same name.
+#pragma warning disable CA1724 //A namespace elsewhere has the same name, which causes no problem here.
 public enum Transport
 {
    // ReSharper disable UnusedMember.Global values are referenced by name when the test-matrix configuration file is parsed
@@ -8,4 +8,4 @@ public enum Transport
    Tcp = 3
    // ReSharper restore UnusedMember.Global
 }
-#pragma warning restore CA1724 //We don't much care that there is a namespace somewhere with the same name.
+#pragma warning restore CA1724 //A namespace elsewhere has the same name, which causes no problem here.

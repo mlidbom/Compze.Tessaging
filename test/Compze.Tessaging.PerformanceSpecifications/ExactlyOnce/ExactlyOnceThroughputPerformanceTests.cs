@@ -34,20 +34,22 @@ public class ExactlyOnceThroughputPerformanceTests : UniversalTestBase
    [PCT] public async Task OneAfterAnother_sends_exactly_once_tommands_through_to_the_remote_handler_at_60_a_second_on_MySql_480_on_PgSql_and_350_on_MsSql() =>
       await RunScenarioAsync(TessageKind.Tommand, concurrentUnitsOfWork: 1, minTessagesPerSecond: TestEnv.SqlLayer.ValueFor(mySql: 60, pgSql: 480, msSql: 350));
 
-   //MySQL's limit is 150, not two thirds of the 265 first measured: on MySQL97Durable four pairs measured 185 to 263 a second, 233 at the
-   //median (2026-12-14), and 180 left a slow round no margin.
+   //MySQL's limit is 150, and not two thirds of the 265 that was first measured. On MySQL97Durable, four pairs measured 185 to
+   //263 a second, with a median of 233 (2026-12-14), and a limit of 180 left no margin for a slow run.
    [PCT] public async Task FourPairsAtOnce_each_publish_exactly_once_tevents_one_after_another_through_to_their_remote_handler_at_150_a_second_on_MySql_1_400_on_PgSql_and_1_300_on_MsSql_in_all() =>
       await RunScenarioAsync(TessageKind.Tevent, concurrentUnitsOfWork: 1, minTessagesPerSecond: TestEnv.SqlLayer.ValueFor(mySql: 150, pgSql: 1400, msSql: 1300), pairs: 4);
 
-   //A backlog is what delivery in batches gains most on. Its limits are about two thirds of the medians of 5 runs on Magnus's
-   //workstation, 2026-12-14, against threadripper's servers, durable as production's: tevents handled a second from the commit, 721 on
-   //MySql, 893 on PgSql and 514 on MsSql. Delivered one tessage at a time, as before delivery in batches, they measured 106, 381 and 270.
+   //Delivery in batches improves the delivery of a backlog the most. The limits are about two thirds of the medians of 5 runs on
+   //Magnus's workstation, 2026-12-14, against threadripper's servers, which were as durable as production's. The medians, in
+   //tevents handled a second counted from the commit, were 721 on MySql, 893 on PgSql and 514 on MsSql. When tessages were
+   //delivered one at a time, before delivery in batches, they were 106, 381 and 270.
    [PCT] public async Task A_backlog_published_in_one_unit_of_work_goes_through_to_an_unordered_remote_handler_after_its_commit_at_480_a_second_on_MySql_600_on_PgSql_and_340_on_MsSql() =>
       await RunBacklogAsync(minTeventsPerSecond: TestEnv.SqlLayer.ValueFor(mySql: 480, pgSql: 600, msSql: 340));
 
-   //Order per key is what a receiver whose handlers take time gains most from: handled one at a time, a handler that takes 20 ms gets
-   //through about 40 a second. Its limits are about two thirds of the medians of 5 runs on Magnus's workstation, 2026-12-18, against
-   //its own servers, durable as production's: 392 on MySql, 815 on PgSql and 885 on MsSql.
+   //For a receiver whose handlers take time, order per key gives the largest gain. If tessages are handled one at a time, a
+   //handler that takes 20 ms handles about 40 a second. The limits are about two thirds of the medians of 5 runs on Magnus's
+   //workstation, 2026-12-18, against its own servers, which were as durable as production's: 392 on MySql, 815 on PgSql and 885
+   //on MsSql.
    [PCT] public async Task TenAtOnce_publish_exactly_once_tevents_of_100_keys_through_to_a_remote_handler_that_takes_20_ms_in_order_per_key_at_260_a_second_on_MySql_540_on_PgSql_and_590_on_MsSql() =>
       await RunInOrderPerKeyAsync(minTeventsPerSecond: TestEnv.SqlLayer.ValueFor(mySql: 260, pgSql: 540, msSql: 590));
 

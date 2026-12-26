@@ -47,7 +47,8 @@ sealed class ServerConnection
       try
       {
          stopAccepting.ThrowIfCancellationRequested();
-         //Only the connection's end cancels the acceptance. The client sends requests as soon as it has it, so it must then get the stop notice too.
+         //Only the end of the connection cancels the acceptance, not the server's stop. As soon as the client has received the
+         //acceptance, it sends requests, so it must then also receive the stop notice.
          await ExchangeFraming.AcceptAsync(_stream, clientCloseWaitCancellation).caf();
          await using var stopNotice = _remoteAdmissionClosed.Register(() => StartWritingStopNotice(disconnected.Token)).caf();
          while(true)
@@ -59,8 +60,8 @@ sealed class ServerConnection
       }
       finally
       {
-         //Another connection may begin reading as soon as this reader ends. The retiring connection's admitted
-         //work still owns its slots on the same peer until it finishes.
+         //As soon as this reader has ended, another connection from the same client may start to read. The work that was admitted
+         //through this connection still occupies its slots on the shared peer until it has finished.
          var cancellation = disconnected.CancelAsync();
          _peer.Reader.Release();
          await cancellation.caf();
@@ -82,7 +83,7 @@ sealed class ServerConnection
          try { await ExchangeFraming.WriteStopNoticeAsync(_stream, disconnected).caf(); }
          finally { _writer.Release(); }
       }
-#pragma warning disable CA1031 // A client that can't be told is one whose connection has ended, or ends now.
+#pragma warning disable CA1031 // If the notice can't be sent to a client, its connection has already ended, or is closed here.
       catch(Exception failure)
 #pragma warning restore CA1031
       {
@@ -93,7 +94,7 @@ sealed class ServerConnection
 
    async Task CloseAfterFailureAsync(Exception failure, string consequence, CancellationToken disconnected)
    {
-      //Determined before closing the connection, which ends its reader, which cancels the token.
+      //Determined before the connection is closed, because closing it ends its reader, and that cancels the token.
       var hasConnectionEnded = disconnected.IsCancellationRequested || IsDisconnect(failure);
       await _stream.DisposeAsync().caf();
       if(!hasConnectionEnded) this.Log().Error(failure, consequence);
@@ -135,7 +136,7 @@ sealed class ServerConnection
                                 : TransportResponse.Failure(TransportOutcome.RejectedBeforeExecution, "Cancelled", "The caller cancelled before dispatch.")).caf();
          }
       }
-#pragma warning disable CA1031 // An unfinished exchange has no second reply path. Closing the connection settles every still-pending id.
+#pragma warning disable CA1031 // An exchange that couldn't be finished has no other way to reply. Closing the connection ends every exchange that is still pending on it.
       catch(Exception failure)
 #pragma warning restore CA1031
       {
@@ -154,7 +155,7 @@ sealed class ServerConnection
          await _writer.WaitAsync(disconnected).caf();
          try
          {
-            //A client may send its next request the instant it receives this reply, even before WriteAsync resumes.
+            //A client may send its next request as soon as it receives this reply, even before WriteAsync resumes.
             _state.Update(() => _requests.Remove(id));
             await frame.WriteAsync(_stream, id, disconnected).caf();
          }

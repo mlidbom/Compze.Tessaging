@@ -50,7 +50,7 @@ public sealed class EndpointRegistryServer : IAsyncDisposable
    /// stopped.</summary>
    public async ValueTask DisposeAsync()
    {
-      if(Interlocked.Exchange(ref _disposalStarted, 1) != 0) return; //Disposed before.
+      if(Interlocked.Exchange(ref _disposalStarted, 1) != 0) return;
       try
       {
          await _stopping.CancelAsync().caf();
@@ -69,7 +69,7 @@ public sealed class EndpointRegistryServer : IAsyncDisposable
       var accepting = AcceptParticipantsUntilStoppedAsync(participantTasks);
       await accepting.caf(ConfigureAwaitOptions.SuppressThrowing);
 
-      await _stopping.CancelAsync().caf(); //Ends serving every participant, also when accepting ended on a failure rather than on disposal.
+      await _stopping.CancelAsync().caf(); //Stops serving the participants, also when a failure and not the server's disposal ended the accept loop.
       _listeningSocket.Dispose(); //Reject new connections once the accept loop has ended.
       var serverTasks = Task.WhenAll([accepting, ..participantTasks]);
       await serverTasks.caf(ConfigureAwaitOptions.SuppressThrowing);

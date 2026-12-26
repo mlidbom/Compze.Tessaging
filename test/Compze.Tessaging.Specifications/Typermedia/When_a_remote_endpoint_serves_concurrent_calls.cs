@@ -128,7 +128,7 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls : UniversalT
       {
          await _server.Call("held").Entered.Task.WaitAsync(CallTimeout);
 
-         //The handler's failure detail, which no serializer writes, reaches the reply's frame encoder.
+         //No serializer writes the detail of the handler's failure, so it reaches the encoder of the reply's frame unchanged.
          _server.PostFailure = new InvalidOperationException(UnpairedSurrogate);
          var failure = (await InvokingAsync(() => _client.Navigator.PostAsync(RegisterGreeterTommand.Create("failure detail")).WaitAsync(CallTimeout))
                               .Must().ThrowAsync<TessageHandlerFailedException>()).Which;

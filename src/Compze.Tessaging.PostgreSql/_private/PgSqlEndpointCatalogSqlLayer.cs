@@ -30,8 +30,9 @@ partial class PgSqlEndpointCatalogSqlLayer(IPgSqlConnectionPool connectionFactor
       await _connectionFactory.UseCommandAsync(
          async command => 1 == await command
                    .SetCommandText(
-                       //ON CONFLICT DO NOTHING targets the name key precisely: a racing registration's row makes this one
-                       //affect zero rows, while an EndpointId-uniqueness violation still fails loud.
+                       //ON CONFLICT DO NOTHING applies only to the key on the name. If another process has registered the
+                       //endpoint at the same time, this statement affects no row. A violation of the unique EndpointId still
+                       //throws.
                        $"""
 
                         INSERT INTO {Catalog.TableName}

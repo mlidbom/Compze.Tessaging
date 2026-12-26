@@ -4,7 +4,6 @@ using Xunit;
 
 namespace Compze.Tests.Infrastructure.XUnit.Logging;
 
-//XUnit.v3 version ready to go once v3 is stable in NCrunch is at git commit: deb6be8d66ec03db2a55f84ff28feab220ae50b1
 class XUnitTestSerilogEnricher : ILogEventEnricher
 {
    public void Enrich(LogEvent logTevent, ILogEventPropertyFactory propertyFactory)

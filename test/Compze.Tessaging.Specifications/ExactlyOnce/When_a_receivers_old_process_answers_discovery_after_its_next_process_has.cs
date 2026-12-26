@@ -24,7 +24,8 @@ public abstract class When_a_receivers_old_process_answers_discovery_after_its_n
    private protected virtual async Task<DeliveryRelay.Interruption> HoldOldProcessAdvertisementReplyAsync(DeliveryRelay oldRelay)
    {
       var oldReply = oldRelay.Interrupt(DeliveryRelay.Exchange.Advertisement, DeliveryRelay.ExchangePhase.Reply);
-      //Announced under another id, since the registry lists only one address for each. So it lists the old process and the next one at the same time.
+      //Announced under another id, because the registry lists only one address for each id. So the registry lists the old process
+      //and the next one at the same time.
       _discovery.Registry.AnnounceEndpointAddress(EndpointId.New(), oldRelay.Address);
       await _discovery.ReconcileUntilCompletedAsync(oldReply.Arrived);
       return oldReply;
@@ -44,7 +45,7 @@ public abstract class When_a_receivers_old_process_answers_discovery_after_its_n
       await oldReceiverEndpoint.StartAsync();
       await using var oldRelay = await DeliveryRelay.StartAsync(oldReceiverEndpoint.Address!);
       var oldReply = await HoldOldProcessAdvertisementReplyAsync(oldRelay);
-      await oldReceiverClock.AdvanceUntilCompletedAsync(oldReceiverEndpoint.StopAsync(), step: TimeSpan.FromSeconds(5)); //It waits that long for the Sender to get its answer.
+      await oldReceiverClock.AdvanceUntilCompletedAsync(oldReceiverEndpoint.StopAsync(), step: TimeSpan.FromSeconds(5)); //The step is the time that the stop waits for the Sender to get the response that is held.
       await oldReceiverEndpoint.DisposeAsync();
 
       var redeployed = new SubscribedReceiver();
@@ -57,7 +58,8 @@ public abstract class When_a_receivers_old_process_answers_discovery_after_its_n
       await senderEndpoint.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new NumberedExactlyOnceTevent(TeventNumber));
       await delivery.Arrived;
 
-      //The Sender asks the old address again only once it has used its old answer, or rejected it. Something has to listen there for it to be asked, but the question is held.
+      //The Sender queries the old address again only after it has used or rejected the old response. The query can be sent only
+      //if something listens at the address, but it is held by the relay.
       oldRelay.Destination = receiverEndpoint.Address!;
       var repeatedQuery = oldRelay.Interrupt(DeliveryRelay.Exchange.Advertisement, DeliveryRelay.ExchangePhase.Request);
       oldReply.Forward();
