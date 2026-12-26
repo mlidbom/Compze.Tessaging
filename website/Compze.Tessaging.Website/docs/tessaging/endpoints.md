@@ -65,7 +65,7 @@ registrar that accepts only that kind, so you can't register a handler of the wr
 | `ObserveTevents`, `ObserveAdministrationTevents` | [observers](observing-tevents.md), and observers of [administration tevents](administration.md#observing-failures-administration-tevents) | both |
 | `RegisterTueryHandlers`, `RegisterTypermediaTommandHandlers`, `RegisterNonTransactionalTypermediaTommandHandlers` | [Typermedia](~/docs/typermedia/declaring-an-api.md)'s handlers | both |
 | `RegisterComponents` | the endpoint's other components, and the type mappings that it requires | both |
-| `RequiredPeers`, `UnqueuedPeers`, `HandlerAvailabilityTimeout` | the endpoints for which it holds tevents until it discovers them, those for which it queues no tevents while they are disconnected, and how long a send waits for a handler: see [Delivery guarantees](delivery-guarantees.md) and [Readiness and waiting sends](readiness-and-waiting-sends.md) | both |
+| `RequiredPeers`, `UnqueuedPeers`, `HandlerAvailabilityTimeout` | the endpoints for which it holds tevents until it discovers them, those for which it queues no best-effort tevents while they are disconnected, and how long a send waits for a handler: see [Delivery guarantees](delivery-guarantees.md) and [Readiness and waiting sends](readiness-and-waiting-sends.md) | both |
 | `Declare` | everything else, such as a tevent store, on the endpoint's builder | both |
 
 The builder that `Declare` gets is also an `ILocalTessagingEngineBuilder`. So one method can declare an application's handlers
