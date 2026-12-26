@@ -14,11 +14,16 @@ namespace Compze.Tessaging.TessageBus.AtLeastOnce;
 ///</remarks>
 public interface ITommandHandlingAttempt
 {
+   ///<summary>The id of this attempt.</summary>
    TommandHandlingAttemptId Id { get; }
+   ///<summary>The previous attempt, if it was interrupted before its outcome was stored. Otherwise null.</summary>
    TommandHandlingAttemptId? PreviousAttemptWithoutOutcome { get; }
+   ///<summary>Cancelled when the endpoint begins to stop, or when the attempt has timed out.</summary>
    CancellationToken CancellationToken { get; }
    ///<summary>Executes <paramref name="record"/> in a unit of work of its own, which has committed when this<br/>
    /// method returns. The change remains if the handling attempt then fails or is interrupted.</summary>
    void CommitRecord(IStrictlyLocalTommand record);
+   ///<summary>Executes <paramref name="record"/> in a unit of work of its own, which has committed when the<br/>
+   /// returned task completes. See <see cref="CommitRecord"/>.</summary>
    Task CommitRecordAsync(IStrictlyLocalTommand record);
 }

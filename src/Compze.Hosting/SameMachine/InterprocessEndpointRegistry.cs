@@ -142,6 +142,7 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
    ///<summary>Deletes the registry's file, for all processes that share the registry.</summary>
    public void Delete() => _sharedState.Delete();
 
+   ///<summary>Closes the registry in this process. Its file remains: see <see cref="Delete"/>.</summary>
    public void Dispose() => _sharedState.Dispose();
 
    class RegistryState
