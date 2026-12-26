@@ -50,25 +50,25 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
       return this;
    }
 
-   ///<summary>Divides the endpoint's ordered tessages into partitions that are handled at the same time, up to 20<br/>
-   /// tessages at once. Can be called only once. The tessages of one partition are handled one at a time, in the<br/>
-   /// order the endpoint received them. A tessage that keeps failing blocks only its own partition. Without a<br/>
-   /// partitioner, the endpoint handles all ordered tessages one at a time (<see cref="HandlingOrder.Ordered"/>).</summary>
+   ///<summary>Divides the endpoint's ordered tessages into partitions. The tessages of one partition are handled<br/>
+   /// one at a time, in the order the endpoint received them. Different partitions are handled at the same time,<br/>
+   /// up to 20 tessages at once. Can be called only once. Without a partitioner, the endpoint handles all ordered<br/>
+   /// tessages one at a time (<see cref="HandlingOrder.Ordered"/>).</summary>
    ///<remarks>
-   /// <para>Handlers of different partitions run at the same time, so access to memory they share must be<br/>
-   /// synchronized.</para>
+   /// <para>A tessage that keeps failing blocks only its own partition. Access to memory that handlers of<br/>
+   /// different partitions share must be synchronized.</para>
    /// <para>A tessage for which <paramref name="partitioner"/> returns null is ordered among all the others: it is<br/>
    /// handled alone, after every ordered tessage received before it, and before every one received after it.</para>
    /// <para><paramref name="partitioner"/> is not called for a tessage whose handlers are all<br/>
-   /// <see cref="HandlingOrder.Unordered"/>. It is called for an at-least-once tommand of a nontransactional<br/>
-   /// handler (<see cref="RegisterNonTransactionalAtLeastOnceTommandHandlers"/>). In a partition, such a tommand<br/>
-   /// is ordered until it is handled or marked failed, also while it waits to be retried. If<br/>
-   /// <paramref name="partitioner"/> returns null for it, it is unordered.</para>
+   /// <see cref="HandlingOrder.Unordered"/>. It is called for a tommand of a nontransactional handler<br/>
+   /// (<see cref="RegisterNonTransactionalAtLeastOnceTommandHandlers"/>). For such a tommand, null means that it<br/>
+   /// is unordered. In a partition, it blocks the tessages behind it until it is handled or marked failed, also<br/>
+   /// while it waits to be retried.</para>
    ///</remarks>
    ///<param name="partitioner">Returns the partition of a tessage: a tommand, or a tevent without its<br/>
    /// <see cref="IPublisherTevent{TTevent}"/> wrapper. It must use only the tessage, and return the same result<br/>
-   /// for it for as long as the process runs. If it throws, the endpoint stops on a fatal failure. It does not get<br/>
-   /// a tessage that the endpoint cannot deserialize. That tessage is ordered as if it had returned null.</param>
+   /// for it for as long as the process runs. If it throws, the endpoint stops on a fatal failure. It is not<br/>
+   /// called for a tessage that the endpoint cannot deserialize, which is ordered as if it had returned null.</param>
    public ExactlyOnceEndpointBuilder PartitionHandlingOrderBy(Func<IAtLeastOnceTessage, OrderingPartitionId?> partitioner)
    {
       AssertCompositionOpen();
@@ -170,7 +170,7 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    ///<remarks>
    /// <para>Can be called several times: the work runs in the order it was added, also after earlier work has<br/>
    /// thrown. The endpoint still runs, so the work can publish and send. The endpoint waits for the work, however<br/>
-   /// long it takes. That time counts against the timeout of the process that requested the endpoint. If the work<br/>
+   /// long it takes, but the process that requested the endpoint waits only for its own timeout. If the work<br/>
    /// throws, the endpoint hands itself over all the same, and <see cref="IEndpoint.Stopped"/> faults with the<br/>
    /// exception.</para>
    /// <para>The work must not stop or dispose the endpoint: the stop would wait for the work, and the work for the<br/>
@@ -179,8 +179,8 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    /// the endpoint has started.</para>
    ///</remarks>
    ///<param name="work">Gets the endpoint's resolver, and a token that is cancelled when no process requests the<br/>
-   /// endpoint any more, or when a stop that began meanwhile is forced. The endpoint is stopped and handed over in<br/>
-   /// either case. It runs on a thread-pool thread, without an ambient transaction.</param>
+   /// endpoint any more, or when a stop that began meanwhile is forced. In both cases, the endpoint still stops<br/>
+   /// once the work has ended. It runs on a thread-pool thread, without an ambient transaction.</param>
    public ExactlyOnceEndpointBuilder OnHandoverRequested(Func<IRootResolver, CancellationToken, Task> work)
    {
       AssertCompositionOpen();

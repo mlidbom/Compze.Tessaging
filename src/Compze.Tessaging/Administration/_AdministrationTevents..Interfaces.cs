@@ -14,8 +14,8 @@ public interface IAdministrationTevent
    EndpointId Endpoint { get; }
 }
 
-///<summary>An attempt to handle a tessage failed, and its unit of work rolled back. The tessage is then retried,<br/>
-/// or marked failed (<see cref="ITessageMarkedFailed"/>).</summary>
+///<summary>An attempt to handle a tessage failed. If the handler ran in a unit of work, that rolled back. The<br/>
+/// tessage is then retried, or marked failed (<see cref="ITessageMarkedFailed"/>).</summary>
 ///<remarks>It is published once for each failed attempt, and not again after a restart.</remarks>
 public interface ITessageHandlingAttemptFailed : IAdministrationTevent
 {

@@ -15,9 +15,12 @@ namespace Compze.Hosting.AcrossMachines;
 
 ///<summary>A registry through which endpoints on different machines discover each other. It is hosted by an<br/>
 /// <see cref="EndpointRegistryServer"/>: processes that open the same name on the same server share it.</summary>
-///<remarks>While it is not connected to the server, it lists nothing, and tries to connect every second. So it can<br/>
-/// be opened, and endpoints can be announced in it, before the server runs. When it connects, it announces them to<br/>
-/// the server.</remarks>
+///<remarks>
+/// <para>While it is not connected to the server, it lists nothing, and tries to connect every second. So if the<br/>
+/// server stops, the endpoints that use the registry lose their connections to each other until it runs again.</para>
+/// <para>It can be opened, and endpoints can be announced in it, before the server runs. When it connects, it<br/>
+/// announces them to the server.</para>
+///</remarks>
 public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAsyncDisposable
 {
    static readonly TimeSpan ReconnectInterval = TimeSpan.FromSeconds(1);

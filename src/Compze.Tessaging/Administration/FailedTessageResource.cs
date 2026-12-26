@@ -37,7 +37,7 @@ public class FailedTessageResource
    public string Body { get; }
 
    ///<summary>How many attempts to handle the tessage have failed, including those before a restart of the<br/>
-   /// endpoint.</summary>
+   /// endpoint or a retry.</summary>
    public int FailedHandlingAttempts { get; }
 
    ///<summary>How long the handling had been failing when the endpoint's retry policy gave up.</summary>

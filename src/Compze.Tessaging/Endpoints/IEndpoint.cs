@@ -68,29 +68,25 @@ public interface IEndpoint : IAsyncDisposable
 
    ///<summary>Stops the endpoint. A stopped endpoint cannot be started again.</summary>
    ///<remarks>
-   /// <para>Disposing the endpoint also stops it, so most applications never call this method. Call it before you<br/>
-   /// dispose the endpoint if the container's components must be disposed on a specific thread, such as a UI<br/>
-   /// thread. Calling it again waits for the same stop.</para>
-   /// <para>The endpoint first finishes the work it has received: the calls that have arrived, the tessages in its<br/>
-   /// inbox, and the tevents queued for its observers. A call that arrives later is rejected, and its caller waits<br/>
-   /// for the endpoint's next process. These tessages stay in the inbox until the endpoint's next start: one that<br/>
-   /// waits to be retried and those ordered behind it, those in an offline partition<br/>
-   /// (<see cref="TessageBus.IOrderingPartitions"/>), and the tommands of nontransactional handlers, whose running<br/>
-   /// handling attempts are cancelled at once.</para>
-   /// <para>The stop then rejects units of work that begin to publish or send through the endpoint, with an<br/>
-   /// <see cref="InvalidOperationException"/>, and waits for those that have already begun to do so. So stop the<br/>
-   /// application's own work that uses the endpoint before you stop the endpoint.</para>
-   /// <para>After 30 seconds the stop is forced: the tokens of running handlers are cancelled, and no more<br/>
-   /// tessages are handled. A tessage that is not handled then is handled after the endpoint's next start. A<br/>
-   /// caller whose call was being executed may get a <see cref="Typermedia.TessageOutcomeUnknownException"/>. If<br/>
-   /// work is still running five seconds after that, this method throws a <see cref="TimeoutException"/>. The stop<br/>
-   /// goes on until the work has ended.</para>
+   /// <para>Disposing the endpoint also stops it. Call this method first if the container's components must be<br/>
+   /// disposed on a specific thread, such as a UI thread. Calling it again waits for the same stop.</para>
+   /// <para>The endpoint finishes the calls and tessages that it has received, and the tevents queued for its<br/>
+   /// observers. Calls that arrive later are rejected, and their callers wait for the endpoint's next process.<br/>
+   /// Some tessages stay in the inbox until the endpoint's next start: those that wait to be retried and those<br/>
+   /// ordered behind them, those in an offline partition (<see cref="TessageBus.IOrderingPartitions"/>), and the<br/>
+   /// tommands of nontransactional handlers, whose running handling attempts are cancelled at once.</para>
+   /// <para>Before you call this method, stop the application's own work that uses the endpoint. The stop waits<br/>
+   /// for each unit of work that has published or sent through the endpoint, and rejects those that begin to do so<br/>
+   /// later, with an <see cref="InvalidOperationException"/>.</para>
+   /// <para>After 30 seconds, the stop is forced: the tokens of running handlers are cancelled, and tessages that<br/>
+   /// have not been handled are left for the endpoint's next start. If work is still running five seconds later,<br/>
+   /// this method throws a <see cref="TimeoutException"/>, and the stop goes on until that work has ended.</para>
    ///</remarks>
    ///<param name="cancellationToken">Forces the stop at once, instead of after 30 seconds. It does not cancel the<br/>
    /// stop.</param>
    ///<exception cref="InvalidOperationException">The method was called in a unit of work that has published or<br/>
    /// sent through the endpoint, which the stop would wait for. The endpoint is still running. Disposing the<br/>
-   /// endpoint there throws the same exception.</exception>
+   /// endpoint there throws it too.</exception>
    ///<exception cref="TimeoutException">Work was still running five seconds after the stop was forced.</exception>
    Task StopAsync(CancellationToken cancellationToken = default);
 

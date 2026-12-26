@@ -41,7 +41,7 @@ public sealed class EndpointRegistryServer : IAsyncDisposable
    public IPEndPoint Address { get; }
 
    ///<summary>Completes when the server has stopped. Faults if the server stopped because it could not accept a<br/>
-   /// connection, or if serving a process failed for another reason than that its connection ended.</summary>
+   /// connection, or if serving a process failed for a reason other than a lost connection.</summary>
    ///<remarks>When the server has stopped, every <see cref="NetworkEndpointRegistry"/> that was connected to it<br/>
    /// lists nothing, and keeps trying to connect to a server at the address.</remarks>
    public Task Stopped { get; }

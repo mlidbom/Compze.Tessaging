@@ -5,7 +5,7 @@ using Compze.UnitOfWork;
 namespace Compze.Tessaging.Typermedia;
 
 ///<summary>Registers handlers of tommands that run in a unit of work: <see cref="IAtMostOnceTypermediaTommand"/>s<br/>
-/// and strictly local tommands. Registering a handler of another type throws. Use<br/>
+/// and strictly local tommands. Registering a handler of another kind of tommand throws. Use<br/>
 /// <see cref="INonTransactionalTypermediaTommandHandlerRegistrar"/> for<br/>
 /// <see cref="INonTransactionalTypermediaTommand"/>s, and<br/>
 /// <see cref="TessageBus.IExactlyOnceTommandHandlerRegistrar"/> for exactly-once tommands.</summary>

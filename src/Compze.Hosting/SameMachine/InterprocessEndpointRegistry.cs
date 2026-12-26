@@ -70,8 +70,8 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
 
    ///<summary>Blocks until the listed addresses have changed, <paramref name="timeout"/> has passed, or<br/>
    /// <paramref name="cancellationToken"/> is cancelled.</summary>
-   ///<remarks>It returns as soon as an endpoint is announced or retracted, in any process. That the process of an<br/>
-   /// endpoint has crashed does not end the wait.</remarks>
+   ///<remarks>It returns as soon as an endpoint is announced or retracted, in any process. A crash of an<br/>
+   /// endpoint's process does not end the wait.</remarks>
    public void AwaitPossibleMembershipChange(TimeSpan timeout, CancellationToken cancellationToken)
    {
       try

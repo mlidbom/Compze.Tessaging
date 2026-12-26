@@ -8,8 +8,8 @@ namespace Compze.Tessaging.TessageBus;
 ///<remarks>
 /// <para>The tevent's handlers in this endpoint run in the caller's transaction, before the publish returns. If<br/>
 /// one throws, the publish throws.</para>
-/// <para>Only if the unit of work commits, the tevent is passed to this endpoint's observers, and delivered to<br/>
-/// other endpoints that subscribe to it. The type of the tevent determines the delivery:</para>
+/// <para>The tevent is passed to this endpoint's observers, and delivered to other endpoints that subscribe to it,<br/>
+/// only if the unit of work commits. Its type determines how it is delivered to them:</para>
 /// <list type="bullet">
 /// <item><description>An <see cref="IExactlyOnceTevent"/> is delivered exactly once.</description></item>
 /// <item><description>Any other <see cref="IRemotableTevent"/> is delivered best-effort: it can be lost.<br/>
