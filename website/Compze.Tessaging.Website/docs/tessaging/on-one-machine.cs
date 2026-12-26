@@ -23,7 +23,7 @@ using Compze.TypeIdentifiers.DependencyInjection;
 namespace Compze.Tessaging.Documentation.OnOneMachine;
 
 #region tapi
-//In the tapi, an assembly both processes reference.
+//In the tapi, an assembly that both processes reference.
 public sealed class DesktopEndpoint : IEndpointIdentity
 {
    public static string Name => "Desktop";
@@ -60,7 +60,7 @@ class DesktopSuiteEnvironment : IEndpointEnvironment
       .NamedPipeEndpointTransport()
       .ParticipateIn(_registry);
 
-   //Called only for exactly-once endpoints, and this suite has none: nothing in it is stored anywhere.
+   //Called only for exactly-once endpoints. This application has none, so it needs no database.
    public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) =>
       throw new NotSupportedException("The desktop suite's endpoints are all best-effort endpoints.");
 }
@@ -104,19 +104,19 @@ static class SelfUpdatingDesktopProcess
 
       await updateDownloaded;
       #region handing_over
-      //The updated desktop process starts once this one has exited, and announces the desktop's endpoint within 30 seconds.
+      //The updated desktop process starts after this one has exited, and announces the desktop's endpoint within 30 seconds.
       await desktop.HandOverToSuccessorAsync(TimeSpan.FromSeconds(30));
       #endregion
    }
 }
 
 #region client_process
-//A tool that has the desktop show its window, and then exits. It hosts no endpoint.
+//A tool that makes the desktop show its window, and then exits. It hosts no endpoint.
 static class ShowDesktopTool
 {
    internal static async Task RunAsync(DirectoryInfo suiteDirectory)
    {
-      //The client uses the registry until it is disposed, so the registry is declared first, which disposes it last.
+      //The client uses the registry until it is disposed. The registry is declared first, so it is disposed last.
       using var registry = InterprocessEndpointRegistry.OpenOrCreate("DesktopSuite.EndpointRegistry", suiteDirectory);
       await using var client = TypermediaClient.Build(new MicrosoftContainerBuilder(), registry, it => it
          .ConfigureTransport(registrar => registrar.NamedPipeEndpointTransportClient())
@@ -140,7 +140,7 @@ static class DesktopStarter
 #region indexer_process
 class IndexerEndpointDeclaration : BestEffortEndpointDeclaration<IndexerEndpoint>
 {
-   //Tevents published before the desktop is discovered are held for it, not lost.
+   //Tevents that are published before the desktop is discovered are held for it, and not lost.
    protected override IReadOnlyList<EndpointId> RequiredPeers => [DesktopEndpoint.Id];
 
    protected override void RegisterComponents(IComponentRegistrar registrar) => registrar
