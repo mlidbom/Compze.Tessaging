@@ -9,6 +9,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **The texts of some exceptions are reworded,** in shorter sentences and standard technical English. The exception types and the values in the
   messages are unchanged. If your tests look for a text, check them.
 
+## 0.121.2-alpha
+
+- **The documentation comments and the README are rewritten,** and nearly every public type and member has a documentation comment now. No public type or member
+  changed.
+
 ## 0.121.1-alpha
 
 - No changes of its own: every release publishes all the packages of Compze.Tessaging's repository.

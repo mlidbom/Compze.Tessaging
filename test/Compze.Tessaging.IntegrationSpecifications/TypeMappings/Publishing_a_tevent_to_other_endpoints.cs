@@ -48,6 +48,51 @@ public class Publishing_a_tevent_to_other_endpoints : UniversalTestBase
       Invoking(() => Publish(new ContravariantTevent())).Must().Throw<InvalidOperationException>()
                                                          .Which.Message.Must().Contain("is contravariant");
 
+   [PCT] public void succeeds_for_a_tevent_with_a_type_parameter_whose_constraint_names_the_parameter_itself() => Publish(new SelfConstrainedTevent());
+
+   [PCT] public void succeeds_for_a_tevent_with_a_type_parameter_whose_constraint_names_the_parameter_itself_as_the_argument_of_a_contravariant_type_parameter() => Publish(new ComparableTevent());
+
+   [PCT] public void succeeds_for_a_tevent_with_a_type_parameter_constrained_to_types_with_a_parameterless_constructor() => Publish(new ConstructibleTevent());
+
+   [PCT] public void succeeds_for_a_tevent_with_a_type_parameter_whose_constraint_names_another_type_parameter() => Publish(new PairTevent());
+
+   [PCT] public void succeeds_although_the_endpoint_does_not_map_a_type_that_a_constraint_on_a_type_parameter_around_it_makes_impossible() => Publish(new LetterBoxTevent());
+
+   [PCT] public void succeeds_although_the_endpoint_does_not_map_an_interface_that_a_constraint_naming_the_type_parameter_itself_makes_impossible() => Publish(new EntityTevent());
+
+   [PCT] public void throws_for_a_type_the_endpoint_does_not_map_that_can_be_the_argument_of_a_constrained_type_parameter() =>
+      AssertPublishingThrowsNamingUnmappedType<UnmappedMail>(new ConstructibleTeventWithUnmappedBaseClass());
+
+   [PCT] public void throws_for_a_type_the_endpoint_does_not_map_that_can_be_a_type_argument_only_together_with_another_argument_for_the_type_parameter_that_its_constraint_names() =>
+      AssertPublishingThrowsNamingUnmappedType<IUnmappedSigned>(new PairTeventWithUnmappedInterface());
+
+   [PCT] public void throws_for_a_type_the_endpoint_does_not_map_that_a_constraint_makes_impossible_in_one_of_the_tevents_interfaces_but_not_in_another() =>
+      AssertPublishingThrowsNamingUnmappedType<UnmappedMail>(new BoxAndLetterBoxTevent());
+
+   [PCT] public void throws_for_a_type_the_endpoint_does_not_map_that_can_be_an_argument_only_of_a_type_that_violates_the_constraint_with_its_present_argument() =>
+      AssertPublishingThrowsNamingUnmappedType<UnmappedMail>(new ConversionTevent());
+
+   [PCT] public void throws_for_a_supertype_of_the_element_type_of_an_array_that_the_endpoint_does_not_map() =>
+      AssertPublishingThrowsNamingUnmappedType<UnmappedMail>(new LetterListTevent());
+
+   [PCT] public void throws_for_a_supertype_of_the_element_type_of_an_array_with_two_dimensions_that_the_endpoint_does_not_map() =>
+      AssertPublishingThrowsNamingUnmappedType<UnmappedMail>(new LetterGridTevent());
+
+   [PCT] public void throws_for_a_supertype_of_the_element_type_of_an_array_of_arrays_that_the_endpoint_does_not_map() =>
+      AssertPublishingThrowsNamingUnmappedType<UnmappedMail>(new LetterListOfListsTevent());
+
+   [PCT] public void throws_for_a_supertype_of_a_type_argument_of_the_element_type_of_an_array_that_the_endpoint_does_not_map() =>
+      AssertPublishingThrowsNamingUnmappedType<UnmappedMail>(new LetterBoxListTevent());
+
+   [PCT] public void throws_for_a_supertype_of_the_element_type_of_an_array_constrained_to_collections_of_it_that_the_endpoint_does_not_map() =>
+      AssertPublishingThrowsNamingUnmappedType<UnmappedMail>(new MailCollectionTevent());
+
+   [PCT] public void succeeds_although_the_endpoint_does_not_map_a_supertype_of_the_element_type_of_an_array_that_a_constraint_makes_impossible() => Publish(new LetterCollectionTevent());
+
+   void AssertPublishingThrowsNamingUnmappedType<TUnmapped>(ITevent tevent) =>
+      Invoking(() => Publish(tevent)).Must().Throw<InvalidOperationException>()
+                                     .Which.Message.Must().Contain($"no type mapping for {typeof(TUnmapped).FullName}, from the assembly Compze.Tessaging.IntegrationSpecifications");
+
    class PublishingEndpoint : BestEffortEndpointDeclaration<PublishingEndpoint>, IEndpointIdentity
    {
       public static string Name => "PublishingEndpoint";

@@ -83,7 +83,9 @@ partial class HandlerAvailability : IHandlerAvailability
                 : HasUnambiguousTypermediaRoute(tessageType);
    }
 
-   bool HasBindableReceiver(Type tommandType) => _router.FindLiveHandlerConnection(tommandType) != null || _peerRegistry.GetHandlerIds(tommandType).Count == 1;
+   bool HasBindableReceiver(Type tommandType) => GetReceiverCandidates(tommandType).SoleCandidateId != null;
+
+   ReceiverCandidates GetReceiverCandidates(Type tommandType) => ReceiverCandidates.Get(_router, _peerRegistry, tommandType);
 
    bool HasUnambiguousTypermediaRoute(Type tessageType)
    {
@@ -93,12 +95,17 @@ partial class HandlerAvailability : IHandlerAvailability
 
    string DescribeHandlerUnavailability(Type tessageType)
    {
-      if(!tessageType.Is<IAtLeastOnceTommand>() && _router.GetTypermediaRoutes(tessageType) is { Count: > 1 } ambiguousRoutes)
-         return $"{tessageType.GetFullNameCompilable()} (more than one connected endpoint handles it: {string.Join(", ", ambiguousRoutes.Select(route => route.HandlerEndpointId))})";
+      if(GetConnectedHandlerIds(tessageType) is { Count: > 1 } connectedHandlerIds)
+         return $"{tessageType.GetFullNameCompilable()} (more than one connected endpoint handles it: {string.Join(", ", connectedHandlerIds)})";
 
       var knownHandlerIds = _peerRegistry.GetHandlerIds(tessageType);
       return knownHandlerIds.Count == 0
                 ? $"{tessageType.GetFullNameCompilable()} (no endpoint that this endpoint has discovered handles it)"
                 : $"{tessageType.GetFullNameCompilable()} (none of the known peers that handle it is connected: {string.Join(", ", knownHandlerIds)})";
    }
+
+   IReadOnlyList<EndpointId> GetConnectedHandlerIds(Type tessageType) =>
+      tessageType.Is<IAtLeastOnceTommand>()
+         ? _router.GetConnectedTommandHandlerIds(tessageType)
+         : [.._router.GetTypermediaRoutes(tessageType).Select(route => route.HandlerEndpointId)];
 }

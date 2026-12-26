@@ -8,42 +8,55 @@ without an exception.
 
 ## The design
 
-- **A type that isn't mapped gets no route.** `Advertisement.ResolvedAdvertisement` resolves every advertisement, for
-  `Peers.KnownPeer` and for `Routing.TypermediaRouter`, the router of both an endpoint and a `Client.TypermediaClient`.
-  It leaves out a type id that the local `ITypeMap` can't resolve (`ITypeMap.TryGetId(string)`).
-- **For tommands and tueries, this can't lose a receiver.** Exactly-once tommands, typermedia tommands and tueries match
-  only their own type. An endpoint maps every type that it sends, because it needs the type's id to serialize the
-  tessage. The mapping is one-to-one. So a type id that the endpoint can't resolve isn't the id of anything that it
-  sends.
-- **For tevents, an assertion at the publish ensures it.** A subscription matches every published wrapper type that is
-  assignable to it. `Routing.TeventTypeClosures` asserts, once for each wrapper type, that the publisher maps the
-  tevent's *type closure*: every type that a subscription matching the tevent can be built from. So the publisher can
-  resolve every subscription that matches the tevent, and a subscription that it can't resolve matches nothing that it
-  publishes.
-  - The assertion runs before the participating handlers, for both exactly-once and best-effort delivery.
-  - It runs again on an outbox row, before `Outbox.PeerLifecycleObserver` decides that the peer no longer accepts the
-    tevent. The row may come from an earlier process of the endpoint, which mapped more types.
-- **What the type closure contains.** A subscription is a type that is assignable to
-  `TessageTypes.IPublisherTevent<IRemotableTevent>`, and that the published wrapper type is assignable to. So it is
-  either a supertype of the wrapper type, or such a supertype with other type arguments, which variance allows:
-  - *A covariant type argument* can be replaced by any of its supertypes with which the surrounding type is still a
-    subscription. The type closure includes these.
-  - *The argument of an invariant type parameter, or an argument that is a value type,* can't be replaced.
-  - *A contravariant type argument* can be replaced by any type derived from it, in any assembly. So publishing a tevent
-    whose type closure contains a contravariant type parameter throws an exception.
-- **How the type closure is computed.** Each type is visited once, at the first position in which it can be a part of a
-  subscription. If it can also occur in another position, its type arguments can be replaced by the same types there,
-  unless the constraints on the surrounding type parameters differ. We know of no such case. A constraint that refers to
-  another type parameter isn't checked before the type is constructed, so in such a case `MakeGenericType` throws an
-  exception, and the problem isn't silent.
-- **A tevent of a type that the receiver doesn't map is a fatal failure of the receiver**
-  (`Transport.ReceivedTessageTypes`). A tessage arrives only if the receiver's advertisement matches it, and the
-  advertisement lists only types that the receiver maps. So the type of such a tevent is new in a newer version of its
-  tapi assembly than the receiver runs, and it matches a subscription through a supertype. The receiver can't handle the
-  tevent, and must not skip it. The exception names the type, and the name and version of each assembly that declares a
-  part of it, as the sender has them. The sender includes this in every request (`TransportRequest.PayloadTypeName` and
-  `TransportRequest.ExactlyOnceTessage.TypeName`), because the receiver has no information about a type that it doesn't
-  map.
+- **What isn't mapped gets no route.** `ResolvedAdvertisement` is the one place an advertisement is resolved, for
+  `KnownPeer` and `TypermediaRouter`, the router of an endpoint and of a `TypermediaClient`. A type id the local `ITypeMap` can't resolve
+  (`ITypeMap.TryGetId(string)`) is left out.
+- **That's safe for the single-handler kinds by construction.** Exactly-once tommands, typermedia tommands and tueries
+  match only their own type. Whatever an endpoint sends, it maps, as it needs the type's id to serialize it, and a mapping
+  is one-to-one, so a type id it can't resolve names nothing it sends.
+- **For tevents, publishing asserts it.** A subscription matches every published wrapper assignable to it.
+  `TeventTypeClosures` asserts, once per wrapper type, that the publisher maps the tevent's **type-closure**: every type
+  a subscription matching the tevent can be built from. Then every subscription that matches the tevent resolves at the
+  publisher, so one it can't resolve matches nothing it publishes. The assertion runs before participation, for both
+  remote legs, and again on an outbox row before deciding the peer no longer accepts it (`Outbox.PeerLifecycleObserver`), since
+  the row may come from an earlier run of the endpoint that mapped more.
+- **The type-closure:** a subscription is a type assignable to `IPublisherTevent<IRemotableTevent>` that the published
+  wrapper is assignable to: one of its supertypes, or one with type arguments changed through variance. A covariant
+  argument may become any of its supertypes that still makes the type around it a subscription, so the walk follows
+  those. Invariant parameters and value-type arguments leave the argument as it is. A contravariant parameter lets the
+  argument become any type derived from it, in any assembly, so publishing a tevent whose type-closure has one throws.
+  - **When in doubt, a type is included.** The endpoint must then map a type that perhaps no subscription can contain,
+    which fails loudly. Leaving out one that a subscription can contain would lose the tevent silently.
+  - `CovariantPosition` leaves out a supertype of an argument only when no valid type can have that supertype there,
+    nor any type that variance makes of it, whatever the other arguments become. These violated constraints show it:
+    - One that refers to no type parameter, such as `new()` or an interface.
+    - One whose generic type the supertype doesn't implement, such as `where T : IEntity<T>` for `object`.
+    - `where T : IComparable<T>`, if the supertype isn't convertible to what it is comparable to.
+    - Any constraint, if variance can't change the supertype, and no constraint relates the type parameter to another one
+      whose argument can be replaced.
+  - Two cases where a violated constraint doesn't show it:
+    - `IPair<out T, out U> where U : T`: `IPair<Derived, IOther>` is invalid if `Derived` doesn't implement `IOther`, but
+      `IPair<object, IOther>` can be a valid subscription.
+    - `ITevent<out T> where T : IConvertibleTo<T>`, with `IBox<out T> : IConvertibleTo<IBox<Base>>`: `ITevent<IBox<Derived>>`
+      is invalid, but `ITevent<IBox<Base>>` is valid.
+  - An array is walked like a type with a covariant argument, its element type: `Derived[]` converts to `Base[]`. It also
+    converts to `IList<Base>`, although `IList<T>` is invariant, but `Base[]` is then possible too, so `Base` is found.
+  - The walk visits a type once for each position where it can be, as the constraints there decide what its own
+    arguments can become. It checks them against the constraints on the type around them and on the one around that, but
+    no further out, so that the check depends on nothing but what identifies the visit. So it also includes what only a
+    constraint further out makes impossible, as with `where T : IHolder<IHolder<Derived>>`.
+  - .NET's own types are always mapped, so whether the walk finds those makes no difference to publishing. But they must be
+    in the closure stored with a held tevent, or the tevent is deleted instead of stranded.
+  - **Not covered:** the runtime converts an array of integers or enums to an array of any enum with the same underlying
+    type, such as `int[]` to `DayOfWeek[]`, although C# doesn't. That enum can be in any assembly, so nothing can list the
+    possible ones, and throwing would forbid even `byte[]` as an argument. So a publisher that doesn't map such an enum misses
+    a subscription to a tevent with an array of it, without an exception.
+- **A tevent of a type the receiver doesn't map is fatal at the receiver** (`ReceivedTessageTypes`). A tessage arrives
+  only where the receiver's advertisement routes it, which lists only types it maps, so such a tevent is one whose type
+  is new in a newer version of its contract assembly than the receiver runs, matching a subscription through a
+  supertype. The receiver can't handle it and must not skip it. Its failure names the type, and the name and version of
+  each assembly the type's parts are declared in, as the sender has them: every transport request carries them
+  (`TransportRequest.PayloadTypeName`), since the receiver can't know a type it doesn't map.
 
 ## Rules for the versions of a tapi (Magnus, 2026-11-28 and 2026-12-01)
 
