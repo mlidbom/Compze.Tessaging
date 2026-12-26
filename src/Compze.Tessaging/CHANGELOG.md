@@ -4,6 +4,12 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+- **The texts of the exceptions and log messages are reworded,** in shorter sentences and standard technical English. The exception types, the log
+  levels and the values in the messages are unchanged. If your code, your tests or a log monitor look for a text, check them. For example, an endpoint
+  that `stopped on a fatal failure in its own machinery` is now one that `stopped on an internal fatal failure`.
+
 ## 0.121.1-alpha
 
 - **Fixed: over TCP, some failures to connect to an endpoint gave you a `SocketException`, where the documentation promises an `IOException`.** It's the

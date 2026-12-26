@@ -4,6 +4,11 @@ All notable changes to Compze.Hosting will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+- **The texts of the exceptions and log messages are reworded,** in shorter sentences and standard technical English. The exception types, the log
+  levels and the values in the messages are unchanged. If your code, your tests or a log monitor look for a text, check them.
+
 ## 0.121.1-alpha
 
 - No changes of its own: every release publishes all the packages of Compze.Tessaging's repository.
