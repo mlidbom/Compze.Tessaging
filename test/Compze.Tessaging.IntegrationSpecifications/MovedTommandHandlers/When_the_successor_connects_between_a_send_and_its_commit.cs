@@ -11,10 +11,10 @@ public abstract class When_the_successor_connects_between_a_send_and_its_commit 
    {
       await Original.StartAsync();
       await StartSenderAsync();
-      await AwaitSenderIsConnectedToAsync(Original);
-      _send = await StartUnitOfWorkThatSendsAsync(1);
+      await AwaitSenderConnectionsAsync(Original);
+      _send = await StartUncommittedSendAsync(1);
       await Successor.StartAsync();
-      await AwaitSenderIsConnectedToAsync(Original, Successor);
+      await AwaitSenderConnectionsAsync(Original, Successor);
    }
 
    public class and_the_original_stays_connected : When_the_successor_connects_between_a_send_and_its_commit

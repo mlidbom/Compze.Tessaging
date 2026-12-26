@@ -12,17 +12,17 @@ public class Given_tommands_bound_to_an_endpoint_that_returns_while_its_successo
    {
       await StartSenderAsync();
       await Original.StartAsync();
-      await AwaitSenderIsConnectedToAsync(Original);
+      await AwaitSenderConnectionsAsync(Original);
       await Original.StopAsync();
       foreach(var number in new[] { 1, 2, 3 }) await SendAsync(number);
 
       await Successor.StartAsync();
-      await AwaitSenderIsConnectedToAsync(Successor);
+      await AwaitSenderConnectionsAsync(Successor);
       await SendAsync(4);
       _handledBySuccessor = await Successor.AwaitNextHandledAsync(1);
 
       await Original.StartAsync();
-      await AwaitSenderIsConnectedToAsync(Original, Successor);
+      await AwaitSenderConnectionsAsync(Original, Successor);
       _handledByOriginal = await Original.AwaitNextHandledAsync(3);
    }
 

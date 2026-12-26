@@ -24,7 +24,7 @@ namespace Compze.Tessaging.InternalSpecifications;
 
 public class The_folder_of_the_tommand_runner_locks : UniversalTestBase
 {
-   const int ManyEndpoints = 10;
+   const int ConcurrentEndpointCount = 10;
    readonly DirectoryInfo _folder = TestProcessDirectory.GetOrCreateSubdirectory("TommandRunnerLockFolders").CreateSubdirectory(Guid.NewGuid().ToString("N"));
    readonly List<TestingEndpointHost> _hosts = [];
    Guid _legacyGenerationStoreId;
@@ -44,7 +44,7 @@ public class The_folder_of_the_tommand_runner_locks : UniversalTestBase
 
    [PCT] public async Task many_endpoints_start_and_stop_at_once()
    {
-      var hosts = await Task.WhenAll(1.Through(ManyEndpoints).Select(_ => StartWorkerAsync()));
+      var hosts = await Task.WhenAll(1.Through(ConcurrentEndpointCount).Select(_ => StartWorkerAsync()));
       await Task.WhenAll(hosts.Select(it => it.DisposeAsync().AsTask())).WaitAsync(TimeSpan.FromSeconds(30));
    }
 

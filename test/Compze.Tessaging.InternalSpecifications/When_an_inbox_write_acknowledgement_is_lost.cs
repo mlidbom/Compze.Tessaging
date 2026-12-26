@@ -69,7 +69,7 @@ public class When_an_inbox_write_acknowledgement_is_lost
          await storage.MarkCommitted.Task.WaitAsync(TestTimeout);
          var retryTask = inbox.RetryAsync(head.Id, CancellationToken.None);
          try { retryTask.IsCompleted.Must().BeFalse(); }
-         finally { storage.LoseMarkAcknowledgement.TrySetResult(); }
+         finally { storage.MarkAcknowledgementLossTrigger.TrySetResult(); }
          try { await retryTask.WaitAsync(TestTimeout); }
          catch(OperationCanceledException) when(retryTask.IsCanceled) {} //The fatal stop cancelled the pending retry.
       }
@@ -158,7 +158,7 @@ public class When_an_inbox_write_acknowledgement_is_lost
       readonly Inbox.ITessageStorage _inner = inner;
       readonly LostAcknowledgement _lostAcknowledgement = lostAcknowledgement;
       internal TaskCompletionSource MarkCommitted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-      internal TaskCompletionSource LoseMarkAcknowledgement { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+      internal TaskCompletionSource MarkAcknowledgementLossTrigger { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
       internal ConcurrentQueue<TessageId> Claims { get; } = new();
       internal ConcurrentQueue<bool> FailedHandlingAttemptResults { get; } = new();
       public Task<bool> TryClaimForHandlingAsync(TransportTessage.Incoming tessage, CancellationToken cancellationToken)
@@ -178,7 +178,7 @@ public class When_an_inbox_write_acknowledgement_is_lost
          var markedAsFailedAt = await _inner.MarkAsFailedAsync(tessage, cancellationToken);
          if(_lostAcknowledgement != LostAcknowledgement.FailedMark) return markedAsFailedAt;
          MarkCommitted.SetResult();
-         await LoseMarkAcknowledgement.Task.WaitAsync(TestTimeout, CancellationToken.None);
+         await MarkAcknowledgementLossTrigger.Task.WaitAsync(TestTimeout, CancellationToken.None);
          throw new IOException("Terminal-mark acknowledgement lost.");
       }
       public Task StartAsync() => _inner.StartAsync();

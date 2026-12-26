@@ -37,7 +37,7 @@ public abstract class When_a_tevent_observer_calls_another_endpoint_while_its_en
 
    IReadOnlyList<Exception> WaitingCallFailures { get; set; } = [];
 
-   TimeSpan StopDurationFromCalls { get; set; }
+   TimeSpan TimeFromCallsToStopCompletion { get; set; }
 
    protected abstract Task CallAsync(IRemotableTypermediaNavigator navigator);
 
@@ -59,7 +59,7 @@ public abstract class When_a_tevent_observer_calls_another_endpoint_while_its_en
       var callsStartedAt = Stopwatch.GetTimestamp();
       _callingGate.Open();
       await stopTask;
-      StopDurationFromCalls = Stopwatch.GetElapsedTime(callsStartedAt);
+      TimeFromCallsToStopCompletion = Stopwatch.GetElapsedTime(callsStartedAt);
    }
 
    protected override async Task DisposeAsyncInternal()
@@ -187,7 +187,7 @@ public abstract class When_a_tevent_observer_calls_another_endpoint_while_its_en
 
       [PCT] public void the_stopped_endpoint_executes_neither_tuery() => _adderDeclaration.HandledTueries.Must().Be(0);
 
-      [PCT] public void the_stop_does_not_wait_for_the_stopped_endpoint() => StopDurationFromCalls.Must().BeLessThan(TimeSpan.FromSeconds(10));
+      [PCT] public void the_stop_does_not_wait_for_the_stopped_endpoint() => TimeFromCallsToStopCompletion.Must().BeLessThan(TimeSpan.FromSeconds(10));
    }
 
    sealed class CallerDeclaration(When_a_tevent_observer_calls_another_endpoint_while_its_endpoint_stops specification) : BestEffortEndpointDeclaration<CallerDeclaration>, IEndpointIdentity
