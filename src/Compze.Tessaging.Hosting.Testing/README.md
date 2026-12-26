@@ -1,10 +1,10 @@
 # Compze.Tessaging.Hosting.Testing
 
-`TestingEndpointHost` hosts production endpoint declarations in a test. Each host tracks tessages in flight, uses a private interprocess registry for discovery, and surfaces unobserved background failures when disposed: a test awaits the failures it expects. Its endpoints are built on clones of a shared root.
+`TestingEndpointHost` hosts your production endpoint declarations in a test. Each host has a private registry through which its endpoints discover each other, and tracks the tessages in flight. When you dispose the host, it throws each failure in the background that the test didn't await. The containers of its endpoints are clones of a shared root container.
 
 ## Host an exactly-once endpoint
 
-This example uses Microsoft DI, PostgreSQL and named pipes. Add the corresponding provider packages alongside this package: `Compze.DependencyInjection.Microsoft`, `Compze.Sql.PostgreSql.Testing` and `Compze.Tessaging.PostgreSql`.
+This example uses Microsoft's dependency injection container, PostgreSQL and named pipes. In addition to this package, it needs `Compze.DependencyInjection.Microsoft`, `Compze.Sql.PostgreSql.Testing` and `Compze.Tessaging.PostgreSql`.
 
 ```csharp
 var builder = new MicrosoftContainerBuilder();
@@ -18,23 +18,22 @@ var backend = host.RegisterEndpoint(new BackendEndpointDeclaration());
 await host.StartAsync();
 ```
 
-Select the pool on the root before declaring any named database. The production database declaration then draws connection strings from that pool. `UseDatabasePerEndpointId` uses the endpoint id as its reservation name. Distinct endpoints get distinct databases, and a restarted endpoint reopens its data for as long as that root lives. Supply a custom `configureDomainDatabase` binding for endpoints deliberately sharing a database.
-
-A host created without `configureDomainDatabase` binds no database, and leaves the binding to the environment each exactly-once endpoint is registered in: a decorator of the host's `Environment`, which binds the endpoint's own in its `ConfigureDomainDatabase`. Registering an endpoint that nothing binds a database of fails, naming the missing declaration.
-
-Add the SQL layer of each persistence feature the declaration uses. A best-effort endpoint only needs its transport.
-
-The builder overload builds and owns the root. Give the host an already built container to reuse the root and its databases across host restarts. Dispose it after the last host. Normal host disposal waits for tessages in flight and surfaces background failures. Use `DisposeWithoutAwaitingTessagesInFlightAsync()` for a test deliberately leaving work in flight. To wait for discovery among the host's endpoints, call `AwaitEndpointsHaveDiscoveredEachOtherAsync()` after starting.
+- **Databases:** select the database pool on the root before you declare any named database. The database declaration is the same as in production, but gets its connection strings from the pool. `UseDatabasePerEndpointId` gives each endpoint its own database, which is reserved by the endpoint's id. An endpoint that restarts gets the same database, with its data, for as long as the root exists. If endpoints must share a database, pass your own `configureDomainDatabase`.
+- **A host without `configureDomainDatabase`** declares no database. Each exactly-once endpoint must then be registered in an environment that declares one in its `ConfigureDomainDatabase`, such as a decorator of the host's `Environment`. Otherwise, registering the endpoint throws an exception that names the missing declaration.
+- **SQL layers:** add the SQL layer of each persistence feature that the declaration uses. A best-effort endpoint needs only its transport.
+- **The root container:** if you pass a container builder, the host builds the root and owns it. To use the same root and databases in several hosts, one after the other, pass a container that you have built, and dispose it after the last host.
+- **Discovery:** to wait until the host's endpoints have discovered each other, call `AwaitEndpointsHaveDiscoveredEachOtherAsync()` after the start.
+- **Disposal:** disposing the host waits until no tessages are in flight, and throws background failures. If a test intentionally leaves work in flight, use `DisposeWithoutAwaitingTessagesInFlightAsync()`.
 
 ## Register only the components a test needs
 
-Building an endpoint fails when its container can't supply what one of its handlers takes as parameters. A test of one part of a large endpoint may register only the components that part needs. It says so in the endpoint's declaration or environment, and the endpoint is built with the other handlers as they are:
+Building an endpoint fails if its container can't supply the dependencies of one of its handlers. If a test of one part of a large endpoint registers only the components of that part, turn this check off in the endpoint's declaration or environment. The endpoint still has all its handlers:
 
 ```csharp
 endpointBuilder.AllowHandlersWithMissingDependencies();
 ```
 
-A container without an endpoint makes the same check the first time its `LocalTessagingEngine` is used, and its builder has the same method:
+A container without an endpoint makes the same check the first time that its `LocalTessagingEngine` is used. The engine's builder has the same method:
 
 ```csharp
 builder.Registrar.LocalTessagingEngine(engine =>
@@ -44,106 +43,108 @@ builder.Registrar.LocalTessagingEngine(engine =>
 });
 ```
 
-A handler that lacks something fails when it runs. Such a test doesn't notice a component that the application forgot to register, so have another test compose the application as production does.
+A handler with a missing dependency fails when it runs. Such a test doesn't detect a component that the application forgot to register. So write another test that composes the application as in production.
 
 ## Check that something did not happen
 
-When there is a specific outcome to await, awaiting it is the stronger test. To check that an offline ordering partition's handler was never run, there is no such outcome. After sending the tommand, wait until no tessage is in flight, check the handler's attempt count, then bring the partition back online in the same host.
+If there is a specific outcome to await, await it, because this makes a stronger test. Sometimes there is none, such as when you check that the handler of an offline ordering partition never ran. In that case, send the tommand, wait until no tessages are in flight, check the number of handling attempts, and then bring the partition online again in the same host.
 
 ```csharp
 await host.AwaitNoTessagesInFlightAsync();
 ```
 
-`TestingEndpointHost.AwaitNoTessagesInFlightAsync` waits until no tessage is in flight in any endpoint of the host, including delivery, handling and queued tevent observations. It leaves the host running. If the timeout passes first (10 seconds by default), it throws an exception describing the outstanding work.
+`TestingEndpointHost.AwaitNoTessagesInFlightAsync` waits until no tessage is in flight in any endpoint of the host. This includes delivery, handling and queued observations of tevents. The host continues to run. If the timeout expires, by default after 10 seconds, the method throws an exception that describes the remaining work.
 
-- For a best-effort tevent, the publisher's host waits for the transport acknowledgement or a drop. The subscriber acknowledges after handling. Its host counts the tevent from arrival through handling or dismissal, even if the connection ends meanwhile. A host running both endpoints waits for both.
-- An inbox stops counting a tessage it holds while its ordering partition is offline. Bringing the partition back online puts it in flight again.
-- An ordered tessage stays in flight while it waits for another attempt. One set aside until its next attempt is due counts again when it rejoins the queue.
-- That holds only while nothing else publishes or brings work back into flight.
+- **A best-effort tevent** is in flight in the publisher's host until the subscriber acknowledges it, which it does after handling it, or until it is dropped. In the subscriber's host, it is in flight from its arrival until it has been handled or dropped, even if the connection ends meanwhile. If one host runs both endpoints, it waits for both.
+- **A tessage in an offline ordering partition** isn't in flight. It is again when the partition is online.
+- **A tessage that waits for its next handling attempt** is in flight if it is ordered. An unordered one is in flight again when the attempt is due.
+- **The result is only valid while nothing else publishes tessages or puts work in flight again.**
 
 ## Await the failure a test expects
 
-Disposing the host rethrows each failure of a tessage's handling that an endpoint marked failed. A test that means a tessage's handling to fail awaits that failure, which both specifies that it fails and prevents the host from rethrowing it:
+If an endpoint has marked a tessage failed, disposing the host throws that failure again. If a test expects the handling of a tessage to fail, it awaits the failure. This verifies the failure, and prevents the host from throwing it:
 
 ```csharp
 await sender.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new ShipOrderTommand(orderId));
 
 var failure = await host.AwaitHandlingFailureAsync<ShipOrderTommand>();
-//failure.Endpoint is the id of the endpoint that marked the tommand failed; failure.Exception is what its handling failed with.
+//failure.Endpoint is the id of the endpoint that marked the tommand failed. failure.Exception is the exception that the handling failed with.
 ```
 
-- **An endpoint marks a tessage failed once its retry policy gives up on it,** so the wait includes the handling attempts the policy allows. Give the endpoint a policy that gives up soon, such as `RetryPolicy.GiveUpAfter(TimeSpan.Zero)`.
-- **The type matches as a subscription does:** an interface matches each tessage type that implements it, and an exactly-once tevent matches by its own type, whichever publisher wrapper it travels in.
-- **Each failure is returned once, the earliest first,** and one that came before the call is returned at once. A test that expects several failures awaits each.
-- **With no such failure within the timeout,** 30 seconds unless given, it throws a `TimeoutException` that lists the failures nothing awaited, and the tessages still being retried.
+- **An endpoint marks a tessage failed when its retry policy gives up.** So the wait includes all handling attempts that the policy allows. Use a policy that gives up soon, such as `RetryPolicy.GiveUpAfter(TimeSpan.Zero)`.
+- **The type matches as for a subscription.** An interface matches every tessage type that implements it. An exactly-once tevent is matched by its own type, whatever its publisher wrapper.
+- **Each failure is returned once, the earliest first.** A failure that occurred before the call is returned immediately. If a test expects several failures, it awaits each one.
+- **If there is no such failure within the timeout,** which is 30 seconds by default, the method throws a `TimeoutException`. It lists the failures that nothing has awaited, and the tessages that are still being retried.
 
 ## Await the fatal stop a test expects
 
-An endpoint stops at once on a fatal failure of its own machinery, such as a tevent it can't deserialize, and its `Stopped` task faults with it. Disposing the host throws each such failure, so that a test fails when one of its endpoints stops in a way it didn't expect. A test that means an endpoint to stop so awaits the stop, which returns what the endpoint stopped on and prevents the host from throwing it:
+An endpoint stops immediately if it has a fatal failure itself, such as a tevent that it can't deserialize. Its `Stopped` task then faults with the failure. Disposing the host throws each such failure, so a test fails if one of its endpoints stops unexpectedly. If a test expects an endpoint to stop in this way, it awaits the stop. This returns the failure, and prevents the host from throwing it:
 
 ```csharp
 var fatalStop = await host.AwaitFatalStopAsync(subscriber);
-//fatalStop is what the subscriber's Stopped task faulted with.
+//fatalStop is the exception that the subscriber's Stopped task faulted with.
 ```
 
-- **Only a stop the endpoint's own fatal failure started counts.** A stop that disposal or a call of `StopAsync` started is not one: the call that started it throws what it failed on, and awaiting it throws an `InvalidOperationException` once the endpoint has stopped.
-- **When the endpoint hasn't stopped within the timeout,** 30 seconds unless given, it throws a `TimeoutException`.
+- **Only a stop that was started by the endpoint's own fatal failure counts.** If disposal or a call to `StopAsync` started the stop, that call throws the failures of the stop, and `AwaitFatalStopAsync` throws an `InvalidOperationException` when the endpoint has stopped.
+- **If the endpoint hasn't stopped within the timeout,** which is 30 seconds by default, the method throws a `TimeoutException`.
 
 ## Give an endpoint the discovery its production composition gives it
 
-Every endpoint registered in the host's `Environment` takes part in the host's private registry, and an endpoint discovers through exactly one registry. So an endpoint that should discover as it does in production, such as through another application's registry, runs in `EnvironmentWithoutEndpointRegistry` instead. It gives the endpoint everything `Environment` does but a place in the host's registry: the host's tracking of tessages in flight, the transport and the domain database. Decorate it with the endpoint's discovery, as the production composition decorates its production environment, and register the endpoint in the decorator:
+Every endpoint that you register in the host's `Environment` uses the host's private registry, and an endpoint can discover others through only one registry. If an endpoint must use the same discovery as in production, such as another application's registry, use `EnvironmentWithoutEndpointRegistry`. It provides the tracking of tessages in flight, the transport and the domain database, like `Environment`, but not the host's registry. Write a decorator that adds the endpoint's discovery, and register the endpoint in it:
 
 ```csharp
-sealed class DiscoveringTheBackOffice(IEndpointEnvironment ofTheHost, IEndpointRegistry backOffice) : IEndpointEnvironment
+sealed class BackOfficeDiscoveryEnvironment(IEndpointEnvironment hostEnvironment, IEndpointRegistry backOfficeRegistry) : IEndpointEnvironment
 {
-   readonly IEndpointEnvironment _ofTheHost = ofTheHost;
-   readonly IEndpointRegistry _backOffice = backOffice;
+   readonly IEndpointEnvironment _hostEnvironment = hostEnvironment;
+   readonly IEndpointRegistry _backOfficeRegistry = backOfficeRegistry;
 
    public void Configure(EndpointBuilder endpointBuilder)
    {
-      _ofTheHost.Configure(endpointBuilder);
-      endpointBuilder.DiscoverEndpointsThrough(_backOffice);
+      _hostEnvironment.Configure(endpointBuilder);
+      endpointBuilder.DiscoverEndpointsThrough(_backOfficeRegistry);
    }
 
-   public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) => _ofTheHost.ConfigureDomainDatabase(endpointBuilder);
+   public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) => _hostEnvironment.ConfigureDomainDatabase(endpointBuilder);
 }
 
 var frontend = host.RegisterEndpoint(new FrontendEndpointDeclaration(),
-                                     new DiscoveringTheBackOffice(host.EnvironmentWithoutEndpointRegistry, backOfficeRegistry));
+                                     new BackOfficeDiscoveryEnvironment(host.EnvironmentWithoutEndpointRegistry, backOfficeRegistry));
 ```
 
-Such an endpoint finds none of the host's other endpoints, and none of them finds it. `AwaitEndpointsHaveDiscoveredEachOtherAsync()` leaves it out: it awaits only the endpoints in the host's registry.
+Such an endpoint and the host's other endpoints don't discover each other. `AwaitEndpointsHaveDiscoveredEachOtherAsync()` awaits only the endpoints in the host's registry, and ignores this one.
 
-A pure Typermedia client uses `TypermediaClient.Build` in its own container, with the selected client transport (`NamedPipeEndpointTransportClient()` or `TcpEndpointTransportClient()`), its own type mappings, and a registry that lists the endpoints it calls: `IEndpointRegistry.FromAddresses(endpoint.Address!)` for one endpoint. See [Calling endpoints from a pure Typermedia client in a test](Typermedia/README.md).
+To test a client that hosts no endpoint, build a `TypermediaClient` with `TypermediaClient.Build`. It has its own container, a client transport (`NamedPipeEndpointTransportClient()` or `TcpEndpointTransportClient()`), its own type mappings, and a registry that lists the endpoints that it calls. For a single endpoint, use `IEndpointRegistry.FromAddresses(endpoint.Address!)`. See [Calling endpoints from a pure Typermedia client in a test](Typermedia/README.md).
 
 ## Stand in for an endpoint whose connections fail
 
-To specify what a client does when its connection to an endpoint fails, give it the address of an `IConnectionFailingEndpoint`. It listens as an endpoint of the chosen transport does, serves nothing, and fails each connection a client opens to it in the way a `ConnectionFailure` says.
+To test what a client does when its connection to an endpoint fails, pass it the address of an `IConnectionFailingEndpoint`. This listens like an endpoint with the chosen transport, but serves nothing. Every connection to it fails, in the way that you specify with a `ConnectionFailure`.
 
 ```csharp
 await using var endpoint = IConnectionFailingEndpoint.StartListeningOnNamedPipe(
    ConnectionFailure.ImmediateDisconnect,
    onClientConnected: () => serverProcess.Kill(entireProcessTree: true));
 
-//Give endpoint.Address to the client under test, as it would get any endpoint's address.
+//Pass endpoint.Address to the client under test, like the address of any endpoint.
 ```
 
-`StartListeningOnTcp(IPAddress.Loopback, ...)` listens over TCP instead.
+To listen on TCP, use `StartListeningOnTcp(IPAddress.Loopback, ...)`.
 
-- **`ConnectionFailure.ImmediateDisconnect`** breaks each connection as soon as the client has opened it, before the client could send anything over it, as a connection breaks when the endpoint's process ends. The client is notified that nothing it requested was done: a `TessageNotExecutedException`.
-- **`onClientConnected`,** which is optional, runs as each client connects, before its connection fails: the moment for the test to act, such as ending the process the client would otherwise have reached.
-- **Disposing the endpoint** stops it, and throws what failed meanwhile, such as `onClientConnected`.
+- **`ConnectionFailure.ImmediateDisconnect`** closes each connection immediately after the client has opened it, before the client can send anything. This is what happens when an endpoint's process ends. The client gets a `TessageNotExecutedException`, because nothing that it requested was done.
+- **`onClientConnected`** is optional. It runs for each client that connects, before the connection fails. Use it, for example, to end the process that the client would otherwise have reached.
+- **Disposing the endpoint** stops it, and throws the failures that have occurred, such as an exception from `onClientConnected`.
 
-The ways a connection can fail are Compze's to add, each a `ConnectionFailure` of its own.
+Only Compze can add new kinds of `ConnectionFailure`.
 
 ## Where a host stores its files
 
-A host stores its files, such as its endpoint registry, in a directory of the test process's own, `Compze/Tests/<process id>` under the temp folder. The test process deletes it, with everything in it, as it exits, so a test run leaves nothing behind in the temp folder; a process that is killed, or crashes, leaves its directory.
+A host stores its files, such as its endpoint registry, in a directory of the test process: `Compze/Tests/<process id>` in the temp folder. The test process deletes this directory when it exits. If the process crashes or is killed, the directory remains.
 
-The tommand runner locks of its endpoints are the exception: every test process on the machine shares them, in `Compze/Tests/TommandRunners` under the temp folder, so that the next test process takes over an endpoint whose test process was killed while it ran, as when a debugger is stopped. A lock's files are deleted as it is released, and those a killed test process left, at another process's first take. The host stores every endpoint's locks there, whatever environment the endpoint is registered in and however its database is bound, unless the endpoint declares a folder of its own with `ExactlyOnceEndpointBuilder.StoreTommandRunnerLocksIn`: never in `Compze/TommandRunners` in the local application data folder of the account running the tests, where the account's production endpoints store theirs.
+- **A file that is still open when the process exits can't be deleted on Windows.** An example is a file of a host that was never disposed. The process deletes the other files, and writes the names of the remaining ones to standard error, which VSTest includes in the TRX file of the test run.
+- **A process that the test process starts uses the same directory.** It inherits it through the environment variable `COMPZE_TEST_PROCESS_DIRECTORY`. Its own testing hosts store their files there, and it leaves the deletion to the test process.
 
-- **A file still open as the process exits can't be deleted on Windows,** such as one of a host that was never disposed. The process deletes the rest, and names what it left on standard error, which VSTest writes to the run's TRX file.
-- **A process the test process starts inherits the directory** through the environment variable `COMPZE_TEST_PROCESS_DIRECTORY`. Its own testing hosts store their files there, beside those of the hosts it coordinates with, and it leaves deleting the directory to the test process.
+The tommand runner locks of the endpoints are stored elsewhere, in `Compze/Tests/TommandRunners` in the temp folder. All test processes on the machine share this folder. So if a test process is killed, such as when you stop a debugger, the next test process can take over its endpoints. The files of a lock are deleted when the lock is released. Files from a killed test process are deleted when another process takes its first lock.
+
+The host stores the locks of all its endpoints there, whatever their environment and database declaration, unless an endpoint specifies its own folder with `ExactlyOnceEndpointBuilder.StoreTommandRunnerLocksIn`. It never uses `Compze/TommandRunners` in the local application data folder of the account that runs the tests, where the account's production endpoints store their locks.
 
 ## Installation
 
