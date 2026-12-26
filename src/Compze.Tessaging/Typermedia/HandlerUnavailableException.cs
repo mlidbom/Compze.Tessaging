@@ -14,7 +14,8 @@ namespace Compze.Tessaging.Typermedia;
 ///<remarks>
 /// <para>The call first waits for the endpoint, up to the handler-availability timeout of the calling endpoint or<br/>
 /// <see cref="TypermediaClient"/>. So an endpoint that only restarts does not cause it. It is thrown at once if<br/>
-/// the calling endpoint is stopping or the client is being disposed.</para>
+/// the calling endpoint is stopping or the client is being disposed. For an<br/>
+/// <see cref="IEndpointAddressedTypermediaTessage"/>, only the endpoint that it is addressed to counts.</para>
 /// <para>The inner exception says why the endpoint is not available, such as an<br/>
 /// <see cref="EndpointStoppingBeforeExecutionException"/>, an <see cref="IOException"/> or a<br/>
 /// <see cref="ProtocolVersionMismatchException"/>, or why the client cannot read its registry. It is null if<br/>

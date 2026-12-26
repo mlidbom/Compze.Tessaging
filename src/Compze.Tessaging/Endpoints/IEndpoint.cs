@@ -78,9 +78,10 @@ public interface IEndpoint : IAsyncDisposable
    /// <para>Before you call this method, stop the application's own work that uses the endpoint. The stop waits<br/>
    /// for each unit of work that has published or sent through the endpoint, and rejects those that begin to do so<br/>
    /// later, with an <see cref="InvalidOperationException"/>.</para>
-   /// <para>After 30 seconds, the stop is forced: the tokens of running handlers are cancelled, and tessages that<br/>
-   /// have not been handled are left for the endpoint's next start. If work is still running five seconds later,<br/>
-   /// this method throws a <see cref="TimeoutException"/>, and the stop goes on until that work has ended.</para>
+   /// <para>After 30 seconds, or if the endpoint has a fatal failure, the stop is forced: the tokens of running<br/>
+   /// handlers are cancelled, and tessages that have not been handled are left for the endpoint's next start. If<br/>
+   /// work is still running five seconds later, this method throws a <see cref="TimeoutException"/>, and the stop<br/>
+   /// goes on until that work has ended.</para>
    ///</remarks>
    ///<param name="cancellationToken">Forces the stop at once, instead of after 30 seconds. It does not cancel the<br/>
    /// stop.</param>
