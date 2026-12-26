@@ -18,11 +18,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   - **The endpoint must map every type that a subscription to the tevent can contain,** as for any tevent. When a constraint refers to a type parameter, it
     can't always be determined whether a type is possible. The endpoint must then map that type too. If it doesn't, the exception names the type.
 - **Fixed: a subscriber could miss a tevent without any exception, if the publishing endpoint didn't map a type in the subscription.** Publishing should have
-  failed with an exception that names the type, and does now. It happened only when two of the tevent's interfaces have the same generic type as an argument, and one
-  of them has a stricter constraint on it, as in `class Published : IStrictTevent<IBox<Letter>>, IOtherTevent<IBox<Letter>>`, where `IStrictTevent<out T>`
-  requires `T : IBox<Letter>`.
-- **Publishing can require a type mapping that it didn't require before,** if a covariant type parameter of the tevent has a constraint with a generic type inside
-  another, such as `where T : IBox<IBox<Letter>>`. The exception names the type to map.
+  failed with an exception that names the type, and does now. It happened in two cases:
+  - **An array as the argument of a covariant type parameter,** if the array has several dimensions, or the type parameter has a constraint such as
+    `where T : IList`. A tevent with `Derived[]` matches a subscription with `Base[]`, but the endpoint wasn't required to map `Base`.
+  - **The same generic type as an argument in two of the tevent's interfaces,** if one of them has a stricter constraint on it, as in
+    `class Published : IStrictTevent<IBox<Letter>>, IOtherTevent<IBox<Letter>>`, where `IStrictTevent<out T>` requires `T : IBox<Letter>`.
+- **Fixed: a tevent held for a peer that `RequirePeers` names could be deleted instead of stranded,** if the peer subscribes with `object`, or a collection
+  interface such as `ICollection<Base>`, as a type argument, where the tevent has an interface or an array. It happened only when the publishing endpoint no longer
+  mapped another type in that subscription. The fix applies to tevents published with this version.
+- **Publishing can require a type mapping that it didn't require before,** if a covariant type parameter of the tevent has a constraint with a generic type or an
+  array inside another generic type, such as `where T : IBox<IBox<Letter>>`. The exception names the type to map.
 
 ## 0.121.1-alpha
 

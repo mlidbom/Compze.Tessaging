@@ -1,3 +1,4 @@
+using System.Collections;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.Tests.Infrastructure.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler;
 
@@ -48,6 +49,30 @@ public class LetterBoxTevent : ILetterBoxTevent<IBox<Letter>>;
 public interface IBoxTevent<out TBox> : IRemotableTevent;
 
 public class BoxAndLetterBoxTevent : ILetterBoxTevent<IBox<Letter>>, IBoxTevent<IBox<Letter>>;
+
+public class LetterGridTevent : IBoxTevent<Letter[,]>;
+
+public interface IListTevent<out TList> : IConstrainedTevent where TList : IList;
+
+public class InvoiceListTevent : IListTevent<Invoice[]>;
+
+public class LetterListTevent : IListTevent<Letter[]>;
+
+public class LetterListOfListsTevent : IListTevent<Letter[][]>;
+
+public class LetterBoxListTevent : IListTevent<IBox<Letter>[]>;
+
+public interface IMailCollectionTevent<out TCollection> : IRemotableTevent where TCollection : ICollection<UnmappedMail>;
+
+public class MailCollectionTevent : IMailCollectionTevent<Letter[]>;
+
+public interface ILetterCollectionTevent<out TCollection> : IRemotableTevent where TCollection : ICollection<Letter>;
+
+public class LetterCollectionTevent : ILetterCollectionTevent<Letter[]>;
+
+public interface IDocumentCollectionTevent<out TCollection> : IConstrainedTevent where TCollection : ICollection<Document>;
+
+public class InvoiceCollectionTevent : IDocumentCollectionTevent<Invoice[]>;
 
 public interface IConversionTevent<out T> : IConstrainedTevent where T : IConvertibleTo<T>;
 

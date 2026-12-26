@@ -62,6 +62,17 @@ public class Given_a_peer_subscribing_to_tevents_with_constrained_type_parameter
                                typeof(IPairTevent<object, IPrinted>),
                                typeof(IConstrainedTevent));
 
+   [PCT] public async Task a_tevent_with_an_array_as_type_argument_reaches_the_subscriptions_with_arrays_of_supertypes_of_its_element_type() =>
+      await AssertReachesAsync(new InvoiceListTevent(),
+                               typeof(IListTevent<Document[]>),
+                               typeof(IListTevent<IPayable[]>),
+                               typeof(IConstrainedTevent));
+
+   [PCT] public async Task a_tevent_with_an_array_as_type_argument_reaches_the_subscription_with_a_collection_of_a_supertype_of_its_element_type() =>
+      await AssertReachesAsync(new InvoiceCollectionTevent(),
+                               typeof(IDocumentCollectionTevent<ICollection<Document>>),
+                               typeof(IConstrainedTevent));
+
    async Task AssertReachesAsync(ITevent tevent, params Type[] subscriptions)
    {
       _publisher.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(tevent));
@@ -93,6 +104,9 @@ public class Given_a_peer_subscribing_to_tevents_with_constrained_type_parameter
         .ForTevent((IConstructibleTevent<Document> tevent) => Record(tevent))
         .ForTevent((IPairTevent<Document, Invoice> tevent) => Record(tevent))
         .ForTevent((IPairTevent<object, IPrinted> tevent) => Record(tevent))
+        .ForTevent((IListTevent<Document[]> tevent) => Record(tevent))
+        .ForTevent((IListTevent<IPayable[]> tevent) => Record(tevent))
+        .ForTevent((IDocumentCollectionTevent<ICollection<Document>> tevent) => Record(tevent))
         .ForTevent((IConstrainedTevent tevent) => Record(tevent));
 
       void Record<TSubscription>(TSubscription tevent) where TSubscription : ITevent

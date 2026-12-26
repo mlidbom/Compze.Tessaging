@@ -72,6 +72,23 @@ public class Publishing_a_tevent_to_other_endpoints : UniversalTestBase
    [PCT] public void throws_for_a_type_the_endpoint_does_not_map_that_can_be_an_argument_only_of_a_type_that_violates_the_constraint_with_its_present_argument() =>
       AssertPublishingThrowsNamingUnmappedType<UnmappedMail>(new ConversionTevent());
 
+   [PCT] public void throws_for_a_supertype_of_the_element_type_of_an_array_that_the_endpoint_does_not_map() =>
+      AssertPublishingThrowsNamingUnmappedType<UnmappedMail>(new LetterListTevent());
+
+   [PCT] public void throws_for_a_supertype_of_the_element_type_of_an_array_with_two_dimensions_that_the_endpoint_does_not_map() =>
+      AssertPublishingThrowsNamingUnmappedType<UnmappedMail>(new LetterGridTevent());
+
+   [PCT] public void throws_for_a_supertype_of_the_element_type_of_an_array_of_arrays_that_the_endpoint_does_not_map() =>
+      AssertPublishingThrowsNamingUnmappedType<UnmappedMail>(new LetterListOfListsTevent());
+
+   [PCT] public void throws_for_a_supertype_of_a_type_argument_of_the_element_type_of_an_array_that_the_endpoint_does_not_map() =>
+      AssertPublishingThrowsNamingUnmappedType<UnmappedMail>(new LetterBoxListTevent());
+
+   [PCT] public void throws_for_a_supertype_of_the_element_type_of_an_array_constrained_to_collections_of_it_that_the_endpoint_does_not_map() =>
+      AssertPublishingThrowsNamingUnmappedType<UnmappedMail>(new MailCollectionTevent());
+
+   [PCT] public void succeeds_although_the_endpoint_does_not_map_a_supertype_of_the_element_type_of_an_array_that_a_constraint_makes_impossible() => Publish(new LetterCollectionTevent());
+
    void AssertPublishingThrowsNamingUnmappedType<TUnmapped>(ITevent tevent) =>
       Invoking(() => Publish(tevent)).Must().Throw<InvalidOperationException>()
                                      .Which.Message.Must().Contain($"no type mapping for {typeof(TUnmapped).FullName}, from the assembly Compze.Tessaging.IntegrationSpecifications");

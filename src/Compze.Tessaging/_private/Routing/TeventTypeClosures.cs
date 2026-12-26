@@ -33,7 +33,7 @@ class TeventTypeClosures
       readonly Type _publishedWrapperType;
       readonly ITypeMap _typeMap;
       //Whether a type can be at its position in a subscription is determined from these three alone, so visiting each combination once leaves nothing out.
-      readonly HashSet<(Type Type, Type? SurroundingType, Type? Parameter)> _visited = [];
+      readonly HashSet<(Type Type, Type? SurroundingType, int? Index)> _visited = [];
       readonly HashSet<string> _typeIds = [];
 
       internal Walk(Type publishedWrapperType, ITypeMap typeMap)
@@ -44,7 +44,7 @@ class TeventTypeClosures
 
       internal IReadOnlyList<string> GetMappedTypeIds()
       {
-         foreach(var subscription in CovariantTypeArgument.GetTypeAndSupertypes(_publishedWrapperType).Where(IsSubscription))
+         foreach(var subscription in CovariantPosition.GetTypeAndSupertypes(_publishedWrapperType).Where(IsSubscription))
             AssertMapped(subscription, position: null);
          return [.._typeIds];
       }
@@ -52,27 +52,34 @@ class TeventTypeClosures
       static bool IsSubscription(Type type) => type.Is<IPublisherTevent<IRemotableTevent>>();
 
       ///<param name="type">A type that is a subscription, or that can be a part of one.</param>
-      ///<param name="position">The argument that <paramref name="type"/> replaces, or null if <paramref name="type"/> is itself the subscription.</param>
-      void AssertMapped(Type type, CovariantTypeArgument? position)
+      ///<param name="position">The position where <paramref name="type"/> can be, or null if <paramref name="type"/> is itself the subscription.</param>
+      void AssertMapped(Type type, CovariantPosition? position)
       {
-         if(!_visited.Add((type, position?.GenericType, position?.Parameter))) return;
+         if(!_visited.Add((type, position?.SurroundingType, position?.Index))) return;
 
-         State.Assert(_typeMap.TryGetId(type, out var typeId), () => FormatUnmappedTypeError(FindUnmappedType(type)));
-         _typeIds.Add(typeId._assert().NotNull().CanonicalString);
+         AddMappedTypeId(type);
+         if(type.IsArray)
+            foreach(var frameworkType in CovariantPosition.GetFrameworkTypesInConversionsOf(type)) AddMappedTypeId(frameworkType);
 
-         if(CovariantTypeArgument.FindContravariantParameterWithReplaceableArgument(type) is {} contravariantParameter)
+         if(CovariantPosition.FindContravariantParameterWithReplaceableArgument(type) is {} contravariantParameter)
             throw new InvalidOperationException(FormatContravarianceError(type, contravariantParameter));
 
-         foreach(var argument in CovariantTypeArgument.GetArgumentsOf(type))
-            foreach(var supertype in argument.GetTypeAndSupertypes().Where(it => CanBePartOfSubscription(it, argument, position)))
-               AssertMapped(supertype, argument);
+         foreach(var innerPosition in CovariantPosition.GetPositionsIn(type))
+            foreach(var supertype in innerPosition.GetTypeAndSupertypes().Where(it => CanBePartOfSubscription(it, innerPosition, position)))
+               AssertMapped(supertype, innerPosition);
+      }
+
+      void AddMappedTypeId(Type type)
+      {
+         State.Assert(_typeMap.TryGetId(type, out var typeId), () => FormatUnmappedTypeError(FindUnmappedType(type)));
+         _typeIds.Add(typeId._assert().NotNull().CanonicalString);
       }
 
       ///<summary>Never false for a type that belongs in the type closure, because a subscriber could then miss the tevent without an exception.<br/>
       /// It can be true for a type that doesn't, such as one that only a constraint further out makes impossible. The endpoint must then map that type too.</summary>
-      static bool CanBePartOfSubscription(Type supertype, CovariantTypeArgument argument, CovariantTypeArgument? surroundingPosition)
+      static bool CanBePartOfSubscription(Type supertype, CovariantPosition position, CovariantPosition? surroundingPosition)
       {
-         if(!argument.CanBeReplacedWith(supertype, out var surroundingType)) return false;
+         if(!position.CanBeReplacedWith(supertype, out var surroundingType)) return false;
          if(surroundingType == null) return true;
          return surroundingPosition?.CanBeReplacedWith(surroundingType, out _) ?? IsSubscription(surroundingType);
       }
