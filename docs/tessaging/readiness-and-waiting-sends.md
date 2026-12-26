@@ -159,7 +159,8 @@ accepts any traffic instead, await the endpoint's readiness:
 to wait:
 
 - **A type that the endpoint itself handles** is always ready.
-- **An exactly-once tommand** is ready when exactly one endpoint that handles it is connected, or when none is and exactly one is known.
+- **An exactly-once or at-least-once tommand** is ready when exactly one endpoint that handles it is connected, or when none is and exactly one is
+  known.
 - **A tuery or typermedia tommand** is ready when exactly one endpoint that handles it is connected.
 - **An [endpoint-addressed](~/docs/typermedia/endpoint-addressed-tessages.md) type,** which several endpoints can handle, is ready when at
   least one of them is connected.
@@ -171,8 +172,8 @@ to wait:
   namespaces below that.
 - `ReadinessTypes.From(...)`: the types that you pass.
 
-They include only tueries, typermedia tommands and exactly-once tommands, the kinds with exactly one handler. An empty set, or a type of
-another kind passed to `From(...)`, throws an exception immediately.
+They include only tueries, typermedia tommands, exactly-once tommands and at-least-once tommands, the kinds with exactly one handler. An empty
+set, or a type of another kind passed to `From(...)`, throws an exception immediately.
 
 `AwaitReadinessAsync` waits for the endpoint's handler-availability timeout, or for the `timeout` that you pass. If the timeout expires, it
 throws an `EndpointNotReadyException` that names every type that can't be reached, and why. Its `cancellationToken` ends the wait sooner, such

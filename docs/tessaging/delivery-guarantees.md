@@ -22,7 +22,7 @@ These rules decide how a tevent reaches a handler:
 - **A handler in another endpoint gets the tevent exactly once or best-effort,** as the tevent's type declares: exactly once
   for an `IExactlyOnceTevent`, and best-effort for any other `IRemotableTevent`. An `ITevent` that isn't remotable never
   leaves the endpoint that publishes it.
-- **An observer observes,** in any endpoint.
+- **An observer always gets the tevent through observation,** whichever endpoint it is in.
 
 A tevent is sent to other endpoints only when the publisher's transaction commits. If the transaction rolls back, no other
 endpoint receives the tevent.
@@ -139,7 +139,7 @@ These tevents can be lost:
 - those published before the publisher discovered the subscriber for the first time, unless the publisher requires it
 - the one that is being delivered when a delivery fails
 - those that are queued when the publisher's process ends
-- those that an old instance of the publisher still delivers after the subscriber has continued with a new one
+- those that an old instance of the publisher delivers after the subscriber has switched to a new instance
 
 After a failed delivery, the queue pauses until the subscriber responds again. The tevents after the lost one are then
 delivered in order. None of them is skipped.

@@ -57,7 +57,7 @@ A failed tessage is still listed if its type has since been removed from the end
   without the tessage itself.
 - Its `Retry` is null, because nothing could handle it. If you post a retry that you got while the type still existed, this throws an
   `InvalidOperationException`, and the tessage is still marked failed.
-- Typed reads skip it.
+- Typed reads, such as `EndpointAdministration.FailedTessagesOf<TTessage>`, don't return it.
 - When the endpoint has the type again, the tessage is read, reported and retried like any other.
 
 A tessage that hasn't been handled or sent yet is different: the endpoint doesn't start without its type. See
