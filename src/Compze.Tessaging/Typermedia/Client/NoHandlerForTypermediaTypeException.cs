@@ -38,8 +38,8 @@ public class NoHandlerForTypermediaTypeException : TessageNotExecutedException
 
    internal static NoHandlerForTypermediaTypeException FromUnknownHandler(Type tessageType, HandlerWaitEndReason waitEndReason,
                                                                           IReadOnlyDictionary<EndpointAddress, Exception> failedConnections, Exception? registryFailure) => new(
-      $"No endpoint discovered so far handles the typermedia type {tessageType.GetFullNameCompilable()}. {waitEndReason.Description} "
-      + "Almost certainly a deployment or configuration error, unless the endpoint that handles it is only starting, or down. It is not deployed, does not announce to the registry that is searched, or does not advertise the type.",
+      $"No endpoint that has been discovered handles the typermedia type {tessageType.GetFullNameCompilable()}. {waitEndReason.Description} "
+      + "The endpoint that handles the type may be down, or may still be starting. Otherwise, this is almost certainly a deployment or configuration error: the endpoint is not deployed, does not announce its address to the registry that is searched, or does not advertise the type.",
       failedConnections, registryFailure);
 
    internal static NoHandlerForTypermediaTypeException FromConnectedAddressedEndpointWithoutHandler(Type tessageType, EndpointId endpoint, HandlerWaitEndReason waitEndReason,
@@ -51,7 +51,7 @@ public class NoHandlerForTypermediaTypeException : TessageNotExecutedException
    internal static NoHandlerForTypermediaTypeException FromUnknownAddressedEndpoint(Type tessageType, EndpointId endpoint, HandlerWaitEndReason waitEndReason,
                                                                                     IReadOnlyDictionary<EndpointAddress, Exception> failedConnections, Exception? registryFailure) => new(
       $"The typermedia tessage of type {tessageType.GetFullNameCompilable()} is addressed to endpoint {endpoint}, which is not connected. {waitEndReason.Description} "
-      + "It has never been discovered handling the type: it is not running, does not announce to the registry that is searched, or the tessage was created with the id of the wrong endpoint.",
+      + "No endpoint with this id that handles the type has been discovered. Either the endpoint is not running, or it does not announce its address to the registry that is searched, or the tessage was created with the id of the wrong endpoint.",
       failedConnections, registryFailure);
 
    internal static NoHandlerForTypermediaTypeException FromSendingEndpointWithoutHandler(Type tessageType, EndpointId endpoint) => new(

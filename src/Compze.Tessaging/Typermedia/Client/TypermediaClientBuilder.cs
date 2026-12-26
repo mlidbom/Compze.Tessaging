@@ -37,7 +37,7 @@ public sealed class TypermediaClientBuilder
    public TypermediaClientBuilder ConfigureTransport(Action<IComponentRegistrar> configure)
    {
       AssertCompositionOpen();
-      State.Assert(_registerTransportProtocol is null, () => "The client already declared its transport protocol — a client speaks exactly one.");
+      State.Assert(_registerTransportProtocol is null, () => "The client already declared its transport protocol: a client has exactly one.");
       _registerTransportProtocol = configure;
       return this;
    }
@@ -70,12 +70,12 @@ public sealed class TypermediaClientBuilder
    }
 
    void AssertCompositionOpen() =>
-      State.Assert(!_isComposed, () => "The client is already composed — the builder exists only inside the build callback.");
+      State.Assert(!_isComposed, () => "The client has already been built. Its builder can be used only inside the build callback.");
 
    internal TypermediaClient Build()
    {
       State.Assert(_registerTransportProtocol is not null,
-                   () => "The client declares no transport protocol. Declare the transport-client strategy in the composition — e.g. client.ConfigureTransport(registrar => registrar.NamedPipeEndpointTransportClient()).");
+                   () => "The client declares no transport protocol. Declare one in the build callback, for example with client.ConfigureTransport(registrar => registrar.NamedPipeEndpointTransportClient()).");
 
       Registrar.Register(Singleton.For<ConnectionLog>().Instance(ConnectionLog.ForClient));
       _registerTransportProtocol!(Registrar);

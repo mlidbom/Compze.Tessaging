@@ -30,7 +30,7 @@ sealed class TypermediaClientRouter : TypermediaRouter<EndpointConnection>
 
    void OnDiscoveryFailed(Exception failure)
    {
-      this.Log().Critical(failure, "A typermedia client can't find endpoints any more. Every call it makes from now on fails.");
+      this.Log().Critical(failure, "A typermedia client can no longer discover endpoints. All its calls fail from now on.");
       Monitor.Update(() => _discoveryFailure = failure);
    }
 
@@ -60,11 +60,11 @@ sealed class TypermediaClientRouter : TypermediaRouter<EndpointConnection>
       return Task.CompletedTask;
    }
 
-   private protected override string ClosedDescription => "The client has been disposed, so it sends no tuery or typermedia tommand any more.";
+   private protected override string ClosedDescription => "The client has been disposed, so it can no longer send tueries or typermedia tommands.";
 
    private protected override void AssertDiscoversEndpoints()
    {
-      if(_discoveryFailure != null) throw new TessageNotExecutedException($"The client can't find endpoints any more: {_discoveryFailure.Message}", _discoveryFailure);
+      if(_discoveryFailure != null) throw new TessageNotExecutedException($"The client can no longer discover endpoints: {_discoveryFailure.Message}", _discoveryFailure);
    }
 
    public override async ValueTask DisposeAsync()

@@ -16,8 +16,8 @@ class AwaitNoTessagesInFlightTimeoutException(ConditionWaitTimeoutException inne
       var sb = new StringBuilder();
       sb.AppendLine("AwaitNoTessagesInFlightAsync timed out.");
       if(pendingBacklogLoads != 0) sb.AppendLine(CultureInfo.InvariantCulture, $"Exactly-once backlogs still being loaded: {pendingBacklogLoads}");
-      if(pendingOutboxNumberingRounds != 0) sb.AppendLine(CultureInfo.InvariantCulture, $"Rounds of an outbox's numbering still due: {pendingOutboxNumberingRounds}");
-      if(pendingConnectionPeerIds.Count != 0) sb.AppendLine(CultureInfo.InvariantCulture, $"Connections still being installed, to the peers: {string.Join(", ", pendingConnectionPeerIds)}");
+      if(pendingOutboxNumberingRounds != 0) sb.AppendLine(CultureInfo.InvariantCulture, $"Outbox numbering rounds that have not completed: {pendingOutboxNumberingRounds}");
+      if(pendingConnectionPeerIds.Count != 0) sb.AppendLine(CultureInfo.InvariantCulture, $"Connections to these peers are still being installed: {string.Join(", ", pendingConnectionPeerIds)}");
 
       sb.Append(CultureInfo.InvariantCulture,
                 $"""

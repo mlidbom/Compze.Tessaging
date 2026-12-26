@@ -66,7 +66,7 @@ class TypermediaLoopback
       if(response.Outcome != TransportOutcome.Success)
       {
          if(caller.IsCancellationRequested) throw new RemoteCallCanceledException(true, caller);
-         if(forcedStop.IsCancellationRequested) throw new TessageOutcomeUnknownException("The endpoint forced stop after the loopback call was submitted.");
+         if(forcedStop.IsCancellationRequested) throw new TessageOutcomeUnknownException("The endpoint's stop was forced after the loopback call had been submitted.");
       }
       return GetEncodedResult(response, request);
    }
@@ -91,7 +91,7 @@ class TypermediaLoopback
       catch(OperationCanceledException) when(forcedStop.IsCancellationRequested)
       {
          _ = ObserveCompletionAsync(responseTask);
-         throw new TessageOutcomeUnknownException("The endpoint forced stop after the loopback call was submitted.");
+         throw new TessageOutcomeUnknownException("The endpoint's stop was forced after the loopback call had been submitted.");
       }
 
       async Task<string> ServeAsync()

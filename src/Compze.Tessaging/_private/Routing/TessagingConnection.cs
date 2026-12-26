@@ -49,14 +49,14 @@ partial class TessagingConnection : EndpointConnection, ITessagingInboxConnectio
 
    internal void EnqueueForExactlyOnceDelivery(TransportTessage.Outgoing tessage)
    {
-      State.Assert(_exactlyOnceStream is not null, () => "An exactly-once delivery reached a connection that carries no exactly-once stream. Only the outbox sends exactly-once, and the wiring that registers the outbox is the wiring that grants every connection its exactly-once stream — this endpoint wires neither.");
+      State.Assert(_exactlyOnceStream is not null, () => "A tessage was enqueued for exactly-once delivery on a connection that has no exactly-once delivery stream. The connections of an endpoint have such a stream only if the endpoint has an outbox, and this endpoint has none.");
 
       _exactlyOnceStream!.Enqueue([tessage]);
    }
 
    internal void StartInstallation()
    {
-      State.Assert(!Interlocked.Exchange(ref _isInstalling, true), () => "A connection is installed once.");
+      State.Assert(!Interlocked.Exchange(ref _isInstalling, true), () => "The installation of this connection has already started. A connection can be installed only once.");
       _tessagesInFlightTracker.ConnectionInstallationStarted(EndpointInformation.Id);
    }
 

@@ -68,7 +68,7 @@ partial class HandlerAvailability : IHandlerAvailability
          return;
 
       throw new EndpointNotReadyException(
-         $"The endpoint could still not reach a handler for every awaited type when its handler-availability timeout expired (waited {effectiveTimeout.TotalSeconds:0.###}s). Still unavailable: "
+         $"The endpoint's handler-availability timeout expired (waited {effectiveTimeout.TotalSeconds:0.###}s) before the endpoint could reach a handler for each awaited type. Types without an available handler: "
          + string.Join("; ", unavailableTypes.Select(DescribeHandlerUnavailability)));
    }
 
@@ -77,7 +77,7 @@ partial class HandlerAvailability : IHandlerAvailability
 
    bool IsRemoteHandlerAvailable(Type tessageType)
    {
-      State.Assert(!_router.IsStopRequested, () => "The endpoint is stopping, so it waits for no other endpoint to connect any more: a wait for its readiness ends here.");
+      State.Assert(!_router.IsStopRequested, () => "The endpoint is stopping, so it no longer waits for other endpoints to connect, and its readiness cannot be awaited.");
       return tessageType.Is<IAtLeastOnceTommand>()
                 ? HasBindableReceiver(tessageType)
                 : HasUnambiguousTypermediaRoute(tessageType);
@@ -94,11 +94,11 @@ partial class HandlerAvailability : IHandlerAvailability
    string DescribeHandlerUnavailability(Type tessageType)
    {
       if(!tessageType.Is<IAtLeastOnceTommand>() && _router.GetTypermediaRoutes(tessageType) is { Count: > 1 } ambiguousRoutes)
-         return $"{tessageType.GetFullNameCompilable()} (more than one connected endpoint advertises it: {string.Join(", ", ambiguousRoutes.Select(route => route.HandlerEndpointId))})";
+         return $"{tessageType.GetFullNameCompilable()} (more than one connected endpoint handles it: {string.Join(", ", ambiguousRoutes.Select(route => route.HandlerEndpointId))})";
 
       var knownHandlerIds = _peerRegistry.GetHandlerIds(tessageType);
       return knownHandlerIds.Count == 0
-                ? $"{tessageType.GetFullNameCompilable()} (nothing this endpoint has ever discovered serves it)"
-                : $"{tessageType.GetFullNameCompilable()} (known peers whose last-known advertisement serves it: {string.Join(", ", knownHandlerIds)}, none live)";
+                ? $"{tessageType.GetFullNameCompilable()} (no endpoint that this endpoint has discovered handles it)"
+                : $"{tessageType.GetFullNameCompilable()} (none of the known peers that handle it is connected: {string.Join(", ", knownHandlerIds)})";
    }
 }

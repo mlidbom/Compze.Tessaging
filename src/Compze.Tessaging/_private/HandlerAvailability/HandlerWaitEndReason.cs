@@ -5,12 +5,12 @@ namespace Compze.Tessaging._private.HandlerAvailability;
 sealed class HandlerWaitEndReason
 {
    internal static readonly HandlerWaitEndReason EndpointStop = new(
-      "The send did not wait any longer for that to change, since the endpoint was stopping. "
-      + $"Let an endpoint discover the endpoints it sends to before stopping it: {nameof(IEndpoint)}.{nameof(IEndpoint.AwaitReadinessAsync)} waits for that.");
+      "The send did not wait any longer, because the endpoint was stopping. "
+      + $"Before you stop an endpoint, wait until it has discovered the endpoints that it sends to, by awaiting {nameof(IEndpoint)}.{nameof(IEndpoint.AwaitReadinessAsync)}.");
 
-   internal static readonly HandlerWaitEndReason ClientDisposal = new("The call did not wait any longer for that to change, since the client was being disposed.");
+   internal static readonly HandlerWaitEndReason ClientDisposal = new("The call did not wait any longer, because the client was being disposed.");
 
-   internal static HandlerWaitEndReason FromTimeout(TimeSpan timeout) => new($"That did not change within the handler-availability timeout (waited {timeout.TotalSeconds:0.###}s).");
+   internal static HandlerWaitEndReason FromTimeout(TimeSpan timeout) => new($"The handler-availability timeout expired (waited {timeout.TotalSeconds:0.###}s).");
 
    internal string Description { get; }
 

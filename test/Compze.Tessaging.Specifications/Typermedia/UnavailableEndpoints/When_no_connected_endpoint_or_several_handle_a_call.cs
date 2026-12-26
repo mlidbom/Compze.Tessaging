@@ -38,7 +38,7 @@ public abstract class When_no_connected_endpoint_or_several_handle_a_call : Call
          var outcome = await StartWaitingCallAsync(call);
          await AdvanceToEndOfTimeoutAsync(outcome, remaining: HandlerTimeout);
          var failure = await GetFailureAsync<NoHandlerForTypermediaTypeException>(outcome);
-         failure.Message.Must().Contain(typeof(NumberTuery).FullName!).Contain("No endpoint discovered so far handles the typermedia type").Contain("handler-availability timeout");
+         failure.Message.Must().Contain(typeof(NumberTuery).FullName!).Contain("No endpoint that has been discovered handles the typermedia type").Contain("handler-availability timeout");
          failure.FailedConnections.Count.Must().Be(0);
          failure.InnerException.Must().BeNull();
       }
@@ -57,7 +57,7 @@ public abstract class When_no_connected_endpoint_or_several_handle_a_call : Call
       [PCTForEachCaller] public async Task a_call_made_once_the_caller_has_stopped_fails_at_once()
       {
          await Caller.StopAsync();
-         (await GetFailureAsync<InvalidOperationException>(Navigator.GetAsync(new NumberTuery()))).Message.Must().Contain("sends no tuery or typermedia tommand");
+         (await GetFailureAsync<InvalidOperationException>(Navigator.GetAsync(new NumberTuery()))).Message.Must().Contain("can no longer send tueries or typermedia tommands");
       }
    }
 
@@ -80,7 +80,7 @@ public abstract class When_no_connected_endpoint_or_several_handle_a_call : Call
       async Task AssertFailureReportsEndpointUnavailableAsync(Task call)
       {
          var failure = await GetFailureOnTimeoutAsync<HandlerUnavailableException>(call);
-         failure.Message.Must().Contain(ServerDeclaration.Id.ToString()).Contain("No process of it is connected now");
+         failure.Message.Must().Contain(ServerDeclaration.Id.ToString()).Contain("The endpoint is not connected");
          failure.InnerException.Must().BeNull(); //Nothing has failed.
       }
 

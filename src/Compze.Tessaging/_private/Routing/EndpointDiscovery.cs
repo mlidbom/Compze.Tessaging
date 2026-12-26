@@ -51,7 +51,7 @@ sealed partial class EndpointDiscovery : IAsyncDisposable
       _endpoints = endpoints;
       _clock = clock;
       _failureReporter = IDeduplicatingFailureReporter.New<EndpointAddress>(
-         onFailure: (address, failure) => log.ReportFailure(this.Log(), failure, $"Connecting to registered endpoint address {address.Uri} failed. It is tried again every {RegistryReadInterval.TotalSeconds:0.#} s, and the log reports again only a failure that differs, and the connection that succeeds."),
+         onFailure: (address, failure) => log.ReportFailure(this.Log(), failure, $"Connecting to registered endpoint address {address.Uri} failed. This is retried every {RegistryReadInterval.TotalSeconds:0.#} s. Consecutive identical failures are logged only once. The next successful connection is logged too."),
          onRecovery: address => log.Report(this.Log(), $"Connecting to registered endpoint address {address.Uri} succeeds again."));
    }
 

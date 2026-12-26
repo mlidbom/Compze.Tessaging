@@ -85,7 +85,7 @@ public class Given_an_endpoint_awaiting_readiness : UniversalTestBase
 
       message.Must().Contain(nameof(LateEndpointExactlyOnceTommand));
       message.Must().Contain(nameof(LateEndpointTuery));
-      message.Must().Contain("nothing this endpoint has ever discovered serves it");
+      message.Must().Contain("no endpoint that this endpoint has discovered handles it");
    }
 
    [PCT] public async Task readiness_that_waits_for_a_tommands_handler_fails_when_the_endpoint_stops_without_waiting_out_its_timeout() =>

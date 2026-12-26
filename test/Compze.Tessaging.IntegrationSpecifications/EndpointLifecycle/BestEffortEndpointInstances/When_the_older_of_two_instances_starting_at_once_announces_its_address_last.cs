@@ -60,7 +60,7 @@ public class When_the_older_of_two_instances_starting_at_once_announces_its_addr
    [PCT] public void the_older_instance_is_not_running() => _olderInstance.IsRunning.Must().BeFalse();
 
    [PCT] public void what_stopped_it_says_that_a_newer_instance_at_the_newer_instances_address_supersedes_it() =>
-      OlderInstanceFailureMessages.Must().Satisfy(it => it.Any(message => message.Contains($"a newer instance of it runs at {_newerInstanceAddress.Uri}, and supersedes this one", StringComparison.Ordinal)));
+      OlderInstanceFailureMessages.Must().Satisfy(it => it.Any(message => message.Contains($"stops, because a newer instance of it is running at {_newerInstanceAddress.Uri}.", StringComparison.Ordinal)));
 
    [PCT] public void the_newer_instance_runs_on() => new { _newerInstance.IsRunning, HasStopped = _newerInstance.Stopped.IsCompleted }.Must().Satisfy(it => it.IsRunning && !it.HasStopped);
 }

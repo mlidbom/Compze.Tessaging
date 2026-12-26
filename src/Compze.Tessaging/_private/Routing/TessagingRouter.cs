@@ -166,7 +166,7 @@ class TessagingRouter : TypermediaRouter<TessagingConnection>, ITessagingRouter
    {
       State.Assert(other != _instance, $"Endpoint '{_configuration.Name}' ({_configuration.Id}) connected to itself at {address.Uri}: the address it announced is not the address its transport server listens at.");
       State.Assert(!HasExactlyOnceDelivery,
-                   $"The endpoint at {address.Uri} responded to discovery with this endpoint's own identity ({_configuration.Id}): another process is running under this endpoint's EndpointId, and an endpoint runs in exactly one process at a time.");
+                   $"The endpoint at {address.Uri} has the same EndpointId as this endpoint ({_configuration.Id}). Another process is running this endpoint, but an exactly-once endpoint can run in only one process at a time.");
       if(other.IsNewerThan(_instance)) throw new EndpointInstanceSupersededException(_configuration, _instance, other, address);
 
       this.Log().Info($"Endpoint '{_configuration.Name}' ({_configuration.Id}) discovered an older instance of itself, {other.Id}, at {address.Uri}, and announces its own address again, so that the older instance discovers this one and stops.");
@@ -212,11 +212,11 @@ class TessagingRouter : TypermediaRouter<TessagingConnection>, ITessagingRouter
 
    public ITessagingInboxConnection? FindLiveHandlerConnection(Type tommandType) => Monitor.Read(() => _tommandHandlerRoutes.GetValueOrDefault(tommandType));
 
-   private protected override string ClosedDescription => "The endpoint has stopped, so it sends no tuery or typermedia tommand to another endpoint any more.";
+   private protected override string ClosedDescription => "The endpoint has stopped, so it can no longer send tueries or typermedia tommands to other endpoints.";
 
    private protected override void AssertDiscoversEndpoints() =>
       State.Assert(Discovery is not null,
-                   () => "Remote typermedia navigation requires the registry the endpoint discovers other endpoints through — declare DiscoverEndpointsThrough/ParticipateIn on the endpoint's distributed feature.");
+                   () => "Remote typermedia navigation requires a registry through which the endpoint discovers other endpoints. Declare it with DiscoverEndpointsThrough or ParticipateIn on the endpoint's builder.");
 
    public override async ValueTask DisposeAsync()
    {

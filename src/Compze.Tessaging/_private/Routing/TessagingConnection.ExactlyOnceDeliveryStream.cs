@@ -59,7 +59,7 @@ partial class TessagingConnection
          _numbering = numbering;
          _cleanup = cleanup;
          _deliveryFailures = IDeduplicatingFailureReporter.New<TessageId>(
-            onFailure: (tessageId, failure) => this.Log().Warning(failure, $"Delivery failed for tessage {tessageId} to endpoint {_connection.EndpointInformation.Id}. It is retried, backing off, and the log reports again only a failure that differs, and the delivery that succeeds."),
+            onFailure: (tessageId, failure) => this.Log().Warning(failure, $"Delivery of tessage {tessageId} to endpoint {_connection.EndpointInformation.Id} failed. It is retried with increasing delays. Consecutive identical failures are logged only once. The next successful delivery is logged too."),
             onRecovery: tessageId => this.Log().Info($"Delivered tessage {tessageId} to endpoint {_connection.EndpointInformation.Id}, after failed deliveries."));
       }
 
@@ -111,7 +111,7 @@ partial class TessagingConnection
       //process may no longer read a body that its receiver reads.
       void LoadUndeliveredTessages()
       {
-         _step.StartStep("loading the tessages to the receiver that the endpoint's earlier processes left undelivered");
+         _step.StartStep("loading the tessages to the receiver that the endpoint's earlier processes did not deliver");
          //The stream is a dedicated-thread head-of-line pump, deliberately synchronous - it bridges its storage's async calls
          //the same way it already bridges the transport post below.
 #pragma warning disable VSTHRD002 // Runs on the delivery stream's own thread, before it sends its first head.
@@ -139,7 +139,7 @@ partial class TessagingConnection
 
                if(batch.Count == 0)
                {
-                  _step.StartStep("waiting to be woken for a tessage to deliver");
+                  _step.StartStep("waiting for the signal that there is a tessage to deliver");
                   WaitHandle.WaitAny([_signal, _connection._cancellationSource.Token.WaitHandle]);
                   continue;
                }
@@ -164,7 +164,7 @@ partial class TessagingConnection
                {
                   _consecutiveFailures++;
                   var backoff = TimeSpan.FromSeconds(0.5 * Math.Pow(2, Math.Min(_consecutiveFailures - 1, 7)));
-                  _step.StartStep("backing off before delivering it again, after a failed delivery", batch[0].TessageId);
+                  _step.StartStep("waiting before the next delivery attempt, after a failed delivery", batch[0].TessageId);
                   this.Log().Debug($"Backing off exactly-once delivery to endpoint {_connection.EndpointInformation.Id} for {backoff.TotalSeconds:F1}s (consecutive failures: {_consecutiveFailures})");
                   WaitHandle.WaitAny([_signal, _connection._cancellationSource.Token.WaitHandle], backoff);
                }
@@ -230,8 +230,8 @@ partial class TessagingConnection
             _tessageStorage.RecordDeliveryFailureAsync(pending.TessageId, _connection.EndpointInformation.Id, exception, _connection._cancellationSource.Token).GetAwaiter().GetResult();
             if(!HasReceiverAdmittedBeyondPredecessor(exception, predecessorSequenceNumber, out var lastAdmitted)) return DeliveryAttemptResult.RetryWithBackoff;
 
-            State.Assert(lastAdmitted < sequenceNumber, $"Endpoint {_connection.EndpointInformation.Id} rejected the tessage at sequence number {sequenceNumber} of the delivery stream to it, and said that the last it admitted is at {lastAdmitted}: it then has this tessage already, and never rejects one that it has.");
-            _step.StartStep("recording as received the last tessage that its receiver said it admitted", pending.TessageId);
+            State.Assert(lastAdmitted < sequenceNumber, $"Endpoint {_connection.EndpointInformation.Id} rejected the tessage with sequence number {sequenceNumber} in the delivery stream to it, but reported {lastAdmitted} as the sequence number of the last tessage that it has admitted. So it already has the rejected tessage, and should not have rejected it.");
+            _step.StartStep("recording the receipt of the last tessage that its receiver reported as admitted", pending.TessageId);
             var isRecorded = _tessageStorage.TryMarkStrandedTessageAsReceivedAsync(_connection.EndpointInformation.Id, lastAdmitted, _connection._cancellationSource.Token).GetAwaiter().GetResult();
             if(!isRecorded) AcceptUnrecordedAdmission(new UnrecordedAdmission(lastAdmitted, sequenceNumber));
             return DeliveryAttemptResult.RetryImmediately;
@@ -270,8 +270,8 @@ partial class TessagingConnection
       void AcceptUnrecordedAdmission(UnrecordedAdmission admission)
       {
          _unrecordedAdmission = admission;
-         this.Log().Warning($"Endpoint {_connection.EndpointInformation.Id} says that it has already received the tessage numbered {admission.LastAdmitted} of those that this endpoint sends it, but this endpoint has no record of a tessage with that number, as after someone deleted it from the outbox. "
-                          + "Delivery goes on with the tessages after it, once each and in order.");
+         this.Log().Warning($"Endpoint {_connection.EndpointInformation.Id} reports that it has already received the tessage with sequence number {admission.LastAdmitted} from this endpoint, but this endpoint has no record of a tessage with that number. One possible cause is that the tessage has been deleted from the outbox. "
+                          + "Delivery continues with the tessages after it, once each and in order.");
       }
 
       static IReadOnlyList<(TransportTessage.Outgoing Tessage, long PredecessorSequenceNumber)> PairWithPredecessors(IReadOnlyList<TransportTessage.Outgoing> batch, long firstPredecessorSequenceNumber) =>

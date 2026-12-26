@@ -43,7 +43,7 @@ public class When_a_pure_client_connects_to_an_endpoint_that_speaks_a_later_vers
    }
 
    [PCT] public void a_call_fails_saying_where_the_endpoint_listens_and_which_version_each_of_the_two_speaks() =>
-      _failure.Message.Must().Contain($"{_endpoint.Address.Uri}: The endpoint speaks version {SimulatedNextVersionEndpoint.ProtocolVersion} of Compze's transport protocol and this process speaks version {TestTransportProtocol.Version}");
+      _failure.Message.Must().Contain($"{_endpoint.Address.Uri}: The endpoint uses version {SimulatedNextVersionEndpoint.ProtocolVersion} of Compze's transport protocol, but this process uses version {TestTransportProtocol.Version}");
 
    [PCT] public void the_failure_says_to_upgrade_the_clients_process_which_speaks_the_older_version() =>
       _failure.Message.Must().Contain("Upgrade the Compze packages of this process, which speaks the older version.");

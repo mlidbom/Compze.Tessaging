@@ -16,7 +16,7 @@ class AwaitHandlingFailureTimeoutException(ConditionWaitTimeoutException innerEx
                                IReadOnlyList<TessagesInFlightTracker.InFlightTessage> tessagesInFlight)
    {
       var sb = new StringBuilder();
-      sb.AppendLine(CultureInfo.InvariantCulture, $"No endpoint marked failed a tessage of type {awaitedTessageType.GetFullNameCompilable()}, or of a type assignable to it, within {timeout.Value}.");
+      sb.AppendLine(CultureInfo.InvariantCulture, $"No tessage of type {awaitedTessageType.GetFullNameCompilable()}, or of a type assignable to it, was marked failed by an endpoint within {timeout.Value}.");
 
       sb.Append(CultureInfo.InvariantCulture,
                 $"""

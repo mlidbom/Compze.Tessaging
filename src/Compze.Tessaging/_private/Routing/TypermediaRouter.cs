@@ -149,7 +149,7 @@ abstract class TypermediaRouter<TConnection> : ITypermediaRouter, IDiscoveredEnd
    public void SuspendTypermediaRoute(TypermediaRoute route, PeerExchangeFailedException failure)
    {
       if(StopCalls(route.Connection, it => it.SuspendCalls(_discovery._assert().NotNull().LastQueryNumber, failure)))
-         _log.ReportFailure(this.Log(), failure, $"A call could not reach endpoint {route.HandlerEndpointId} at {route.Address.Uri}. Calls to it wait, from now on, for its next process, or for this one to be reachable again.");
+         _log.ReportFailure(this.Log(), failure, $"A call could not reach endpoint {route.HandlerEndpointId} at {route.Address.Uri}. From now on, calls to it wait until its next process has started, or until this one can be reached again.");
    }
 
    bool StopCalls(EndpointConnection connection, Action<EndpointConnection> stop) => Monitor.Update(() =>
@@ -167,7 +167,7 @@ abstract class TypermediaRouter<TConnection> : ITypermediaRouter, IDiscoveredEnd
          connection.ResumeCalls(answeredQueryNumber);
          return connection.IsOpenForCalls;
       });
-      if(resumed) _log.Report(this.Log(), $"Endpoint {connection.EndpointInformation.Id} at {connection.RemoteAddress.Uri} can be reached again, and gets calls again.");
+      if(resumed) _log.Report(this.Log(), $"Endpoint {connection.EndpointInformation.Id} at {connection.RemoteAddress.Uri} can be reached again. Calls to it no longer wait.");
    }
 
    public bool HasLiveConnectionTo(EndpointId endpointId) => Monitor.Read(() => _connections.TryGetValue(endpointId, out var connection) && connection.IsOpenForCalls);

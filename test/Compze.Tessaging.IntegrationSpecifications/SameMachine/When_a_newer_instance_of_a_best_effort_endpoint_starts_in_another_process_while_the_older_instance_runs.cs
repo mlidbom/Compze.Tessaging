@@ -68,7 +68,7 @@ public class When_a_newer_instance_of_a_best_effort_endpoint_starts_in_another_p
    }
 
    [PCT] public void the_older_instance_stops_saying_that_a_newer_instance_at_the_newer_processs_address_supersedes_it() =>
-      _olderInstanceFailure.Must().Contain($"a newer instance of it runs at {_newerInstanceAddress}, and supersedes this one");
+      _olderInstanceFailure.Must().Contain($"stops, because a newer instance of it is running at {_newerInstanceAddress}.");
 
    [PCT] public void the_registry_lists_the_newer_instance_and_not_the_older() =>
       _addressesAfterOlderInstanceStop.Must().Satisfy(it => it.Contains(_newerInstanceAddress) && !it.Contains(_olderInstanceAddress));

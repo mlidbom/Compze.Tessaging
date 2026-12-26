@@ -75,5 +75,5 @@ public class Given_an_endpoint_navigating_a_typermedia_type_two_live_endpoints_a
           .Must().ThrowAsync<MultipleHandlersForTypermediaTypeException>())
       .Which.Message.Must().Contain(FirstHandlerEndpointDeclaration.Id.ToString())
       .Contain(SecondHandlerEndpointDeclaration.Id.ToString())
-      .Contain("did not change within");
+      .Contain("handler-availability timeout expired");
 }

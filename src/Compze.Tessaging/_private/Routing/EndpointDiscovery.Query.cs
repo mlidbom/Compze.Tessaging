@@ -61,7 +61,7 @@ sealed partial class EndpointDiscovery
                outcomeAvailable.Cancel();
             }
             query._ended.SetResult();
-         }) { IsBackground = true, Name = $"Compze.Tessaging asking who listens at {address}" }.UnsafeStart(); //Unsafe: no transaction of the starting thread flows into it.
+         }) { IsBackground = true, Name = $"Compze.Tessaging endpoint discovery query to {address}" }.UnsafeStart(); //Unsafe: no transaction of the starting thread flows into it.
          return query;
       }
 
@@ -77,8 +77,8 @@ sealed partial class EndpointDiscovery
          catch(OperationCanceledException) when(call.DeadlineExpired)
          {
             _failure = ExceptionDispatchInfo.Capture(PeerExchangeFailedException.FromUnreachablePeer(
-               $"The process at {Address.Uri} did not answer in time which endpoint it is.",
-               new TimeoutException($"The process at {Address.Uri} did not answer within {QueryTimeout.TotalSeconds:0.#} s which endpoint it is.")));
+               $"The process at {Address.Uri} did not respond in time to the request to identify its endpoint.",
+               new TimeoutException($"The process at {Address.Uri} did not identify its endpoint within {QueryTimeout.TotalSeconds:0.#} s.")));
          }
 #pragma warning disable CA1031 //The loop, which uses the outcome, throws what isn't the failure of an exchange with the process.
          catch(Exception failure) { _failure = ExceptionDispatchInfo.Capture(failure); }

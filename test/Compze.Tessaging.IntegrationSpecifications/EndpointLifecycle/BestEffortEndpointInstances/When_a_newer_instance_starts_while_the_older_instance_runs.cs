@@ -79,7 +79,7 @@ public class When_a_newer_instance_starts_while_the_older_instance_runs : Univer
    [PCT] public void the_older_instance_stops_on_a_fatal_failure() => _olderInstance.Stopped.Status.Must().Be(TaskStatus.Faulted);
 
    [PCT] public void the_failure_says_that_a_newer_instance_at_the_newer_instances_address_supersedes_it() =>
-      GetStopFailureMessages(_olderInstance).Must().Satisfy(it => it.Any(message => message.Contains($"a newer instance of it runs at {_newerInstanceAddress.Uri}, and supersedes this one", StringComparison.Ordinal)));
+      GetStopFailureMessages(_olderInstance).Must().Satisfy(it => it.Any(message => message.Contains($"stops, because a newer instance of it is running at {_newerInstanceAddress.Uri}.", StringComparison.Ordinal)));
 
    [PCT] public void the_newer_instance_runs_on() => new { _newerInstance.IsRunning, HasStopped = _newerInstance.Stopped.IsCompleted }.Must().Satisfy(it => it.IsRunning && !it.HasStopped);
 

@@ -92,7 +92,7 @@ public class Given_two_best_effort_endpoints_conversing_in_typermedia : Universa
    [PCT] public void navigating_from_the_endpoint_that_declared_no_discovery_registry_to_a_type_it_does_not_serve_fails_loud_naming_the_missing_declaration() =>
       Invoking(() => _respondingEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteInIsolatedScope(
                   scope => scope.Resolve<IRemotableTypermediaNavigator>().Get(new UnhandledTuery())))
-        .Must().Throw<Exception>().Which.Message.Must().Contain("DiscoverEndpointsThrough/ParticipateIn");
+        .Must().Throw<Exception>().Which.Message.Must().Contain("DiscoverEndpointsThrough or ParticipateIn");
 
    TResult NavigateFromRequester<TResult>(Func<IRemotableTypermediaNavigator, TResult> navigate) =>
       _requestingEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteInIsolatedScope(scope => navigate(scope.Resolve<IRemotableTypermediaNavigator>()));

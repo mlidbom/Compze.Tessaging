@@ -14,7 +14,7 @@ sealed class RetryingEndpointRegistry : ICancellableEndpointRegistry
    internal RetryingEndpointRegistry(IEndpointRegistry registry)
    {
       _registry = registry;
-      _failureReporter = IDeduplicatingFailureReporter.New(failure => this.Log().Error(failure, "Reading the registry that a typermedia client finds endpoints through failed. The client goes on with the endpoints it knows, and reads the registry again. The log reports again only a failure that differs."));
+      _failureReporter = IDeduplicatingFailureReporter.New(failure => this.Log().Error(failure, "Reading the registry through which a typermedia client discovers endpoints failed. The client continues with the endpoints that it knows, and reads the registry again. Consecutive identical failures are logged only once."));
    }
 
    internal Exception? Failure => Volatile.Read(ref _failure);

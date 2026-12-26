@@ -76,7 +76,7 @@ sealed class WaitingTypermediaSend
 
    void PrepareRetry(PeerExchangeFailedException connectionLoss)
    {
-      _log.Report(this.Log(), $"{connectionLoss.Message} A tuery only reads, so {_tessageType.FullName} is to be asked once more.");
+      _log.Report(this.Log(), $"{connectionLoss.Message} Tueries do not change state, so {_tessageType.FullName} is retried once.");
       _routeWait.ResumeAfterLostConnection(connectionLoss);
    }
 
@@ -89,5 +89,5 @@ sealed class WaitingTypermediaSend
    };
 
    static TessageOutcomeUnknownException CreateUnknownOutcomeException(PeerExchangeFailedException connectionLoss, TessageNotExecutedException notExecutedException) =>
-      new($"{connectionLoss.Message} The tuery was then to be asked again, which failed: {notExecutedException.Message}", notExecutedException);
+      new($"{connectionLoss.Message} The retry of the tuery failed too: {notExecutedException.Message}", notExecutedException);
 }

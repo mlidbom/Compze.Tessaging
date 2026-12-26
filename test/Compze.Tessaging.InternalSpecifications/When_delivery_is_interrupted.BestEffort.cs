@@ -124,7 +124,7 @@ public partial class When_delivery_is_interrupted
          {
             var output = Xunit.TestContext.Current.TestOutputHelper!.Output;
             output.Split('\n').Must().Satisfy(lines => lines.Any(it => it.Contains(" WRN ", StringComparison.Ordinal)
-                                                                   && it.Contains("Probe of endpoint", StringComparison.Ordinal)
+                                                                   && it.Contains("Probing endpoint", StringComparison.Ordinal)
                                                                    && it.Contains(Receiver.Id.ToString(), StringComparison.Ordinal)));
          }
       }

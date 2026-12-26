@@ -93,5 +93,5 @@ static class IndependentLocalTypermediaNavigatorRegistrar
 
    static void AssertNoAmbientTransaction() =>
       State.Assert(Transaction.Current == null,
-                   () => $"{nameof(IIndependentLocalTypermediaNavigator)} was called from within an ambient transaction — inside a unit of work. An independent execution runs in its own context; called here it would silently join the caller's transaction instead of standing alone. Navigate through {nameof(ILocalTypermediaNavigatorSession)}, which deliberately joins the caller's unit of work.");
+                   () => $"{nameof(IIndependentLocalTypermediaNavigator)} was called within an ambient transaction, such as that of a unit of work. An execution through it must be independent, but here it would join the caller's transaction. Use {nameof(ILocalTypermediaNavigatorSession)} to execute within the caller's unit of work.");
 }

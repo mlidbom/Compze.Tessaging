@@ -69,7 +69,7 @@ partial class TessagingConnection
          var unsentTessages = _peerQueue.DequeueAll();
          if(unsentTessages.Count == 0) return;
 
-         this.Log().Info($"Delivery to unqueued endpoint {_connection.EndpointInformation.Id} stopped with {unsentTessages.Count} tessage(s) still queued: they are dropped rather than queued for the peer's return - the composition declared this endpoint queues nothing for it.");
+         this.Log().Info($"Best-effort delivery to endpoint {_connection.EndpointInformation.Id} stopped. The {unsentTessages.Count} tessage(s) that were still queued are dropped, because the endpoint is declared as an unqueued peer.");
          foreach(var dropped in unsentTessages)
             _connection._tessagesInFlightTracker.BestEffortDeliveryEnded(dropped, _connection.EndpointInformation.Id);
       }
@@ -141,7 +141,7 @@ partial class TessagingConnection
       void DropUnqueuedPeerBacklog(TransportTessage.Outgoing failedTessage, Exception exception)
       {
          var droppedBacklog = _peerQueue.DequeueAll();
-         this.Log().Warning(exception, $"Best-effort delivery to unqueued endpoint {_connection.EndpointInformation.Id} failed: dropping the entire backlog - the failed tessage {failedTessage.TessageId} plus {droppedBacklog.Count} tessage(s) queued behind it. The subscriber resumes from tessages published after this point.");
+         this.Log().Warning(exception, $"Best-effort delivery to endpoint {_connection.EndpointInformation.Id} failed. The failed tessage {failedTessage.TessageId} and the {droppedBacklog.Count} tessage(s) queued after it are dropped, because the endpoint is declared as an unqueued peer. It receives only tessages that are published from now on.");
 
          foreach(var dropped in droppedBacklog)
             _connection._tessagesInFlightTracker.BestEffortDeliveryEnded(dropped, _connection.EndpointInformation.Id);
@@ -150,10 +150,10 @@ partial class TessagingConnection
 
       void DropInFlightTessageAndPauseUntilProbeSucceeds(TransportTessage.Outgoing failedTessage, Exception exception)
       {
-         this.Log().Warning(exception, $"Best-effort delivery to endpoint {_connection.EndpointInformation.Id} failed: the in-flight tessage {failedTessage.TessageId} is dropped - without receiver dedup a re-send could duplicate it - and the stream pauses with the remainder queued, resuming when the peer is reachable again.");
+         this.Log().Warning(exception, $"Best-effort delivery to endpoint {_connection.EndpointInformation.Id} failed. The failed tessage {failedTessage.TessageId} is dropped, because sending it again could deliver it twice. The tessages queued after it are delivered when the endpoint responds again.");
 
          _consecutiveProbeFailures = 0;
-         var failedProbes = IDeduplicatingFailureReporter.New(probeFailure => this.Log().Warning(probeFailure, $"Probe of endpoint {_connection.EndpointInformation.Id} failed; best-effort delivery stays paused, probing again, backing off, and the log reports again only a failure that differs, and the probe the peer responds to."));
+         var failedProbes = IDeduplicatingFailureReporter.New(probeFailure => this.Log().Warning(probeFailure, $"Probing endpoint {_connection.EndpointInformation.Id} failed. Best-effort delivery to it stays paused, and the probe is retried with increasing delays. Consecutive identical failures are logged only once. The next successful probe is logged too."));
          while(!_connection._cancellationSource.IsCancellationRequested)
          {
             var backoff = TimeSpan.FromSeconds(0.5 * Math.Pow(2, Math.Min(_consecutiveProbeFailures, 7)));
@@ -167,7 +167,7 @@ partial class TessagingConnection
 #pragma warning restore VSTHRD002
                _hasFailedToReachPeer = false;
                _attachment!.NotifyDeliveryStartedOrResumed();
-               this.Log().Info($"Endpoint {_connection.EndpointInformation.Id} responded to the probe; best-effort delivery resumes with the queued remainder.");
+               this.Log().Info($"Endpoint {_connection.EndpointInformation.Id} responded to the probe. Best-effort delivery resumes with the queued tessages.");
                return;
             }
             //The peer is still not there, or still failing: exactly what is being waited out. Any other failure is fatal.

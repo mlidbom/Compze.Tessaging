@@ -26,9 +26,9 @@ public class MultipleHandlersForTypermediaTypeException : TessageNotExecutedExce
    MultipleHandlersForTypermediaTypeException(string message) : base(message) {}
 
    internal static MultipleHandlersForTypermediaTypeException FromAmbiguousRoutes(Type tessageType, IReadOnlyList<EndpointId> handlerEndpointIds, HandlerWaitEndReason waitEndReason) => new(
-      $"More than one connected endpoint advertises handling the typermedia type {tessageType.GetFullNameCompilable()} ({string.Join(", ", handlerEndpointIds)}). {waitEndReason.Description} "
-      + "A typermedia tessage executes on exactly one handler, and with several live handlers there is no way to know which is intended. " + Remedies);
+      $"More than one connected endpoint handles the typermedia type {tessageType.GetFullNameCompilable()} ({string.Join(", ", handlerEndpointIds)}). {waitEndReason.Description} "
+      + "A typermedia tessage is executed by exactly one handler, and the intended handler cannot be determined. " + Remedies);
 
-   const string Remedies = "This happens when a replacement endpoint runs alongside the endpoint it replaces: retire one of them. "
-                         + $"If several endpoints are meant to serve the type, make it an {nameof(IEndpointAddressedTypermediaTessage)}, so that each tessage names the endpoint it goes to.";
+   const string Remedies = "This happens when a replacement endpoint runs at the same time as the endpoint that it replaces. In that case, stop one of them. "
+                         + $"If several endpoints are meant to serve the type, make it an {nameof(IEndpointAddressedTypermediaTessage)}, so that each tessage contains the id of the endpoint that it is sent to.";
 }

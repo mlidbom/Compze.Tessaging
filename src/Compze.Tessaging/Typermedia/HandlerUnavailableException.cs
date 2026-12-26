@@ -28,7 +28,7 @@ public sealed class HandlerUnavailableException : TessageNotExecutedException
    internal static HandlerUnavailableException Create(Type tessageType, IReadOnlyList<EndpointId> handlers, HandlerWaitEndReason waitEndReason, Exception? reason,
                                                       IReadOnlyDictionary<EndpointAddress, Exception> failedConnections, Exception? registryFailure) => new(
       $"The typermedia type {tessageType.GetFullNameCompilable()} is handled by endpoint {string.Join(", ", handlers)}, which is known but currently unavailable. {waitEndReason.Description}"
-      + (reason == null ? " No process of it is connected now." : $" Why it is unavailable: {reason.Message}")
+      + (reason == null ? " The endpoint is not connected." : $" Reason: {reason.Message}")
       + ConnectionFailures.Describe(failedConnections, registryFailure, possibleTargetDescription: "its next process"),
       reason ?? registryFailure);
 }

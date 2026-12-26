@@ -16,7 +16,7 @@ namespace Compze.Tessaging.Typermedia;
 public sealed class ProtocolVersionMismatchException : Exception
 {
    internal ProtocolVersionMismatchException(int localProtocolVersion, int endpointProtocolVersion)
-      : base($"The endpoint speaks version {endpointProtocolVersion} of Compze's transport protocol and this process speaks version {localProtocolVersion}, so they cannot converse. {ProtocolVersionDifference.GetUpgradeGuidance(localProtocolVersion, peerProtocolVersion: endpointProtocolVersion, peerProcessDescription: EndpointProcessDescription)}")
+      : base($"The endpoint uses version {endpointProtocolVersion} of Compze's transport protocol, but this process uses version {localProtocolVersion}, so they cannot communicate. {ProtocolVersionDifference.GetUpgradeGuidance(localProtocolVersion, peerProtocolVersion: endpointProtocolVersion, peerProcessDescription: EndpointProcessDescription)}")
    {
       LocalProtocolVersion = localProtocolVersion;
       EndpointProtocolVersion = endpointProtocolVersion;

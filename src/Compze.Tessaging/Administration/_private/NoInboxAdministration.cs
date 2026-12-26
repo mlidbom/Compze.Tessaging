@@ -15,5 +15,5 @@ class NoInboxAdministration : IInboxAdministration
    //Unreachable through the administration API: a retry form is taken from a tessage the endpoint listed as marked failed, and
    //is rejected by any other endpoint.
    public Task RetryAsync(TessageId tessageId, CancellationToken cancellationToken) =>
-      throw new InvalidOperationException($"Tessage {tessageId} was retried on a best-effort endpoint, which has no inbox to have marked it failed.");
+      throw new InvalidOperationException($"Tessage {tessageId} cannot be retried on a best-effort endpoint. Such an endpoint has no inbox, and so no failed tessages.");
 }

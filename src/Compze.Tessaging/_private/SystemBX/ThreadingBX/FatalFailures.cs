@@ -17,7 +17,7 @@ class FatalFailures
    internal void Report(Exception fatalFailure)
    {
       _reported.Locked(it => it.Add(fatalFailure));
-      this.Log().Critical(fatalFailure, "A fatal failure: the engine stops, and its endpoint, if it has one.");
+      this.Log().Critical(fatalFailure, "A fatal failure occurred. The engine stops, and so does its endpoint, if it has one.");
       _firstReported.TrySetResult();
    }
 

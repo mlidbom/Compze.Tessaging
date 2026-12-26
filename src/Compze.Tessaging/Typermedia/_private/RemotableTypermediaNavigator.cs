@@ -102,7 +102,7 @@ static class RemotableTypermediaNavigatorRegistrar
    static void AssertValidToSendRemote(ITessage tessage)
    {
       Argument.Assert(tessage is not IAdministrationTessage,
-                      $"{tessage.GetType().FullName} is of the administration API, which the application's {nameof(IRemotableTypermediaNavigator)} doesn't navigate: navigate it on {nameof(ITessagingAdministration)}.{nameof(ITessagingAdministration.Navigator)}.");
+                      $"{tessage.GetType().FullName} belongs to the administration API, which the application's {nameof(IRemotableTypermediaNavigator)} cannot navigate. Use {nameof(ITessagingAdministration)}.{nameof(ITessagingAdministration.Navigator)} instead.");
       TessageValidator.AssertValidToSendRemote(tessage);
    }
 }
