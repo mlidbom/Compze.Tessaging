@@ -16,7 +16,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.Specifications.Typermedia.EndpointAddressed;
 
-///<summary>Another endpoint that handles the tuery's type runs throughout, and never executes a tuery addressed to someone else.</summary>
 public class When_the_endpoint_a_tuery_is_addressed_to_cannot_execute_it : UniversalTestBase
 {
    static readonly TimeSpan OutcomeTimeout = TimeSpan.FromSeconds(10);

@@ -4,7 +4,88 @@ All notable changes to Compze.Hosting will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 0.121.3-alpha
+
+- **The texts of the exceptions and log messages are reworded,** in shorter sentences and standard technical English. The exception types, the log
+  levels and the values in the messages are unchanged. If your code, your tests or a log monitor look for a text, check them.
+
+## 0.121.2-alpha
+
+- **The documentation comments and the README are rewritten,** and nearly every public type and member has a documentation comment now. No public type or member
+  changed.
+
+## 0.121.1-alpha
+
+- No changes of its own: every release publishes all the packages of Compze.Tessaging's repository.
+
+## 0.121.0-alpha
+
+- No changes of its own: every release publishes all the packages of Compze.Tessaging's repository.
+
+## 0.120.0-alpha
+
+- **Async work passed to `IScopeFactoryMI.ExecuteInIsolatedScope` no longer compiles,** as this version requires a newer
+  Compze.DependencyInjection. Such a call could dispose the scope while the work was still using it. The compile error, CS0619, names the async form
+  to use. Nothing changes at run time, and this package's own API is unchanged.
+- **Requires newer versions of the packages it is built on. Raise those that you reference yourself together with it:**
+  - Compze.DependencyInjection 0.76.0-alpha (was 0.75.0-alpha). Raise Compze.DependencyInjection.Microsoft or
+    Compze.DependencyInjection.Autofac, whichever you use, to that version too: each requires exactly its own version of
+    Compze.DependencyInjection.
+  - Compze.Internals.TransactionsBX 0.82.0-alpha (was 0.81.0-alpha).
+
+## 0.119.1-alpha
+
+- No changes of its own: every release publishes all the packages of Compze.Tessaging's repository.
+
+## 0.119.0-alpha
+
+- No changes of its own: every release publishes all the packages of Compze.Tessaging's repository.
+
+## 0.118.0-alpha
+
+- No changes of its own: every release publishes all the packages of Compze.Tessaging's repository.
+
+## 0.117.2-alpha
+
+- **Fixed: on SQL Server, a host could now and then stop all its endpoints when one of them was stopped normally, and its own disposal
+  could throw although nothing had failed.** It could happen when the endpoint declares required peers, and its stop was taken for a
+  fatal failure. The fix is in Compze.Tessaging.MicrosoftSql: see its changelog.
+
+## 0.117.1-alpha
+
+- **Fixed: on Windows over TCP, a host could now and then stop all its endpoints when one of them was stopped normally, and its own
+  disposal could throw although nothing had failed.** The endpoint's stop was taken for a fatal failure. On Linux over TCP, a host could
+  stop all its endpoints when the machine of a client of one of them vanished. Both are fixed in Compze.Tessaging: see its changelog.
+- **Fixed: an `EndpointRegistryServer` could hide that it had failed to serve a participant.** If it couldn't read what the
+  participant announced, and its connection to the participant broke or was closed at the same moment, neither
+  `EndpointRegistryServer.Stopped` nor the disposal reported the failure. Now both do.
+- **An `EndpointRegistryServer` now logs a warning when a connection to a participant fails although neither end closed it,** such as
+  when the operating system has no buffer space left. It was silent about that before.
+
+## 0.117.0-alpha
+
+- **No longer brings in Compze.Contracts,** which came with Compze.Threading, Compze.DependencyInjection and
+  Compze.TypeIdentifiers. If your code uses Compze.Contracts and got it only through this package, it no longer compiles:
+  reference Compze.Contracts 0.8.0 yourself.
+- **The assertion exceptions that Compze.Threading and Compze.DependencyInjection throw change type.**
+  `StateAssertionFailedException` and `ArgumentAssertionFailedException` are those of `Compze.Internals.Contracts.Exceptions`
+  now, and were those of `Compze.Contracts.Exceptions`. They report a bug in the calling code, such as registering a
+  component after the container was built. A specification that names an old type fails, and a `catch` that names one catches
+  nothing, and both still compile while something else brings in Compze.Contracts. Name the .NET exception that it derives
+  from instead, which works before and after the upgrade: `InvalidOperationException` for the first, and `ArgumentException`
+  for the second.
+- **Requires newer versions of the packages it is built on. Raise those that you reference yourself together with it:**
+  - Compze.Threading 0.33.0 (was 0.32.1) and Compze.Threading.Interprocess 0.34.0-alpha (was 0.33.2-alpha). Always raise
+    these two together: each version of Compze.Threading.Interprocess requires one exact version of Compze.Threading.
+  - Compze.DependencyInjection 0.75.0-alpha (was 0.74.0-alpha). Raise Compze.DependencyInjection.Microsoft or
+    Compze.DependencyInjection.Autofac, whichever you use, to that version too: each requires exactly its own version of
+    Compze.DependencyInjection.
+  - Compze.Abstractions 0.112.0-alpha (was 0.111.0-alpha).
+  - Compze.Internals.Logging 0.78.0-alpha (was 0.77.0-alpha).
+  - Compze.Internals.SystemBX 0.112.0-alpha (was 0.111.0-alpha).
+  - Compze.Internals.TransactionsBX 0.81.0-alpha (was 0.80.0-alpha).
+
+## 0.116.1-alpha
 
 **Compze.Hosting is now released from [mlidbom/Compze.Tessaging](https://github.com/mlidbom/Compze.Tessaging), with a version that it shares
 with the other packages released there.** Its package id, namespaces and code are those of 0.116.0-alpha. Raise it together with

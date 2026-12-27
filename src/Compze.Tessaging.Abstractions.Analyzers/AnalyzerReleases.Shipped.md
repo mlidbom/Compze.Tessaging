@@ -9,5 +9,5 @@
 
 Rule ID | Category | Severity | Notes
 --------|----------|----------|-------
-CompzeTeventive0013 | Design | Warning | TeventInterfaceNestingAnalyzer: a tevent interface is nested in a type that is no tevent interface
-CompzeTeventive0014 | Design | Warning | TeventInterfaceNestingAnalyzer: an interface that is no tevent is nested in a tevent interface
+CompzeTeventive0013 | Design | Warning | TeventInterfaceNestingAnalyzer: a tevent interface is nested in a type that is not a tevent interface
+CompzeTeventive0014 | Design | Warning | TeventInterfaceNestingAnalyzer: an interface that is not a tevent interface is nested in a tevent interface

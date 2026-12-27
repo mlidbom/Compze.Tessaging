@@ -20,9 +20,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Observation;
 
-///<summary>The testing host's disposal behavior for tevent observation: its wait for no tessages in flight covers the observation queues — a test<br/>
-/// cannot pass with observation work in flight, and a queued observation is dispatched, never discarded — and a throwing<br/>
-/// observer's failure, reported to the background-exception reporter when it ran, is rethrown when the host disposes.</summary>
 public class Tevent_observation_at_host_disposal_tests : UniversalTestBase
 {
 #pragma warning disable CA2213 // Disposed in DisposeAsyncInternal through the base lifecycle, which the analyzer cannot see
@@ -30,10 +27,11 @@ public class Tevent_observation_at_host_disposal_tests : UniversalTestBase
 #pragma warning restore CA2213
    ExactlyOnceEndpoint _endpoint = null!;
 
-   //TestingEndpointHost.DisposeAsync is idempotent, so the spec that disposes (and catches the rethrown failures) itself is not disturbed by this second call.
+   //TestingEndpointHost.DisposeAsync is idempotent, so this second call doesn't affect the specification that disposes the host
+   //itself and catches the rethrown failures.
    protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync();
 
-   void CreateHostWithObservingEndpoint(Action<IMyGreetingTevent.Requested> observer)
+   void CreateHostWithObservingEndpoint(Action<IGreetingTevent.Requested> observer)
    {
       _host = MatrixEndpointHost.Create();
       _endpoint = _host.RegisterEndpoint(new ObservingEndpointDeclaration(observer));
@@ -44,18 +42,18 @@ public class Tevent_observation_at_host_disposal_tests : UniversalTestBase
       public static string Name => "Observing";
       public static EndpointId Id => new(Guid.Parse("2F8B5C1A-9D64-4E07-B3A2-6C815E9D40F7"));
 
-      readonly Action<IMyGreetingTevent.Requested> _observer;
-      internal ObservingEndpointDeclaration(Action<IMyGreetingTevent.Requested> observer) => _observer = observer;
+      readonly Action<IGreetingTevent.Requested> _observer;
+      internal ObservingEndpointDeclaration(Action<IGreetingTevent.Requested> observer) => _observer = observer;
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationSpecificationTypeMappings();
 
       protected override void ObserveTevents(ITeventObservationRegistrar observe) =>
-         observe.ForTevent<IMyGreetingTevent.Requested>((tevent, _) => _observer(tevent));
+         observe.ForTevent<IGreetingTevent.Requested>((tevent, _) => _observer(tevent));
    }
 
    void PublishObservedTevent() =>
       _endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
-         unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new MySpecialGreetingRequestedTevent()));
+         unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new SpecialGreetingRequestedTevent()));
 
    [PCT] public async Task disposal_does_not_complete_while_an_observation_is_in_flight_and_the_queued_observation_is_dispatched_not_discarded()
    {
@@ -68,8 +66,8 @@ public class Tevent_observation_at_host_disposal_tests : UniversalTestBase
       var disposeTask = _host.DisposeAsync().AsTask();
       (await observerGate.TryAwaitAsync(it => it.Queued == 1)).Must().BeTrue();
 
-      //Time enough for a disposal that did not wait for the observation to complete.
-      (await disposeTask.CompletesWithinAsync(TimeSpan.FromMilliseconds(500))).Must().BeFalse();
+      //Long enough for the disposal to complete if it didn't wait for the observation.
+      (await disposeTask.TryAwaitCompletionWithinAsync(TimeSpan.FromMilliseconds(500))).Must().BeFalse();
 
       observerGate.Open();
       await disposeTask;
@@ -86,8 +84,9 @@ public class Tevent_observation_at_host_disposal_tests : UniversalTestBase
 
          PublishObservedTevent();
 
-         //No gate and no waiting before the dispose: the wait for no tessages in flight covers the queued observation, so by the time the
-         //endpoints dispose the observer has run and its failure sits in the background-exception reporter.
+         //No gate or wait is needed before the disposal. The disposal waits until no tessages are in flight, and that includes
+         //the enqueued observation. So when the endpoints are disposed, the observer has run and its failure is in the
+         //background-exception reporter.
          (await InvokingAsync(async () => await _host.DisposeAsync()).Must().ThrowAsync<AggregateException>())
             .Which.Flatten().InnerExceptions.Must().Satisfy(it => it.Contains(observerException));
       });

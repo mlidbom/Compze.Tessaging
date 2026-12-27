@@ -5,15 +5,16 @@ using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.Typermedia.Client;
 
-///<summary>Thrown when a typermedia tessage is executed while more than one connected endpoint advertises handling its type.<br/>
-/// A typermedia tessage executes on exactly one handler, and with several live handlers there is no way to know which is<br/>
-/// intended, so the send fails loud naming the endpoints — never a crash of the topology machinery and never a silent pick.<br/>
-/// For an endpoint navigating remote typermedia, the send first waits for the ambiguity to resolve, up to the endpoint's<br/>
-/// handler-availability timeout: a rolling replacement resolves it the moment the retiring endpoint retracts. It throws this once the<br/>
-/// timeout has expired, or at once when the endpoint is stopping, since it then doesn't wait for the ambiguity to resolve. An<br/>
-/// external client application's router throws it immediately instead: the client's connections change only by its own<br/>
-/// explicit connects, so there is nothing to wait for. An <see cref="IEndpointAddressedTypermediaTessage"/> never causes it:<br/>
-/// it names the endpoint it goes to.</summary>
+///<summary>Thrown when a remotable tuery or typermedia tommand cannot be sent because several connected endpoints<br/>
+/// handle its type. The message names them. For an API that several endpoints serve, use an<br/>
+/// <see cref="IEndpointAddressedTypermediaTessage"/>, which never causes this.</summary>
+///<remarks>
+/// <para>The call first waits until only one of the endpoints is connected, such as when one replaces another, up<br/>
+/// to the handler-availability timeout of the calling endpoint or <see cref="TypermediaClient"/>. It is thrown at<br/>
+/// once if the calling endpoint is stopping or the client is being disposed.</para>
+/// <para>Only connected endpoints count. So a call made before the caller has connected to the others does not<br/>
+/// throw, but goes to the first one.</para>
+///</remarks>
 public class MultipleHandlersForTypermediaTypeException : TessageNotExecutedException
 {
    //review: This exception is public, while its TessageBus counterpart,
@@ -25,12 +26,9 @@ public class MultipleHandlersForTypermediaTypeException : TessageNotExecutedExce
    MultipleHandlersForTypermediaTypeException(string message) : base(message) {}
 
    internal static MultipleHandlersForTypermediaTypeException FromAmbiguousRoutes(Type tessageType, IReadOnlyList<EndpointId> handlerEndpointIds, HandlerWaitEndReason waitEndReason) => new(
-      $"More than one connected endpoint advertises handling the typermedia type {tessageType.GetFullNameCompilable()} ({string.Join(", ", handlerEndpointIds)}). {waitEndReason.Description} "
-      + "A typermedia tessage executes on exactly one handler, and with several live handlers there is no way to know which is intended. " + Remedies);
+      $"More than one connected endpoint handles the typermedia type {tessageType.GetFullNameCompilable()} ({string.Join(", ", handlerEndpointIds)}). {waitEndReason.Description} "
+      + "A typermedia tessage is executed by exactly one handler, and the intended handler cannot be determined. " + Remedies);
 
-   internal static MultipleHandlersForTypermediaTypeException FromClientConnections(Type tessageType, IReadOnlyList<EndpointId> handlerEndpointIds) => new(
-      $"More than one connected endpoint advertises handling the typermedia type {tessageType.GetFullNameCompilable()} ({string.Join(", ", handlerEndpointIds)}). A typermedia tessage executes on exactly one handler, and with several live handlers there is no way to know which is intended. " + Remedies);
-
-   const string Remedies = "This happens when a replacement endpoint runs alongside the endpoint it replaces: retire one of them. "
-                         + $"If several endpoints are meant to serve the type, make it an {nameof(IEndpointAddressedTypermediaTessage)}, so that each tessage names the endpoint it goes to.";
+   const string Remedies = "This happens when a replacement endpoint runs at the same time as the endpoint that it replaces. In that case, stop one of them. "
+                         + $"If several endpoints are meant to serve the type, make it an {nameof(IEndpointAddressedTypermediaTessage)}, so that each tessage contains the id of the endpoint that it is sent to.";
 }

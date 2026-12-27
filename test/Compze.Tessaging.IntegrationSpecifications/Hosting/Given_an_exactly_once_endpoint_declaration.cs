@@ -11,9 +11,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Hosting;
 
-///<summary>An exactly-once endpoint's name is identifier material — it prefixes the endpoint's table-set in the domain<br/>
-/// database it joins: a letter followed by letters, digits, or underscores, at most 28 characters (PostgreSQL's identifier<br/>
-/// limit minus the longest generated identifier). Asserted loud at build, never sanitized silently.</summary>
 public class Given_an_exactly_once_endpoint_declaration : UniversalTestBase
 {
    [PCT] public async Task whose_name_contains_a_dot_building_fails_loud_naming_the_name_and_the_identifier_material_rule()
@@ -22,7 +19,7 @@ public class Given_an_exactly_once_endpoint_declaration : UniversalTestBase
       Invoking(() => host.RegisterEndpoint(new DottedNameEndpointDeclaration()))
          .Must().Throw<Exception>()
          .Which.Message.Must().Contain(DottedNameEndpointDeclaration.Name)
-         .Contain("identifier material");
+         .Contain("must be an ASCII letter followed by ASCII letters, digits or underscores");
    }
 
    [PCT] public async Task whose_name_starts_with_a_digit_building_fails_loud_naming_the_identifier_material_rule()
@@ -30,7 +27,7 @@ public class Given_an_exactly_once_endpoint_declaration : UniversalTestBase
       await using var host = MatrixEndpointHost.Create();
       Invoking(() => host.RegisterEndpoint(new DigitPrefixedNameEndpointDeclaration()))
          .Must().Throw<Exception>()
-         .Which.Message.Must().Contain("identifier material");
+         .Which.Message.Must().Contain("must be an ASCII letter followed by ASCII letters, digits or underscores");
    }
 
    [PCT] public async Task whose_name_exceeds_the_28_character_cap_building_fails_loud_naming_the_cap()

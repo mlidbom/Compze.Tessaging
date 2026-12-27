@@ -4,8 +4,6 @@ using Compze.Tessaging.Endpoints.BestEffort;
 
 namespace Compze.Tessaging.IntegrationSpecifications.ProcessHandover;
 
-///<summary>A best-effort peer that discovers <see cref="VocabEndpoint"/> and requests<br/>
-/// the vocab's meaning through <see cref="VocabMeaningTuery"/>.</summary>
 sealed class VocabReader : BestEffortEndpointDeclaration<VocabReader>, IEndpointIdentity
 {
    public static string Name => nameof(VocabReader);

@@ -2,15 +2,11 @@ using Compze.Internals.Contracts;
 
 namespace Compze.Tessaging.TessageBus._private.Inbox;
 
-///<summary>Counts ordering dependencies by scope. <see cref="Blocks"/> determines whether an ordered tessage<br/>
-/// must wait for any of the registered dependencies.</summary>
 sealed class HandlingOrderBlockers
 {
-   ///<summary>Number of blockers in each partition.</summary>
    readonly Dictionary<OrderingPartitionId, int> _countsByPartition = [];
    int _endpointWideCount;
 
-   ///<summary>Whether any registered blocker requires ordering with <paramref name="scope"/>.</summary>
    internal bool Blocks(HandlingOrderScope scope)
    {
       if(!scope.IsOrdered) return false;
@@ -18,7 +14,6 @@ sealed class HandlingOrderBlockers
       return scope.OrderingPartition is {} partition ? _countsByPartition.ContainsKey(partition) : _countsByPartition.Count > 0;
    }
 
-   ///<summary>Adds one blocker for <paramref name="scope"/> if ordered.</summary>
    internal void Add(HandlingOrderScope scope)
    {
       if(!scope.IsOrdered) return;
@@ -26,7 +21,6 @@ sealed class HandlingOrderBlockers
       else _endpointWideCount++;
    }
 
-   ///<summary>Removes one blocker for <paramref name="scope"/> if ordered.</summary>
    internal void Remove(HandlingOrderScope scope)
    {
       if(!scope.IsOrdered) return;

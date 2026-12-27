@@ -13,19 +13,12 @@ namespace Compze.Tessaging.TessageBus._private;
 
 static class BestEffortTessagingRequestHandlersRegistrar
 {
-   ///<summary>Registers the best-effort tier's request handling (<see cref="BestEffortTessagingRequestHandlers"/>), contributed to the<br/>
-   /// endpoint's one transport server — the protocol registration supplies the server itself.</summary>
    public static IComponentRegistrar BestEffortTessagingRequestHandlers(this IComponentRegistrar registrar)
       => registrar.Register(BestEffortTeventDirectDispatcher.RegisterWith)
                   .Register(DeliveringPublisherInstances.RegisterWith)
                   .Register(_private.BestEffortTessagingRequestHandlers.RegisterWith);
 }
 
-///<summary>The best-effort tier's contribution to the endpoint's transport server, served identically over named pipes and TCP:<br/>
-/// dispatches an arriving best-effort tevent directly to the endpoint's handlers (<see cref="BestEffortTeventDirectDispatcher"/> —<br/>
-/// no inbox, no dedup, no retry), in its turn among the tevents of its publisher's instances (<see cref="DeliveringPublisherInstances"/>). The exactly-once request kinds are the exactly-once pipeline's own contribution<br/>
-/// (<see cref="ExactlyOnceTessagingRequestHandlers"/>): on an endpoint that wires no inbox they have no handler, so an arriving<br/>
-/// exactly-once tessage fails loud and stays undelivered on the sender — never silently downgraded.</summary>
 class BestEffortTessagingRequestHandlers : ITransportRequestHandlerContribution
 {
    public static void RegisterWith(IComponentRegistrar registrar) =>
@@ -50,8 +43,9 @@ class BestEffortTessagingRequestHandlers : ITransportRequestHandlerContribution
 
       return;
 
-      //The acknowledgement is written after the handlers have executed, so one-tessage-in-flight-per-destination preserves send order during handling.
-      //A dropped tevent is acknowledged too: the publisher has nothing to do about it.
+      //The acknowledgement is sent after the handlers have run. A sender has only one tessage in flight to each receiver, so the
+      //tessages are also handled in the order in which they were sent. A dropped tevent is acknowledged too, because the
+      //publisher can't do anything about it.
       async Task<string> DispatchDirectlyAsync(TransportRequest request, RemoteCallLifetime? _, CancellationToken endpointForcedStop)
       {
          receivedTessageTypes.AssertTessageTypeMapped(request);

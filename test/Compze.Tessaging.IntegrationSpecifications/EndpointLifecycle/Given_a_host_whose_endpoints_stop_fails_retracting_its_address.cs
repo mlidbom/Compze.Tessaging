@@ -1,6 +1,5 @@
 using Compze.DependencyInjection.Abstractions;
 using Compze.Hosting;
-using Compze.Hosting.SameMachine;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Tessaging.Endpoints;
@@ -17,9 +16,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.IntegrationSpecifications.EndpointLifecycle;
 
-///<summary>A host whose endpoint's stop fails retracting its address, because the <see cref="InterprocessEndpointRegistry"/> it<br/>
-/// announced its address to was disposed meanwhile. The host's disposal throws what the endpoint's stop failed on only when<br/>
-/// the host's disposal stopped the endpoint.</summary>
 public class Given_a_host_whose_endpoints_stop_fails_retracting_its_address : UniversalTestBase
 {
    private protected IEndpointHost? Host;
@@ -37,13 +33,12 @@ public class Given_a_host_whose_endpoints_stop_fails_retracting_its_address : Un
       await Host.StartAsync();
    }
 
-   ///<summary>What the endpoint's <see cref="IEndpoint.Stopped"/> task faulted with, once the endpoint has stopped.</summary>
    private protected async Task<Exception> GetStopFailureAsync() =>
       (await InvokingAsync(() => FailingEndpoint.Stopped).Must().ThrowAsync<ObjectDisposedException>()).Which;
 
    protected override async Task DisposeAsyncInternal()
    {
-      if(Host != null) await Host.DisposeAsync(); //Only when the specification failed before its disposal: a second disposal does nothing.
+      if(Host != null) await Host.DisposeAsync(); //Has an effect only if the specification failed before it disposed the host. A second disposal does nothing.
       await base.DisposeAsyncInternal();
    }
 

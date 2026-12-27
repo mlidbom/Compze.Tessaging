@@ -21,8 +21,6 @@ using Compze.Tessaging.Tests.Infrastructure.Matrix;
 
 namespace Compze.Tessaging.IntegrationSpecifications.SharedDomainDatabases;
 
-///<summary>Two exactly-once endpoints, Alpha and then Beta, built to join one domain database that a server's test database pool<br/>
-/// reserves. What their tables are named depends on the pool's <see cref="TestDatabaseSchemas"/>.</summary>
 public abstract class Given_two_exactly_once_endpoints_joining_one_database_of_a_test_pool : UniversalTestBase
 {
    const string DomainDatabaseName = "DatabaseOfTwoEndpoints";
@@ -48,7 +46,6 @@ public abstract class Given_two_exactly_once_endpoints_joining_one_database_of_a
       await _rootContainer.DisposeAsync();
    }
 
-   ///<summary>The names of the inbox tables in the database, in lower case, as PostgreSQL stores unquoted identifiers.</summary>
    protected IReadOnlyList<string> GetInboxTableNames()
    {
       var schemaPredicate = TestEnv.SqlLayer.ValueFor(msSql: "TABLE_SCHEMA = SCHEMA_NAME()", pgSql: "table_schema = current_schema()", mySql: "TABLE_SCHEMA = DATABASE()");

@@ -7,11 +7,10 @@ namespace Compze.Tessaging.Administration._private.Tevents;
 
 class TessageHandlingAttemptFailed : ITessageHandlingAttemptFailed
 {
-   ///<summary>Reports a failed handling attempt, typed by <see cref="FailingTessage.Tessage"/> if available.</summary>
    internal static ITessageHandlingAttemptFailed Create(EndpointId endpoint, FailingTessage tessage, Exception failure)
    {
-      var untyped = new TessageHandlingAttemptFailed(endpoint, tessage, HandlingFailure.FromException(failure));
-      return tessage.Tessage is {} deserialized ? TypedAdministrationTeventFactory.Create<ITessageHandlingAttemptFailed>(typeof(TessageHandlingAttemptFailed<>), untyped, deserialized) : untyped;
+      var untypedTevent = new TessageHandlingAttemptFailed(endpoint, tessage, HandlingFailure.FromException(failure));
+      return tessage.Tessage is {} deserialized ? TypedAdministrationTeventFactory.Create<ITessageHandlingAttemptFailed>(typeof(TessageHandlingAttemptFailed<>), untypedTevent, deserialized) : untypedTevent;
    }
 
    TessageHandlingAttemptFailed(EndpointId endpoint, FailingTessage tessage, HandlingFailure failure)
@@ -25,15 +24,15 @@ class TessageHandlingAttemptFailed : ITessageHandlingAttemptFailed
       Failure = failure;
    }
 
-   protected TessageHandlingAttemptFailed(TessageHandlingAttemptFailed untyped)
+   protected TessageHandlingAttemptFailed(TessageHandlingAttemptFailed untypedTevent)
    {
-      Endpoint = untyped.Endpoint;
-      TessageId = untyped.TessageId;
-      Sender = untyped.Sender;
-      TessageTypeName = untyped.TessageTypeName;
-      FailedHandlingAttempts = untyped.FailedHandlingAttempts;
-      FailingDuration = untyped.FailingDuration;
-      Failure = untyped.Failure;
+      Endpoint = untypedTevent.Endpoint;
+      TessageId = untypedTevent.TessageId;
+      Sender = untypedTevent.Sender;
+      TessageTypeName = untypedTevent.TessageTypeName;
+      FailedHandlingAttempts = untypedTevent.FailedHandlingAttempts;
+      FailingDuration = untypedTevent.FailingDuration;
+      Failure = untypedTevent.Failure;
    }
 
    public EndpointId Endpoint { get; }
@@ -47,22 +46,20 @@ class TessageHandlingAttemptFailed : ITessageHandlingAttemptFailed
 
 sealed class TessageHandlingAttemptFailed<TTessage> : TessageHandlingAttemptFailed, ITessageHandlingAttemptFailed<TTessage> where TTessage : ITessage
 {
-   internal TessageHandlingAttemptFailed(TessageHandlingAttemptFailed untyped, TTessage tessage) : base(untyped) => Tessage = tessage;
+   internal TessageHandlingAttemptFailed(TessageHandlingAttemptFailed untypedTevent, TTessage tessage) : base(untypedTevent) => Tessage = tessage;
 
    public TTessage Tessage { get; }
 }
 
 class TessageMarkedFailed : ITessageMarkedFailed
 {
-   ///<summary>Reports the terminal failure, typed by <see cref="FailingTessage.Tessage"/> if available.</summary>
    internal static ITessageMarkedFailed Create(EndpointId endpoint, FailingTessage tessage, DateTime markedFailedUtc, Exception lastFailure) =>
       Create(endpoint, tessage, markedFailedUtc, HandlingFailure.FromException(lastFailure));
 
-   ///<summary>The same, with the last failure as the record holds it.</summary>
    internal static ITessageMarkedFailed Create(EndpointId endpoint, FailingTessage tessage, DateTime markedFailedUtc, HandlingFailure lastFailure)
    {
-      var untyped = new TessageMarkedFailed(endpoint, tessage, markedFailedUtc, lastFailure);
-      return tessage.Tessage is {} deserialized ? TypedAdministrationTeventFactory.Create<ITessageMarkedFailed>(typeof(TessageMarkedFailed<>), untyped, deserialized) : untyped;
+      var untypedTevent = new TessageMarkedFailed(endpoint, tessage, markedFailedUtc, lastFailure);
+      return tessage.Tessage is {} deserialized ? TypedAdministrationTeventFactory.Create<ITessageMarkedFailed>(typeof(TessageMarkedFailed<>), untypedTevent, deserialized) : untypedTevent;
    }
 
    TessageMarkedFailed(EndpointId endpoint, FailingTessage tessage, DateTime markedFailedUtc, HandlingFailure lastFailure)
@@ -77,16 +74,16 @@ class TessageMarkedFailed : ITessageMarkedFailed
       LastFailure = lastFailure;
    }
 
-   protected TessageMarkedFailed(TessageMarkedFailed untyped)
+   protected TessageMarkedFailed(TessageMarkedFailed untypedTevent)
    {
-      Endpoint = untyped.Endpoint;
-      TessageId = untyped.TessageId;
-      Sender = untyped.Sender;
-      TessageTypeName = untyped.TessageTypeName;
-      FailedHandlingAttempts = untyped.FailedHandlingAttempts;
-      FailingDuration = untyped.FailingDuration;
-      MarkedFailedAt = untyped.MarkedFailedAt;
-      LastFailure = untyped.LastFailure;
+      Endpoint = untypedTevent.Endpoint;
+      TessageId = untypedTevent.TessageId;
+      Sender = untypedTevent.Sender;
+      TessageTypeName = untypedTevent.TessageTypeName;
+      FailedHandlingAttempts = untypedTevent.FailedHandlingAttempts;
+      FailingDuration = untypedTevent.FailingDuration;
+      MarkedFailedAt = untypedTevent.MarkedFailedAt;
+      LastFailure = untypedTevent.LastFailure;
    }
 
    public EndpointId Endpoint { get; }
@@ -101,7 +98,7 @@ class TessageMarkedFailed : ITessageMarkedFailed
 
 sealed class TessageMarkedFailed<TTessage> : TessageMarkedFailed, ITessageMarkedFailed<TTessage> where TTessage : ITessage
 {
-   internal TessageMarkedFailed(TessageMarkedFailed untyped, TTessage tessage) : base(untyped) => Tessage = tessage;
+   internal TessageMarkedFailed(TessageMarkedFailed untypedTevent, TTessage tessage) : base(untypedTevent) => Tessage = tessage;
 
    public TTessage Tessage { get; }
 }
@@ -112,16 +109,12 @@ sealed class AdministrationTeventsDropped(EndpointId endpoint, DateTime earliest
    public DateTimeOffset EarliestDroppedAt { get; } = earliestDroppedUtc;
 }
 
-///<summary>Makes the typed form of an administration tevent about a tessage: one closed over the tessage's runtime type, so that<br/>
-/// through covariance it is the typed form for every type the tessage is, as Compze's wrapped tevents are.</summary>
 static class TypedAdministrationTeventFactory
 {
-   ///<summary>An instance of <paramref name="typedTeventDefinition"/>, a generic type whose one type parameter is the tessage's type,<br/>
-   /// closed over the runtime type of <paramref name="tessage"/>, made from <paramref name="untyped"/> and the tessage.</summary>
-   internal static TTevent Create<TTevent>(Type typedTeventDefinition, TTevent untyped, ITessage tessage) where TTevent : IAdministrationTevent =>
+   internal static TTevent Create<TTevent>(Type typedTeventDefinition, TTevent untypedTevent, ITessage tessage) where TTevent : IAdministrationTevent =>
       (TTevent)Activator.CreateInstance(typedTeventDefinition.MakeGenericType(tessage.GetType()),
                                         BindingFlags.Instance | BindingFlags.NonPublic,
                                         binder: null,
-                                        args: [untyped, tessage],
+                                        args: [untypedTevent, tessage],
                                         culture: null)._assert().NotNull();
 }

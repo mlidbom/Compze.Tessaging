@@ -22,9 +22,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.IntegrationSpecifications.EndpointLifecycle.FatalFailures;
 
-///<summary>An endpoint of a host stops on a fatal failure: the host stops its other endpoints, and its<br/>
-/// <see cref="IEndpointHost.Stopped"/> faults with the failure. The fatal failure is a tevent arriving from a publisher in a<br/>
-/// host of its own, of a type the endpoint doesn't map.</summary>
 public class When_an_endpoint_of_a_host_stops_on_a_fatal_failure : UniversalTestBase
 {
    static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(30);
@@ -56,7 +53,7 @@ public class When_an_endpoint_of_a_host_stops_on_a_fatal_failure : UniversalTest
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingTestTypeMappings();
 
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) => handle
-         .ForTevent((IMyPriceTevent.Quoted _) => {});
+         .ForTevent((IPriceTevent.Quoted _) => {});
    }
 
    class OtherHostedEndpoint : BestEffortEndpointDeclaration<OtherHostedEndpoint>, IEndpointIdentity
@@ -79,8 +76,8 @@ public class When_an_endpoint_of_a_host_stops_on_a_fatal_failure : UniversalTest
    {
       await _host.StartAsync();
       await _publisherHost.StartAsync();
-      //A best-effort tevent published before the publisher has discovered the subscriber reaches no one, so the publisher publishes
-      //until one arrives.
+      //A best-effort tevent that is published before the publisher has discovered the subscriber reaches nobody. So the publisher
+      //publishes repeatedly, until a tevent arrives.
       var publishingDeadline = DateTime.UtcNow + StopTimeout;
       while(!_host.Stopped.IsCompleted && DateTime.UtcNow < publishingDeadline)
       {
@@ -106,7 +103,7 @@ public class When_an_endpoint_of_a_host_stops_on_a_fatal_failure : UniversalTest
 
    [PCT] public void the_fault_holds_the_endpoints_fatal_failure() =>
       _host.Stopped.Exception!.Flatten().InnerExceptions.Select(it => it.Message)
-           .Must().Satisfy(messages => messages.Any(message => message.Contains("which it has no type mapping for, so it stops", StringComparison.Ordinal)));
+           .Must().Satisfy(messages => messages.Any(message => message.Contains("for which it has no type mapping", StringComparison.Ordinal)));
 
    [PCT] public void disposing_the_host_does_not_throw_the_failure_its_Stopped_task_reported() => (_hostDisposalException?.ToString()).Must().BeNull();
 }

@@ -1,8 +1,5 @@
 namespace Compze.Tests.Infrastructure.Matrix;
 
-/// <summary>
-/// Extension methods for DIContainer to provide convenient access to layer-specific values in tests.
-/// </summary>
 public static class DIContainerExtensions
 {
    public static TValue ValueFor<TValue>(

@@ -17,8 +17,6 @@ using Compze.Underscore;
 
 namespace Compze.Tessaging.Specifications.AtLeastOnce;
 
-///<summary>The first handling attempt fails and the retry policy gives up immediately.<br/>
-/// <see cref="TommandExecutionPolicy{TTommand}.OnGivingUp"/> captures the <see cref="IGivingUpContext"/> it receives.</summary>
 public class When_an_endpoint_whose_container_registers_a_FakeTimeProvider_gives_up_on_a_tommand : UniversalTestBase
 {
    const string HandlingFailureMessage = "The outside step failed.";
@@ -26,7 +24,7 @@ public class When_an_endpoint_whose_container_registers_a_FakeTimeProvider_gives
    readonly FakeTimeProvider _clock = new(new DateTimeOffset(2041, 1, 1, 0, 0, 0, TimeSpan.Zero));
    readonly IDependencyInjectionContainer _root = TestEnv.DIContainer.CreateTestingContainerBuilder()
       ._mutate(it => it.Registrar.RegisterSingleConnectionMatrixDbPool()).Build();
-   readonly TaskCompletionSource<IGivingUpContext> _givingUp = new(TaskCreationOptions.RunContinuationsAsynchronously);
+   readonly TaskCompletionSource<IGivingUpContext> _capturedGivingUpContext = new(TaskCreationOptions.RunContinuationsAsynchronously);
    TestingEndpointHost? _host;
    IGivingUpContext _givingUpContext = null!;
 
@@ -36,7 +34,7 @@ public class When_an_endpoint_whose_container_registers_a_FakeTimeProvider_gives
       var worker = _host.RegisterEndpoint(new Worker(this));
       await _host.StartAsync();
       await worker.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new OutsideStep(1));
-      _givingUpContext = await _givingUp.Task.WaitAsync(TestTimeout);
+      _givingUpContext = await _capturedGivingUpContext.Task.WaitAsync(TestTimeout);
       await _host.AwaitHandlingFailureAsync<OutsideStep>();
    }
 
@@ -54,9 +52,9 @@ public class When_an_endpoint_whose_container_registers_a_FakeTimeProvider_gives
 
    static TommandHandlerResult Fail(OutsideStep _) => throw new InvalidOperationException(HandlingFailureMessage);
 
-   TommandHandlerResult CaptureContext(OutsideStep _, IGivingUpContext givingUp)
+   TommandHandlerResult CaptureContext(OutsideStep _, IGivingUpContext context)
    {
-      _givingUp.TrySetResult(givingUp);
+      _capturedGivingUpContext.TrySetResult(context);
       return new TommandHandlerResult();
    }
 

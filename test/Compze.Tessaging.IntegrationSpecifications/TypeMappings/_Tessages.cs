@@ -1,35 +1,123 @@
+using System.Collections;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.Tests.Infrastructure.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler;
 
 // ReSharper disable UnusedTypeParameter The variance of the type parameter is what the specifications are about.
-#pragma warning disable CA1040 // Marker interfaces used for type-routing — a tevent's interface hierarchy IS its routing
+#pragma warning disable CA1040 // Deliberate marker interfaces: a tevent is routed by its interfaces alone
 
 namespace Compze.Tessaging.IntegrationSpecifications.TypeMappings;
 
-///<summary>A best-effort tevent subscription in this test assembly: an endpoint that requires only the common test type<br/>
-/// mappings doesn't map it.</summary>
 public interface IIntegrationBestEffortTevent : IRemotableTevent;
 
-///<summary>A tevent of a type in this test assembly that is also an <see cref="IMyPriceTevent.Quoted"/>, of the common test<br/>
-/// assembly: what a newer version of a tapi adds, and an endpoint subscribing to <see cref="IMyPriceTevent.Quoted"/><br/>
-/// with only the common test type mappings, like one running the older version, lacks.</summary>
-public class IntegrationBestEffortTevent : IMyPriceTevent.Quoted, IIntegrationBestEffortTevent
+public class IntegrationBestEffortTevent : IPriceTevent.Quoted, IIntegrationBestEffortTevent
 {
    public int SequenceNumber { get; set; }
 }
 
-///<summary>A tuery in this test assembly: a client that requires only the common test type mappings doesn't map it.</summary>
 public class IntegrationTuery : Remotable.NonTransactional.Tueries.Tuery<string>;
 
-///<summary>A tevent interface that no type mapper maps.</summary>
 public interface IUnmappedTevent : IRemotableTevent;
 
-///<summary>A tevent, mapped itself, one of whose supertypes no type mapper maps.</summary>
 public class TeventWithUnmappedSupertype : IUnmappedTevent;
 
-///<summary>A tevent interface with a contravariant type parameter.</summary>
-public interface IContravariantTevent<in TSomething> : IRemotableTevent;
+public interface IContravariantTevent<in T> : IRemotableTevent;
 
-///<summary>A tevent whose type-closure has a contravariant type parameter: a subscription to<br/>
-/// <c>IContravariantTevent</c> of any <see cref="IMyPriceTevent.Quoted"/>, in any assembly, matches it.</summary>
-public class ContravariantTevent : IContravariantTevent<IMyPriceTevent.Quoted>;
+public class ContravariantTevent : IContravariantTevent<IPriceTevent.Quoted>;
+
+public interface IConstrainedTevent : IRemotableTevent;
+
+public interface ISelfConstrainedTevent<out TSelf> : IConstrainedTevent where TSelf : ISelfConstrainedTevent<TSelf>;
+
+public class SelfConstrainedTevent : ISelfConstrainedTevent<SelfConstrainedTevent>;
+
+public interface IConstructibleTevent<out T> : IConstrainedTevent where T : new();
+
+public class ConstructibleTevent : IConstructibleTevent<Invoice>;
+
+public class ConstructibleTeventWithUnmappedBaseClass : IConstructibleTevent<Letter>;
+
+public interface IPairTevent<out TFirst, out TSecond> : IConstrainedTevent where TSecond : TFirst;
+
+public class PairTevent : IPairTevent<Document, PrintedInvoice>;
+
+public class PairTeventWithUnmappedInterface : IPairTevent<Document, SignedInvoice>;
+
+public interface ILetterBoxTevent<out TBox> : IConstrainedTevent where TBox : IBox<Letter>;
+
+public class LetterBoxTevent : ILetterBoxTevent<IBox<Letter>>;
+
+public interface IBoxTevent<out TBox> : IRemotableTevent;
+
+public class BoxAndLetterBoxTevent : ILetterBoxTevent<IBox<Letter>>, IBoxTevent<IBox<Letter>>;
+
+public class LetterGridTevent : IBoxTevent<Letter[,]>;
+
+public interface IListTevent<out TList> : IConstrainedTevent where TList : IList;
+
+public class InvoiceListTevent : IListTevent<Invoice[]>;
+
+public class LetterListTevent : IListTevent<Letter[]>;
+
+public class LetterListOfListsTevent : IListTevent<Letter[][]>;
+
+public class LetterBoxListTevent : IListTevent<IBox<Letter>[]>;
+
+public interface IMailCollectionTevent<out TCollection> : IRemotableTevent where TCollection : ICollection<UnmappedMail>;
+
+public class MailCollectionTevent : IMailCollectionTevent<Letter[]>;
+
+public interface ILetterCollectionTevent<out TCollection> : IRemotableTevent where TCollection : ICollection<Letter>;
+
+public class LetterCollectionTevent : ILetterCollectionTevent<Letter[]>;
+
+public interface IDocumentCollectionTevent<out TCollection> : IConstrainedTevent where TCollection : ICollection<Document>;
+
+public class InvoiceCollectionTevent : IDocumentCollectionTevent<Invoice[]>;
+
+public interface IConversionTevent<out T> : IConstrainedTevent where T : IConvertibleTo<T>;
+
+public class ConversionTevent : IConversionTevent<Envelope>;
+
+public class Document;
+
+public interface IPayable;
+
+public class Invoice : Document, IPayable;
+
+public interface IPrinted;
+
+public class PrintedInvoice : Invoice, IPrinted;
+
+public interface IUnmappedSigned;
+
+public class SignedInvoice : Invoice, IUnmappedSigned;
+
+public class UnmappedMail;
+
+public class Letter : UnmappedMail;
+
+public interface IBox<out TContent>;
+
+public interface IConvertibleTo<T>;
+
+///<summary><see cref="IConversionTevent{T}"/> can have an <see cref="IConvertibleBox{TContent}"/> of <see cref="UnmappedMail"/> as its type argument,<br/>
+/// but not one of <see cref="Letter"/>.</summary>
+public interface IConvertibleBox<out TContent> : IConvertibleTo<IConvertibleBox<UnmappedMail>>;
+
+public class Envelope : IConvertibleBox<Letter>, IConvertibleTo<Envelope>;
+
+public interface IEntityTevent<out TEntity> : IConstrainedTevent where TEntity : IEntity<TEntity>;
+
+public class EntityTevent : IEntityTevent<Customer>;
+
+public interface IEntity<out TSelf> where TSelf : IEntity<TSelf>;
+
+public interface IUnmappedNamed;
+
+public class Customer : IEntity<Customer>, IUnmappedNamed;
+
+public interface IComparableTevent<out T> : IConstrainedTevent where T : IComparable<T>;
+
+public class ComparableTevent : IComparableTevent<IRevision>;
+
+public interface IRevision : IComparable<IRevision>;

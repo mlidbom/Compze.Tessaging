@@ -9,9 +9,10 @@ static class TessageTypeTranslator
    {
       if(tessageType.Is<IPublisherTevent<IExactlyOnceTevent>>())
          return Transport.TransportTessageType.ExactlyOnceTevent;
-      if(tessageType.Is<IPublisherTevent<IRemotableTevent>>()) //After the exactly-once check: an exactly-once wrapper matches this too, so order encodes "best-effort is remotable minus exactly-once".
+      if(tessageType.Is<IPublisherTevent<IRemotableTevent>>()) //Checked after the exactly-once tevents, because their wrappers match this too. A best-effort tevent is a remotable tevent that is not exactly-once.
          return Transport.TransportTessageType.BestEffortTevent;
-      //Both contracts use the same deduplicated stream. The concrete tommand type determines its handling after admission.
+      //Exactly-once tommands and all other at-least-once tommands use the same deduplicated stream. The type of the tommand
+      //determines how it is handled after admission.
       if(tessageType.Is<IAtLeastOnceTommand>())
          return Transport.TransportTessageType.ExactlyOnceTommand;
       throw new ArgumentOutOfRangeException(nameof(tessageType), tessageType, "Neither an exactly-once tevent, a best-effort tevent nor an at-least-once tommand.");

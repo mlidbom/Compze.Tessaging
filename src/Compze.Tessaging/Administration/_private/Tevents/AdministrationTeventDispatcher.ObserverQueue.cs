@@ -9,9 +9,6 @@ namespace Compze.Tessaging.Administration._private.Tevents;
 
 sealed partial class AdministrationTeventDispatcher
 {
-   ///<summary>One observer's bounded queue: the tevents it observes, handed to it one at a time, in order, each in a fresh scope<br/>
-   /// with no transaction. When the queue drops a tevent, the observer, if it observes<br/>
-   /// <see cref="IAdministrationTeventsDropped"/>, is notified before its next tevent.</summary>
    sealed class ObserverQueue
    {
       readonly AdministrationTeventObserver _observer;
@@ -27,20 +24,19 @@ sealed partial class AdministrationTeventDispatcher
          _queue = new DroppingDispatchQueue<IAdministrationTevent>("Administration tevent observation", capacity, (tevent, _) => ObserveAsync(tevent), NotifyTeventsDroppedAsync, backgroundExceptionReporter, taskRunner);
       }
 
-      internal bool Observes(IAdministrationTevent tevent) => _observer.Observes(tevent);
+      internal bool CanObserve(IAdministrationTevent tevent) => _observer.CanObserve(tevent);
 
-      ///<summary>Queues <paramref name="tevent"/> for the observer: false when its queue was full, and the tevent dropped.</summary>
-      internal bool TryEnqueue(IAdministrationTevent tevent, DateTime readFromUtc) => _queue.TryEnqueue(tevent, readFromUtc);
+      internal bool TryEnqueue(IAdministrationTevent tevent, DateTime resumeFromUtc) => _queue.TryEnqueue(tevent, resumeFromUtc);
 
       internal Task AwaitDrainedAsync(WaitTimeout timeout) => _queue.AwaitDrainedAsync(timeout);
 
       async Task ObserveAsync(IAdministrationTevent tevent) =>
          await _scopeFactory.ExecuteInIsolatedScopeAsync(scope => _observer.ObserveAsync(tevent, scope)).caf();
 
-      async Task NotifyTeventsDroppedAsync(DateTime readFromUtc)
+      async Task NotifyTeventsDroppedAsync(DateTime resumeFromUtc)
       {
-         var teventsDropped = new AdministrationTeventsDropped(_endpointId, readFromUtc);
-         if(Observes(teventsDropped)) await ObserveAsync(teventsDropped).caf();
+         var teventsDropped = new AdministrationTeventsDropped(_endpointId, resumeFromUtc);
+         if(CanObserve(teventsDropped)) await ObserveAsync(teventsDropped).caf();
       }
    }
 }

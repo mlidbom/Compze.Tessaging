@@ -13,45 +13,44 @@ using Compze.Threading.Tasks;
 
 namespace Compze.Hosting;
 
-///<summary>
-/// The <see cref="IEndpointHost"/> mechanism: a convenience owning several endpoints' lifecycles in one process. Each
-/// registered endpoint-declaration is built on a fresh container builder from the factory the host was created with
-/// (<see cref="IEndpointHost.RegisterEndpoint(IExactlyOnceEndpointDeclaration)"/>); starting the host starts every endpoint,
-/// each driving its own phase ordering (see <see cref="IEndpoint.StartAsync"/>), and disposing it disposes them. The host
-/// adds nothing an endpoint cannot do alone — endpoints are first-class — and it never knows what an endpoint can do: that
-/// is decided entirely by the endpoint's declaration and environment.
-///
-/// Production hosts are created via <see cref="Production.Create(Func{IContainerBuilder}, IEndpointEnvironment)"/>; tests use the testing host in
-/// Compze.Tessaging.Hosting.Testing, which subclasses this mechanism.
-///</summary>
+///<summary>Builds, starts and disposes several endpoints together, in one process. See<br/>
+/// <see cref="IEndpointHost"/>. Create one with<br/>
+/// <see cref="Production.Create(Func{IContainerBuilder}, IEndpointEnvironment)"/>. In tests, use<br/>
+/// <c>TestingEndpointHost</c>, in Compze.Tessaging.Hosting.Testing.</summary>
 public class EndpointHost : IEndpointHost
 {
    readonly Func<IContainerBuilder> _containerFactory;
    readonly List<Endpoint> _endpoints = [];
+   ///<inheritdoc/>
    public IReadOnlyList<IEndpoint> Endpoints => _endpoints;
 
+   ///<summary>Creates a host. It has no <see cref="Environment"/> until a derived class sets one.</summary>
+   ///<param name="containerFactory">Creates a new container builder for each endpoint.</param>
    protected EndpointHost(Func<IContainerBuilder> containerFactory) => _containerFactory = containerFactory;
 
-   ///<summary>The one <see cref="IEndpointEnvironment"/> every endpoint of this host runs in by default — what<br/>
-   /// <see cref="RegisterEndpoint(IExactlyOnceEndpointDeclaration)"/> builds each declaration in. Public so a composition<br/>
-   /// needing the shared environment plus something extra can wrap it in a decorating <see cref="IEndpointEnvironment"/><br/>
-   /// and register through <see cref="RegisterEndpoint(IExactlyOnceEndpointDeclaration, IEndpointEnvironment)"/>.<br/>
-   /// Reading it on a host created without one fails loud: building an endpoint-declaration takes an environment.</summary>
+   ///<summary>The environment that endpoints are built in, unless they are registered with another.</summary>
+   ///<exception cref="InvalidOperationException">The host was created without an environment.</exception>
    public IEndpointEnvironment Environment
    {
       get
       {
-         State.Assert(field is not null, () => $"This host was created without an {nameof(IEndpointEnvironment)}, and building an endpoint-declaration takes one: create the host with EndpointHost.Production.Create(containerFactory, environment).");
+         State.Assert(field is not null, () => $"This host was created without an {nameof(IEndpointEnvironment)}, which is required to build an endpoint declaration. Create the host with EndpointHost.Production.Create(containerFactory, environment).");
          return field!;
       }
       protected set;
    }
 
+   ///<summary>Creates hosts for production.</summary>
    public static class Production
    {
+      ///<summary>Creates a host without an environment. Each endpoint must be registered with an environment of<br/>
+      /// its own.</summary>
+      ///<param name="containerFactory">Creates a new container builder for each endpoint.</param>
       public static IEndpointHost Create(Func<IContainerBuilder> containerFactory) => new EndpointHost(containerFactory);
 
-      ///<summary>Creates a production host that builds every registered endpoint-declaration (<see cref="EndpointDeclaration{TIdentity}"/>) in <paramref name="environment"/>.</summary>
+      ///<summary>Creates a host that builds its endpoints in <paramref name="environment"/>.</summary>
+      ///<param name="containerFactory">Creates a new container builder for each endpoint.</param>
+      ///<param name="environment">The transport, discovery and domain database of the endpoints.</param>
       public static IEndpointHost Create(Func<IContainerBuilder> containerFactory, IEndpointEnvironment environment) =>
          new EndpointHost(containerFactory) { Environment = environment };
    }
@@ -63,36 +62,34 @@ public class EndpointHost : IEndpointHost
       return endpoint;
    }
 
+   ///<inheritdoc/>
    public ExactlyOnceEndpoint RegisterEndpoint(IExactlyOnceEndpointDeclaration declaration) => RegisterEndpoint(declaration, Environment);
 
+   ///<inheritdoc/>
    public BestEffortEndpoint RegisterEndpoint(IBestEffortEndpointDeclaration declaration) => RegisterEndpoint(declaration, Environment);
 
+   ///<inheritdoc/>
    public ExactlyOnceEndpoint RegisterEndpoint(IExactlyOnceEndpointDeclaration declaration, IEndpointEnvironment environment) =>
       RegisterEndpoint(containerBuilder => declaration.Build(containerBuilder, GetBuildEnvironment(environment)));
 
+   ///<inheritdoc/>
    public BestEffortEndpoint RegisterEndpoint(IBestEffortEndpointDeclaration declaration, IEndpointEnvironment environment) =>
       RegisterEndpoint(containerBuilder => declaration.Build(containerBuilder, GetBuildEnvironment(environment)));
 
-   ///<summary>The host can decorate <paramref name="registeredEnvironment"/> before building an endpoint.</summary>
    internal virtual IEndpointEnvironment GetBuildEnvironment(IEndpointEnvironment registeredEnvironment) => registeredEnvironment;
 
    bool _isStarted;
    readonly TaskCompletionSource _stopped = new(TaskCreationOptions.RunContinuationsAsynchronously);
    Task? _fatalStopMonitor;
 
-   public Task Stopped
-   {
-      get
-      {
-         //review-naming: IEndpointHost.Stopped, named as IEndpoint.Stopped is. (unmappable-advertised-types, 2026-11-28)
-         return _stopped.Task;
-      }
-   }
+   ///<inheritdoc/>
+   public Task Stopped => _stopped.Task;
 
+   ///<inheritdoc/>
    public async Task StartAsync(CancellationToken cancellationToken = default)
    {
       State.Assert(Transaction.Current == null,
-                   () => "The host was started inside a transaction, and starting its endpoints can't take part in one: it claims each endpoint, announces it and begins to handle tessages, none of which a rollback would undo. Nothing has started. Start it outside the transaction.");
+                   () => "The host cannot be started inside a transaction, because a rollback could not undo the start of its endpoints. No endpoint has been started. Start it outside the transaction.");
       State.Assert(!_isStarted, Endpoints.None(endpoint => endpoint.IsRunning));
       this.Log().Info($"Starting with {Endpoints.Count} endpoint(s)");
 
@@ -101,15 +98,12 @@ public class EndpointHost : IEndpointHost
       if(!starts.Succeeded) throw await RollBackStartupAsync(starts, cancellationToken).caf();
 
       _isStarted = true;
-      //It outlives any TransactionScope of the caller's, such as one that suppresses the transaction.
+      //The monitor must run outside any TransactionScope of the caller, because it outlives the scope. That includes a scope that
+      //suppresses the transaction.
       IReadOnlyList<Endpoint> startedEndpoints = [.._endpoints];
       _fatalStopMonitor = Task.RunOutsideTransactionScopeAsync(() => StopRemainingEndpointsOnFailureAsync(startedEndpoints));
    }
 
-   ///<summary>Unwinds a start that failed or was cancelled, so that it leaves no endpoint running: stops each endpoint whose own start<br/>
-   /// completed, gracefully unless <paramref name="cancellationToken"/> is cancelled. Each of the other endpoints left nothing of itself<br/>
-   /// running as its start ended (<see cref="IEndpoint.StartAsync"/>). Returns what ended the start, for the start to throw: the failures of the<br/>
-   /// endpoints' <paramref name="starts"/> and of the stops, or, when the start was cancelled and none failed, the cancellation.</summary>
    async Task<Exception> RollBackStartupAsync(EndpointOperationBatch starts, CancellationToken cancellationToken)
    {
       var wasCancelled = cancellationToken.IsCancellationRequested;
@@ -127,12 +121,10 @@ public class EndpointHost : IEndpointHost
       }
    }
 
-   ///<summary>Requests a stop of the other endpoints on the first failure. A fatal failure with work still running<br/>
-   /// faults the host immediately. The watcher continues through the remaining endpoints' stop outcomes.</summary>
    async Task StopRemainingEndpointsOnFailureAsync(IReadOnlyList<Endpoint> endpoints)
    {
       var pending = endpoints.ToDictionary(endpoint => endpoint.Stopped);
-      Task? stoppingOthers = null;
+      Task? remainingStops = null;
       while(pending.Count > 0)
       {
          var stopped = await Task.WhenAny(pending.Keys).caf();
@@ -141,14 +133,14 @@ public class EndpointHost : IEndpointHost
          if(!stopped.IsFaulted) continue;
 
          if(endpoint.HasReportedFatalFailureBeforeStopCompletion) _stopped.TrySetException(stopped.Exception!.InnerExceptions);
-         if(stoppingOthers != null) continue;
+         if(remainingStops != null) continue;
          //todo:review: whether a host should stop its other endpoints when one stops on a failure is to be considered. They may
          //   well go on alone, as endpoints in processes of their own would. Accepted for now (Magnus, 2026-11-29).
          this.Log().Critical(stopped.Exception!, "An endpoint stopped on a failure: stopping the host's other endpoints.");
-         stoppingOthers = Task.WhenAll(endpoints.Where(other => !other.Stopped.IsCompleted).Select(other => other.StopAsync()));
+         remainingStops = Task.WhenAll(endpoints.Where(other => !other.Stopped.IsCompleted).Select(other => other.StopAsync()));
       }
 
-      if(stoppingOthers != null) await stoppingOthers.caf(ConfigureAwaitOptions.SuppressThrowing);
+      if(remainingStops != null) await remainingStops.caf(ConfigureAwaitOptions.SuppressThrowing);
       var failures = endpoints.SelectMany(endpoint => endpoint.Stopped.Exception?.InnerExceptions.AsEnumerable() ?? []).ToArray();
       if(failures.Length > 0) _stopped.TrySetException(failures);
       else _stopped.TrySetResult();
@@ -156,10 +148,12 @@ public class EndpointHost : IEndpointHost
 
    bool _disposed;
    Task? _releaseAfterTimeout;
-#pragma warning disable CA2213 // No OS wait handle is requested. Repeated disposal can still enter the gate.
+#pragma warning disable CA2213 // The semaphore owns no OS handle, because AvailableWaitHandle is never requested. A repeated disposal can still enter the gate.
    readonly SemaphoreSlim _disposalGate = new(1, 1);
 #pragma warning restore CA2213
 
+   ///<summary>Disposes the endpoints and the host. Called by <see cref="DisposeAsync()"/>.</summary>
+   ///<param name="disposing">Always true.</param>
    protected virtual ValueTask DisposeAsync(bool disposing) => new(DisposeEndpointsAndHostAsync());
 
    internal async Task DisposeEndpointsAndHostAsync(Func<Task>? beforeStopping = null)
@@ -218,8 +212,8 @@ public class EndpointHost : IEndpointHost
       await ReleaseHostResourcesAsync().caf();
    }
 
-   ///<summary>Releases what the host owns once every endpoint's disposal has ended, including those that timed out.</summary>
    internal virtual Task ReleaseHostResourcesAsync() => Task.CompletedTask;
 
+   ///<summary>Disposes the endpoints and the host. See <see cref="IEndpointHost"/>.</summary>
    public async ValueTask DisposeAsync() => await DisposeAsync(true).WithAggregateExceptionsAsync().caf();
 }

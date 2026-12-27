@@ -8,10 +8,6 @@ using Compze.Threading;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce;
 
-///<summary>The Sender sends the Receiver a tommand it can't deserialize, and then one it can. The Receiver's retry policy is the<br/>
-/// default, which retries a failing tommand for five minutes, while the tommands behind it wait. No handling attempt can repair a body the<br/>
-/// Receiver can't read, so it marks the tommand failed at its first handling attempt, and goes on with the second. The host is disposed once<br/>
-/// its endpoints have no tessages in flight, before anything is asserted.</summary>
 public class When_the_receiver_cannot_deserialize_an_exactly_once_tommand() : ExactlyOnceSenderAndReceiverSpecification(null)
 {
    static readonly WaitTimeout TestTimeout = WaitTimeout.Seconds(30);
@@ -27,7 +23,7 @@ public class When_the_receiver_cannot_deserialize_an_exactly_once_tommand() : Ex
       await SendAsync(2);
       //The first tommand is ordered, so the second is handled once the first is marked failed.
       await HandledGate.AwaitPassedThroughCountEqualToAsync(1, timeout: TestTimeout);
-      _failedTommand = (await GetFailedTessagesAsync(ReceiversAdministration)).FailedTessages.Single();
+      _failedTommand = (await GetFailedTessagesAsync(ReceiverAdministration)).FailedTessages.Single();
       _tommandFailureMessage = await GetTommandFailureMessageAsync();
       _hostDisposalException = await DisposeHostAsync();
    }

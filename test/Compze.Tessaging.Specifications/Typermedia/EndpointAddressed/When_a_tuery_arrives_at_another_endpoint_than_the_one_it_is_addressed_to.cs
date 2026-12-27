@@ -14,8 +14,6 @@ using Compze.TypeIdentifiers;
 
 namespace Compze.Tessaging.Specifications.Typermedia.EndpointAddressed;
 
-///<summary>As when the address a sender knew an endpoint by has since been taken over by another endpoint that handles the same types.<br/>
-/// No navigator sends a tuery to an endpoint it isn't addressed to, so the specification writes the request itself.</summary>
 public class When_a_tuery_arrives_at_another_endpoint_than_the_one_it_is_addressed_to : UniversalTestBase
 {
    readonly TestingEndpointHost _host = MatrixEndpointHost.Create();

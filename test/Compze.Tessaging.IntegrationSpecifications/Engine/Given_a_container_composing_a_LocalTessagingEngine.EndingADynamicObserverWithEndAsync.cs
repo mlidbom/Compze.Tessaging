@@ -11,8 +11,6 @@ using Compze.Threading.Testing;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Engine;
 
-///<summary>Ending dynamic observers with <see cref="IDynamicTeventObservation.EndAsync"/>, which, unlike disposing, waits for their<br/>
-/// call under way: so an observer whose call publishes can be ended, and the engine then stopped.</summary>
 public partial class Given_a_container_composing_a_LocalTessagingEngine
 {
    public class with_a_dynamic_observer_of_numbered_tevents_that_waits_at_a_closed_gate_and_then_publishes_tevent_3_when_it_observes_tevent_1 : Given_a_container_composing_a_LocalTessagingEngine
@@ -25,41 +23,41 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       protected with_a_dynamic_observer_of_numbered_tevents_that_waits_at_a_closed_gate_and_then_publishes_tevent_3_when_it_observes_tevent_1()
       {
          ComposeContainerWithEngine(engine => engine.RegisterTessageBusHandlers(handle => handle.BestEffortTevents
-            .ForTevent((IMyNumberTevent.Published tevent) => _handledSequenceNumbers.Enqueue(tevent.SequenceNumber))));
-         _observation = DynamicTeventObservers.ObserveTevents(observe => observe.ForTevent(async (IMyNumberTevent.Published tevent) =>
+            .ForTevent((INumberTevent.Published tevent) => _handledSequenceNumbers.Enqueue(tevent.SequenceNumber))));
+         _observation = DynamicTeventObservers.ObserveTevents(observe => observe.ForTevent(async (INumberTevent.Published tevent) =>
          {
             _observedSequenceNumbers.Enqueue(tevent.SequenceNumber);
             if(tevent.SequenceNumber != 1) return;
             await _observerCallGate.AwaitPassThroughAsync();
-            await Container.RootResolver.Resolve<IIndependentTeventPublisher>().PublishAsync(new MyNumberedTevent(3));
+            await Container.RootResolver.Resolve<IIndependentTeventPublisher>().PublishAsync(new NumberedTevent(3));
          }));
-         PublishInUnitOfWork(new MyNumberedTevent(1));
+         PublishInUnitOfWork(new NumberedTevent(1));
       }
 
       Task AwaitBlockedObserverAsync() => _observerCallGate.AwaitQueueLengthEqualToAsync(1);
 
       public class ending_it_with_EndAsync_then_publishing_tevent_2_then_letting_the_call_go_on : with_a_dynamic_observer_of_numbered_tevents_that_waits_at_a_closed_gate_and_then_publishes_tevent_3_when_it_observes_tevent_1
       {
-         bool _endCompletedBeforeObserverRelease;
-         TaskStatus _secondEndStatusOnReturn;
+         bool _wasEndCompletedBeforeObserverRelease;
+         TaskStatus _secondEndCallStatusOnReturn;
          Task _subsequentEngineStop = Task.CompletedTask;
 
          protected override async Task InitializeAsyncInternal()
          {
             await AwaitBlockedObserverAsync();
-            var ending = _observation.EndAsync();
-            _endCompletedBeforeObserverRelease = ending.IsCompleted;
-            PublishInUnitOfWork(new MyNumberedTevent(2));
+            var endTask = _observation.EndAsync();
+            _wasEndCompletedBeforeObserverRelease = endTask.IsCompleted;
+            PublishInUnitOfWork(new NumberedTevent(2));
             _observerCallGate.Open();
-            await ending;
-            _secondEndStatusOnReturn = _observation.EndAsync().Status;
+            await endTask;
+            _secondEndCallStatusOnReturn = _observation.EndAsync().Status;
             await Task.WhenAny(_subsequentEngineStop = Engine.StopAsync());
          }
 
-         [PCT] public void the_end_completes_only_once_the_call_has_returned() => _endCompletedBeforeObserverRelease.Must().BeFalse();
+         [PCT] public void the_end_completes_only_once_the_call_has_returned() => _wasEndCompletedBeforeObserverRelease.Must().BeFalse();
          [PCT] public void it_observes_nothing_published_after_it_was_ended() => _observedSequenceNumbers.Must().SequenceEqual([1]);
          [PCT] public void the_tevent_3_its_call_published_after_the_end_began_is_handled() => _handledSequenceNumbers.Must().SequenceEqual([1, 2, 3]);
-         [PCT] public void a_second_end_has_completed_when_EndAsync_returns() => _secondEndStatusOnReturn.Must().Be(TaskStatus.RanToCompletion);
+         [PCT] public void a_second_end_has_completed_when_EndAsync_returns() => _secondEndCallStatusOnReturn.Must().Be(TaskStatus.RanToCompletion);
          [PCT] public void the_engine_then_stops_without_failing() => _subsequentEngineStop.Status.Must().Be(TaskStatus.RanToCompletion);
       }
 
@@ -71,7 +69,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
          {
             await AwaitBlockedObserverAsync();
             _endStatusBeforeObserverRelease = await CancelEndWaitAndGetStatusAsync();
-            PublishInUnitOfWork(new MyNumberedTevent(2));
+            PublishInUnitOfWork(new NumberedTevent(2));
             _observerCallGate.Open();
             await Engine.AwaitNoTessagesInFlightAsync();
          }
@@ -79,10 +77,10 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
          async Task<TaskStatus> CancelEndWaitAndGetStatusAsync()
          {
             using var cancellation = new CancellationTokenSource();
-            var ending = _observation.EndAsync(cancellation.Token);
+            var endTask = _observation.EndAsync(cancellation.Token);
             await cancellation.CancelAsync();
-            await Task.WhenAny(ending);
-            return ending.Status;
+            await Task.WhenAny(endTask);
+            return endTask.Status;
          }
 
          [PCT] public void the_end_is_cancelled_while_the_call_is_still_under_way() => _endStatusBeforeObserverRelease.Must().Be(TaskStatus.Canceled);
@@ -91,22 +89,22 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
 
       public class ending_it_with_EndAsync_and_blocking_on_its_task_on_a_thread_of_its_own_then_letting_the_call_go_on : with_a_dynamic_observer_of_numbered_tevents_that_waits_at_a_closed_gate_and_then_publishes_tevent_3_when_it_observes_tevent_1
       {
-         bool _blockingWaitCompleted;
+         bool _hasBlockingWaitCompleted;
 
          protected override async Task InitializeAsyncInternal()
          {
             await AwaitBlockedObserverAsync();
-            var ending = _observation.EndAsync();
-#pragma warning disable VSTHRD002 // Blocking on the end's task is what this specifies: a caller may, such as in a synchronous callback.
-            var waitingThread = new Thread(() => ending.GetAwaiter().GetResult());
+            var endTask = _observation.EndAsync();
+#pragma warning disable VSTHRD002 // Blocks on the task deliberately, because callers may do so, for example in a synchronous callback.
+            var waitingThread = new Thread(() => endTask.GetAwaiter().GetResult());
 #pragma warning restore VSTHRD002
             waitingThread.Start();
             _observerCallGate.Open();
-            _blockingWaitCompleted = waitingThread.Join(TimeSpan.FromSeconds(10));
+            _hasBlockingWaitCompleted = waitingThread.Join(TimeSpan.FromSeconds(10));
             await Engine.AwaitNoTessagesInFlightAsync();
          }
 
-         [PCT] public void the_blocked_end_returns() => _blockingWaitCompleted.Must().BeTrue();
+         [PCT] public void the_blocked_end_returns() => _hasBlockingWaitCompleted.Must().BeTrue();
       }
    }
 
@@ -119,26 +117,26 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       public with_a_dynamic_observer_of_numbered_tevents_that_ends_its_own_observation_with_EndAsync_when_it_observes_tevent_1()
       {
          ComposeContainerWithEngine(_ => {});
-         _observation = DynamicTeventObservers.ObserveTevents(observe => observe.ForTevent((IMyNumberTevent.Published tevent) =>
+         _observation = DynamicTeventObservers.ObserveTevents(observe => observe.ForTevent((INumberTevent.Published tevent) =>
          {
             _observedSequenceNumbers.Enqueue(tevent.SequenceNumber);
             if(tevent.SequenceNumber != 1) return;
             try
             {
-               _ = _observation!.EndAsync(); //Assigned before the tevent it observes is published.
+               _ = _observation!.EndAsync(); //Already assigned, because the tevent is published only after the assignment.
             }
             catch(InvalidOperationException exception)
             {
                _selfWaitErrorMessage = exception.Message;
             }
          }));
-         PublishInUnitOfWork(new MyNumberedTevent(1));
+         PublishInUnitOfWork(new NumberedTevent(1));
       }
 
       protected override async Task InitializeAsyncInternal()
       {
          await Engine.AwaitNoTessagesInFlightAsync();
-         PublishInUnitOfWork(new MyNumberedTevent(2));
+         PublishInUnitOfWork(new NumberedTevent(2));
          await Engine.AwaitNoTessagesInFlightAsync();
       }
 

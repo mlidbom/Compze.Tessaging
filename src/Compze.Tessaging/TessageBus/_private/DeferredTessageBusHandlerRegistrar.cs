@@ -15,7 +15,6 @@ sealed class DeferredTessageBusHandlerRegistrar : HandlerRegistrar, IDeferredTom
 
    public IDeferredTommandHandlerRegistrar Register<TTommand>(TessageHandler<TTommand, IUnitOfWorkResolver> handler, HandlingOrder order, TimeSpan? transactionTimeout) where TTommand : IExactlyOnceTommand
    {
-      //review-naming: the parameters order and transactionTimeout, as the design named them (2026-11-27), on every verb that takes them.
       AssertCallbackActive();
       _registrations.AddDeferredTommandHandler(handler, order, transactionTimeout);
       return this;

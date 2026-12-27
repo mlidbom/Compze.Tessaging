@@ -15,19 +15,14 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Specifications.BestEffort;
 
-///<summary>The Subscriber's handler for delivery starting from the Publisher starts work, and returns without waiting for it, as an<br/>
-/// application does that starts its monitors there. The work runs one unit of work after another in the Subscriber's container. The<br/>
-/// first is under way until the specification lets it end.</summary>
-///<remarks>.NET keeps a <see cref="TransactionScope"/> that has ended as the ambient one of what started inside it, if another scope inside<br/>
-/// it ends later. Reading the ambient transaction then throws, which beginning a unit of work does.</remarks>
 public class When_a_subscription_notification_handler_leaves_work_running : UniversalTestBase
 {
    static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(30);
-   const string BuildersAsyncLocalValue = "set by what builds the endpoint";
-   static readonly AsyncLocal<string?> BuildersAsyncLocal = new();
+   const string EndpointCreatorAsyncLocalValue = "set by what builds the endpoint";
+   static readonly AsyncLocal<string?> EndpointCreatorAsyncLocal = new();
 
    readonly TaskCompletionSource _firstUnitOfWorkStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
-   readonly TaskCompletionSource _firstUnitOfWorkCanEnd = new(TaskCreationOptions.RunContinuationsAsynchronously);
+   readonly TaskCompletionSource _firstUnitOfWorkRelease = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly TestingEndpointHost _host;
    readonly BestEffortEndpoint _subscriber;
    Task _work = Task.CompletedTask;
@@ -38,9 +33,9 @@ public class When_a_subscription_notification_handler_leaves_work_running : Univ
    {
       _host = MatrixEndpointHost.Create();
       _host.RegisterEndpoint(new PublisherDeclaration());
-      BuildersAsyncLocal.Value = BuildersAsyncLocalValue;
+      EndpointCreatorAsyncLocal.Value = EndpointCreatorAsyncLocalValue;
       _subscriber = _host.RegisterEndpoint(new SubscriberDeclaration(this));
-      BuildersAsyncLocal.Value = null;
+      EndpointCreatorAsyncLocal.Value = null;
    }
 
    protected override async Task InitializeAsyncInternal()
@@ -51,13 +46,13 @@ public class When_a_subscription_notification_handler_leaves_work_running : Univ
 
    protected override async Task DisposeAsyncInternal()
    {
-      _firstUnitOfWorkCanEnd.TrySetResult();
+      _firstUnitOfWorkRelease.TrySetResult();
       await _host.DisposeAsync();
    }
 
    [PCT] public void the_handler_runs_outside_any_transaction() => _transactionInHandler.Must().BeNull();
 
-   [PCT] public void the_handler_sees_the_async_local_values_of_what_built_the_endpoint() => _asyncLocalInHandler.Must().Be(BuildersAsyncLocalValue);
+   [PCT] public void the_handler_sees_the_async_local_values_of_what_built_the_endpoint() => _asyncLocalInHandler.Must().Be(EndpointCreatorAsyncLocalValue);
 
    public class and_the_endpoint_stops_while_the_work_runs_a_unit_of_work : When_a_subscription_notification_handler_leaves_work_running
    {
@@ -65,7 +60,7 @@ public class When_a_subscription_notification_handler_leaves_work_running : Univ
       {
          await base.InitializeAsyncInternal();
          await _subscriber.StopAsync();
-         _firstUnitOfWorkCanEnd.SetResult();
+         _firstUnitOfWorkRelease.SetResult();
       }
 
       [PCT] public async Task the_work_can_run_another_unit_of_work_before_the_endpoint_is_disposed() => await _work.WaitAsync(TestTimeout);
@@ -73,7 +68,7 @@ public class When_a_subscription_notification_handler_leaves_work_running : Univ
 
    Task HandleDeliveryStarted()
    {
-      _asyncLocalInHandler = BuildersAsyncLocal.Value;
+      _asyncLocalInHandler = EndpointCreatorAsyncLocal.Value;
       _transactionInHandler = Transaction.Current;
       _work = RunWorkAsync();
       return Task.CompletedTask;
@@ -85,7 +80,7 @@ public class When_a_subscription_notification_handler_leaves_work_running : Univ
       await unitsOfWork.ExecuteUnitOfWorkAsync(async _ =>
       {
          _firstUnitOfWorkStarted.TrySetResult();
-         await _firstUnitOfWorkCanEnd.Task;
+         await _firstUnitOfWorkRelease.Task;
       });
       await unitsOfWork.ExecuteUnitOfWorkAsync(_ => Task.CompletedTask);
    }

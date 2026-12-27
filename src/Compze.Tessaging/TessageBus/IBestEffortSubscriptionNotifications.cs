@@ -3,19 +3,21 @@ using Compze.Tessaging.Endpoints;
 
 namespace Compze.Tessaging.TessageBus;
 
-///<summary>Notifications that best-effort tevent delivery from a publisher to this endpoint has started,
-/// or has resumed after tevents may have been lost.</summary>
+///<summary>Registers handlers that run when best-effort delivery from another endpoint starts, or resumes after<br/>
+/// tevents may have been lost.</summary>
 public interface IBestEffortSubscriptionNotifications
 {
-   ///<summary>Registers <paramref name="handler"/> for delivery starting or resuming from <paramref name="publisher"/>.
-   /// The first invocation confirms that the publisher installed this endpoint instance's advertised subscriptions.
-   /// Another follows each new instance of the publisher, as when it restarts: only once this endpoint has handled the last tevent
-   /// of the old instance, and no tevent of the old instance is handled after it. So what a handler reads of the publisher's state
-   /// is never overwritten by an older tevent.</summary>
-   ///<remarks>Each invocation runs in a fresh scope outside a transaction. Compze runs one invocation at a time
-   /// per registration, coalesces notifications and retries a failed handler. A notification received during an
-   /// invocation leaves another pending. The handler must be safe to repeat. Endpoint shutdown cancels its token.</remarks>
-   ///<remarks>A handler can start work and leave it running, such as a monitor. The work runs outside a transaction too, and<br/>
-   /// the endpoint's stop doesn't wait for it: end it before the endpoint is disposed, if it uses the endpoint's container.</remarks>
+   ///<summary>Registers a handler that runs when <paramref name="publisher"/> begins to deliver best-effort<br/>
+   /// tevents to this endpoint, after each restart of the publisher, and when tevents may have been lost. Use it<br/>
+   /// to read the publisher's current state.</summary>
+   ///<remarks>The first call confirms that the publisher has received this endpoint's subscriptions. When the<br/>
+   /// publisher has restarted, the handler runs after this endpoint has handled the last tevent from before the<br/>
+   /// restart. So what the handler reads is never overwritten by an older tevent.</remarks>
+   ///<param name="publisher">The endpoint that publishes the tevents.</param>
+   ///<param name="handler">Runs in its own scope, outside any transaction, one call at a time. If it throws, it is<br/>
+   /// called again after a delay, so it must be safe to repeat. Several notifications can lead to a single call.<br/>
+   /// Its token is cancelled when the endpoint stops. The stop waits for the handler, but not for work that the<br/>
+   /// handler has started and left running. End such work before the endpoint is disposed, if it uses the<br/>
+   /// endpoint's container.</param>
    void OnDeliveryStartedOrResumedFrom(EndpointId publisher, Func<IScopeResolver, CancellationToken, Task> handler);
 }

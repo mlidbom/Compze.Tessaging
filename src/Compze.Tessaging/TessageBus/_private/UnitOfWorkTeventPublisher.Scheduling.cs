@@ -24,7 +24,7 @@ partial class UnitOfWorkTeventPublisher
    IUnitOfWorkResolver AdmitSchedulingUnitOfWork(IExactlyOnceTevent tevent)
    {
       Argument.NotNull(tevent);
-      Argument.Assert(tevent is not IPublisherTevent<ITevent>, () => "Schedule the bare exactly-once tevent. It is wrapped when published.");
+      Argument.Assert(tevent is not IPublisherTevent<ITevent>, () => "Schedule the exactly-once tevent itself, not its publisher wrapper. The tevent is wrapped when it is published.");
       State.Assert(_exactlyOnceDeliveryLeg != null, () => "Scheduling a tevent requires an exactly-once endpoint with a durable inbox.");
       var wrapped = PublisherTevent.WrapTevent(tevent);
       var unitOfWork = AdmitPublishingUnitOfWork(wrapped);

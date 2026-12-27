@@ -12,65 +12,50 @@ using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.Tests.Infrastructure.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler;
 
-public class MyTommandResult;
+public class SampleTommandResult;
 
-public class MyAtMostOnceTypermediaTommandWithResult : Remotable.AtMostOnce.AtMostOnceTypermediaTommand<MyTommandResult>
+public class SampleAtMostOnceTypermediaTommandWithResult : Remotable.AtMostOnce.AtMostOnceTypermediaTommand<SampleTommandResult>
 {
-   MyAtMostOnceTypermediaTommandWithResult() {}
-   public static MyAtMostOnceTypermediaTommandWithResult Create() => new() { Id = TessageId.New() };
+   SampleAtMostOnceTypermediaTommandWithResult() {}
+   public static SampleAtMostOnceTypermediaTommandWithResult Create() => new() { Id = TessageId.New() };
 }
 
-public class MyTueryResult;
-public class MyTuery : Remotable.NonTransactional.Tueries.Tuery<MyTueryResult>;
+public class SampleTueryResult;
+public class SampleTuery : Remotable.NonTransactional.Tueries.Tuery<SampleTueryResult>;
 
-///<summary>Published by the Backend's handler of <see cref="MyReceivePaymentTommand"/>, and by specifications themselves, through<br/>
-/// <see cref="IUnitOfWorkTeventPublisher"/> and <see cref="IIndependentTeventPublisher"/>.</summary>
-public class MyExactlyOnceTevent : IMyPaymentTevent.Received
+public class SampleExactlyOnceTevent : IPaymentTevent.Received
 {
    public TessageId Id { get; private set; } = TessageId.New();
 }
 
-///<summary>A payment, whose tevents are exactly-once: none may be lost or handled twice.</summary>
-public interface IMyPaymentTevent : IExactlyOnceTevent
+public interface IPaymentTevent : IExactlyOnceTevent
 {
-   ///<summary>The payment was received.</summary>
-   interface Received : IMyPaymentTevent;
+   interface Received : IPaymentTevent;
 }
-public class MyExactlyOnceTommand : Remotable.ExactlyOnce.Tommand;
+public class SampleExactlyOnceTommand : Remotable.ExactlyOnce.Tommand;
 
-///<summary>An exactly-once tommand whose handler lives on the Remote endpoint (<see cref="MyExactlyOnceTommand"/>'s lives on the<br/>
-/// Backend), so specifications can send from the Backend toward a handler endpoint that may be down or replaced.</summary>
 public class RemoteExactlyOnceTommand : Remotable.ExactlyOnce.Tommand;
 
-///<summary>An exactly-once tommand no endpoint registers a handler for: sending it must fail loud — a tommand routes to<br/>
-/// whichever endpoint advertises its type, and nothing advertises this one.</summary>
-public class MyUnhandledExactlyOnceTommand : Remotable.ExactlyOnce.Tommand;
+public class UnhandledExactlyOnceTommand : Remotable.ExactlyOnce.Tommand;
 
-///<summary>A price, whose tevents are best-effort, as a stream of quotes is, where a lost quote is superseded by the next: plain<br/>
-/// <see cref="IRemotableTevent"/> IS the best-effort delivery tier — best-effort across the wire, no store, no dedup, no retry<br/>
-/// (see <c>src/Compze.Tessaging/dev_docs/tevent-delivery-model.md</c>).</summary>
-public interface IMyPriceTevent : IRemotableTevent
+public interface IPriceTevent : IRemotableTevent
 {
-   ///<summary>Which publish this was, in publish order — lets specifications assert that best-effort tevents arrive in the order they were published.</summary>
    int SequenceNumber { get; }
 
-   ///<summary>The price was quoted.</summary>
-   interface Quoted : IMyPriceTevent;
+   interface Quoted : IPriceTevent;
 }
 
-public class MyBestEffortTevent : IMyPriceTevent.Quoted
+public class SampleBestEffortTevent : IPriceTevent.Quoted
 {
    public int SequenceNumber { get; set; }
 }
 
-///<summary>Posted by a client. The Backend's handler publishes an <see cref="IMyPaymentTevent.Received"/>, wrapped in an <see cref="IMyShopTevent{T}"/>.</summary>
-public class MyReceivePaymentTommand : Remotable.AtMostOnce.AtMostOnceTypermediaTommand
+public class ReceivePaymentTommand : Remotable.AtMostOnce.AtMostOnceTypermediaTommand
 {
-   MyReceivePaymentTommand() {}
-   public static MyReceivePaymentTommand Create() => new() { Id = TessageId.New() };
+   ReceivePaymentTommand() {}
+   public static ReceivePaymentTommand Create() => new() { Id = TessageId.New() };
 }
 
-///<summary>The wrapper of a publisher that has one of its own: the shop that received the payment.</summary>
-public interface IMyShopTevent<out T> : IPublisherTevent<T> where T : IMyPaymentTevent;
+public interface IShopTevent<out T> : IPublisherTevent<T> where T : IPaymentTevent;
 
-public class MyShopTevent<T>(T tevent) : PublisherTevent<T>(tevent), IMyShopTevent<T> where T : IMyPaymentTevent;
+public class ShopTevent<T>(T tevent) : PublisherTevent<T>(tevent), IShopTevent<T> where T : IPaymentTevent;

@@ -14,9 +14,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.InternalSpecifications;
 
-///<summary>An exactly-once endpoint stores the tessage types each of its peers handles in its domain database, replacing them<br/>
-/// whenever the peer advertises others, however many there are.</summary>
-///<remarks>An internal specification because through the public API it would take a peer that declares thousands of tessage types.</remarks>
 public class When_an_endpoint_stores_the_tessage_types_a_peer_handles : UniversalTestBase
 {
    static readonly EndpointId PeerId = new(Guid.Parse("7B0C4C2E-52D5-4C0E-8E0B-0C5B1B8F3D61"));
@@ -47,7 +44,7 @@ public class When_an_endpoint_stores_the_tessage_types_a_peer_handles : Universa
 
       await StoreAsync(types);
 
-      (await StoredTypesAsync()).SetEquals(types).Must().BeTrue();
+      (await GetStoredTypesAsync()).SetEquals(types).Must().BeTrue();
    }
 
    [PCT] public async Task the_types_of_a_later_advertisement_replace_those_of_the_earlier()
@@ -57,7 +54,7 @@ public class When_an_endpoint_stores_the_tessage_types_a_peer_handles : Universa
 
       await StoreAsync(laterTypes);
 
-      (await StoredTypesAsync()).SetEquals(laterTypes).Must().BeTrue();
+      (await GetStoredTypesAsync()).SetEquals(laterTypes).Must().BeTrue();
    }
 
    [PCT] public async Task a_peer_that_handles_no_types_any_longer_is_stored_with_none()
@@ -66,7 +63,7 @@ public class When_an_endpoint_stores_the_tessage_types_a_peer_handles : Universa
 
       await StoreAsync(TypeIdStrings(0));
 
-      (await StoredTypesAsync()).Count.Must().Be(0);
+      (await GetStoredTypesAsync()).Count.Must().Be(0);
    }
 
    ITessagingSqlLayer.IPeerRegistrySqlLayer SqlLayer => _endpoint.ServiceLocator.Resolve<ITessagingSqlLayer.IPeerRegistrySqlLayer>();
@@ -74,7 +71,7 @@ public class When_an_endpoint_stores_the_tessage_types_a_peer_handles : Universa
    async Task StoreAsync(IReadOnlySet<string> types) =>
       await TransactionScopeBX.ExecuteAsync(() => SqlLayer.SaveAdvertisementAsync(PeerId, types, CancellationToken.None));
 
-   async Task<IReadOnlySet<string>> StoredTypesAsync() =>
+   async Task<IReadOnlySet<string>> GetStoredTypesAsync() =>
       (await SqlLayer.GetPeersAsync(CancellationToken.None)).Single(it => it.Id == PeerId).HandledTessageTypes;
 
    static HashSet<string> TypeIdStrings(int count) => Enumerable.Range(0, count).Select(_ => Guid.NewGuid().ToString()).ToHashSet();

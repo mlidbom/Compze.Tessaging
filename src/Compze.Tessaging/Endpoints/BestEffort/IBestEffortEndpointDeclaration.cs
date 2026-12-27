@@ -3,13 +3,14 @@ using Compze.Tessaging.Endpoints.ExactlyOnce;
 
 namespace Compze.Tessaging.Endpoints.BestEffort;
 
-///<summary>The non-generic face of a <see cref="BestEffortEndpointDeclaration{TIdentity}"/> — what a host takes<br/>
-/// (<see cref="IEndpointHost.RegisterEndpoint(IBestEffortEndpointDeclaration)"/>), since the generic base exists only to<br/>
-/// reach the identity type's statics.</summary>
+///<summary>A declaration of a <see cref="BestEffortEndpoint"/>. Implemented by<br/>
+/// <see cref="BestEffortEndpointDeclaration{TIdentity}"/>.</summary>
 public interface IBestEffortEndpointDeclaration
 {
-   ///<summary>Builds this declaration into a running-ready <see cref="BestEffortEndpoint"/> — see<br/>
-   /// <see cref="IExactlyOnceEndpointDeclaration.Build"/>, whose template this mirrors minus the domain database: this<br/>
-   /// tier persists nothing.</summary>
+   ///<summary>Builds the declared endpoint, without starting it.</summary>
+   ///<param name="containerBuilder">Builds the endpoint's own container. Pass a new one for each endpoint.</param>
+   ///<param name="environment">Configures the endpoint's transport and discovery.</param>
+   ///<exception cref="InvalidOperationException">The configuration is incomplete or contradictory, such as when<br/>
+   /// the container cannot supply what a handler depends on.</exception>
    BestEffortEndpoint Build(IContainerBuilder containerBuilder, IEndpointEnvironment environment);
 }

@@ -18,28 +18,28 @@ public class Best_effort_tevent_delivery_tests : EndpointHostTestBase
    {
       PublishBackendBestEffortTeventInTransaction(sequenceNumber: 1);
 
-      await MyBestEffortTeventRemoteHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1);
+      await RemoteBestEffortTeventHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1);
    }
 
    [PCT] public async Task Best_effort_tevent_reaches_the_backends_own_subscriber_through_participation()
    {
       PublishBackendBestEffortTeventInTransaction(sequenceNumber: 1);
 
-      await MyBestEffortTeventLocalHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1);
+      await BackendBestEffortTeventHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1);
    }
 
    [PCT] public async Task Best_effort_tevent_published_through_the_independent_publisher_reaches_the_remote_subscribers_handler()
    {
-      await BackendEndpoint.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new MyBestEffortTevent { SequenceNumber = 1 });
+      await BackendEndpoint.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new SampleBestEffortTevent { SequenceNumber = 1 });
 
-      await MyBestEffortTeventRemoteHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1);
+      await RemoteBestEffortTeventHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1);
    }
 
    [PCT] public async Task Best_effort_tevents_reach_the_remote_subscriber_in_the_order_they_were_published()
    {
       1.Through(10).ForEach(PublishBackendBestEffortTeventInTransaction);
 
-      await MyBestEffortTeventRemoteHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(10);
+      await RemoteBestEffortTeventHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(10);
       RemotelyReceivedBestEffortTevents.Select(it => it.SequenceNumber).SequenceEqual(1.Through(10)).Must().BeTrue();
    }
 
@@ -48,11 +48,11 @@ public class Best_effort_tevent_delivery_tests : EndpointHostTestBase
       Invoking(() => BackendEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
                     {
                        Transaction.Current!.FailOnPrepare();
-                       unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new MyBestEffortTevent { SequenceNumber = 1 });
+                       unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new SampleBestEffortTevent { SequenceNumber = 1 });
                     }))
                    .Must().Throw<TransactionAbortedException>();
 
-      (await MyBestEffortTeventRemoteHandlerThreadGate.TryAwaitPassedThroughCountEqualToAsync(1, WaitTimeout.Seconds(1)))
+      (await RemoteBestEffortTeventHandlerThreadGate.TryAwaitPassedThroughCountEqualToAsync(1, WaitTimeout.Seconds(1)))
                                                      .Must()
                                                      .Be(false, "a best-effort tevent is delivered on commit, so a rolled-back transaction must never leak it");
    }

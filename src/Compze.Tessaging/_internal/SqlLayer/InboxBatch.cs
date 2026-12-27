@@ -5,8 +5,6 @@ using Compze.TypeIdentifiers;
 
 namespace Compze.Tessaging._internal.SqlLayer;
 
-///<summary>A consecutive run in one sender's delivery stream. Only its head may declare a predecessor across a hole.<br/>
-/// Each later tessage must declare the one immediately before it, so a replay can only be a prefix.</summary>
 sealed class InboxBatch
 {
    internal IReadOnlyList<(TessageId Id, TypeId Type, string Body, DeliveryStreamPosition Position)> Rows { get; }
@@ -29,8 +27,6 @@ sealed class InboxBatch
       }
    }
 
-   ///<summary>Checks the database's set insert against the admission rule, one tessage at a time, before the transaction commits.<br/>
-   /// A rejection must leave both the mark and every row untouched.</summary>
    internal Admission VerifyAdmission(long previousMark, int inserted)
    {
       var mark = previousMark;
@@ -47,7 +43,7 @@ sealed class InboxBatch
          admitted++;
       }
 
-      State.Assert(inserted == admitted, $"The inbox registered {inserted} of {Rows.Count} tessages from {Sender}, expected {admitted} after position {previousMark}.");
+      State.Assert(inserted == admitted, $"The inbox stored {inserted} of the {Rows.Count} tessages in a batch from the sender {Sender}, but it should have stored {admitted}: those after sequence number {previousMark}.");
       return new Admission(admitted, rejectedAt: null);
    }
 

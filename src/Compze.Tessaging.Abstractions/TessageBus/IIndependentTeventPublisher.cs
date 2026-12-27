@@ -3,32 +3,23 @@ using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.TessageBus;
 
-///<summary>Publishes tevents from code that runs outside any unit of work — application code with no ambient scope or<br/>
-/// transaction, such as host-level infrastructure or a service narrating analytics facts. Each publish runs as its own<br/>
-/// independent unit of work: a fresh scope paired with its own transaction, committed when the call returns. The independent<br/>
-/// counterpart of <see cref="IUnitOfWorkTeventPublisher"/>, which publishes within the caller's unit of work.</summary>
-///<remarks>Why it exists: <see cref="IUnitOfWorkTeventPublisher"/> is scoped — participation delivers to handlers through the<br/>
-/// caller's scope — so code outside any scope cannot resolve it. Without this interface such code must hand-build a unit of work out<br/>
-/// of container primitives to say one domain verb. This publisher is a singleton, resolvable from the root, so a plain<br/>
-/// application class takes it as an ordinary constructor dependency and publishes with one call.</remarks>
-///<remarks>Independence is asserted, not assumed: publishing from within an ambient transaction throws, because the publish<br/>
-/// would silently join that transaction instead of standing alone. Inside a unit of work, publish through<br/>
-/// <see cref="IUnitOfWorkTeventPublisher"/>, which deliberately joins it.</remarks>
+///<summary>Publishes tevents from code that runs outside any unit of work. Each publish runs in a unit of work of<br/>
+/// its own. A singleton, so an application's classes can take it as a constructor dependency.</summary>
+///<remarks>Publishing inside a transaction throws an <see cref="InvalidOperationException"/>. Use<br/>
+/// <see cref="IUnitOfWorkTeventPublisher"/> there.</remarks>
 public interface IIndependentTeventPublisher
 {
-   ///<summary>Publishes <paramref name="tevent"/> as its own unit of work, routed per the delivery contract its type declares, on the<br/>
-   /// calling thread, as <see cref="IUnitOfWorkTeventPublisher.Publish"/> does within the caller's. The unit of work commits when the<br/>
-   /// call returns: this process's subscribed handlers have run, a best-effort remotable tevent has been passed to the wire, and an<br/>
-   /// exactly-once tevent is durably on its way.</summary>
-   ///<remarks>It runs only participation handlers registered in their synchronous form, as<br/>
-   /// <see cref="IUnitOfWorkTeventPublisher.Publish"/> does.</remarks>
+   ///<summary>Publishes <paramref name="tevent"/> in a unit of work of its own, on the calling thread. See<br/>
+   /// <see cref="IUnitOfWorkTeventPublisher.Publish"/>. When it returns, the unit of work has committed: the<br/>
+   /// tevent's handlers in this endpoint have run, and an <see cref="IExactlyOnceTevent"/> is stored for delivery<br/>
+   /// to other endpoints.</summary>
    void Publish(ITevent tevent);
 
-   ///<summary>Publishes <paramref name="tevent"/> as its own unit of work, awaiting participation and the commit, which writes the<br/>
-   /// durable outbox rows an <see cref="IExactlyOnceTevent"/>'s contract demands. It runs participation handlers of either form. Once<br/>
-   /// the awaited publish completes, an exactly-once tevent is durably on its way.</summary>
+   ///<summary>Publishes <paramref name="tevent"/> in a unit of work of its own. See<br/>
+   /// <see cref="IUnitOfWorkTeventPublisher.PublishAsync"/>. When the task completes, the unit of work has<br/>
+   /// committed: the tevent's handlers in this endpoint have run, and an <see cref="IExactlyOnceTevent"/> is<br/>
+   /// stored for delivery to other endpoints.</summary>
    ///<param name="tevent">The tevent to publish.</param>
-   ///<param name="cancellationToken">Gives up the publish, as for <see cref="IUnitOfWorkTeventPublisher.PublishAsync"/>: the<br/>
-   /// unit of work then rolls back.</param>
+   ///<param name="cancellationToken">Cancels the publish. The unit of work then rolls back.</param>
    Task PublishAsync(ITevent tevent, CancellationToken cancellationToken = default);
 }

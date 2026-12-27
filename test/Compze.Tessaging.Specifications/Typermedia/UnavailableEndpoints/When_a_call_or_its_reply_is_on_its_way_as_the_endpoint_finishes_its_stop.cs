@@ -1,0 +1,105 @@
+using Compze.Must;
+using Compze.Tessaging.Endpoints.BestEffort;
+using Compze.Tessaging.Endpoints.Discovery;
+using Compze.Tessaging.Specifications.BestEffort;
+using Compze.Tessaging.Typermedia;
+using Compze.Tests.Infrastructure.Clock;
+
+#pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
+
+namespace Compze.Tessaging.Specifications.Typermedia.UnavailableEndpoints;
+
+public abstract class When_a_call_or_its_reply_is_on_its_way_as_the_endpoint_finishes_its_stop : ReplacedServerSpecification
+{
+   static readonly TimeSpan ClientCloseTimeout = TimeSpan.FromSeconds(5);
+
+   readonly RunningFakeTimeProvider _serverClock = new();
+   protected override TimeProvider ServerClock => _serverClock;
+   DeliveryRelay _relay = null!;
+
+   protected override async Task<EndpointAddress> GetDiscoveredAddressAsync(BestEffortEndpoint server)
+   {
+      _relay = await StartRelayAsync(server);
+      return _relay.Address;
+   }
+
+   protected override async Task DisposeAsyncInternal()
+   {
+      await base.DisposeAsyncInternal();
+      _serverClock.Dispose();
+   }
+
+   async Task<HeldCall<TResult>> HoldDuringServerStopAsync<TResult>(DeliveryRelay.ExchangePhase heldPhase, Func<IRemotableTypermediaNavigator, Task<TResult>> call)
+   {
+      var interruption = _relay.Interrupt(DeliveryRelay.Exchange.Other, heldPhase);
+      var outcome = call(Navigator);
+      await interruption.Arrived;
+      var clientCloseTimerCreation = _serverClock.AwaitTimerCreationAsync(ClientCloseTimeout);
+      var stopTask = Server.Endpoint.StopAsync();
+      await clientCloseTimerCreation.WaitAsync(WaitTimeout);
+      stopTask.IsCompleted.Must().BeFalse();
+      return new HeldCall<TResult>(outcome, interruption, stopTask);
+   }
+
+   sealed class HeldCall<TResult>(Task<TResult> outcome, DeliveryRelay.Interruption interruption, Task serverStop)
+   {
+      internal Task<TResult> Outcome { get; } = outcome;
+      internal DeliveryRelay.Interruption Interruption { get; } = interruption;
+      internal Task ServerStop { get; } = serverStop;
+   }
+
+   public class and_the_call_then_arrives : When_a_call_or_its_reply_is_on_its_way_as_the_endpoint_finishes_its_stop
+   {
+      async Task AssertSuccessorExecutesOnceAsync<TResult>(string tessageType, Func<IRemotableTypermediaNavigator, Task<TResult>> call)
+      {
+         var held = await HoldDuringServerStopAsync(DeliveryRelay.ExchangePhase.Request, call);
+         held.Interruption.Forward();
+         await held.ServerStop.WaitAsync(WaitTimeout);
+         AssertStillWaiting(held.Outcome);
+
+         var successor = await StartServerInstanceAsync();
+         await DiscoverSuccessorAsync(successor);
+         await held.Outcome.WaitAsync(WaitTimeout);
+         successor.Executed.Must().SequenceEqual([tessageType]);
+         Server.Executed.Must().BeEmpty();
+      }
+
+      [PCTForEachCaller] public Task the_next_process_executes_an_asynchronous_tuery_once() =>
+         AssertSuccessorExecutesOnceAsync(nameof(NumberTuery), navigator => navigator.GetAsync(new NumberTuery()));
+
+      [PCTForEachCaller] public Task the_next_process_executes_a_synchronous_tuery_once() =>
+         AssertSuccessorExecutesOnceAsync(nameof(NumberTuery), navigator => CallSynchronously(() => navigator.Get(new NumberTuery())));
+
+      [PCTForEachCaller] public Task the_next_process_executes_an_asynchronous_tommand_once() =>
+         AssertSuccessorExecutesOnceAsync(nameof(RecordNumberTommand), navigator => navigator.PostAsync(RecordNumberTommand.Create(1)));
+
+      [PCTForEachCaller] public Task the_next_process_executes_a_synchronous_tommand_once() =>
+         AssertSuccessorExecutesOnceAsync(nameof(RecordNumberTommand), navigator => CallSynchronously(() => navigator.Post(RecordNumberTommand.Create(1))));
+   }
+
+   public class and_the_reply_then_arrives : When_a_call_or_its_reply_is_on_its_way_as_the_endpoint_finishes_its_stop
+   {
+      [PCTForEachCaller] public async Task the_caller_gets_the_result_of_a_tommand_that_was_executed_once()
+      {
+         var held = await HoldDuringServerStopAsync(DeliveryRelay.ExchangePhase.Reply, navigator => navigator.PostAsync(RecordNumberTommand.Create(42)));
+         held.Interruption.Forward();
+
+         (await held.Outcome.WaitAsync(WaitTimeout)).Value.Must().Be(42);
+         await held.ServerStop.WaitAsync(WaitTimeout);
+         Server.Executed.Must().SequenceEqual([nameof(RecordNumberTommand)]);
+      }
+   }
+
+   public class and_it_does_not_arrive_within_the_five_seconds_that_the_server_waits : When_a_call_or_its_reply_is_on_its_way_as_the_endpoint_finishes_its_stop
+   {
+      [PCTForEachCaller] public async Task the_server_stops_and_the_caller_of_a_tommand_is_told_that_its_outcome_is_unknown()
+      {
+         var held = await HoldDuringServerStopAsync(DeliveryRelay.ExchangePhase.Request, navigator => navigator.PostAsync(RecordNumberTommand.Create(1)));
+         _serverClock.Advance(ClientCloseTimeout);
+         await held.ServerStop.WaitAsync(WaitTimeout);
+
+         held.Interruption.Drop();
+         await GetFailureAsync<TessageOutcomeUnknownException>(held.Outcome);
+      }
+   }
+}

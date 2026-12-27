@@ -9,9 +9,6 @@ using Compze.xUnitBDD;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Hosting;
 
-///<summary>A process standing in for a test process of a consumer of Compze.Tessaging.Hosting.Testing, in a temp folder of its own: it makes a<br/>
-/// testing host, as a test does, and then ends, as a test process does once its tests have run. What it stores in its temp folder is in<br/>
-/// the folder Compze there: the runtime stores files of its own beside it, such as its diagnostics sockets on Linux.</summary>
 public class When_a_test_process_makes_a_testing_host : UniversalTestBase
 {
    static readonly TimeSpan ProcessTimeout = TimeSpan.FromSeconds(60);
@@ -64,7 +61,6 @@ public class When_a_test_process_makes_a_testing_host : UniversalTestBase
                                        .Must().SequenceEqual(["Tests"]);
    }
 
-   ///<summary>On Windows a file still open can't be deleted, and a host holds some of its files open until it is disposed.</summary>
    public class and_the_process_ends_without_disposing_the_host : When_a_test_process_makes_a_testing_host
    {
       protected override bool SkipHostDisposal => true;

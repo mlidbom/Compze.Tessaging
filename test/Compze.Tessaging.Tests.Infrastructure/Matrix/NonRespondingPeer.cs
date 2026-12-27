@@ -8,15 +8,12 @@ using Compze.Tests.Infrastructure.Net;
 
 namespace Compze.Tessaging.Tests.Infrastructure.Matrix;
 
-///<summary>Accepts one connection and starts reading the request without responding.<br/>
-/// A specification can observe how callers handle a stalled peer.</summary>
 public sealed class NonRespondingPeer : IAsyncDisposable
 {
    readonly NamedPipeServerStream? _pipe;
    readonly TcpListener? _listener;
    TcpClient? _connection;
 
-   ///<summary>Where the peer listens, in the form an endpoint registry announces and a client connects to.</summary>
    public EndpointAddress Address { get; }
 
    NonRespondingPeer(NamedPipeServerStream? pipe, TcpListener? listener, EndpointAddress address)
@@ -26,7 +23,6 @@ public sealed class NonRespondingPeer : IAsyncDisposable
       Address = address;
    }
 
-   ///<summary>Starts listening at an address of the current test's transport: a named pipe, or a port on the loopback address.</summary>
    public static NonRespondingPeer StartListeningOnMatrixTransport()
    {
       if(TestEnv.Transport == MatrixTransport.NamedPipes)
@@ -41,8 +37,6 @@ public sealed class NonRespondingPeer : IAsyncDisposable
       return new NonRespondingPeer(null, listener, new EndpointAddress(new Uri($"compze.tcp://{listener.LocalEndpoint}/")));
    }
 
-   ///<summary>Completes once a caller has connected and the first byte of its request has arrived: from then on the caller<br/>
-   /// waits for a response that never arrives.</summary>
    public async Task AwaitRequestAsync(CancellationToken cancellationToken)
    {
       Stream stream;

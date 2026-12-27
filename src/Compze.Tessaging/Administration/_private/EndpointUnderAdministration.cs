@@ -8,7 +8,6 @@ using Compze.Tessaging._internal.SqlLayer;
 
 namespace Compze.Tessaging.Administration._private;
 
-///<summary>Runs administration tueries and tommands against the local endpoint's inbox.</summary>
 class EndpointUnderAdministration(EndpointId id, IInboxAdministration inbox, TessagingSerializer serializer, ITypeMap typeMap)
 {
    internal static void RegisterWith(IComponentRegistrar registrar) =>

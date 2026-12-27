@@ -4,11 +4,10 @@ using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Endpoints.Exceptions;
 using Compze.Tessaging.Tests.Infrastructure.Hosting;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Compze.Tessaging.Specifications.BestEffort;
 
-///<summary>Controls which addresses a real registry advertises to one endpoint. A tuery served only by each
-/// advertised peer witnesses whether the discovering endpoint has installed or retired its route.</summary>
 sealed class ControlledEndpointDiscovery : IDisposable
 {
    readonly TemporaryEndpointRegistry _registry;
@@ -17,18 +16,43 @@ sealed class ControlledEndpointDiscovery : IDisposable
 
    internal ControlledEndpointDiscovery() : this(TimeProvider.System) {}
 
-   ///<summary>The interval at which an endpoint reconciles its connections with the registry passes on <paramref name="clock"/>. Announcing<br/>
-   /// and retracting an address has it reconcile them at once, also while the clock stands still.</summary>
-   internal ControlledEndpointDiscovery(TimeProvider clock) => _registry = new TemporaryEndpointRegistry(clock);
+   internal ControlledEndpointDiscovery(TimeProvider clock)
+   {
+      _registry = new TemporaryEndpointRegistry(clock);
+      _fakeClock = clock as FakeTimeProvider;
+   }
 
-   internal sealed class Peer(Endpoint endpoint, Type tuery, EndpointAddress? via = null)
+   readonly FakeTimeProvider? _fakeClock;
+
+   internal async Task ReconcileUntilCompletedAsync(Task task)
+   {
+      await ReconcileUntilAsync(() => task.IsCompleted);
+      await task;
+   }
+
+   internal async Task ReconcileUntilAsync(Func<bool> condition)
+   {
+      using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+      while(!condition())
+      {
+         _fakeClock!.Advance(TimeSpan.FromSeconds(1));
+         await Task.Delay(TimeSpan.FromMilliseconds(10), timeout.Token);
+      }
+   }
+
+   internal sealed class Peer(Endpoint endpoint, Type tuery, EndpointAddress? relayAddress = null)
    {
       internal EndpointId Id { get; } = endpoint.ServiceLocator.Resolve<EndpointConfiguration>().Id;
-      internal EndpointAddress Address { get; } = via ?? endpoint.Address!;
+      internal EndpointAddress Address { get; } = relayAddress ?? endpoint.Address!;
       internal Type Tuery { get; } = tuery;
    }
 
-   internal async Task DiscoverAsync(IEndpoint observer, params Peer[] peers)
+   internal Task DiscoverAsync(IEndpoint observer, params Peer[] peers) =>
+      DiscoverAsync((peer, cancellationToken) => observer.AwaitReadinessAsync(ReadinessTypes.From(peer.Tuery), cancellationToken),
+                    (tuery, cancellationToken) => AwaitRouteRetiredAsync(observer, tuery, cancellationToken),
+                    peers);
+
+   internal async Task DiscoverAsync(Func<Peer, CancellationToken, Task> awaitDiscovered, Func<Type, CancellationToken, Task> awaitRouteRetired, params Peer[] peers)
    {
       var removed = _advertised.Where(old => peers.All(it => it.Id != old.Id)).ToList();
       foreach(var peer in removed) Registry.RetractEndpointAddress(peer.Id, peer.Address);
@@ -38,18 +62,16 @@ sealed class ControlledEndpointDiscovery : IDisposable
       using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
       foreach(var peer in removed)
          if(peers.All(it => it.Tuery != peer.Tuery))
-            await AwaitRetiredRouteAsync(observer, peer.Tuery, timeout.Token);
+            await awaitRouteRetired(peer.Tuery, timeout.Token);
       foreach(var peer in peers)
-         await observer.AwaitReadinessAsync(ReadinessTypes.From(peer.Tuery), timeout.Token);
+         await awaitDiscovered(peer, timeout.Token);
    }
 
-   static async Task AwaitRetiredRouteAsync(IEndpoint observer, Type tuery, CancellationToken cancellationToken)
+   internal static async Task AwaitRouteRetiredAsync(IEndpoint observer, Type tuery, CancellationToken cancellationToken)
    {
       while(await HasRouteAsync(observer, tuery, cancellationToken)) await Task.Yield();
    }
 
-   ///<summary>Whether <paramref name="observer"/> has a route for <paramref name="tuery"/> at this moment. It waits for nothing, whatever clock the<br/>
-   /// observer runs on.</summary>
    internal static async Task<bool> HasRouteAsync(IEndpoint observer, Type tuery, CancellationToken cancellationToken)
    {
       cancellationToken.ThrowIfCancellationRequested();

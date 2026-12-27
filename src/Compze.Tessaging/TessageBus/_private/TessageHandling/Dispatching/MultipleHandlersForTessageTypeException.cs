@@ -4,15 +4,15 @@ using Compze.Tessaging.Endpoints;
 
 namespace Compze.Tessaging.TessageBus._private.TessageHandling.Dispatching;
 
-///<summary>The handler availability timeout elapsed, or the endpoint was stopping, with multiple known peers advertising the<br/>
-/// tommand type and none connected. A handler replacement can leave an earlier peer in the registry. Binding to a specific receiver<br/>
-/// at send time preserves exactly-once delivery in order. With no connected handler, the sender cannot<br/>
-/// determine which advertisement is current. See <c>src/Compze.Tessaging/dev_docs/peers.md</c>.</summary>
 class MultipleHandlersForTessageTypeException : Exception
 {
    MultipleHandlersForTessageTypeException(string message) : base(message) {}
 
-   internal static MultipleHandlersForTessageTypeException Create(Type tommandType, IReadOnlyList<EndpointId> knownHandlerIds, HandlerWaitEndReason waitEndReason) => new(
-      $"More than one known peer advertises handling the tommand type {tommandType.GetFullNameCompilable()} ({string.Join(", ", knownHandlerIds)}), and none of them is live. {waitEndReason.Description} "
-      + "A tommand binds to one specific receiver at send time, and with several known handlers there is no way to know which is current. This happens after a handler replacement whose retired endpoint is still known: bring the current handler up, so the send binds to the live one.");
+   internal static MultipleHandlersForTessageTypeException FromUnconnectedHandlers(Type tommandType, IReadOnlyList<EndpointId> knownHandlerIds, HandlerWaitEndReason waitEndReason) => new(
+      $"More than one known peer handles the tommand type {tommandType.GetFullNameCompilable()} ({string.Join(", ", knownHandlerIds)}), and none of them is connected. {waitEndReason.Description} "
+      + "A tommand is bound to one receiver when it is sent, and the intended receiver cannot be determined. This happens when an endpoint has replaced another one that is still known. Start the endpoint that is to handle the type. When it is connected, the tommand can be sent, and is bound to it.");
+
+   internal static MultipleHandlersForTessageTypeException FromConnectedHandlers(Type tommandType, IReadOnlyList<EndpointId> connectedHandlerIds, HandlerWaitEndReason waitEndReason) => new(
+      $"More than one connected endpoint handles the tommand type {tommandType.GetFullNameCompilable()} ({string.Join(", ", connectedHandlerIds)}). {waitEndReason.Description} "
+      + "A tommand is bound to one receiver when it is sent, and the intended receiver cannot be determined. This happens when a handler has been moved to another endpoint, and the endpoint that had it before is still running. In that case, stop the one that should no longer handle the type.");
 }

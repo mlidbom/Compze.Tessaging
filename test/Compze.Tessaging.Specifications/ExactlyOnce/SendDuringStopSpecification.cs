@@ -18,20 +18,12 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce;
 
-///<summary>An endpoint, the Worker, stops while one of its transactional handlers runs, and the handler then sends<br/>
-/// <see cref="NumberedExactlyOnceTommand"/>s 2 and 3: the first with <see cref="IUnitOfWorkTommandSender.SendAsync"/>, the second with<br/>
-/// <see cref="IUnitOfWorkTommandSender.Send"/>. The handler is that of a <see cref="DeferredStep"/>, or that of the tevent an<br/>
-/// <see cref="OutsideStep"/>'s nontransactional handler returns. The Receiver and the SecondReceiver both handle the tommands sent.<br/>
-/// Each endpoint retains its identity and its pooled database across host rebuilds, so a specification chooses which endpoints<br/>
-/// the Worker has discovered before, and which run beside it now.</summary>
-///<remarks>The handler sends only once the stop has ended the Worker's discovery of other endpoints, and two other sends, of an<br/>
-/// <see cref="UnhandledTommand"/>, which wait for a receiver to be discovered. They would otherwise wait for an hour.</remarks>
 public abstract class SendDuringStopSpecification : UniversalTestBase
 {
    protected static readonly WaitTimeout TestTimeout = WaitTimeout.Seconds(30);
 
    readonly IDependencyInjectionContainer _rootContainer;
-   readonly ConcurrentQueue<Exception> _handlersSendFailures = new();
+   readonly ConcurrentQueue<Exception> _handlerSendFailures = new();
    int _stepHandlingAttemptCount;
    int _outsideStepHandlingAttemptCount;
    TestingEndpointHost? _host;
@@ -41,7 +33,6 @@ public abstract class SendDuringStopSpecification : UniversalTestBase
                               ._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded())
                               .Build();
 
-   ///<summary>What the Worker's handler waits to pass through before it sends.</summary>
    IThreadGate SendingGate { get; } = IThreadGate.NewClosed(TestTimeout, nameof(SendingGate));
 
    private protected IReceivingEndpointDeclaration Receiver { get; } = new ReceiverDeclaration();
@@ -50,16 +41,13 @@ public abstract class SendDuringStopSpecification : UniversalTestBase
    protected TestingEndpointHost Host => _host!;
    protected ExactlyOnceEndpoint Worker { get; private set; } = null!;
 
-   ///<summary>What the two sends that waited for a receiver since before the stop failed with: the asynchronous one, then the synchronous one.</summary>
    protected IReadOnlyList<Exception> WaitingSendFailures { get; private set; } = [];
 
-   ///<summary>What the sends of the Worker's handler failed with, in the order it sent.</summary>
-   protected IReadOnlyList<Exception> HandlersSendFailures => [.._handlersSendFailures];
+   protected IReadOnlyList<Exception> HandlerSendFailures => [.._handlerSendFailures];
 
    protected int StepHandlingAttemptCount => _stepHandlingAttemptCount;
    protected int OutsideStepHandlingAttemptCount => _outsideStepHandlingAttemptCount;
 
-   ///<summary>Starts a host of the Worker and <paramref name="receivers"/>, and waits for them to discover each other. Ends the host before it, if any.</summary>
    private protected async Task RestartHostAsync(params IReadOnlyList<IReceivingEndpointDeclaration> receivers)
    {
       if(_host != null) await _host.DisposeWithoutAwaitingTessagesInFlightAsync();
@@ -70,21 +58,17 @@ public abstract class SendDuringStopSpecification : UniversalTestBase
       await _host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
    }
 
-   ///<summary>Has the Worker send the tommand numbered <paramref name="number"/> in a unit of work of its own, outside its handlers.</summary>
-   protected async Task SendFromWorkerAsync(int number) => await WorkersSender.SendAsync(new NumberedExactlyOnceTommand(number));
+   protected async Task SendFromWorkerAsync(int number) => await WorkerSender.SendAsync(new NumberedExactlyOnceTommand(number));
 
-   protected async Task SendStepToWorkerAsync() => await WorkersSender.SendAsync(new DeferredStep(1));
+   protected async Task SendStepToWorkerAsync() => await WorkerSender.SendAsync(new DeferredStep(1));
 
-   protected async Task SendOutsideStepToWorkerAsync() => await WorkersSender.SendAsync(new OutsideStep(1));
+   protected async Task SendOutsideStepToWorkerAsync() => await WorkerSender.SendAsync(new OutsideStep(1));
 
-   IIndependentTommandSender WorkersSender => Worker.ServiceLocator.Resolve<IIndependentTommandSender>();
+   IIndependentTommandSender WorkerSender => Worker.ServiceLocator.Resolve<IIndependentTommandSender>();
 
-   ///<summary>Stops the Worker while its handler runs, and lets the handler send once the Worker no longer discovers other endpoints.</summary>
    protected async Task StopWorkerDuringHandlingAsync() => await EndWorkerDuringHandlingAsync(() => Worker.StopAsync());
 
-   ///<summary>Starts a new instance of the Worker while the Worker's handler runs, as a new process of the endpoint would: the Worker hands<br/>
-   /// itself over to it. The handler sends once the Worker no longer discovers other endpoints.</summary>
-   protected async Task HandWorkerOverDuringHandlingAsync()
+   protected async Task HandOverWorkerDuringHandlingAsync()
    {
       var successor = Host.RegisterEndpoint(new WorkerDeclaration(this));
       await EndWorkerDuringHandlingAsync(() => successor.StartAsync());
@@ -95,20 +79,20 @@ public abstract class SendDuringStopSpecification : UniversalTestBase
    {
       await SendingGate.AwaitQueueLengthEqualToAsync(1);
       var stoppingWorker = Worker;
-      var sender = WorkersSender;
+      var sender = WorkerSender;
       Task[] waitingSends = [sender.SendAsync(new UnhandledTommand()), Task.Run(() => sender.Send(new UnhandledTommand()))];
 
-      var ending = endWorker();
-      WaitingSendFailures = [await StopEndedWait.GetFailureAsync(waitingSends[0]), await StopEndedWait.GetFailureAsync(waitingSends[1])];
-      await StopEndedWait.AwaitDiscoveryEndedAsync(stoppingWorker);
+      var endTask = endWorker();
+      WaitingSendFailures = [await EndpointStop.GetInterruptedWaitFailureAsync(waitingSends[0]), await EndpointStop.GetInterruptedWaitFailureAsync(waitingSends[1])];
+      await EndpointStop.AwaitDiscoveryStoppedAsync(stoppingWorker);
       SendingGate.Open();
-      await ending;
+      await endTask;
    }
 
    protected override async Task DisposeAsyncInternal()
    {
       SendingGate.Open();
-      if(_host != null) await _host.DisposeWithoutAwaitingTessagesInFlightAsync(); //A step that the Worker has not handled as it stops stays in flight.
+      if(_host != null) await _host.DisposeWithoutAwaitingTessagesInFlightAsync(); //A step that the Worker has not handled when it stops remains in flight.
       await _rootContainer.DisposeAsync();
    }
 
@@ -124,7 +108,6 @@ public abstract class SendDuringStopSpecification : UniversalTestBase
       return new TommandHandlerResult(new NumberedExactlyOnceTevent(1));
    }
 
-   ///<summary>Makes both sends, whether or not the first one fails, then throws the failure of the first one that failed.</summary>
    async Task SendTommandsAsync(IUnitOfWorkResolver unitOfWork)
    {
       await SendingGate.AwaitPassThroughAsync();
@@ -135,7 +118,7 @@ public abstract class SendDuringStopSpecification : UniversalTestBase
       await synchronousSend.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
 
       foreach(var failure in new[] { asynchronousSend, synchronousSend }.Select(it => it.Exception?.InnerException).OfType<Exception>())
-         _handlersSendFailures.Enqueue(failure);
+         _handlerSendFailures.Enqueue(failure);
       await Task.WhenAll(asynchronousSend, synchronousSend);
    }
 
@@ -164,10 +147,8 @@ public abstract class SendDuringStopSpecification : UniversalTestBase
          .ForTevent((INumberTevent.Published _, IUnitOfWorkResolver unitOfWork) => _specification.SendTommandsAsync(unitOfWork));
    }
 
-   ///<summary>An endpoint that handles <see cref="NumberedExactlyOnceTommand"/>, and records the numbers of those it handles.</summary>
    private protected interface IReceivingEndpointDeclaration : IExactlyOnceEndpointDeclaration
    {
-      ///<summary>The numbers of the tommands the endpoint has handled, in the order it handled them.</summary>
       IReadOnlyList<int> HandledNumbers { get; }
 
       Task AwaitHandledCountAsync(int count);

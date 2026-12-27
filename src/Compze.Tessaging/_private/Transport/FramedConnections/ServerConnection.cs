@@ -1,11 +1,10 @@
 using Compze.Threading.Tasks;
 using Compze.Internals.Logging;
+using Compze.Tessaging._internal.Transport;
 using Compze.Threading;
 
 namespace Compze.Tessaging._private.Transport.FramedConnections;
 
-///<summary>The reader owns framing and starts each registered request off its thread. Completed handlers take turns<br/>
-/// writing a whole reply. A slow handler never holds the reader or writer.</summary>
 sealed class ServerConnection
 {
    readonly ServerConnectionStream _stream;
@@ -29,58 +28,83 @@ sealed class ServerConnection
       _writer = writer;
    }
 
-   ///<summary>Serves connection <paramref name="connectionNumber"/> of the client instance <paramref name="peer"/> stands<br/>
-   /// for, until it ends. A straggler is not served at all: see <see cref="ServerPeer.TrySupersedeWith"/>.</summary>
-   internal static async Task ServeAsync(ServerConnectionStream stream, ServerPeer peer, ulong connectionNumber, TransportRequestHandlerMap handlers, TaskCompletionSource readerCompletion, CancellationToken stopping)
+   internal static async Task ServeAsync(ServerConnectionStream stream, ServerPeer peer, ulong connectionNumber, TransportRequestHandlerMap handlers, CancellationToken stopAccepting, CancellationToken clientCloseWaitCancellation)
    {
       using var writer = new SemaphoreSlim(1, 1);
       var connection = new ServerConnection(stream, peer, handlers, writer);
       if(peer.TrySupersedeWith(connection, connectionNumber))
-         await connection.ReadRequestsAsync(readerCompletion, stopping).caf();
+         await connection.ReadRequestsAsync(stopAccepting, clientCloseWaitCancellation).caf();
       else
          connection.Log().Info($"Did not serve connection {connectionNumber} of a client instance: the instance has opened a newer one.");
    }
 
-   ///<summary>Closes the connection under its reader, which then stops as it does when its client is gone: it signals<br/>
-   /// the connection's running typermedia calls, and releases the peer's reader slot.</summary>
    internal void Close() => _stream.Dispose();
 
-   async Task ReadRequestsAsync(TaskCompletionSource readerCompletion, CancellationToken stopping)
+   async Task ReadRequestsAsync(CancellationToken stopAccepting, CancellationToken clientCloseWaitCancellation)
    {
       using var disconnected = CancellationTokenSource.CreateLinkedTokenSource(_forcedStop);
-      await _peer.Reader.WaitAsync(stopping).caf();
+      await _peer.Reader.WaitAsync(stopAccepting).caf();
       try
       {
-         await ExchangeFraming.AcceptAsync(_stream, stopping).caf();
+         stopAccepting.ThrowIfCancellationRequested();
+         //Only the end of the connection cancels the acceptance, not the server's stop. As soon as the client has received the
+         //acceptance, it sends requests, so it must then also receive the stop notice.
+         await ExchangeFraming.AcceptAsync(_stream, clientCloseWaitCancellation).caf();
+         await using var stopNotice = _remoteAdmissionClosed.Register(() => StartWritingStopNotice(disconnected.Token)).caf();
          while(true)
          {
-            var (id, request) = await ExchangeFraming.ReadRequestOrCancellationAsync(_stream, _peer, _handlers.Clock, stopping).caf();
+            var (id, request) = await ExchangeFraming.ReadRequestOrCancellationAsync(_stream, _peer, _handlers.Clock, clientCloseWaitCancellation).caf();
             if(request == null) Cancel(id);
             else Start(id, request, disconnected.Token);
          }
       }
       finally
       {
-         //Another connection may begin reading as soon as this reader ends. The retiring connection's admitted
-         //work still owns its slots on the same peer until it finishes.
-         var finishingReplies = stopping.IsCancellationRequested && _state.Read(() => _executing != 0);
-         var cancelling = finishingReplies ? Task.CompletedTask : disconnected.CancelAsync();
+         //As soon as this reader has ended, another connection from the same client may start to read. The work that was admitted
+         //through this connection still occupies its slots on the shared peer until it has finished.
+         var cancellation = disconnected.CancelAsync();
          _peer.Reader.Release();
-         if(finishingReplies)
-         {
-            //No new frame enters this connection. The endpoint has joined all admitted application executions.
-            //Give their already handed-off bytes a bounded chance to finish without making stop join the writes.
-            disconnected.CancelAfter(TimeSpan.FromSeconds(2));
-            readerCompletion.TrySetResult();
-         }
-         await cancelling.caf();
+         await cancellation.caf();
          await _state.TryAwaitAsync(() => _executing == 0).caf();
       }
    }
 
+   void StartWritingStopNotice(CancellationToken disconnected)
+   {
+      _state.Update(() => { _executing++; });
+      _ = Task.Run(() => WriteStopNoticeAsync(disconnected), CancellationToken.None);
+   }
+
+   async Task WriteStopNoticeAsync(CancellationToken disconnected)
+   {
+      try
+      {
+         await _writer.WaitAsync(disconnected).caf();
+         try { await ExchangeFraming.WriteStopNoticeAsync(_stream, disconnected).caf(); }
+         finally { _writer.Release(); }
+      }
+#pragma warning disable CA1031 // If the notice can't be sent to a client, its connection has already ended, or is closed here.
+      catch(Exception failure)
+#pragma warning restore CA1031
+      {
+         await CloseAfterFailureAsync(failure, "The server could not notify a client that it is stopping.", disconnected).caf();
+      }
+      finally { _state.Update(() => { _executing--; }); }
+   }
+
+   async Task CloseAfterFailureAsync(Exception failure, string consequence, CancellationToken disconnected)
+   {
+      //Determined before the connection is closed, because closing it ends its reader, and that cancels the token.
+      var hasConnectionEnded = disconnected.IsCancellationRequested || IsDisconnect(failure);
+      await _stream.DisposeAsync().caf();
+      if(!hasConnectionEnded) this.Log().Error(failure, consequence);
+
+      static bool IsDisconnect(Exception failure) => failure is IOException ended && ConnectionErrors.IsDisconnect(ended);
+   }
+
    void Cancel(ulong id) => _state.Update(() =>
    {
-      if(id > _lastId) throw new InvalidDataException("Cancellation preceded its request.");
+      if(id > _lastId) throw new InvalidDataException("A cancellation arrived before the request that it cancels.");
       if(_requests.TryGetValue(id, out var request) && request.IsTypermedia) request.Cancel();
    });
 
@@ -109,16 +133,14 @@ sealed class ServerConnection
          if(!dispatched && !disconnected.IsCancellationRequested)
          {
             await ReplyAsync(_remoteAdmissionClosed.IsCancellationRequested ? TransportResponse.Stopping
-                                : TransportResponse.Failure(TransportOutcome.RejectedBeforeExecution, "Cancelled", "The caller cancelled before dispatch.")).caf();
+                                : TransportResponse.Failure(TransportOutcome.RejectedBeforeExecution, "Cancelled", "The caller cancelled the call before it was executed.")).caf();
          }
       }
-#pragma warning disable CA1031 // An unfinished exchange has no second reply path. Closing the connection settles every still-pending id.
+#pragma warning disable CA1031 // An exchange that couldn't be finished has no other way to reply. Closing the connection ends every exchange that is still pending on it.
       catch(Exception failure)
 #pragma warning restore CA1031
       {
-         await _stream.DisposeAsync().caf();
-         if(!disconnected.IsCancellationRequested && !IsDisconnect(failure))
-            this.Log().Error(failure, $"The server could not finish exchange {id}.");
+         await CloseAfterFailureAsync(failure, $"The server could not finish exchange {id}.", disconnected).caf();
       }
       finally
       {
@@ -127,15 +149,13 @@ sealed class ServerConnection
          finally { _state.Update(() => _executing--); }
       }
 
-      static bool IsDisconnect(Exception failure) => failure is IOException ended && ConnectionErrors.IsDisconnect(ended);
-
       async Task ReplyAsync(TransportResponse response)
       {
          var frame = ExchangeFraming.EncodeResponse(response);
          await _writer.WaitAsync(disconnected).caf();
          try
          {
-            //A client may send its next request the instant it receives this reply, even before WriteAsync resumes.
+            //A client may send its next request as soon as it receives this reply, even before WriteAsync resumes.
             _state.Update(() => _requests.Remove(id));
             await frame.WriteAsync(_stream, id, disconnected).caf();
          }
@@ -146,13 +166,13 @@ sealed class ServerConnection
    sealed class Request(TransportRequest request, CancellationToken disconnected) : IAsyncDisposable
    {
       readonly CancellationTokenSource _source = CancellationTokenSource.CreateLinkedTokenSource(disconnected);
-      Task? _cancelling;
+      Task? _cancellation;
       internal bool IsTypermedia { get; } = TransportRequest.IsTypermedia(request.Kind);
       internal CancellationToken Token => _source.Token;
-      internal void Cancel() => _cancelling ??= _source.CancelAsync();
+      internal void Cancel() => _cancellation ??= _source.CancelAsync();
       public async ValueTask DisposeAsync()
       {
-         try { if(_cancelling != null) await _cancelling.caf(); }
+         try { if(_cancellation != null) await _cancellation.caf(); }
          finally { _source.Dispose(); }
       }
    }

@@ -22,10 +22,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Specifications.TessageBus;
 
-///<summary>An exactly-once endpoint whose handler of <see cref="DeferredStep"/> is deferred: it never runs in its sender's unit of<br/>
-/// work, since the endpoint's inbox runs it in one of its own once the sender has committed. The handler sends the step's<br/>
-/// next step to the endpoint itself while the step says there are steps after it. The endpoint retains its identity and its<br/>
-/// pooled database across host rebuilds, so a specification can stop it and start it again.</summary>
 public abstract partial class Given_an_exactly_once_endpoint_with_a_deferred_tommand_handler : UniversalTestBase
 {
    static readonly WaitTimeout HandlingTimeout = WaitTimeout.Seconds(30);
@@ -45,20 +41,14 @@ public abstract partial class Given_an_exactly_once_endpoint_with_a_deferred_tom
                               ._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded())
                               .Build();
 
-   ///<summary>Passed through once by each step handling attempt, failed or not.</summary>
    protected IThreadGate HandlingAttemptsGate { get; } = IThreadGate.NewOpen(HandlingTimeout, nameof(HandlingAttemptsGate));
 
-   ///<summary>Passed through once by each step handled.</summary>
    protected IThreadGate HandledGate { get; } = IThreadGate.NewOpen(HandlingTimeout, nameof(HandledGate));
 
-   ///<summary>Whether the first handling attempt for step 1 fails.</summary>
    protected bool FailFirstStepHandlingAttempt { get; set; }
 
-   ///<summary>Whether the first handling attempt for step 1 waits for the cancellation token to be canceled, and gives<br/>
-   /// up then; it fails if the token isn't cancelled within a minute.</summary>
    protected bool BlockFirstStepHandlingAttemptUntilCancellation { get; set; }
 
-   ///<summary>Whether the host runs another exactly-once endpoint, with no handlers, beside the one with the deferred handler.</summary>
    protected bool HasSecondEndpoint { get; set; }
 
    protected IReadOnlyList<int> HandledStepNumbers => [.. _handled.Select(it => it.Number)];
@@ -67,17 +57,14 @@ public abstract partial class Given_an_exactly_once_endpoint_with_a_deferred_tom
    protected IReadOnlyList<StepHandlingAttempt> GetStepHandlingAttempts(int stepNumber) => [.. _handlingAttempts.Where(it => it.StepNumber == stepNumber)];
    protected IReadOnlyList<int> CancelledStepNumbers => [.. _cancelledStepNumbers];
 
-   ///<summary>The units of work that sent steps from outside the endpoint's handlers, in the order they sent them.</summary>
    protected IReadOnlyList<UnitOfWorkId> SendingUnitsOfWork => [.. _sendingUnitsOfWork];
 
-   ///<summary>Builds a host of the endpoint over its database and starts it.</summary>
    protected async Task BuildAndStartHostAsync()
    {
       BuildHost();
       await StartHostAndAwaitDiscoveryAsync();
    }
 
-   ///<summary>Builds a host of the endpoint over its database, without starting it.</summary>
    protected void BuildHost()
    {
       _host = MatrixEndpointHost.Create(_rootContainer);
@@ -85,7 +72,6 @@ public abstract partial class Given_an_exactly_once_endpoint_with_a_deferred_tom
       if(HasSecondEndpoint) _otherEndpoint = _host.RegisterEndpoint(new OtherEndpoint());
    }
 
-   ///<summary>Starts the host <see cref="BuildHost"/> built, and waits for its endpoints to discover each other.</summary>
    protected async Task StartHostAndAwaitDiscoveryAsync()
    {
       await _host!.StartAsync();
@@ -94,7 +80,6 @@ public abstract partial class Given_an_exactly_once_endpoint_with_a_deferred_tom
 
    protected override async Task InitializeAsyncInternal() => await BuildAndStartHostAsync();
 
-   ///<summary>Sends <paramref name="stepNumbers"/>' steps, in order, in one unit of work, which then commits.</summary>
    protected async Task SendInUnitOfWorkAsync(params int[] stepNumbers) =>
       await ExecuteInEndpointUnitOfWorkAsync(async unitOfWork =>
       {
@@ -103,7 +88,6 @@ public abstract partial class Given_an_exactly_once_endpoint_with_a_deferred_tom
             await SendAsync(new DeferredStep(stepNumber), unitOfWork, CancellationToken.None);
       });
 
-   ///<summary>Sends a step with <paramref name="subsequentStepCount"/> steps after it, in a unit of work that then commits.</summary>
    protected async Task SendStepSequenceAsync(int subsequentStepCount) =>
       await ExecuteInEndpointUnitOfWorkAsync(async unitOfWork =>
       {
@@ -111,11 +95,9 @@ public abstract partial class Given_an_exactly_once_endpoint_with_a_deferred_tom
          await SendAsync(new DeferredStep(1, subsequentStepCount), unitOfWork, CancellationToken.None);
       });
 
-   ///<summary>Sends step <paramref name="stepNumber"/> from the other endpoint (<see cref="HasSecondEndpoint"/>).</summary>
    protected async Task SendFromOtherEndpointAsync(int stepNumber) =>
       await _otherEndpoint!.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new DeferredStep(stepNumber));
 
-   ///<summary>Sends step <paramref name="stepNumber"/> in a unit of work that then throws, so that it rolls back.</summary>
    protected async Task SendInRolledBackUnitOfWorkAsync(int stepNumber)
    {
       try
@@ -129,11 +111,8 @@ public abstract partial class Given_an_exactly_once_endpoint_with_a_deferred_tom
       catch(IntentionalUnitOfWorkRollbackException) {}
    }
 
-   ///<summary>Stops the endpoint, its stop's drain ended by <paramref name="cancellationToken"/>: see <see cref="IEndpoint.StopAsync"/>.</summary>
    protected async Task StopEndpointAsync(CancellationToken cancellationToken) => await _endpoint.StopAsync(cancellationToken);
 
-   ///<summary>Disposes the host without waiting for all tessages in flight to complete, for a specification that stops the endpoint<br/>
-   /// while a step is still being handled.</summary>
    protected async Task DisposeHostWithoutAwaitingTessagesInFlightAsync()
    {
       var host = _host!;
@@ -150,7 +129,8 @@ public abstract partial class Given_an_exactly_once_endpoint_with_a_deferred_tom
    async Task ExecuteInEndpointUnitOfWorkAsync(Func<IUnitOfWorkResolver, Task> work) =>
       await _endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(work);
 
-   //Registered before the send, so it runs before the hook with which the send makes the step ready to handle at the commit.
+   //Registered before the send, so that at the commit it runs before the callback with which the send makes the step ready to be
+   //handled.
    async Task SendAsync(DeferredStep step, IUnitOfWorkResolver unitOfWork, CancellationToken cancellationToken)
    {
       unitOfWork.OnCommittedSuccessfully(() => _committedStepSends.Enqueue(step.Number));
@@ -171,10 +151,10 @@ public abstract partial class Given_an_exactly_once_endpoint_with_a_deferred_tom
          if(FailFirstStepHandlingAttempt) throw new IntentionalStepFailureException(step.Number);
       }
 
-      var senderHadCommitted = _committedStepSends.Contains(step.Number);
-      if(step.StepsAfterIt > 0) await SendAsync(new DeferredStep(step.Number + 1, step.StepsAfterIt - 1), unitOfWork, cancellationToken);
+      var wasSenderCommitted = _committedStepSends.Contains(step.Number);
+      if(step.SubsequentStepCount > 0) await SendAsync(new DeferredStep(step.Number + 1, step.SubsequentStepCount - 1), unitOfWork, cancellationToken);
 
-      _handled.Enqueue(new HandledStep(step.Number, unitOfWork.Id, senderHadCommitted));
+      _handled.Enqueue(new HandledStep(step.Number, unitOfWork.Id, wasSenderCommitted));
       await HandledGate.AwaitPassThroughAsync(CancellationToken.None);
    }
 
@@ -205,7 +185,7 @@ public abstract partial class Given_an_exactly_once_endpoint_with_a_deferred_tom
 
       [PCT] public void the_handler_runs_in_a_unit_of_work_other_than_the_senders() => GetHandledStep(1).UnitOfWork.Must().NotBe(SendingUnitsOfWork.Single());
 
-      [PCT] public void the_handler_runs_once_the_sender_has_committed() => GetHandledStep(1).SenderHadCommitted.Must().BeTrue();
+      [PCT] public void the_handler_runs_once_the_sender_has_committed() => GetHandledStep(1).WasSenderCommitted.Must().BeTrue();
    }
 
    public class when_a_unit_of_work_sends_it_a_step_and_rolls_back_and_another_then_sends_it_a_step_and_commits : Given_an_exactly_once_endpoint_with_a_deferred_tommand_handler
@@ -218,7 +198,7 @@ public abstract partial class Given_an_exactly_once_endpoint_with_a_deferred_tom
          await HandledGate.AwaitPassedThroughCountEqualToAsync(1, timeout: HandlingTimeout);
       }
 
-      //Step 1 would be handled before step 2, which its sender sent after it, had it been admitted.
+      //If step 1 had been admitted, it would be handled before step 2, which the sender sent after it.
       [PCT] public void the_handler_handles_only_the_step_whose_sender_committed() => HandledStepNumbers.Must().SequenceEqual([2]);
    }
 
@@ -301,7 +281,7 @@ public abstract partial class Given_an_exactly_once_endpoint_with_a_deferred_tom
          Handled.Select(it => it.UnitOfWork).Must().Satisfy(unitsOfWork => unitsOfWork.Distinct().Count() == 3);
 
       [PCT] public void the_handler_handles_each_step_once_the_handling_of_the_step_before_it_has_committed() =>
-         Handled.Must().Satisfy(steps => steps.All(it => it.SenderHadCommitted));
+         Handled.Must().Satisfy(steps => steps.All(it => it.WasSenderCommitted));
    }
 
    public class when_another_endpoint_sends_it_a_step : Given_an_exactly_once_endpoint_with_a_deferred_tommand_handler
@@ -393,29 +373,26 @@ public abstract partial class Given_an_exactly_once_endpoint_with_a_deferred_tom
          await DisposeHostWithoutAwaitingTessagesInFlightAsync();
 
          async Task AwaitShutdownAfterTimeoutAsync() =>
-            (await InvokingAsync(() => _endpoint.Stopped.WaitAsync(TimeSpan.FromSeconds(30))).Must().ThrowAsync<TimeoutException>()).Which.Message.Must().Contain("after forced stop");
+            (await InvokingAsync(() => _endpoint.Stopped.WaitAsync(TimeSpan.FromSeconds(30))).Must().ThrowAsync<TimeoutException>()).Which.Message.Must().Contain("after its stop was forced");
       }
 
       [PCT] public void the_stops_timeout_names_the_step_the_unit_of_work_sent() => _stopException.Must().Contain($"one that sent the tommand {typeof(DeferredStep).FullName}");
 
       [PCT] public void and_says_to_stop_that_work_or_wait_for_it_to_end_before_stopping_the_endpoint() =>
-         _stopException.Must().Contain("Stop that work, or wait for it to end, before stopping the endpoint");
+         _stopException.Must().Contain("Stop that work, or wait for it to end, before you stop the endpoint");
    }
 
-   ///<summary>One handling attempt for a step.</summary>
    protected class StepHandlingAttempt(int stepNumber, int attemptNumber)
    {
       public int StepNumber { get; } = stepNumber;
       public int AttemptNumber { get; } = attemptNumber;
    }
 
-   ///<summary>A step's handler completing: in which unit of work, and whether the unit of work that sent the step had committed<br/>
-   /// when the handler began.</summary>
-   protected class HandledStep(int number, UnitOfWorkId unitOfWork, bool senderHadCommitted)
+   protected class HandledStep(int number, UnitOfWorkId unitOfWork, bool wasSenderCommitted)
    {
       public int Number { get; } = number;
       public UnitOfWorkId UnitOfWork { get; } = unitOfWork;
-      public bool SenderHadCommitted { get; } = senderHadCommitted;
+      public bool WasSenderCommitted { get; } = wasSenderCommitted;
    }
 
    class IntentionalUnitOfWorkRollbackException() : Exception("The specification rolls this unit of work back on purpose.");

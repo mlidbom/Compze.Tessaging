@@ -1,20 +1,22 @@
 # Compze.Hosting
 
-Endpoint hosting for the Compze framework. This package never looks inside an endpoint — the host builds
-each registered endpoint-declaration in its environment (`RegisterEndpoint(declaration)`), starts the built
-endpoints, and disposes them.
+Hosts [Compze.Tessaging](https://www.nuget.org/packages/Compze.Tessaging) endpoints in a process, and lets endpoints discover each other.
 
 ## What's in this package?
 
-- **`EndpointHost`** — a convenience owning several endpoints' lifecycles in one process: starting the host
-  starts every endpoint, each driving its own phase ordering (listen → announce → send), and disposing it
-  disposes them. Endpoints are first-class; the host adds nothing an endpoint cannot do alone
+- **`EndpointHost`** manages the lifecycles of several endpoints in one process. It builds each endpoint declaration that you register with
+  `RegisterEndpoint(declaration)` in the host's environment, starts the endpoints together, and disposes them together. Each endpoint runs its
+  own startup phases: listen, announce, send. A host is a convenience: you can also build, start and stop an endpoint without one.
+- **`InterprocessEndpointRegistry`** lets the endpoints of the processes on one machine discover each other.
+- **`EndpointRegistryServer` and `NetworkEndpointRegistry`** let endpoints on several machines discover each other.
+
+[Endpoints](https://compze.net/docs/tessaging/endpoints.html) describes how to declare and host endpoints.
 
 ## Related packages
 
 | Package | Description |
 |---------|-------------|
-| [Compze.Tessaging](https://www.nuget.org/packages/Compze.Tessaging) | Tessaging - the endpoint types (`ExactlyOnceEndpoint` / `BestEffortEndpoint`), the LocalTessagingEngine, and the pure client |
+| [Compze.Tessaging](https://www.nuget.org/packages/Compze.Tessaging) | The endpoint types (`ExactlyOnceEndpoint` and `BestEffortEndpoint`), the LocalTessagingEngine, and `TypermediaClient` |
 
 ## Source and releases
 

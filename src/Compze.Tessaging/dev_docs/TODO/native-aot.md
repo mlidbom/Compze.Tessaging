@@ -1,23 +1,18 @@
-# Native AOT: todo (found by reading, not tried)
+# Native AOT: not tried
 
-## Status
+Cloyt asked in November 2026 whether it could publish a Tessaging endpoint with Native AOT. This is what reading the code shows.
+Nobody has tried it, and nothing is decided.
 
-Found 2026-11-20 by reading the code, answering whether Cloyt could publish a Tessaging endpoint with
-Native AOT. Not tried, and nothing decided.
+- **No Compze project declares `IsAotCompatible`,** so a build reports no warnings about AOT or trimming.
+- **Some code can't run with Native AOT, or not without help:**
+  - `MakeGenericType` in `PublisherTevent`, `TeventTypeClosures` and the typed administration tevents, in `SharedTomponentSlot` of
+    Compze.Teventive, and in the generics of Compze.TypeIdentifiers.
+  - Compiled expressions, for constructors in Compze.Internals.SystemBX, and for constructors and setters in
+    Compze.Internals.Serialization.
+  - Compze's serializer in general, which reads the types of tessages by reflection.
+- **Compze's serializer comes first.** Magnus, 2026-11-29: he would never approve giving up its advantages, such as free renames,
+  for a little performance and the ability to use AOT.
 
-## What reading found
+A self-contained publish works without AOT. To make a program start faster, measure ReadyToRun first.
 
-- No Compze project declares `IsAotCompatible`, so the build reports no AOT or trimming warnings.
-- Code that Native AOT can't run, or can't run without help:
-  - `MakeGenericType` in `PublisherTevent`, `SharedTomponentSlot` and the generics of Compze.TypeIdentifiers.
-  - Expression `Compile` of constructors, and `Emit`, in Compze.Internals.SystemBX.
-  - Newtonsoft.Json, which serializes the tessages: it builds its contracts by reflection, and with
-    `TypeNameHandling.Auto` (`RenamingAndNonPublicMembersSupportingJsonSettings`) it finds types by name at run time.
-
-## Meanwhile
-
-A self-contained publish works without AOT. To make starting faster, measure ReadyToRun first.
-
-## To do, if AOT is wanted
-
-Set `IsAotCompatible` on the libraries, and work through the warnings the build then reports.
+If AOT is wanted, set `IsAotCompatible` on the libraries, and fix the warnings that the build then reports.

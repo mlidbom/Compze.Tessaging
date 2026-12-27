@@ -13,14 +13,12 @@ using TessageTable = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.Outb
 
 namespace Compze.Tessaging.MySql._private;
 
-///<summary>The tevents the outbox holds for required peers, on MySQL.</summary>
 partial class MySqlOutboxSqlLayer
 {
-   ///<summary>Appends the insert of one mark for each peer that the tessage of <paramref name="command"/> is held for.</summary>
-   void AppendHeldTeventInserts(MySqlCommand command, ITessagingSqlLayer.HeldDeliveries heldFor)
+   void AppendHeldTeventInserts(MySqlCommand command, ITessagingSqlLayer.HeldDeliveries heldDeliveries)
    {
-      command.AddParameter(HeldTable.TypeClosureId, heldFor.TypeClosure.Id);
-      heldFor.PeerIds.ForEach(
+      command.AddParameter(HeldTable.TypeClosureId, heldDeliveries.TypeClosure.Id);
+      heldDeliveries.PeerIds.ForEach(
          (peerId, index) => command.AppendCommandText($"""
 
                                                        INSERT {_tables.OutboxHeldTevents}
@@ -65,7 +63,7 @@ partial class MySqlOutboxSqlLayer
                                              .AddParameter("Most", maxCount),
                            cancellationToken);
 
-   public Task<IReadOnlyList<ITessagingSqlLayer.HeldTevent>> GetHeldTeventsAmongAsync(EndpointId peerId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken) =>
+   public Task<IReadOnlyList<ITessagingSqlLayer.HeldTevent>> FindHeldTeventsByIdsAsync(EndpointId peerId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken) =>
       ReadHeldTeventsAsync(command => AddHeldTeventParameters(command.SetCommandText(SelectHeldTeventsFrom(JoinHeldTevents(tessageIds.Count))), peerId, tessageIds), cancellationToken);
 
    string SelectHeldTeventsFrom(string heldTevents) =>
@@ -75,14 +73,12 @@ partial class MySqlOutboxSqlLayer
        STRAIGHT_JOIN {_tables.OutboxTessages} AS m FORCE INDEX (IX_{_tables.OutboxTessages}_Unique_{TessageTable.TessageId}) ON m.{TessageTable.TessageId} = h.{HeldTable.TessageId}
        """;
 
-   ///<summary>One lookup of the whole primary key of the marks for each of <paramref name="count"/> tessage ids, as in <see cref="MarkAsReceivedAsync"/>.</summary>
    string JoinHeldTevents(int count) =>
       $"""
        ({string.Join(" UNION ALL ", Enumerable.Range(0, count).Select(index => $"SELECT @{HeldTable.TessageId}_{index} AS TessageId"))}) AS batch
        STRAIGHT_JOIN {_tables.OutboxHeldTevents} AS h FORCE INDEX (PRIMARY) ON h.{HeldTable.EndpointId} = @{HeldTable.EndpointId} AND h.{HeldTable.TessageId} = batch.TessageId
        """;
 
-   ///<summary>Adds the parameters of <see cref="JoinHeldTevents"/>.</summary>
    static MySqlCommand AddHeldTeventParameters(MySqlCommand command, EndpointId peerId, IReadOnlyList<TessageId> tessageIds)
    {
       command.AddParameter(HeldTable.EndpointId, peerId.Value);

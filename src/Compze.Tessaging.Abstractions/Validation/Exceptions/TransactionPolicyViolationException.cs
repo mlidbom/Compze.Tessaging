@@ -3,26 +3,22 @@ using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.Validation.Exceptions;
 
+///<summary>Thrown when a tessage is sent or executed in violation of its transaction requirement: an<br/>
+/// <see cref="TessageTypes.IMustBeSentTransactionally"/> without an ambient transaction, or an<br/>
+/// <see cref="TessageTypes.ICannotBeSentRemotelyFromWithinTransaction"/> inside one.</summary>
+///<param name="message">Describes the violation.</param>
 public class TransactionPolicyViolationException(string message) : Exception(message + TransactionPolicyRationale)
 {
    static readonly string TransactionPolicyRationale = $"""
 
 
-                                                        Rationale: 
-                                                        When accessing services on a bus it is very important to understand whether or not the service you are accessing will behave transactionally or not. 
-                                                        If you make a mistake with regards to this you are likely to end up with intermittent bugs resulting in corrupted data. 
-                                                        Such bugs are notoriously hard both to debug and to reproduce at all.
+                                                        Rules for sending tessages, which prevent intermittent bugs that corrupt data:
 
-                                                        In order to minimize your risk of encountering such problems we have runtime validations detecting if your usage of transactions in combination with services make sense.
+                                                        * A tessage that implements {typeof(ICannotBeSentRemotelyFromWithinTransaction).FullName} cannot be sent remotely from within a transaction.
+                                                        The transaction cannot include such a tessage. To send it anyway, suppress the current transaction before you send it.
 
-                                                        Rules: 
-
-                                                        * Within a transaction you are not allowed send any {typeof(ICannotBeSentRemotelyFromWithinTransaction).FullName}
-                                                        These tessages will not respect the transaction so if you want to send them during a transaction you have to acknowledge that they will not by suppressing the current transaction before sending them.
-
-
-                                                        * There must be a transaction for you to send a {typeof(IMustBeSentTransactionally).FullName}
-                                                        The whole point of these tessage types is to guarantee you exactly once delivery. Without a transaction while sending this guarantee is lost.
+                                                        * A tessage that implements {typeof(IMustBeSentTransactionally).FullName} can be sent only from within a transaction.
+                                                        Without a transaction, the guarantees of the tessage, such as exactly-once delivery, would be lost.
 
 
                                                         """;

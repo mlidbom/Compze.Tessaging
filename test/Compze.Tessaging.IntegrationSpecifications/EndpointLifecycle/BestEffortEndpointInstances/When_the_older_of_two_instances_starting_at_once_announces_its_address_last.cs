@@ -1,4 +1,3 @@
-using Compze.Hosting.SameMachine;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Tessaging.Endpoints;
@@ -16,15 +15,9 @@ using static Compze.Tessaging.IntegrationSpecifications.EndpointLifecycle.BestEf
 
 namespace Compze.Tessaging.IntegrationSpecifications.EndpointLifecycle.BestEffortEndpointInstances;
 
-///<summary>Two instances of a best-effort endpoint start at once, and the older one announces its address last: the newer<br/>
-/// instance is built after the older one, and started before it. Both participate in one <see cref="InterprocessEndpointRegistry"/>,<br/>
-/// which lists one address for an endpoint, the one announced last. So the registry lists the older instance, and only the<br/>
-/// newer instance can discover the other.</summary>
 public class When_the_older_of_two_instances_starting_at_once_announces_its_address_last : UniversalTestBase
 {
    static readonly TimeSpan StartupTimeout = TimeSpan.FromSeconds(30);
-   ///<summary>An instance is newer by the millisecond it was created in, and by chance within one millisecond: a pause this long<br/>
-   /// between building the two instances makes the one built second the newer for certain.</summary>
    static readonly TimeSpan InstanceCreationDelay = TimeSpan.FromMilliseconds(10);
 
    readonly TemporaryEndpointRegistry _registry = new();
@@ -42,7 +35,8 @@ public class When_the_older_of_two_instances_starting_at_once_announces_its_addr
 
       await _newerInstance.StartAsync();
       _newerInstanceAddress = _newerInstance.Address!;
-      //The older instance stops in its start when it discovers the newer one there, and on a fatal failure when it discovers it later.
+      //If the older instance discovers the newer one during its start, the start fails and the instance stops. If it discovers it
+      //later, it stops because of a fatal failure.
       _olderInstanceStartup = _olderInstance.StartAsync();
       await _olderInstanceStartup.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
       await _olderInstance.Stopped.WaitAsync(StartupTimeout).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
@@ -57,18 +51,17 @@ public class When_the_older_of_two_instances_starting_at_once_announces_its_addr
 
    protected override async Task DisposeAsyncInternal()
    {
-      foreach(var endpoint in _endpoints) await endpoint.DisposeAsync().AsTask().ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing); //The older instance's disposal throws what stopped it.
+      foreach(var endpoint in _endpoints) await endpoint.DisposeAsync().AsTask().ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing); //Disposing the older instance throws the failure that stopped it.
       _registry.Dispose();
    }
 
-   ///<summary>The messages of what failed the older instance's start, or else of what it stopped on.</summary>
    IReadOnlyList<string> OlderInstanceFailureMessages =>
       _olderInstanceStartup.Exception is {} startFailure ? [..startFailure.Flatten().InnerExceptions.Select(it => it.Message)] : GetStopFailureMessages(_olderInstance);
 
    [PCT] public void the_older_instance_is_not_running() => _olderInstance.IsRunning.Must().BeFalse();
 
    [PCT] public void what_stopped_it_says_that_a_newer_instance_at_the_newer_instances_address_supersedes_it() =>
-      OlderInstanceFailureMessages.Must().Satisfy(it => it.Any(message => message.Contains($"a newer instance of it runs at {_newerInstanceAddress.Uri}, and supersedes this one", StringComparison.Ordinal)));
+      OlderInstanceFailureMessages.Must().Satisfy(it => it.Any(message => message.Contains($"stops, because a newer instance of it is running at {_newerInstanceAddress.Uri}.", StringComparison.Ordinal)));
 
    [PCT] public void the_newer_instance_runs_on() => new { _newerInstance.IsRunning, HasStopped = _newerInstance.Stopped.IsCompleted }.Must().Satisfy(it => it.IsRunning && !it.HasStopped);
 }

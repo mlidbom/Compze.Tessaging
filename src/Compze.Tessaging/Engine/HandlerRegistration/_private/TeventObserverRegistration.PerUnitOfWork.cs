@@ -5,8 +5,6 @@ namespace Compze.Tessaging.Engine.HandlerRegistration._private;
 
 abstract partial class TeventObserverRegistration
 {
-   ///<summary>An observer called once for each committed unit of work that published tevents its subscription matches, with<br/>
-   /// those tevents as one observation. Never called with an empty list.</summary>
    sealed class PerUnitOfWork : TeventObserverRegistration
    {
       readonly Func<IReadOnlyList<IPublisherTevent<ITevent>>, IScopeResolver, Task> _observeAsync;

@@ -40,7 +40,7 @@ public class When_running_a_bound_tommand_method : UniversalTestBase
    ExactlyOnceEndpoint _worker = null!;
    IIndependentTommandSender _sender = null!;
    bool _advanceTimeDuringBinding;
-   bool _bindingFails;
+   bool _failBinding;
    bool _failCompletionOnce;
    bool _loseCommitReply;
 
@@ -63,14 +63,14 @@ public class When_running_a_bound_tommand_method : UniversalTestBase
 
    [PCT] public async Task failure_to_resolve_a_dependency_stops_the_endpoint_without_running_the_method_or_its_retry_policy()
    {
-      _bindingFails = true;
+      _failBinding = true;
       _bodyGate.Open();
       await _sender.SendAsync(new OutsideStep(5));
       var stopped = await _host!.AwaitFatalStopAsync(_worker, TestTimeout);
       stopped.ToString().Must().Contain("Cannot construct the outside method's dependency.");
       var host = _host!;
       _host = null;
-      await host.DisposeWithoutAwaitingTessagesInFlightAsync(); //Throws nothing: the specification awaited the worker's fatal stop.
+      await host.DisposeWithoutAwaitingTessagesInFlightAsync(); //Throws nothing, because the specification has awaited the worker's fatal stop.
       _domainCalls.ToArray().Must().BeEmpty();
       _failed.Task.IsCompleted.Must().BeFalse();
       _committed.Task.IsCompleted.Must().BeFalse();
@@ -137,7 +137,7 @@ public class When_running_a_bound_tommand_method : UniversalTestBase
 
    BoundDependency Bind()
    {
-      if(_bindingFails) throw new InvalidOperationException("Cannot construct the outside method's dependency.");
+      if(_failBinding) throw new InvalidOperationException("Cannot construct the outside method's dependency.");
       if(_advanceTimeDuringBinding) _clock.Advance(HandlingAttemptTimeout + HandlingAttemptTimeout);
       return new BoundDependency(_bodyGate);
    }

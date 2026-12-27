@@ -22,12 +22,6 @@ using static Compze.Tessaging.IntegrationSpecifications.EndpointLifecycle.BestEf
 
 namespace Compze.Tessaging.IntegrationSpecifications.EndpointLifecycle.BestEffortEndpointInstances;
 
-///<summary>A process runs the older instance of a best-effort endpoint, and starts the newer instance before the older one has<br/>
-/// stopped: a handover within one process. Both instances announce through the one registry of their process, and a peer in<br/>
-/// another process has discovered the older instance. The older instance stops once it discovers the newer one, retracting its own address.</summary>
-///<remarks>Once the older instance has stopped, another endpoint of the instances' process starts, and the peer discovers it. The<br/>
-/// process announces it after the retraction, so by then the peer's registry lists what the process announced after the<br/>
-/// retraction too, also where it lists what a registry server last reported.</remarks>
 public abstract class When_the_older_instance_stops_after_a_newer_instance_started_in_its_process : UniversalTestBase
 {
    static readonly TimeSpan DiscoveryTimeout = TimeSpan.FromSeconds(30);
@@ -38,10 +32,8 @@ public abstract class When_the_older_instance_stops_after_a_newer_instance_start
    Uri _olderInstanceAddress = null!;
    Uri _newerInstanceAddress = null!;
 
-   ///<summary>The registry of the process the two instances run in, which both announce through.</summary>
    protected abstract IEndpointRegistryAndAnnouncer InstanceProcessRegistry { get; }
 
-   ///<summary>The same registry, as the peer's process opens it.</summary>
    protected abstract IEndpointRegistryAndAnnouncer PeerProcessRegistry { get; }
 
    protected override async Task InitializeAsyncInternal()
@@ -71,17 +63,17 @@ public abstract class When_the_older_instance_stops_after_a_newer_instance_start
 
    protected override async Task DisposeAsyncInternal()
    {
-      foreach(var endpoint in _endpoints) await endpoint.DisposeAsync().AsTask().ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing); //The older instance's disposal throws what stopped it.
+      foreach(var endpoint in _endpoints) await endpoint.DisposeAsync().AsTask().ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing); //Disposing the older instance throws the failure that stopped it.
    }
 
    protected TaskStatus OlderInstanceStopStatus => _olderInstance.Stopped.Status;
 
    protected IReadOnlyList<Uri> PeerRegistryAddresses => [..PeerProcessRegistry.ServerEndpointAddresses.Select(it => it.Uri)];
 
-   protected bool HasNewerInstanceOnly(IReadOnlyList<Uri> addresses) => addresses.Contains(_newerInstanceAddress) && !addresses.Contains(_olderInstanceAddress);
+   protected bool ContainsNewerButNotOlderInstance(IReadOnlyList<Uri> addresses) => addresses.Contains(_newerInstanceAddress) && !addresses.Contains(_olderInstanceAddress);
 
    protected string GetRespondingInstance() =>
-      _peer.ServiceLocator.Resolve<IScopeFactory>().ExecuteInIsolatedScope(scope => scope.Resolve<IRemotableTypermediaNavigator>().Get(new EndpointInstances.RespondingInstanceTuery())).AnsweredBy;
+      _peer.ServiceLocator.Resolve<IScopeFactory>().ExecuteInIsolatedScope(scope => scope.Resolve<IRemotableTypermediaNavigator>().Get(new EndpointInstances.RespondingInstanceTuery())).ResponderName;
 
    public class with_an_InterprocessEndpointRegistry : When_the_older_instance_stops_after_a_newer_instance_started_in_its_process
    {
@@ -101,12 +93,10 @@ public abstract class When_the_older_instance_stops_after_a_newer_instance_start
       }
 
       [PCT] public void the_older_instance_stops_on_a_fatal_failure() => OlderInstanceStopStatus.Must().Be(TaskStatus.Faulted);
-      [PCT] public void the_peers_registry_lists_the_newer_instance_and_not_the_older() => PeerRegistryAddresses.Must().Satisfy(HasNewerInstanceOnly);
+      [PCT] public void the_peers_registry_lists_the_newer_instance_and_not_the_older() => PeerRegistryAddresses.Must().Satisfy(ContainsNewerButNotOlderInstance);
       [PCT] public void the_newer_instance_responds_to_the_peers_tuery() => GetRespondingInstance().Must().Be(NewerInstance);
    }
 
-   ///<summary>Each process participates in one registry on an <see cref="EndpointRegistryServer"/> through a<br/>
-   /// <see cref="NetworkEndpointRegistry"/> of its own.</summary>
    public class with_a_NetworkEndpointRegistry : When_the_older_instance_stops_after_a_newer_instance_started_in_its_process
    {
       const string RegistryName = "the registry the processes share";
@@ -133,11 +123,10 @@ public abstract class When_the_older_instance_stops_after_a_newer_instance_start
       }
 
       [PCT] public void the_older_instance_stops_on_a_fatal_failure() => OlderInstanceStopStatus.Must().Be(TaskStatus.Faulted);
-      [PCT] public void the_peers_registry_lists_the_newer_instance_and_not_the_older() => PeerRegistryAddresses.Must().Satisfy(HasNewerInstanceOnly);
+      [PCT] public void the_peers_registry_lists_the_newer_instance_and_not_the_older() => PeerRegistryAddresses.Must().Satisfy(ContainsNewerButNotOlderInstance);
       [PCT] public void the_newer_instance_responds_to_the_peers_tuery() => GetRespondingInstance().Must().Be(NewerInstance);
    }
 
-   ///<summary>Another endpoint of the instances' process, which the process starts once the older instance has stopped.</summary>
    public sealed class AdditionalEndpointDeclaration : BestEffortEndpointDeclaration<AdditionalEndpointDeclaration>, IEndpointIdentity
    {
       public static string Name => "AnotherEndpointOfTheInstancesProcess";
@@ -146,7 +135,7 @@ public abstract class When_the_older_instance_stops_after_a_newer_instance_start
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationSpecificationTypeMappings();
 
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
-         .ForTuery((AdditionalEndpointOnlyTuery _) => new EndpointInstances.InstanceResponse(answeredBy: Name));
+         .ForTuery((AdditionalEndpointOnlyTuery _) => new EndpointInstances.InstanceResponse(responderName: Name));
    }
 
    public class AdditionalEndpointOnlyTuery : Remotable.NonTransactional.Tueries.Tuery<EndpointInstances.InstanceResponse>;

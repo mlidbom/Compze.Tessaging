@@ -4,8 +4,6 @@ namespace Compze.Tests.Infrastructure.Sql;
 
 public sealed partial class ServerDatabaseCommandBlocker
 {
-   ///<summary>The independent session holding a lock, and the SQL its server uses to take that lock, wait for
-   /// it, observe the wait and disconnect the session waiting for it.</summary>
    abstract class ServerLock : IAsyncDisposable
    {
       internal abstract DbConnection Holder { get; }

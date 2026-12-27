@@ -19,10 +19,6 @@ using static Compze.Tessaging.IntegrationSpecifications.EndpointLifecycle.BestEf
 
 namespace Compze.Tessaging.IntegrationSpecifications.EndpointLifecycle.BestEffortEndpointInstances;
 
-///<summary>The older instance of a best-effort endpoint runs, and a peer has discovered it, when the newer instance starts: a handover<br/>
-/// to a new process that overlaps the old one. Each participates in one registry on an <see cref="EndpointRegistryServer"/><br/>
-/// through a <see cref="NetworkEndpointRegistry"/> of its own, as processes on different machines would. The newer instance<br/>
-/// reads the registry as the server last reported, which can still list the older instance.</summary>
 public class When_a_newer_instance_starts_while_the_older_instance_runs : UniversalTestBase
 {
    const string RegistryName = "the registry the instances and the peer share";
@@ -75,7 +71,7 @@ public class When_a_newer_instance_starts_while_the_older_instance_runs : Univer
 
    protected override async Task DisposeAsyncInternal()
    {
-      foreach(var endpoint in _endpoints) await endpoint.DisposeAsync().AsTask().ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing); //The older instance's disposal throws what stopped it.
+      foreach(var endpoint in _endpoints) await endpoint.DisposeAsync().AsTask().ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing); //Disposing the older instance throws the failure that stopped it.
       foreach(var registry in _registries) await registry.DisposeAsync();
       await _server.DisposeAsync();
    }
@@ -83,7 +79,7 @@ public class When_a_newer_instance_starts_while_the_older_instance_runs : Univer
    [PCT] public void the_older_instance_stops_on_a_fatal_failure() => _olderInstance.Stopped.Status.Must().Be(TaskStatus.Faulted);
 
    [PCT] public void the_failure_says_that_a_newer_instance_at_the_newer_instances_address_supersedes_it() =>
-      GetStopFailureMessages(_olderInstance).Must().Satisfy(it => it.Any(message => message.Contains($"a newer instance of it runs at {_newerInstanceAddress.Uri}, and supersedes this one", StringComparison.Ordinal)));
+      GetStopFailureMessages(_olderInstance).Must().Satisfy(it => it.Any(message => message.Contains($"stops, because a newer instance of it is running at {_newerInstanceAddress.Uri}.", StringComparison.Ordinal)));
 
    [PCT] public void the_newer_instance_runs_on() => new { _newerInstance.IsRunning, HasStopped = _newerInstance.Stopped.IsCompleted }.Must().Satisfy(it => it.IsRunning && !it.HasStopped);
 
@@ -92,5 +88,5 @@ public class When_a_newer_instance_starts_while_the_older_instance_runs : Univer
 
    [PCT] public void the_newer_instance_responds_to_the_peers_tuery() =>
       _peer.ServiceLocator.Resolve<IScopeFactory>().ExecuteInIsolatedScope(scope => scope.Resolve<IRemotableTypermediaNavigator>().Get(new EndpointInstances.RespondingInstanceTuery()))
-           .AnsweredBy.Must().Be(NewerInstance);
+           .ResponderName.Must().Be(NewerInstance);
 }

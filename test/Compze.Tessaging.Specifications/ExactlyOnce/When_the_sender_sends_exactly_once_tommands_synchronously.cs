@@ -6,9 +6,6 @@ using Compze.Threading;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce;
 
-///<summary>The Sender sends three exactly-once tommands, which the Receiver handles, with the synchronous <c>Send</c>, each in a unit of<br/>
-/// work of its own: each is bound to the Receiver and saved to the outbox by synchronous commands, and delivered as one sent with<br/>
-/// <c>SendAsync</c> is.</summary>
 public class When_the_sender_sends_exactly_once_tommands_synchronously() : ExactlyOnceSenderAndReceiverSpecification(null)
 {
    protected override async Task InitializeAsyncInternal()
@@ -18,7 +15,8 @@ public class When_the_sender_sends_exactly_once_tommands_synchronously() : Exact
       Send(2);
       Send(3);
       await HandledGate.AwaitPassedThroughCountEqualToAsync(3, timeout: WaitTimeout.Seconds(30));
-      //Disposed once no tessages are in flight, so that a tommand delivered again is seen if it is handled again.
+      //Disposes the host only when no tessages are in flight, so that a tommand that is delivered again and handled twice is
+      //detected.
       await DisposeHostAsync();
    }
 

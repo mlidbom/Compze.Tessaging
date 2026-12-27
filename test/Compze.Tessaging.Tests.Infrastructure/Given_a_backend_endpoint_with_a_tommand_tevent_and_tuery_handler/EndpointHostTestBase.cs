@@ -32,19 +32,18 @@ public abstract partial class EndpointHostTestBase : UniversalTestBase
    public IThreadGate RemoteExactlyOnceTommandHandlerThreadGate { get; }
    public IThreadGate RemoteSuccessorTommandHandlerThreadGate { get; }
    public IThreadGate TommandHandlerWithResultThreadGate { get; }
-   public IThreadGate MyReceivePaymentTommandHandlerThreadGate { get; }
-   public IThreadGate MyRemotePublisherConsciousTeventHandlerThreadGate { get; }
-   public IThreadGate MyBestEffortTeventLocalHandlerThreadGate { get; }
-   public IThreadGate MyBestEffortTeventRemoteHandlerThreadGate { get; }
-   public IThreadGate MyBestEffortTeventRemoteObserverThreadGate { get; }
-   public IThreadGate MyExactlyOnceTeventLocalHandlerThreadGate { get; }
-   public IThreadGate MyExactlyOnceTeventRemoteHandlerThreadGate { get; }
-   public IThreadGate MyExactlyOnceTeventBackendObserverThreadGate { get; }
-   public IThreadGate MyExactlyOnceTeventRemoteObserverThreadGate { get; }
+   public IThreadGate ReceivePaymentTommandHandlerThreadGate { get; }
+   public IThreadGate RemotePublisherConsciousTeventHandlerThreadGate { get; }
+   public IThreadGate BackendBestEffortTeventHandlerThreadGate { get; }
+   public IThreadGate RemoteBestEffortTeventHandlerThreadGate { get; }
+   public IThreadGate RemoteBestEffortTeventObserverThreadGate { get; }
+   public IThreadGate BackendExactlyOnceTeventHandlerThreadGate { get; }
+   public IThreadGate RemoteExactlyOnceTeventHandlerThreadGate { get; }
+   public IThreadGate BackendExactlyOnceTeventObserverThreadGate { get; }
+   public IThreadGate RemoteExactlyOnceTeventObserverThreadGate { get; }
    public IThreadGate TueryHandlerThreadGate { get; }
 
-   ///<summary>Every <see cref="IMyPriceTevent.Quoted"/> the Remote endpoint's handler has received, in handling order — best-effort delivery promises in-order arrival within a connected session.</summary>
-   protected ConcurrentQueue<IMyPriceTevent.Quoted> RemotelyReceivedBestEffortTevents { get; } = new();
+   protected ConcurrentQueue<IPriceTevent.Quoted> RemotelyReceivedBestEffortTevents { get; } = new();
 
    IReadOnlyList<IThreadGate> AllGates  { get; }
 
@@ -63,15 +62,15 @@ public abstract partial class EndpointHostTestBase : UniversalTestBase
          RemoteExactlyOnceTommandHandlerThreadGate = IThreadGate.NewOpen(_timeout, nameof(RemoteExactlyOnceTommandHandlerThreadGate)),
          RemoteSuccessorTommandHandlerThreadGate = IThreadGate.NewOpen(_timeout, nameof(RemoteSuccessorTommandHandlerThreadGate)),
          TommandHandlerWithResultThreadGate = IThreadGate.NewOpen(_timeout, nameof(TommandHandlerWithResultThreadGate)),
-         MyReceivePaymentTommandHandlerThreadGate = IThreadGate.NewOpen(_timeout, nameof(MyReceivePaymentTommandHandlerThreadGate)),
-         MyRemotePublisherConsciousTeventHandlerThreadGate = IThreadGate.NewOpen(_timeout, nameof(MyRemotePublisherConsciousTeventHandlerThreadGate)),
-         MyBestEffortTeventLocalHandlerThreadGate = IThreadGate.NewOpen(_timeout, nameof(MyBestEffortTeventLocalHandlerThreadGate)),
-         MyBestEffortTeventRemoteHandlerThreadGate = IThreadGate.NewOpen(_timeout, nameof(MyBestEffortTeventRemoteHandlerThreadGate)),
-         MyBestEffortTeventRemoteObserverThreadGate = IThreadGate.NewOpen(_timeout, nameof(MyBestEffortTeventRemoteObserverThreadGate)),
-         MyExactlyOnceTeventLocalHandlerThreadGate = IThreadGate.NewOpen(_timeout, nameof(MyExactlyOnceTeventLocalHandlerThreadGate)),
-         MyExactlyOnceTeventRemoteHandlerThreadGate = IThreadGate.NewOpen(_timeout, nameof(MyExactlyOnceTeventRemoteHandlerThreadGate)),
-         MyExactlyOnceTeventBackendObserverThreadGate = IThreadGate.NewOpen(_timeout, nameof(MyExactlyOnceTeventBackendObserverThreadGate)),
-         MyExactlyOnceTeventRemoteObserverThreadGate = IThreadGate.NewOpen(_timeout, nameof(MyExactlyOnceTeventRemoteObserverThreadGate)),
+         ReceivePaymentTommandHandlerThreadGate = IThreadGate.NewOpen(_timeout, nameof(ReceivePaymentTommandHandlerThreadGate)),
+         RemotePublisherConsciousTeventHandlerThreadGate = IThreadGate.NewOpen(_timeout, nameof(RemotePublisherConsciousTeventHandlerThreadGate)),
+         BackendBestEffortTeventHandlerThreadGate = IThreadGate.NewOpen(_timeout, nameof(BackendBestEffortTeventHandlerThreadGate)),
+         RemoteBestEffortTeventHandlerThreadGate = IThreadGate.NewOpen(_timeout, nameof(RemoteBestEffortTeventHandlerThreadGate)),
+         RemoteBestEffortTeventObserverThreadGate = IThreadGate.NewOpen(_timeout, nameof(RemoteBestEffortTeventObserverThreadGate)),
+         BackendExactlyOnceTeventHandlerThreadGate = IThreadGate.NewOpen(_timeout, nameof(BackendExactlyOnceTeventHandlerThreadGate)),
+         RemoteExactlyOnceTeventHandlerThreadGate = IThreadGate.NewOpen(_timeout, nameof(RemoteExactlyOnceTeventHandlerThreadGate)),
+         BackendExactlyOnceTeventObserverThreadGate = IThreadGate.NewOpen(_timeout, nameof(BackendExactlyOnceTeventObserverThreadGate)),
+         RemoteExactlyOnceTeventObserverThreadGate = IThreadGate.NewOpen(_timeout, nameof(RemoteExactlyOnceTeventObserverThreadGate)),
          TueryHandlerThreadGate = IThreadGate.NewOpen(_timeout, nameof(TueryHandlerThreadGate))
       ];
    }
@@ -111,9 +110,6 @@ public abstract partial class EndpointHostTestBase : UniversalTestBase
       await StartHostAndConnectClientAsync();
    }
 
-   ///<summary>Starts a host containing only the Backend endpoint — the Remote endpoint is down. An endpoint retains its identity<br/>
-   /// and database across host rebuilds (see <see cref="BackendEndpointDeclaration"/>), so pairing this with <see cref="StartHostAsync"/><br/>
-   /// scripts the Remote endpoint's downtime: rebuild the host without it, later rebuild it back in.</summary>
    protected async Task StartBackendOnlyHostAsync()
    {
       CreateHostAndRegisterBackendEndpoint();
@@ -121,10 +117,6 @@ public abstract partial class EndpointHostTestBase : UniversalTestBase
       await StartHostAndConnectClientAsync();
    }
 
-   ///<summary>Starts a host in which the Remote endpoint returns with a reduced advertisement: it no longer handles<br/>
-   /// <see cref="RemoteExactlyOnceTommand"/>, while every tevent subscription remains — the deployment<br/>
-   /// where a handler was removed from an endpoint that retains its identity (see the advertisement lifecycle in<br/>
-   /// <c>src/Compze.Tessaging/dev_docs/peers.md</c>).</summary>
    protected async Task StartHostWithoutRemoteTommandHandlerAsync()
    {
       CreateHostAndRegisterBackendEndpoint();
@@ -132,9 +124,6 @@ public abstract partial class EndpointHostTestBase : UniversalTestBase
       await StartHostAndConnectClientAsync();
    }
 
-   ///<summary>The mirror of <see cref="StartHostWithoutRemoteTommandHandlerAsync"/>: the Remote<br/>
-   /// endpoint returns without tevent subscriptions. Its advertisement lists only the tommand handler — the<br/>
-   /// deployment where an endpoint retaining its identity stopped subscribing.</summary>
    protected async Task StartHostWithoutRemoteTeventSubscriptionsAsync()
    {
       CreateHostAndRegisterBackendEndpoint();
@@ -142,13 +131,10 @@ public abstract partial class EndpointHostTestBase : UniversalTestBase
       await StartHostAndConnectClientAsync();
    }
 
-   ///<summary>Starts a host containing the Backend endpoint and a successor to the Remote endpoint: a NEW endpoint identity<br/>
-   /// (<see cref="RemoteSuccessorEndpointDeclaration"/>) whose advertisement handles <see cref="RemoteExactlyOnceTommand"/> —<br/>
-   /// the blue/green replacement shape: the predecessor retired, and a different endpoint advertises the same tommand type.</summary>
    protected async Task StartHostWithBackendAndRemoteSuccessorAsync()
    {
       CreateHostAndRegisterBackendEndpoint();
-      RemoteEndpoint = null!; //There is no Remote endpoint in this host either: the successor replaces it under its own, new identity.
+      RemoteEndpoint = null!; //There is no Remote endpoint in this host either. The successor replaces it, with a new identity of its own.
       Host.RegisterEndpoint(new RemoteSuccessorEndpointDeclaration(this));
       await StartHostAndConnectClientAsync();
    }
@@ -159,7 +145,7 @@ public abstract partial class EndpointHostTestBase : UniversalTestBase
       //Wait for mutual discovery before checking subscriptions and known peers or sending a tommand
       //with the deliberately short handler availability timeout.
       await Host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
-      Client = await MatrixTypermediaClient.ConnectToAsync(BackendEndpoint.Address!, registrar => registrar.RequireTessagingTestTypeMappings());
+      Client = MatrixTypermediaClient.Build(BackendEndpoint.Address!, registrar => registrar.RequireTessagingTestTypeMappings());
    }
 
    protected void CloseGates() => AllGates.ForEach(gate => gate.Close());
@@ -168,5 +154,5 @@ public abstract partial class EndpointHostTestBase : UniversalTestBase
 
    protected void PublishBackendBestEffortTeventInTransaction(int sequenceNumber) =>
       BackendEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
-         unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new MyBestEffortTevent { SequenceNumber = sequenceNumber }));
+         unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new SampleBestEffortTevent { SequenceNumber = sequenceNumber }));
 }

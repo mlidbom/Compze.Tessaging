@@ -12,8 +12,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.Specifications.BestEffort;
 
-///<summary>The Subscriber's handler for delivery starting from the Publisher runs until the Subscriber's stop cancels its token, and then fails with<br/>
-/// an exception of its own rather than the cancellation, as a handler does whose call to another endpoint ends because of the stop.</summary>
 public class When_a_subscription_notification_handler_fails_as_its_endpoint_stops : UniversalTestBase
 {
    static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(30);
@@ -31,7 +29,7 @@ public class When_a_subscription_notification_handler_fails_as_its_endpoint_stop
    protected override async Task InitializeAsyncInternal()
    {
       await _host.StartAsync();
-      await _subscriberDeclaration.HandlerBegun.Task.WaitAsync(TestTimeout);
+      await _subscriberDeclaration.HandlerStarted.Task.WaitAsync(TestTimeout);
    }
 
    protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync();
@@ -54,14 +52,14 @@ public class When_a_subscription_notification_handler_fails_as_its_endpoint_stop
       public static string Name => "FailingSubscriber";
       public static EndpointId Id { get; } = new(Guid.Parse("3c97e6f8-0b1d-4a52-8e74-f9d60c2b51a3"));
 
-      internal TaskCompletionSource HandlerBegun { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+      internal TaskCompletionSource HandlerStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
 
       protected override void Declare(BestEffortEndpointBuilder endpoint) =>
          endpoint.BestEffortSubscriptionNotifications.OnDeliveryStartedOrResumedFrom(PublisherDeclaration.Id, async (_, stopping) =>
          {
-            HandlerBegun.TrySetResult();
+            HandlerStarted.TrySetResult();
             await Task.Delay(Timeout.InfiniteTimeSpan, stopping).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
             throw new InvalidOperationException("The handler failed as its endpoint stopped.");
          });

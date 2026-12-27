@@ -28,7 +28,7 @@ static class BackgroundExceptionReporterRegistrar
          {
             CompzeLogger.For<BackgroundExceptionReporterCore>().Error(exception, "Exception thrown on background thread.");
          }
-#pragma warning disable CA1031 //This is specifically designed for making sure that exceptions thrown in places where they cannot be surfaced directly, are not just ignored
+#pragma warning disable CA1031 //This class ensures that exceptions that can't be thrown to any caller are not ignored. That includes a failure to log one of them.
          catch(Exception loggingException)
          {
 #pragma warning restore CA1031

@@ -6,56 +6,49 @@ using Microsoft.CodeAnalysis.Diagnostics;
 
 namespace Compze.Tessaging.Abstractions.Analyzers;
 
-/// <summary>
-/// Suppresses the .NET SDK's warnings that tevents break on purpose, where they do, and nowhere else:<br/>
-/// - CA1040, that an interface should not be empty, on a tevent interface, whose type alone may say all there is to say:<br/>
-///   <c>IConfigurationChanged : ITevent</c>;<br/>
-/// - CA1715, that an interface's name should start with I, on a level of a tevent hierarchy, which may drop it:<br/>
-///   <c>IUserTevent.Profile.Renamed</c>;<br/>
-/// - CA1034, that a nested type should not be visible, on a level, and on a tevent class nested in the tevent class it derives from,<br/>
-///   as the tevent classes mirror the levels they implement.
-/// </summary>
-/// <remarks>
-/// It recognizes each by what the type is, not by the name of its file: a consumer needs no .editorconfig section and no<br/>
-/// <c>#pragma</c> for them. Each other warning of these kinds stands. The levels and tevent classes are those of every tevent<br/>
-/// hierarchy, a taggregate's, a shared tomponent's or a plain one's, as each is named by nesting its interfaces, and a tevent<br/>
-/// interface needs no hierarchy. Compze.Teventive's package suppresses the warnings that only a taggregate's tevents break.
-/// </remarks>
+///<summary>
+/// <para>Suppresses warnings of the .NET SDK for tevent types that are declared as Compze recommends:</para>
+/// <list type="bullet">
+/// <item><description>CA1040 (avoid empty interfaces) for tevent interfaces.</description></item>
+/// <item><description>CA1715 (interface names should start with I) for a tevent interface that is nested<br/>
+/// in the tevent interface it extends.</description></item>
+/// <item><description>CA1034 (nested types should not be visible) for such an interface, and for a<br/>
+/// tevent class that is nested in the tevent class it derives from.</description></item>
+/// </list>
+///</summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class TeventWarningSuppressor : DiagnosticSuppressor
 {
    const string EmptyInterface = "CA1040";
-   const string InterfaceNameWithoutI = "CA1715";
+   const string MissingInterfacePrefix = "CA1715";
    const string VisibleNestedType = "CA1034";
 
-   //review-naming: CompzeTeventive1001, 1002 and 1004, the ids of the suppressions, which a consumer sees beside each warning they
-   //   suppress, in the build's log and in the IDE. Released in Compze.Teventive 0.21.0-alpha, and retained when moved here.
-   //   CompzeTeventive1006 is the next free one: Compze.Teventive's package has 1003 and 1005.
+   //CompzeTeventive1007 is the next free id: Compze.Teventive's package has 1003 and 1005.
    static readonly SuppressionDescriptor OptionalInterfacePrefix = new(
       "CompzeTeventive1001",
-      InterfaceNameWithoutI,
-      "A level of a tevent hierarchy may drop the I from its name: read from the root down, IUserTevent.Profile.Renamed says what it is.");
+      MissingInterfacePrefix,
+      "The name of a tevent interface that is nested in the tevent interface it extends does not need the prefix I. Its full name, such as IUserTevent.Profile.Renamed, shows that it is a tevent interface.");
 
    static readonly SuppressionDescriptor NestedTeventInterface = new(
       "CompzeTeventive1002",
       VisibleNestedType,
-      "Each level of a tevent hierarchy is nested in a level it is, so that the hierarchy shows in one place every tevent of it.");
+      "A tevent interface is nested in the tevent interface it extends, so that all tevents of a hierarchy are declared in one place.");
 
    static readonly SuppressionDescriptor NestedTeventClass = new(
       "CompzeTeventive1004",
       VisibleNestedType,
-      "Tevent classes mirror the levels of their tevent hierarchy: each is nested in the tevent class it derives from.");
+      "Tevent classes are nested in the same way as the interfaces of their tevent hierarchy: each class is nested in the tevent class it derives from.");
 
    static readonly SuppressionDescriptor TeventInterfaceWithoutMembers = new(
       "CompzeTeventive1006",
       EmptyInterface,
-      "A tevent interface needs no members: its type says what happened, and subscribers subscribe to that type, which no attribute could replace.");
+      "A tevent interface does not need members. Its type identifies what happened, and subscribers subscribe to that type, so an attribute cannot replace it.");
 
-   /// <inheritdoc/>
+   ///<inheritdoc/>
    public override ImmutableArray<SuppressionDescriptor> SupportedSuppressions { get; } =
       [OptionalInterfacePrefix, NestedTeventInterface, NestedTeventClass, TeventInterfaceWithoutMembers];
 
-   /// <inheritdoc/>
+   ///<inheritdoc/>
    public override void ReportSuppressions(SuppressionAnalysisContext context)
    {
       if(TeventHierarchies.FromCompilation(context.Compilation) is not {} hierarchies) return;
@@ -71,8 +64,8 @@ public sealed class TeventWarningSuppressor : DiagnosticSuppressor
    static SuppressionDescriptor? FindSuppression(Diagnostic warning, INamedTypeSymbol type, TeventHierarchies hierarchies) => warning.Id switch
    {
       EmptyInterface when hierarchies.IsTeventInterface(type) => TeventInterfaceWithoutMembers,
-      InterfaceNameWithoutI when hierarchies.IsHierarchyLevel(type) => OptionalInterfacePrefix,
-      VisibleNestedType when hierarchies.IsHierarchyLevel(type) => NestedTeventInterface,
+      MissingInterfacePrefix when hierarchies.IsNestedHierarchyLevel(type) => OptionalInterfacePrefix,
+      VisibleNestedType when hierarchies.IsNestedHierarchyLevel(type) => NestedTeventInterface,
       VisibleNestedType when IsNestedInBaseTeventClass(type, hierarchies) => NestedTeventClass,
       _ => null
    };
@@ -91,7 +84,6 @@ public sealed class TeventWarningSuppressor : DiagnosticSuppressor
       return false;
    }
 
-   /// <summary>The type whose declaration <paramref name="warning"/> is reported at, its name: null for a warning about anything else, such as a type parameter.</summary>
    static INamedTypeSymbol? FindDeclaredType(Diagnostic warning, SuppressionAnalysisContext context)
    {
       if(warning.Location.SourceTree is not {} tree) return null;

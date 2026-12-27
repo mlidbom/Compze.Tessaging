@@ -30,7 +30,7 @@ function C-Clean {
         Write-Warning 'dotnet clean reported errors. The obj folders are deleted anyway.'
     }
 
-    foreach ($sourceFolder in 'src', 'test') {
+    foreach ($sourceFolder in 'src', 'test', 'website') {
         Get-ChildItem -Path (Join-Path $script:RepositoryRoot $sourceFolder) -Directory |
             ForEach-Object { Join-Path $_.FullName 'obj' } |
             Where-Object { Test-Path -LiteralPath $_ } |

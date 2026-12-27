@@ -9,14 +9,7 @@ using Compze.TypeIdentifiers;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce;
 
-///<summary>A sender delivers its exactly-once tommands to a receiver one at a time, in the order of their sequence numbers,<br/>
-/// and sends a tommand again until the receiver has acknowledged it. When its connection fails it opens another, with a<br/>
-/// higher connection number, which the receiver serves in place of the first. Whatever the receiver had read from the<br/>
-/// first connection by then, it handles each tommand once, in order.</summary>
-///<remarks>The sender is played by hand, on the wire of the framed-connection transports, and holds the connection it<br/>
-/// replaces open: over TCP a receiver can go on holding a connection whose client has closed it, whenever the close<br/>
-/// could not reach the receiver's machine.</remarks>
-public abstract class When_a_client_replaces_its_framed_connection_while_delivering_exactly_once_tommands() : ExactlyOnceSenderAndReceiverSpecification(receiversRetryPolicy: null)
+public abstract class When_a_client_replaces_its_framed_connection_while_delivering_exactly_once_tommands() : ExactlyOnceSenderAndReceiverSpecification(receiverRetryPolicy: null)
 {
    static readonly WaitTimeout HandlingTimeout = WaitTimeout.Seconds(30);
 
@@ -31,12 +24,9 @@ public abstract class When_a_client_replaces_its_framed_connection_while_deliver
 
    protected CancellationToken TestTimeout => _timeout.Token;
 
-   ///<summary>What the client has said of the first tommand on the connection it then replaces.</summary>
    private protected abstract Task RespondToFirstTommandOnOriginalConnectionAsync(TestClientConnection connection);
 
-   ///<summary>The whole request frame of the first tommand, sent as exchange 1 of a connection: the first of its sender's<br/>
-   /// delivery stream.</summary>
-   protected ReadOnlyMemory<byte> FirstTommandFrame => _frames.Batch(1, 1, 0, _firstTommand);
+   protected ReadOnlyMemory<byte> FirstTommandFrame => _frames.EncodeBatch(1, 1, 0, _firstTommand);
 
    protected override async Task InitializeAsyncInternal()
    {
@@ -52,11 +42,11 @@ public abstract class When_a_client_replaces_its_framed_connection_while_deliver
       await _replacement.IntroduceAndAwaitAcceptanceAsync(_clientInstance, connectionNumber: 2, TestTimeout);
       await _replacement.Stream.WriteAsync(FirstTommandFrame, TestTimeout);
       _replacementConnectionOutcomes.Add(await _replacement.ReadOutcomeAsync(TestTimeout));
-      await _replacement.Stream.WriteAsync(_frames.Batch(2, 2, 1, _secondTommand), TestTimeout);
+      await _replacement.Stream.WriteAsync(_frames.EncodeBatch(2, 2, 1, _secondTommand), TestTimeout);
       _replacementConnectionOutcomes.Add(await _replacement.ReadOutcomeAsync(TestTimeout));
 
-      //The receiver handles its exactly-once tessages in the order it admitted them, so a first tommand admitted twice
-      //would have been handled twice before the second.
+      //The receiver handles its exactly-once tessages in the order in which it admitted them. So if it had admitted the first
+      //tommand twice, it would have handled it twice before the second.
       await HandledGate.AwaitPassedThroughCountEqualToAsync(2, timeout: HandlingTimeout);
    }
 

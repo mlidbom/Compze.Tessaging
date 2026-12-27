@@ -1,0 +1,7 @@
+<Project>
+  <!-- Nothing here is packed. Set before the import, which gives every project that is packed its package's metadata and files. -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <Import Project="$(MSBuildThisFileDirectory)../src/Directory.Build.props" />
+</Project>

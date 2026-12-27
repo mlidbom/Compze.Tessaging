@@ -1,5 +1,6 @@
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tessaging.Endpoints;
+using Compze.Tessaging.Endpoints.Discovery;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Threading.Tasks;
 using Compze.Must;
@@ -15,10 +16,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.Specifications.Typermedia;
 
-///<summary>A typermedia tessage executes on exactly one handler, so several live endpoints advertising the same type is a<br/>
-/// diagnosable send-time condition — <see cref="MultipleHandlersForTypermediaTypeException"/> naming the endpoints — never a<br/>
-/// route-table rebuild failure and never a silent pick. The second specification pins the never-a-rebuild-failure half: routes<br/>
-/// registered by the same rebuild that saw the duplicate must work.</summary>
 public class Given_two_endpoints_advertising_the_same_typermedia_tuery_type : UniversalTestBase
 {
    readonly TestingEndpointHost _host;
@@ -41,7 +38,8 @@ public class Given_two_endpoints_advertising_the_same_typermedia_tuery_type : Un
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
 
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
-         .ForTuery((SharedTuery _) => new TueryResult { Message = "from the first endpoint" });
+         .ForTuery((SharedTuery _) => new TueryResult { Message = "from the first endpoint" })
+         .ForTuery((LateEndpointTuery _) => new TueryResult { Message = "only the first endpoint handles this" });
    }
 
    class SecondHandlerEndpointDeclaration : BestEffortEndpointDeclaration<SecondHandlerEndpointDeclaration>, IEndpointIdentity
@@ -59,8 +57,11 @@ public class Given_two_endpoints_advertising_the_same_typermedia_tuery_type : Un
    protected override async Task InitializeAsyncInternal()
    {
       await _host.StartAsync().caf();
-      _client = await MatrixTypermediaClient.ConnectToAsync(_firstEndpoint.Address!, registrar => registrar.RequireTessagingSpecificationTypeMappings()).caf();
-      await _client.ConnectAsync(_secondEndpoint.Address!).caf();
+      _client = MatrixTypermediaClient.Build(IEndpointRegistry.FromAddresses(_firstEndpoint.Address!, _secondEndpoint.Address!), registrar => registrar.RequireTessagingSpecificationTypeMappings(),
+                                             handlerAvailabilityTimeout: TimeSpan.Zero);
+      //A call is sent as soon as one endpoint that handles it is connected, so the ambiguity is detected only when both are.
+      await _client.Navigator.GetAsync(new LateEndpointTuery()).caf();
+      await _client.Navigator.GetAsync(new SecondEndpointOnlyTuery()).caf();
    }
 
    protected override async Task DisposeAsyncInternal()

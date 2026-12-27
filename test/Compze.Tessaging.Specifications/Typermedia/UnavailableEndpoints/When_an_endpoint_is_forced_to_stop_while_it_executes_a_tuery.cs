@@ -7,37 +7,35 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace Compze.Tessaging.Specifications.Typermedia.UnavailableEndpoints;
 
-///<summary>The handler that executes the tuery runs on when the endpoint is forced to stop. The stop closes the connection at once and then waits<br/>
-/// for the handler, so the stopping process goes on listening while the tuery is asked again. It must not use up the one time that a tuery is<br/>
-/// asked again.</summary>
 public class When_an_endpoint_is_forced_to_stop_while_it_executes_a_tuery : ReplacedServerSpecification
 {
-   protected override TimeProvider ServerClock { get; } = new FakeTimeProvider(); //The Server's stop never gives up waiting for the handler.
+   protected override TimeProvider ServerClock { get; } = new FakeTimeProvider(); //This clock never advances, so the Server's stop never times out while it waits for the handler.
 
-   async Task AssertAnsweredByTheNextProcessAsync(Func<IRemotableTypermediaNavigator, Task<Greeting>> call)
+   async Task AssertSuccessorRespondsAsync(Func<IRemotableTypermediaNavigator, Task<Greeting>> call)
    {
       var outcome = call(Navigator);
-      await Server.GreetingBegun;
-      var stopping = Server.Endpoint.StopAsync(new CancellationToken(canceled: true));
-      await AwaitRouteClosedAsync(outcome);
+      await Server.GreetingStarted;
+      var previousTimedWaitCount = Clock.StartedTimedWaitCount;
+      var stopTask = Server.Endpoint.StopAsync(new CancellationToken(canceled: true));
+      await AwaitCallWaitingForEndpointAsync(outcome, previousTimedWaitCount);
       AssertStillWaiting(outcome);
-      stopping.IsCompleted.Must().BeFalse();
+      stopTask.IsCompleted.Must().BeFalse();
 
-      var next = await StartServerInstanceAsync();
-      next.ReleaseGreeting();
-      await DiscoverNextProcessAsync(next);
+      var successor = await StartServerInstanceAsync();
+      successor.ReleaseGreeting();
+      await DiscoverSuccessorAsync(successor);
 
       (await outcome.WaitAsync(WaitTimeout)).Message.Must().Be("asked again");
-      next.GreetingExecutions.Must().Be(1);
+      successor.GreetingExecutions.Must().Be(1);
       Server.GreetingExecutions.Must().Be(1);
 
       Server.ReleaseGreeting();
-      await stopping.WaitAsync(WaitTimeout);
+      await stopTask.WaitAsync(WaitTimeout);
    }
 
-   [PCT] public Task an_asynchronous_tuery_waits_for_the_endpoints_next_process_which_answers_it() =>
-      AssertAnsweredByTheNextProcessAsync(navigator => navigator.GetAsync(new GreetingTuery { Name = "asked again" }));
+   [PCTForEachCaller] public Task an_asynchronous_tuery_waits_for_the_endpoints_next_process_which_answers_it() =>
+      AssertSuccessorRespondsAsync(navigator => navigator.GetAsync(new GreetingTuery { Name = "asked again" }));
 
-   [PCT] public Task a_synchronous_tuery_waits_for_the_endpoints_next_process_which_answers_it() =>
-      AssertAnsweredByTheNextProcessAsync(navigator => CallSynchronously(() => navigator.Get(new GreetingTuery { Name = "asked again" })));
+   [PCTForEachCaller] public Task a_synchronous_tuery_waits_for_the_endpoints_next_process_which_answers_it() =>
+      AssertSuccessorRespondsAsync(navigator => CallSynchronously(() => navigator.Get(new GreetingTuery { Name = "asked again" })));
 }

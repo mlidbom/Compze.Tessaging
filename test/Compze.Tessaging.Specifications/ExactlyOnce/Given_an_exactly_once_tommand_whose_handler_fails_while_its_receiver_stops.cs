@@ -7,9 +7,6 @@ using Compze.Threading;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce;
 
-///<summary>Starts shutdown with a handling attempt in progress. The inbox drain waits for it to finish.<br/>
-/// If the handler fails and the retry policy gives up, disposing the testing host reports the failure.<br/>
-/// The specification skips the initial wait for tessages in flight so the handling attempt overlaps shutdown.</summary>
 public class Given_an_exactly_once_tommand_whose_handler_fails_while_its_receiver_stops() : ExactlyOnceSenderAndReceiverSpecification(RetryPolicy.GiveUpAfter(TimeSpan.Zero))
 {
    static readonly WaitTimeout HandlingTimeout = WaitTimeout.Seconds(30);
@@ -24,8 +21,9 @@ public class Given_an_exactly_once_tommand_whose_handler_fails_while_its_receive
       await HandlingAttemptsGate.AwaitQueueLengthEqualToAsync(1, timeout: HandlingTimeout);
 
       var disposal = DisposeHostWithoutAwaitingTessagesInFlightAsync();
-      //The handling attempt fails only once the Receiver has begun stopping, so only after the host has begun disposing its endpoints.
-      await AwaitReceiverStopStartedAsync(HandlingTimeout);
+      //The handling attempt fails only after the Receiver has started to stop, and therefore after the host has started to
+      //dispose its endpoints.
+      await AwaitReceiverStoppingAsync(HandlingTimeout);
       HandlingAttemptsGate.Open();
       _hostDisposalException = await disposal;
    }

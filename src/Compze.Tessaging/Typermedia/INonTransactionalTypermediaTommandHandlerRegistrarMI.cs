@@ -6,14 +6,9 @@ using static Compze.Tessaging.Engine.HandlerRegistration._private.HandlerBinder<
 
 namespace Compze.Tessaging.Typermedia;
 
-///<summary>Registers handlers of <see cref="INonTransactionalTypermediaTommand"/>s that take their dependencies as parameters, each<br/>
-/// resolved from the fresh scope the handler runs in: a domain method such as<br/>
-/// <c>static void SendPasswordReset(SendPasswordResetEmailTommand tommand, Mailer mailer, CancellationToken cancellationToken)</c>,<br/>
-/// registered by its types as <c>ForTommand&lt;SendPasswordResetEmailTommand, Mailer&gt;(SendPasswordReset)</c>.</summary>
-///<remarks>Each form comes synchronous and asynchronous, for a tommand with and without a result, and with and without a<br/>
-/// <see cref="CancellationToken"/> as the handler's last parameter: the token of the call it serves, cancelled at the call's deadline,<br/>
-/// when its caller cancels or disconnects, or when the endpoint is forced to stop. The forms without the token take up to 15<br/>
-/// dependencies, as the other registrars' do; those with it take up to 14, the most a .NET delegate's 16 parameters leave room for.</remarks>
+///<summary>Registers handlers whose parameters after the tommand are resolved from the scope. The last parameter<br/>
+/// can be a <see cref="CancellationToken"/>: see <see cref="INonTransactionalTypermediaTommandHandlerRegistrar"/>.<br/>
+/// A handler can take up to 15 dependencies, or 14 and a token.</summary>
 public static class INonTransactionalTypermediaTommandHandlerRegistrarMI
 {
    extension(INonTransactionalTypermediaTommandHandlerRegistrar @this)

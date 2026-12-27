@@ -20,9 +20,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.IntegrationSpecifications.TypeMappings;
 
-///<summary>A peer's advertisement lists every type the peer handles, its subscriptions to tevents this endpoint never<br/>
-/// publishes included, so it may name types this endpoint doesn't map. The endpoint gives those no route, and goes on<br/>
-/// conversing with the peer about the types it does map.</summary>
 public class Given_a_peer_advertising_types_the_endpoint_does_not_map : UniversalTestBase
 {
 #pragma warning disable CA2213 // Disposed in DisposeAsyncInternal through the base lifecycle, which the analyzer cannot see
@@ -44,7 +41,7 @@ public class Given_a_peer_advertising_types_the_endpoint_does_not_map : Universa
       await _host.StartAsync();
       await _host.AwaitEndpointsHaveDiscoveredEachOtherAsync();
       _endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
-         unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new MyBestEffortTevent { SequenceNumber = 1 }));
+         unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new SampleBestEffortTevent { SequenceNumber = 1 }));
       await _peerHandlerGate.AwaitPassedThroughCountEqualToAsync(1);
    }
 
@@ -74,7 +71,7 @@ public class Given_a_peer_advertising_types_the_endpoint_does_not_map : Universa
 
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) => handle
         .ForTevent((IIntegrationBestEffortTevent _) => {})
-        .ForTevent((IMyPriceTevent.Quoted tevent) =>
+        .ForTevent((IPriceTevent.Quoted tevent) =>
          {
             _specification._receivedSequenceNumbers.Enqueue(tevent.SequenceNumber);
             _specification._peerHandlerGate.AwaitPassThrough();

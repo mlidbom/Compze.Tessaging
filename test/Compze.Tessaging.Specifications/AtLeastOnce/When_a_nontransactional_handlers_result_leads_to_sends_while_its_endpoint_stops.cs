@@ -8,8 +8,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.Specifications.AtLeastOnce;
 
-///<summary>The Worker's nontransactional handler of an <see cref="OutsideStep"/> has returned a tevent. The Worker handles the tevent in<br/>
-/// the transaction that completes the step, and its handler sends tommands 2 and 3 while the Worker stops.</summary>
 public abstract class When_a_nontransactional_handlers_result_leads_to_sends_while_its_endpoint_stops : SendDuringStopSpecification
 {
    async Task StopWorkerDuringCompletionAsync()
@@ -26,7 +24,7 @@ public abstract class When_a_nontransactional_handlers_result_leads_to_sends_whi
          await StopWorkerDuringCompletionAsync();
       }
 
-      [PCT] public void both_sends_succeed() => HandlersSendFailures.Must().BeEmpty();
+      [PCT] public void both_sends_succeed() => HandlerSendFailures.Must().BeEmpty();
 
       public class after_the_endpoint_has_started_again : to_a_connected_receiver
       {
@@ -56,7 +54,7 @@ public abstract class When_a_nontransactional_handlers_result_leads_to_sends_whi
 
       [PCT] public void the_stop_reports_a_fatal_failure_caused_by_a_NoHandlerForTessageTypeException_that_says_that_the_endpoint_was_stopping()
       {
-         _stopFailure.Message.Must().Contain("stopped on a fatal failure");
+         _stopFailure.Message.Must().Contain("stopped on an internal fatal failure");
          var cause = _stopFailure.Flatten().InnerExceptions.Single().InnerException!;
          cause.Must().BeAssignableTo<NoHandlerForTessageTypeException>();
          cause.Message.Must().Contain("the endpoint was stopping");

@@ -23,12 +23,7 @@ partial class Inbox
    {
       partial class Coordinator
       {
-         ///<summary>Runs handling attempts until the tessage succeeds or its retry policy gives up. Pending ordered tessages<br/>
-         /// block conflicting tessages across retries. A permanent deserialization failure is terminal unless the<br/>
-         /// policy retries indefinitely. Nontransactional tommands use their registration's policy.<br/>
-         /// A failed attempt counts when recorded. A failure to record it or mark the tessage failed stops dispatch<br/>
-         /// before the execution releases its ordering dependencies. Recovery reads committed rows in admission order.</summary>
-         // ReSharper disable once MemberCanBePrivate.Local Resharper is just confused....
+         // ReSharper disable once MemberCanBePrivate.Local False positive.
          internal class HandlerExecutionTask
          {
             internal readonly TransportTessage.Incoming TransportTessage;
@@ -42,54 +37,39 @@ partial class Inbox
             readonly AdministrationTeventDispatcher _administrationTevents;
             readonly CancellationToken _stopping;
 
-            ///<summary>Transaction timeout for one handling attempt, configured by the handler registrations.</summary>
             readonly TimeSpan _transactionTimeout;
             readonly HandlingRetrySchedule _retrySchedule = new();
 
-            ///<summary>Recorded failures, including handling attempts in previous processes.</summary>
             HandlingFailureHistory _failureHistory;
 
-            ///<summary>Timestamp from <see cref="InboxClock"/> when execution started or the last failed handling attempt was recorded.</summary>
-            long _failingClockStartedAt;
+            long _failingDurationStartTimestamp;
 
-            ///<summary>When the last failed handling attempt was recorded. The retry delay of a scheduled publication counts from it.</summary>
             DateTime _failureRecordedUtc;
 
-            ///<summary>Failing duration outside the current timing interval. Includes delayed publication retries and elapsed<br/>
-            /// handling time before a partition went offline. Excludes time held offline.</summary>
             TimeSpan _accumulatedFailingDuration;
 
-            ///<summary>Signals that a partition went offline during the current retry delay.</summary>
             TaskCompletionSource _partitionOffline = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-            ///<summary>The next handling attempt is the last one allowed by the retry policy. This decision stands even if<br/>
-            /// the timer expires slightly early or late.</summary>
             bool _isFinalHandlingAttempt;
 
-            ///<summary>What the handling of the tessage is doing, for the tessages-in-flight tracker to show when the testing host's wait<br/>
-            /// for no tessages in flight times out.</summary>
             internal TessageHolderStep Step { get; } = new("waiting in the inbox ready queue");
 
             internal DateTime? EarliestHandlingTimeUtc { get; private set; }
             internal NonTransactionalTommandRegistration? NonTransactionalHandler { get; }
             internal TessageId TessageId { get; }
 
-            ///<summary>The endpoint that sent the tessage: the endpoint itself, for a tessage it sent itself.</summary>
             internal EndpointId Sender { get; }
 
-            ///<summary>The ordering dependencies of this tessage. Nontransactional tommands are ordered only within a partition.</summary>
             internal HandlingOrderScope OrderScope { get; }
 
             public void Execute() => _taskRunner.Run($"Handling inbox tessage {TessageId}", ExecuteCoreAsync,
                                                      afterReportingFailure: () => _coordinator.StopDispatchingAfterFatalFailure(this));
 
-            ///<summary>Signals the end of a retry delay under the coordinator lock without running continuations inline.</summary>
             internal void OnPartitionOffline() => _partitionOffline.TrySetResult();
 
-            ///<summary>Suspends timing while the tessage is held in an offline partition. The next dispatch resumes timing.</summary>
             internal void OnHeldOffline()
             {
-               _accumulatedFailingDuration += _coordinator._clock.ElapsedSince(_failingClockStartedAt);
+               _accumulatedFailingDuration += _coordinator._clock.ElapsedSince(_failingDurationStartTimestamp);
                Step.StartStep("held outside the ready queue because its ordering partition is offline");
             }
 
@@ -100,21 +80,18 @@ partial class Inbox
                   await RunNonTransactionalHandlingAttemptsAsync(registration).caf();
                   return;
                }
-               _failingClockStartedAt = _coordinator._clock.Timestamp();
+               _failingDurationStartTimestamp = _coordinator._clock.Timestamp();
                try
                {
                   await HandleTransactionallyWithRetriesAsync().caf();
                }
                catch(OperationCanceledException) when(_stopping.IsCancellationRequested)
                {
-                  this.Log().Info($"Leaving tessage {TessageId} unhandled: the endpoint stopped handling while the tessage was being handled, or waited to be retried. The recovery scan at the endpoint's next start enqueues it again, ahead of the tessages behind it.");
-                  _coordinator.LeftUnhandledAtStop(this);
+                  this.Log().Info($"Tessage {TessageId} is left unhandled, because the endpoint stopped while the tessage was being handled or was waiting to be retried. When the endpoint starts again, it enqueues the tessage before the tessages after it.");
+                  _coordinator.OnLeftUnhandledAtStop(this);
                }
             }
 
-            ///<summary>Runs nontransactional handling attempts according to <paramref name="registration"/>.<br/>
-            /// Ordered retries block their partition while waiting. Unordered retries reenter the ready queue when due.<br/>
-            /// Shutdown cancels active attempts and ends retry waits when handling stops.</summary>
             async Task RunNonTransactionalHandlingAttemptsAsync(NonTransactionalTommandRegistration registration)
             {
                var stopHandlingAttempts = _coordinator._stopNonTransactionalAttempts.Token;
@@ -126,8 +103,8 @@ partial class Inbox
                      var outcome = await _coordinator._tommandRunner!.ExecuteAsync(TransportTessage, Sender, registration, stopHandlingAttempts).caf();
                      if(outcome.RetryAt is not {} retryAt)
                      {
-                        if(outcome.TerminalFailure is {} failure) _coordinator.Failed(this, failure);
-                        else _coordinator.Succeeded(this);
+                        if(outcome.TerminalFailure is {} failure) _coordinator.OnFailed(this, failure);
+                        else _coordinator.OnSucceeded(this);
                         return;
                      }
 
@@ -144,15 +121,15 @@ partial class Inbox
                }
                catch(OperationCanceledException) when(stopHandlingAttempts.IsCancellationRequested || _stopping.IsCancellationRequested)
                {
-                  _coordinator.LeftUnhandledAtStop(this);
+                  _coordinator.OnLeftUnhandledAtStop(this);
                }
             }
 
             async Task HandleTransactionallyWithRetriesAsync()
             {
-               if(FindDeserializationFailure() is {} unreadable && _retryPolicy.GivesUpOnPermanentFailure)
+               if(FindDeserializationFailure() is {} deserializationFailure && _retryPolicy.GivesUpOnPermanentFailure)
                {
-                  await MarkFailedOnFirstHandlingAttemptAsync(unreadable).caf();
+                  await MarkFailedOnFirstHandlingAttemptAsync(deserializationFailure).caf();
                   return;
                }
 
@@ -162,7 +139,7 @@ partial class Inbox
 
                   if(await RunTransactionalHandlingAttemptAsync().caf() is not {} failure)
                   {
-                     _coordinator.Succeeded(this);
+                     _coordinator.OnSucceeded(this);
                      return;
                   }
 
@@ -171,66 +148,62 @@ partial class Inbox
 
                   if(!await TryRecordFailedHandlingAttemptAsync(failure).caf())
                   {
-                     _coordinator.Succeeded(this);
+                     _coordinator.OnSucceeded(this);
                      return;
                   }
 
                   if(_isFinalHandlingAttempt || _retryPolicy.HasReachedRetryLimit(_failureHistory.FailingDuration))
                   {
-                     await MarkFailedAsync(failure, $"{_failureHistory.FailedHandlingAttempts} handling attempts of it failed, for {_failureHistory.FailingDuration}, and the endpoint's retry policy is {_retryPolicy}").caf();
+                     await MarkFailedAsync(failure, $"{_failureHistory.FailedHandlingAttempts} handling attempts have failed, over a period of {_failureHistory.FailingDuration} (the endpoint's retry policy: {_retryPolicy})").caf();
                      return;
                   }
 
-                  var delay = GetRetryDelay(failure);
+                  var delay = AdvanceRetryScheduleAndGetDelay(failure);
                   if(EarliestHandlingTimeUtc is {} earliest)
                   {
                      _accumulatedFailingDuration = delay;
-                     //A clock rewind during a failed handling attempt can put even an immediate retry before the original deadline.
+                     //If the clock was set back during the failed handling attempt, even an immediate retry can be due before the
+                     //originally scheduled time.
                      var retryAt = _failureRecordedUtc + delay;
                      EarliestHandlingTimeUtc = retryAt > earliest ? retryAt : earliest;
                      Step.StartStep("waiting for a scheduled retry");
                      _coordinator.ScheduleRetry(this);
                      return;
                   }
-                  var failureRecordedAt = _failingClockStartedAt;
+                  var failureRecordedAt = _failingDurationStartTimestamp;
                   if(!await WaitForRetryAsync(() => delay - _coordinator._clock.ElapsedSince(failureRecordedAt)).caf()) return;
                }
             }
 
-            ///<summary>Returns the deserialization failure or null on success. Retrying the same body with the same types cannot resolve it.</summary>
             Exception? FindDeserializationFailure()
             {
                Step.StartStep("deserializing it");
                return TransportTessage.DeserializeAndCacheOrReturnFailure();
             }
 
-            ///<summary>Records <paramref name="permanentFailure"/> and marks the tessage failed on its first handling attempt<br/>
-            /// unless the handling transaction has already committed.</summary>
             async Task MarkFailedOnFirstHandlingAttemptAsync(Exception permanentFailure)
             {
                if(!await TryRecordFailedHandlingAttemptAsync(permanentFailure).caf())
                {
-                  _coordinator.Succeeded(this);
+                  _coordinator.OnSucceeded(this);
                   return;
                }
 
-               await MarkFailedAsync(permanentFailure, "the endpoint can't deserialize it, which no attempt can fix").caf();
+               await MarkFailedAsync(permanentFailure, "the endpoint cannot deserialize it, and a retry cannot fix this").caf();
             }
 
-            ///<summary>Claims the tessage, runs the handlers and deletes its row in one transaction.<br/>
-            /// Returns the exception on failure or null if handling succeeded or another execution already handled it.</summary>
             async Task<Exception?> RunTransactionalHandlingAttemptAsync()
             {
                var claimed = true;
                try
                {
                   Step.StartStep("starting the unit of work that handles it");
-                  //A unit of work, so that what the handler's work finds from the transaction alone, such as the taggregate
-                  //stores' unit of work, finds this one.
+                  //This must be a unit of work and not only a transaction. Components that the handler uses may look up the unit
+                  //of work from the transaction alone, as the taggregate stores do, and must find this one.
                   await _scopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork =>
                   {
-                     //The claim rides this handling transaction, so it and the handler's work commit or roll back as one:
-                     //a second execution of the same tessage - whatever produced it - skips before running any handler.
+                     //The claim is part of the handling transaction, so the claim and the handler's work commit or roll back
+                     //together. A second execution of the same tessage, whatever caused it, ends here before any handler runs.
                      Step.StartStep("claiming it for handling");
                      if(!await _tessageStorage.TryClaimForHandlingAsync(TransportTessage, _stopping).caf())
                      {
@@ -259,11 +232,9 @@ partial class Inbox
                return null;
             }
 
-            ///<summary>Records the failed handling attempt. False when the handling transaction actually committed and only its
-            /// acknowledgement failed. A storage exception stops the endpoint with this tessage still at the head.</summary>
             async Task<bool> TryRecordFailedHandlingAttemptAsync(Exception failure)
             {
-               var updatedHistory = _failureHistory.WithFailedHandlingAttempt(_failureHistory.FailingDuration + _accumulatedFailingDuration + _coordinator._clock.ElapsedSince(_failingClockStartedAt));
+               var updatedHistory = _failureHistory.WithFailedHandlingAttempt(_failureHistory.FailingDuration + _accumulatedFailingDuration + _coordinator._clock.ElapsedSince(_failingDurationStartTimestamp));
                var details = HandlingFailure.FromException(failure);
                _stopping.ThrowIfCancellationRequested();
                Step.StartStep("recording a failed handling attempt");
@@ -271,14 +242,14 @@ partial class Inbox
 
                _failureHistory = updatedHistory;
                _accumulatedFailingDuration = TimeSpan.Zero;
-               _failingClockStartedAt = _coordinator._clock.Timestamp();
+               _failingDurationStartTimestamp = _coordinator._clock.Timestamp();
                _failureRecordedUtc = _coordinator.UtcNow;
                _coordinator.OnHandlingAttemptFailed(this, failure);
                _administrationTevents.PublishTessageHandlingAttemptFailed(AsFailingTessage(), failure);
                return true;
             }
 
-            TimeSpan GetRetryDelay(Exception failure)
+            TimeSpan AdvanceRetryScheduleAndGetDelay(Exception failure)
             {
                var delay = _retrySchedule.RecordFailureAndGetRetryDelay();
                if(_retryPolicy.GetRemainingRetryDuration(_failureHistory.FailingDuration) is {} timeLeft && timeLeft <= delay)
@@ -287,14 +258,10 @@ partial class Inbox
                   _isFinalHandlingAttempt = true;
                }
 
-               this.Log().Warning(failure, $"Handling tessage {TessageId}, sent by endpoint {Sender}, failed. It is retried in {delay}: {_failureHistory.FailedHandlingAttempts} handling attempts of it have failed, for {_failureHistory.FailingDuration}, and the endpoint's retry policy is {_retryPolicy}.");
+               this.Log().Warning(failure, $"Handling tessage {TessageId}, sent by endpoint {Sender}, failed. It is retried in {delay}. So far, {_failureHistory.FailedHandlingAttempts} handling attempts have failed, over a period of {_failureHistory.FailingDuration} (the endpoint's retry policy: {_retryPolicy}).");
                return delay;
             }
 
-            ///<summary>Waits until <paramref name="getTimeLeft"/> returns zero or less. During the delay, ordering dependencies remain in effect<br/>
-            /// and the handling slot is available to other tessages. Once due, a retry has priority over the ready queue.<br/>
-            /// Taking the partition offline interrupts the delay. Returns false if the tessage is held offline. If the<br/>
-            /// partition is already online again, the retry proceeds without another delay.</summary>
             async Task<bool> WaitForRetryAsync(Func<TimeSpan> getTimeLeft)
             {
                //An immediate retry retains the current handling slot.
@@ -314,22 +281,19 @@ partial class Inbox
                return await _coordinator.WaitForCapacityAndStartRetryAsync(this).caf();
             }
 
-            ///<summary>Marks the tessage failed, logs <paramref name="reason"/> and releases the execution before an administrative<br/>
-            /// retry can enqueue the same tessage.</summary>
             Task MarkFailedAsync(Exception lastFailure, string reason)
             {
                Step.StartStep("waiting for its turn to be marked failed");
                return _coordinator.MarkFailedExclusivelyAsync(async () =>
                {
-                  Step.StartStep("marking it failed");
+                  Step.StartStep("marking it as failed");
                   var markedFailedUtc = await _tessageStorage.MarkAsFailedAsync(TransportTessage, _stopping).caf();
-                  this.Log().Error(lastFailure, $"Marked tessage {TessageId}, sent by endpoint {Sender}, failed: {reason}. It isn't handled again until it is retried, and the endpoint goes on with the tessages behind it.");
-                  _coordinator.Failed(this, lastFailure);
+                  this.Log().Error(lastFailure, $"Marked tessage {TessageId}, sent by endpoint {Sender}, as failed: {reason}. It is not handled again until it is retried. The endpoint continues with the tessages queued after it.");
+                  _coordinator.OnFailed(this, lastFailure);
                   _administrationTevents.PublishTessageMarkedFailed(AsFailingTessage(), markedFailedUtc, lastFailure);
                });
             }
 
-            ///<summary>Captures the failure details used to create the administration tevent asynchronously.</summary>
             FailingTessage AsFailingTessage() =>
                new(TessageId, Sender, TransportTessage.TessageTypeId.Type, TransportTessage.DeserializedApplicationTessage, _failureHistory.FailedHandlingAttempts, _failureHistory.FailingDuration);
 
@@ -362,7 +326,8 @@ partial class Inbox
             Func<object, IUnitOfWorkResolver, CancellationToken, Task> CreateTessageTask() =>
                TransportTessage.TessageTypeEnum switch
                {
-                  //The whole wrapped tevent travels the wire, so a received tevent arrives already wrapped; Wrapped normalizes and passes it through unchanged.
+                  //A tevent is sent together with its wrapper, so PublisherTevent.WrapIfNeeded returns a received tevent
+                  //unchanged.
                   TransportTessageType.ExactlyOnceTevent  => (tessage, unitOfWork, cancellationToken) => _executor.ExecuteTeventHandlersAsync(PublisherTevent.WrapIfNeeded((ITevent)tessage), unitOfWork, cancellationToken),
                   TransportTessageType.ExactlyOnceTommand => (tessage, unitOfWork, cancellationToken) => _executor.ExecuteTommandHandlerAsync((IExactlyOnceTommand)tessage, unitOfWork, cancellationToken),
                   TransportTessageType.BestEffortTevent => throw new ArgumentOutOfRangeException(),

@@ -5,25 +5,19 @@ using Compze.Threading;
 
 namespace Compze.Tessaging._private.Transport.Tcp;
 
-///<summary>Connects to the first address of a host that responds. The preferred address gets a head start, then the
-/// other address family gets a chance while the first connect is still pending (RFC 8305).</summary>
-///<remarks>Each handshake uses a blocking socket on a dedicated thread. On Unix, setting
-/// <see cref="Socket.Blocking"/> back to true after a non-blocking connect leaves the native handle non-blocking.
-/// A subsequent synchronous read could then wait for a thread-pool thread.</remarks>
 sealed class TcpHostConnector
 {
-   static readonly WaitTimeout HeadStart = WaitTimeout.Milliseconds(250);
+   static readonly WaitTimeout ConnectionAttemptDelay = WaitTimeout.Milliseconds(250);
    readonly IAwaitableMonitor _outcomes = IAwaitableMonitor.New();
    readonly Queue<(Socket Socket, ExceptionDispatchInfo? Failure)> _finished = new();
 
    internal static Socket Connect(DnsEndPoint host, CancellationToken cancellationToken)
    {
-      var connect = new TcpHostConnector();
-      var addresses = connect.Resolve(host, cancellationToken);
-      return connect.ConnectToFirstAvailableAddress(InterleaveAddressFamilies(addresses, host.Port), cancellationToken);
+      var connector = new TcpHostConnector();
+      var addresses = connector.Resolve(host, cancellationToken);
+      return connector.ConnectToFirstAvailableAddress(InterleaveAddressFamilies(addresses, host.Port), cancellationToken);
    }
 
-   ///<summary>The synchronous OS lookup runs on its own thread so the caller can stop waiting, even during resolution.</summary>
    IPAddress[] Resolve(DnsEndPoint host, CancellationToken cancellationToken)
    {
       IPAddress[]? resolved = null;
@@ -52,7 +46,7 @@ sealed class TcpHostConnector
                                       connected => _finished.Enqueue((connected, null)), failed => _finished.Enqueue((socket, failed)));
             }
 
-            var nextAttemptDelay = addresses.Count == 0 ? WaitTimeout.Infinite : HeadStart;
+            var nextAttemptDelay = addresses.Count == 0 ? WaitTimeout.Infinite : ConnectionAttemptDelay;
             if(!_outcomes.TryUpdateWhen(() => _finished.Count != 0, _finished.Dequeue, out var finished, cancellationToken, nextAttemptDelay)) continue;
             cancellationToken.ThrowIfCancellationRequested();
             pending.Remove(finished.Socket);
@@ -80,7 +74,6 @@ sealed class TcpHostConnector
       return ordered;
    }
 
-   ///<summary>Publishes the result, including a failure, under <see cref="_outcomes"/> so its synchronous waiter wakes.</summary>
    void StartOnDedicatedThread<T>(Func<T> operation, Action<T> succeeded, Action<ExceptionDispatchInfo> failed)
    {
       new Thread(() =>

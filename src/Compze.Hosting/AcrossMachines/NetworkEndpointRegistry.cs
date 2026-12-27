@@ -13,85 +13,74 @@ using Compze.Threading.Tasks;
 
 namespace Compze.Hosting.AcrossMachines;
 
-///<summary>The across-machines <see cref="IEndpointRegistry"/> and <see cref="IEndpointAddressAnnouncer"/>: a registry hosted<br/>
-/// by an <see cref="EndpointRegistryServer"/>, as one process sees it. The process's endpoints announce through it the<br/>
-/// addresses they listen at, and it lists what every process that opened the registry of the same name on the same server<br/>
-/// announced. Nothing but the server's address is configured.</summary>
-///<remarks>It maintains one connection to the server, in the background, for as long as it lives. What the process announces<br/>
-/// is in the registry while that connection lasts, so the process's end, or its machine vanishing, takes its addresses<br/>
-/// out of the registry: see <see cref="EndpointRegistryServer"/>.</remarks>
-///<remarks>It connects and converses with blocking calls only, on two threads of its own, one receiving and one sending, so that<br/>
-/// it needs no thread-pool thread: it comes to list the server's endpoints while every thread of the pool is busy, such as<br/>
-/// with synchronous callers that wait for what it lists.</remarks>
-///<remarks>While it has no connection to the server it lists nothing, since nothing then indicates which endpoints are up, and<br/>
-/// it keeps trying to connect. That is also how it starts: it can be opened, and announced to, before the server exists.<br/>
-/// Once connected it announces everything that was announced to it, and lists what the server reports to it. A router waiting<br/>
-/// in <see cref="AwaitPossibleMembershipChange"/> wakes when what it lists changes.</remarks>
+///<summary>A registry through which endpoints on different machines discover each other. It is hosted by an<br/>
+/// <see cref="EndpointRegistryServer"/>: processes that open the same name on the same server share it.</summary>
+///<remarks>
+/// <para>While it is not connected to the server, it lists nothing, and tries to connect every second. So if the<br/>
+/// server stops, the endpoints that use the registry lose their connections to each other until it runs again.</para>
+/// <para>It can be opened, and endpoints can be announced in it, before the server runs. When it connects, it<br/>
+/// announces them to the server.</para>
+///</remarks>
 public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAsyncDisposable
 {
-   //review-naming: NetworkEndpointRegistry, as the name beside InterprocessEndpointRegistry of the registry that reaches across machines. Chosen without asking.
    static readonly TimeSpan ReconnectInterval = TimeSpan.FromSeconds(1);
 
    readonly string _registryName;
    readonly EndPoint _serverAddress;
    readonly IAwaitableThreadShared<Participation> _participation = IAwaitableThreadShared.New(new Participation());
    readonly CancellationTokenSource _disposing = new();
-   readonly Task _participating;
-   ///<summary>Reports the first connection failure and changes in the failure until the connection recovers.</summary>
+   readonly Task _participationTask;
    readonly IDeduplicatingFailureReporter _connectionFailures;
 
-   ///<summary>Opens the registry named <paramref name="registryName"/> on the <see cref="EndpointRegistryServer"/> that<br/>
-   /// listens at <paramref name="serverAddress"/>: an <see cref="IPEndPoint"/>, or a <see cref="DnsEndPoint"/> for a<br/>
-   /// server known by its host name. Returns at once, and connects in the background.</summary>
+   ///<summary>Opens the registry named <paramref name="registryName"/> on the server at<br/>
+   /// <paramref name="serverAddress"/>: an <see cref="IPEndPoint"/>, or a <see cref="DnsEndPoint"/> if you know<br/>
+   /// the host name. Returns at once, and connects in the background.</summary>
    public static NetworkEndpointRegistry Open(string registryName, EndPoint serverAddress) => new(registryName, serverAddress);
 
    NetworkEndpointRegistry(string registryName, EndPoint serverAddress)
    {
       _registryName = registryName;
       _serverAddress = serverAddress;
-      _connectionFailures = IDeduplicatingFailureReporter.New(failure => this.Log().Warning($"The registry '{_registryName}' has no connection to its registry server at {_serverAddress}: {DescribeConnectionFailure(failure)}. It lists no endpoints until it has one, and tries to connect every {ReconnectInterval.TotalSeconds} s; the log reports again only an attempt that fails another way."));
-      _participating = Task.RunOnDedicatedThreadAsync(ParticipateUntilDisposed);
+      _connectionFailures = IDeduplicatingFailureReporter.New(failure => this.Log().Warning($"The registry '{_registryName}' is not connected to its registry server at {_serverAddress}: {DescribeConnectionFailure(failure)}. It lists no endpoints until it is connected. It tries to connect every {ReconnectInterval.TotalSeconds} s. Consecutive identical failures are logged only once."));
+      _participationTask = Task.RunOnDedicatedThreadAsync(ParticipateUntilDisposed);
    }
 
-   ///<summary>The addresses of every endpoint announced in the registry by a process the server is connected to. None while<br/>
-   /// this registry has no connection to the server.</summary>
+   ///<summary>The addresses of all endpoints that are announced in the registry. Empty while this process is not<br/>
+   /// connected to the server.</summary>
    public IEnumerable<EndpointAddress> ServerEndpointAddresses => _participation.Read(it => it.Membership.ToList());
 
-   ///<summary>Blocks until the registry's membership differs from what it is when the wait begins, <paramref name="timeout"/><br/>
-   /// elapses, or <paramref name="cancellationToken"/> is cancelled. The server reports every change as it happens, the<br/>
-   /// end of another process among them, so a waiting router reconciles at network latency.</summary>
+   ///<summary>Blocks until the listed addresses have changed, <paramref name="timeout"/> has passed, or<br/>
+   /// <paramref name="cancellationToken"/> is cancelled.</summary>
    public void AwaitPossibleMembershipChange(TimeSpan timeout, CancellationToken cancellationToken)
    {
-      var membershipAtStart = _participation.Read(it => it.Membership.ToHashSet());
+      var initialMembership = _participation.Read(it => it.Membership.ToHashSet());
       try
       {
-         _participation.TryAwait(it => !it.Membership.SetEquals(membershipAtStart), cancellationToken, new WaitTimeout(timeout));
+         _participation.TryAwait(it => !it.Membership.SetEquals(initialMembership), cancellationToken, new WaitTimeout(timeout));
       }
-      catch(OperationCanceledException) //Cancellation is the caller stopping its reconciliation — one of this method's three return conditions, not a failure.
+      catch(OperationCanceledException) //The caller cancels the token when it stops reconciling. That is one of this method's three reasons to return, not a failure.
       {
       }
    }
 
-   ///<summary>Announces that the endpoint listens at <paramref name="address"/>, replacing any address it announced before.<br/>
-   /// Returns at once: the server is notified in the background, now or once it is reached.</summary>
+   ///<summary>Announces that the endpoint listens at <paramref name="address"/>. Replaces the address that this<br/>
+   /// process announced for the endpoint before. Returns at once, and notifies the server in the background.</summary>
    public void AnnounceEndpointAddress(EndpointId endpointId, EndpointAddress address) => _participation.Update(it => it.Announce(endpointId, address));
 
-   ///<summary>Retracts <paramref name="address"/>, which this process announced for the endpoint — what an endpoint does when it<br/>
-   /// stops listening. An address the process announced for the endpoint since stays, such as that of a newer instance of the<br/>
-   /// endpoint, started before this one stopped. Returns at once: the server is notified in the background.</summary>
+   ///<summary>Retracts <paramref name="address"/>, which this process has announced for the endpoint. Does nothing<br/>
+   /// if this process has announced another address for the endpoint since. Returns at once, and notifies the<br/>
+   /// server in the background.</summary>
    public void RetractEndpointAddress(EndpointId endpointId, EndpointAddress address) => _participation.Update(it => it.Retract(endpointId, address));
 
-   ///<summary>Ends the connection to the server, which takes what this process announced out of the registry.</summary>
+   ///<summary>Closes the connection to the server, which removes the addresses that this process has announced.</summary>
    public async ValueTask DisposeAsync()
    {
-      if(_disposing.IsCancellationRequested) return; //Disposed before.
-      await _disposing.CancelAsync().caf(); //Closes the connection, or the socket being connected: the registry's threads may be blocked in either.
-      await _participating.caf();
+      if(_disposing.IsCancellationRequested) return;
+      await _disposing.CancelAsync().caf(); //Closes the connection, or the socket that is still connecting, because the registry's threads may be blocked on either.
+      await _participationTask.caf();
       _disposing.Dispose();
    }
 
-   ///<summary>Converses with the server, on the registry's thread, until the registry is disposed: connects, converses over the<br/>
-   /// connection until it ends, and connects again after a pause, for as long as it lives.</summary>
    void ParticipateUntilDisposed()
    {
       while(!_disposing.IsCancellationRequested)
@@ -104,39 +93,37 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
          {
             return;
          }
-         catch(ObjectDisposedException) when(_disposing.IsCancellationRequested) //Disposing this registry closed the connection under a send or a receive.
+         catch(ObjectDisposedException) when(_disposing.IsCancellationRequested) //Disposing this registry closed the connection during a send or a receive.
          {
             return;
          }
-         catch(SocketException noConnection) //Nothing listens at the address, or the network has no way to it.
+         catch(SocketException exception) //Nothing listens at the address, or the network has no route to it.
          {
-            ReportConnectionFailure(noConnection);
+            ReportConnectionFailure(exception);
          }
-         catch(IOException connectionEnded) //The server stopped or its process ended, or its machine vanished and the operating system gave the connection up.
+         catch(IOException exception) //The server stopped, its process ended, or its machine disappeared from the network and the operating system dropped the connection.
          {
-            ReportConnectionFailure(connectionEnded);
+            ReportConnectionFailure(exception);
          }
-         catch(TimeoutException connectionTimeout) //The server did not respond before the connection timeout.
+         catch(TimeoutException exception) //The server did not respond before the connection timeout.
          {
-            ReportConnectionFailure(connectionTimeout);
+            ReportConnectionFailure(exception);
          }
 
          _disposing.Token.WaitHandle.WaitOne(ReconnectInterval);
       }
    }
 
-   ///<summary>Connects to the server and converses with it until the connection ends, or this registry is disposed.<br/>
-   /// The membership is what the server reports for as long as the conversation lasts, and nothing after it.</summary>
    void RunConnection()
    {
       using var connection = new RegistryConnection(ConnectToServer());
-      using var closeOnDisposal = _disposing.Token.Register(connection.Dispose); //Ends a blocking read or write under way.
+      using var closeOnDisposal = _disposing.Token.Register(connection.Dispose); //Cancels a blocking read or write that is in progress.
       try
       {
          connection.SendRegistryName(_registryName);
          ReportConnectionEstablished();
-         connection.RunDuplex(sending: connectionEnds => SendAnnouncementUpdates(connection, connectionEnds),
-                                                     receiving: connectionEnds => ReceiveMembership(connection, connectionEnds),
+         connection.RunDuplex(sending: cancellationToken => SendAnnouncementUpdates(connection, cancellationToken),
+                                                     receiving: cancellationToken => ReceiveMembership(connection, cancellationToken),
                                                      _disposing.Token);
       }
       finally
@@ -148,46 +135,42 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
    Stream ConnectToServer() =>
       TcpConnection.CreateNetworkStream(TcpConnection.Connect(_serverAddress, VanishedMachineDetection.ConnectionTimeout, _disposing.Token));
 
-   void SendAnnouncementUpdates(RegistryConnection connection, CancellationToken connectionEnds)
+   void SendAnnouncementUpdates(RegistryConnection connection, CancellationToken cancellationToken)
    {
-      long? versionSent = null;
-      while(!connectionEnds.IsCancellationRequested)
-         versionSent = SendNextAnnouncementVersion(versionSent, connection, connectionEnds);
+      long? lastSentVersion = null;
+      while(!cancellationToken.IsCancellationRequested)
+         lastSentVersion = SendNextAnnouncementVersion(lastSentVersion, connection, cancellationToken);
    }
 
-   ///<summary>Waits until what this process announces is of another version than <paramref name="versionSent"/>, sends it,<br/>
-   /// and returns the version it sent. Sends at once when nothing was sent before.</summary>
-   long SendNextAnnouncementVersion(long? versionSent, RegistryConnection connection, CancellationToken connectionEnds)
+   long SendNextAnnouncementVersion(long? lastSentVersion, RegistryConnection connection, CancellationToken cancellationToken)
    {
-      var (announcements, version) = _participation.ReadWhen(it => it.AnnouncementsVersion != versionSent,
+      var (announcements, version) = _participation.ReadWhen(it => it.AnnouncementsVersion != lastSentVersion,
                                                              it => (it.Announcements, it.AnnouncementsVersion),
-                                                             connectionEnds);
+                                                             cancellationToken);
       connection.SendAnnouncements(announcements);
       return version;
    }
 
-   void ReceiveMembership(RegistryConnection connection, CancellationToken connectionEnds)
+   void ReceiveMembership(RegistryConnection connection, CancellationToken cancellationToken)
    {
-      while(!connectionEnds.IsCancellationRequested)
+      while(!cancellationToken.IsCancellationRequested)
       {
          var membership = connection.ReceiveAnnouncements();
          _participation.Update(it => it.UpdateMembership(membership));
       }
    }
 
-   ///<summary>Reports <paramref name="failure"/> unless disposal is closing the connection.</summary>
    void ReportConnectionFailure(Exception failure)
    {
       if(_disposing.IsCancellationRequested) return;
       _connectionFailures.Report(failure);
    }
 
-   ///<summary>Describes a connection failure for the registry log.</summary>
    static string DescribeConnectionFailure(Exception failure) => failure switch
    {
       SocketException => $"no connection could be made: {failure.Message}",
       IOException => $"the connection ended: {failure.Message}",
-      TimeoutException => $"nothing responded to a connect within {VanishedMachineDetection.ConnectionTimeout.TotalSeconds:0} seconds",
+      TimeoutException => $"the server did not respond to a connection attempt within {VanishedMachineDetection.ConnectionTimeout.TotalSeconds:0} seconds",
       _ => throw new UnreachableException($"Unexpected registry connection failure of type {failure.GetType()}.")
    };
 
@@ -197,18 +180,14 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
       this.Log().Info($"The registry '{_registryName}' is connected to its registry server at {_serverAddress}.");
    }
 
-   ///<summary>This process's participation in the registry: what it announces there, and the registry's membership as the<br/>
-   /// server last reported it.</summary>
    sealed class Participation
    {
       readonly Dictionary<EndpointId, EndpointAddress> _announcedAddressByEndpoint = new();
 
-      ///<summary>Changes whenever what is announced does: what the sending of announcements compares with the version it sent last.</summary>
       internal long AnnouncementsVersion { get; private set; }
 
       internal IReadOnlyList<EndpointAnnouncement> Announcements => [.._announcedAddressByEndpoint.Select(it => new EndpointAnnouncement(it.Key, it.Value))];
 
-      ///<summary>The addresses announced in the registry by every process the server is connected to. Empty while it is not known.</summary>
       internal HashSet<EndpointAddress> Membership { get; private set; } = [];
 
       internal void Announce(EndpointId endpointId, EndpointAddress address)

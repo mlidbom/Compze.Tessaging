@@ -13,7 +13,6 @@ using Compze.Tessaging.TessageBus._internal.AtLeastOnce;
 
 namespace Compze.Tessaging.TessageBus._private.AtLeastOnce;
 
-///<summary>Owns the endpoint's nontransactional tommand executions and the generation that fences their journal writes.</summary>
 sealed class NonTransactionalTommandRunner
 {
    readonly TommandRunnerOwnership _ownership;
@@ -35,7 +34,7 @@ sealed class NonTransactionalTommandRunner
    }
 
    internal Task OpenAsync(CancellationToken stopping) => _ownership.OpenAsync(stopping);
-   internal Task CloseAfterJoiningAsync() => _ownership.CloseAfterJoiningAsync();
+   internal Task CloseAfterWorkEndedAsync() => _ownership.CloseAfterWorkEndedAsync();
 
    internal sealed class Outcome(DateTime? retryAt = null, Exception? terminalFailure = null)
    {
@@ -65,15 +64,13 @@ sealed class NonTransactionalTommandRunner
       return tommand;
    }
 
-   ///<summary>Reads the tommand from <paramref name="input"/> or returns the deserialization exception. Retrying with<br/>
-   /// the same body and endpoint types cannot resolve a deserialization failure.</summary>
    bool TryReadTommand(TransportTessage.Incoming input, [NotNullWhen(true)] out IAtLeastOnceTommand? tommand, [NotNullWhen(false)] out Exception? deserializationException)
    {
       try
       {
          tommand = (IAtLeastOnceTommand)_serializer.DeserializeTessage(input.TessageTypeId.Type, input.Body);
       }
-#pragma warning disable CA1031 //Whatever deserializing the body fails with, the tommand is settled with it: see AtLeastOnce.NonTransactionalTommandDeserializationFailure.
+#pragma warning disable CA1031 //Deserializing the body can throw anything. Whatever it throws, the handling attempt is recorded as failed with it: see AtLeastOnce.NonTransactionalTommandDeserializationFailure.
       catch(Exception exception)
 #pragma warning restore CA1031
       {

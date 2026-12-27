@@ -8,11 +8,11 @@ namespace Compze.Tessaging.Peers._private;
 
 static class PeerRegistryRegistrar
 {
-   ///<summary>Registers <see cref="DurablePeerRegistry"/> when the endpoint has Tessaging persistence,<br/>
-   /// otherwise <see cref="ProcessLifetimePeerRegistry"/>.</summary>
+   ///<summary>The registry is durable only if <see cref="ITessagingSqlLayer.IPeerRegistrySqlLayer"/> is already registered.</summary>
    public static IComponentRegistrar PeerRegistry(this IComponentRegistrar registrar)
       => registrar.IsRegistered<ITessagingSqlLayer.IPeerRegistrySqlLayer>()
-            //The map is a component of its own, since the outbox's numbering reads it too, and the registry's observers depend on the outbox.
+            //The map is registered separately, because the outbox's numbering reads it too, and the registry's observers depend
+            //on the outbox.
             ? registrar.Register(Singleton.For<KnownPeerMap>().CreatedBy(() => new KnownPeerMap()),
                                  Singleton.For<IPeerRegistry>()
                                           .CreatedBy((ITessagingSqlLayer.IPeerRegistrySqlLayer sqlLayer, ITypeMap typeMap, KnownPeerMap knownPeers, IComponentSet<IPeerLifecycleObserver> lifecycleObservers) => new DurablePeerRegistry(sqlLayer, typeMap, knownPeers, [..lifecycleObservers])))

@@ -14,7 +14,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Specifications.TessageBus;
 
-///<summary>A tommand type has one handler, deferred or not: an endpoint declaring both for <see cref="DeferredStep"/> fails to build.</summary>
 public class Given_an_exactly_once_endpoint_declaring_a_tommand_handler_both_deferred_and_not : UniversalTestBase
 {
    readonly TestingEndpointHost _host = MatrixEndpointHost.Create();

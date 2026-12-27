@@ -6,14 +6,12 @@ using Compze.Tessaging.Typermedia;
 
 namespace Compze.Tessaging.Specifications.Typermedia.EndpointAddressed;
 
-///<summary>The endpoint of one running editor. All editors handle the same types. It records what it handles.</summary>
 abstract class EditorEndpointDeclaration<TIdentity> : BestEffortEndpointDeclaration<TIdentity> where TIdentity : IEndpointIdentity
 {
    readonly ConcurrentQueue<string> _handled = new();
 
    internal static EditorResource Resource => new(TIdentity.Id, TIdentity.Name);
 
-   ///<summary>What the endpoint has handled, in order, such as <c>open Notes.md</c>.</summary>
    internal IReadOnlyList<string> Handled => [.._handled];
 
    protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
@@ -54,7 +52,6 @@ sealed class SecondEditor : EditorEndpointDeclaration<SecondEditor>, IEndpointId
    public static EndpointId Id { get; } = new(Guid.Parse("c95e2a81-36f4-4d07-b1ea-572d8034cf6b"));
 }
 
-///<summary>Knows the editors, and handles none of the types they do.</summary>
 class EditorDirectoryEndpointDeclaration : BestEffortEndpointDeclaration<EditorDirectoryEndpointDeclaration>, IEndpointIdentity
 {
    public static string Name => "EditorDirectory";

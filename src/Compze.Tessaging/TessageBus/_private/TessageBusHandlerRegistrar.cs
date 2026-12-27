@@ -65,11 +65,11 @@ sealed class TessageBusHandlerRegistrar : HandlerRegistrar, ITessageBusHandlerRe
 
    static void AssertExactlyOnceSubscription<TTevent>() where TTevent : ITevent =>
       State.Assert(IsExactlyOnceSubscription<TTevent>(),
-                   $"A subscription to {typeof(TTevent).FullName} does not demand exactly-once delivery, so it belongs in {nameof(BestEffortTevents)} or RegisterBestEffortTeventHandlers.");
+                   $"A subscription to {typeof(TTevent).FullName} does not require exactly-once delivery. Register it in {nameof(BestEffortTevents)} or RegisterBestEffortTeventHandlers.");
 
    static void AssertBestEffortSubscription<TTevent>() where TTevent : ITevent =>
       State.Assert(!IsExactlyOnceSubscription<TTevent>(),
-                   $"A subscription to {typeof(TTevent).FullName} demands exactly-once delivery, so it belongs in {nameof(ExactlyOnceTevents)} or RegisterExactlyOnceTeventHandlers.");
+                   $"A subscription to {typeof(TTevent).FullName} requires exactly-once delivery. Register it in {nameof(ExactlyOnceTevents)} or RegisterExactlyOnceTeventHandlers.");
 
    static bool IsExactlyOnceSubscription<TTevent>() where TTevent : ITevent =>
       PublisherTevent.GetWrapperInterfaceType(typeof(TTevent)).Is<IPublisherTevent<IExactlyOnceTevent>>();

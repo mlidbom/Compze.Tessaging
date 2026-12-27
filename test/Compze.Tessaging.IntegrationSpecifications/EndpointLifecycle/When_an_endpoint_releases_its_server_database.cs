@@ -47,7 +47,7 @@ public class When_an_endpoint_releases_its_server_database : UniversalTestBase
       await using var nextHost = MatrixEndpointHost.Create(endpointRoot);
       var nextEndpoint = nextHost.RegisterEndpoint(new EndpointDeclaration());
       await nextHost.StartAsync();
-      RoundTripInternedType(nextEndpoint).Must().Be(typeof(MyExactlyOnceTommand));
+      RoundTripInternedType(nextEndpoint).Must().Be(typeof(SampleExactlyOnceTommand));
    }
 
    protected override void DisposeInternal() => _database?.Dispose();
@@ -55,7 +55,7 @@ public class When_an_endpoint_releases_its_server_database : UniversalTestBase
    static Type RoundTripInternedType(ExactlyOnceEndpoint endpoint)
    {
       var interner = endpoint.ServiceLocator.Resolve<ITypeIdInterner>();
-      var typeId = endpoint.ServiceLocator.Resolve<ITypeMap>().GetId(typeof(MyExactlyOnceTommand));
+      var typeId = endpoint.ServiceLocator.Resolve<ITypeMap>().GetId(typeof(SampleExactlyOnceTommand));
       return interner.GetTypeId(interner.GetOrInternId(typeId)).Type;
    }
 
@@ -66,18 +66,10 @@ public class When_an_endpoint_releases_its_server_database : UniversalTestBase
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationSpecificationTypeMappings();
    }
 
-   ///<summary>An application's own database, with a login of its own, created for this case on the server of a database the test's DbPool<br/>
-   /// lends, through a session on that database, whose login may create databases and logins. The database pool exposes no connection string, so the<br/>
-   /// application's is that session's, which its driver shows without the password, with the database and the login of its own.</summary>
-   ///<remarks>Other test processes may still have idle connections to a database previously released to the shared <see cref="IDbPool"/>, so<br/>
-   /// the reservation only locates the server.</remarks>
    sealed class ServerDatabase : IDisposable
    {
-      ///<summary>How long the administrator's database is reserved: for the whole case, as its session is, and PostgreSQL's DROP DATABASE may take<br/>
-      /// up to the 180 s the commands allow, twice, the tested drop and the cleanup's.</summary>
       static readonly TimeSpan AdministrationReservation = TimeSpan.FromMinutes(10);
 
-      ///<summary>The name of the database and of its login: short, as a MySQL user's name has at most 32 characters.</summary>
       readonly string _name = $"disposal_{Guid.NewGuid().ToString("N")[..16]}";
       readonly string _password = $"Compze!1{Guid.NewGuid():N}";
       readonly IDependencyInjectionContainer _pool;
@@ -101,7 +93,8 @@ public class When_an_endpoint_releases_its_server_database : UniversalTestBase
                                            pgSql: $"CREATE ROLE {_name} LOGIN PASSWORD '{_password}'",
                                            mySql: $"CREATE USER '{_name}'@'%' IDENTIFIED BY '{_password}'"));
 
-         //The administrator's session is one of its own, unpooled and enlisting in nothing: the application's connections are pooled.
+         //The administrator's session is separate: it is not pooled and doesn't enlist in transactions. These settings are
+         //removed for the application, whose connections are pooled.
          static string GetApplicationConnectionString(DbConnectionStringBuilder settings)
          {
             foreach(var keyword in new[] { "Pooling", "Enlist", "Auto Enlist" })
@@ -117,11 +110,9 @@ public class When_an_endpoint_releases_its_server_database : UniversalTestBase
          return builder.Build();
       }
 
-      ///<summary>Configuration as an application has it, holding the endpoint's connection string by the name its domain database is declared by.</summary>
       IConfiguration CreateApplicationConfiguration() =>
          new ConfigurationBuilder().AddInMemoryCollection([new($"ConnectionStrings:{EndpointDeclaration.Id}", _connectionString)]).Build();
 
-      ///<summary>Creates the database, owned by its login.</summary>
       internal void Create()
       {
          switch(TestEnv.SqlLayer)
@@ -148,11 +139,11 @@ public class When_an_endpoint_releases_its_server_database : UniversalTestBase
          //MySQL accepts DROP DATABASE with connections still present. MySqlConnector closes its socket after sending
          //COM_QUIT, so the server can still list that connection when endpoint disposal returns.
          if(TestEnv.SqlLayer == SqlLayer.MySql)
-            await _name.PollAwaitAsync(name => CountMySqlConnectionsTo(name) == 0, pollInterval: PollingInterval.Milliseconds(10), timeout: WaitTimeout.Seconds(5));
+            await _name.PollAwaitAsync(name => CountMySqlConnectionsToDatabase(name) == 0, pollInterval: PollingInterval.Milliseconds(10), timeout: WaitTimeout.Seconds(5));
          Execute($"DROP DATABASE {_name}");
       }
 
-      long CountMySqlConnectionsTo(string databaseName) =>
+      long CountMySqlConnectionsToDatabase(string databaseName) =>
          (long)Execute($"SELECT COUNT(*) FROM information_schema.processlist WHERE db = '{databaseName}'")!;
 
       object? Execute(string sql)

@@ -10,11 +10,6 @@ using Compze.Tessaging._private.Transport;
 
 namespace Compze.Tessaging.TessageBus._private.TessageHandling.Dispatching;
 
-///<summary>The receiving half of the best-effort delivery leg — the direct-dispatch counterpart of the inbox: an arriving best-effort<br/>
-/// tevent is dispatched through the engine's one executor (<see cref="TessageHandlerExecutor"/>) to this endpoint's subscribed<br/>
-/// handlers right here, in its own unit of work, with no store,<br/>
-/// no dedup and no retry (see <c>src/Compze.Tessaging/dev_docs/tevent-delivery-model.md</c>). Handlers execute before the transport<br/>
-/// acknowledgement is written, so one-tessage-in-flight-per-destination preserves send order during handling.</summary>
 class BestEffortTeventDirectDispatcher
 {
    public static void RegisterWith(IComponentRegistrar registrar)
@@ -40,19 +35,20 @@ class BestEffortTeventDirectDispatcher
    public async Task DispatchAsync(TransportTessage.Incoming transportTessage, CancellationToken endpointForcedStop)
    {
       this.Log().Debug($"Direct-dispatching {transportTessage.TessageTypeEnum} tessage {transportTessage.TessageId}");
-      var wrappedTevent = PrepareForDispatch(transportTessage);
+      var wrappedTevent = DeserializeAndQueueForObservers(transportTessage);
       await ExecuteHandlersAsync(wrappedTevent, endpointForcedStop).caf();
    }
 
-   IPublisherTevent<ITevent> PrepareForDispatch(TransportTessage.Incoming transportTessage)
+   IPublisherTevent<ITevent> DeserializeAndQueueForObservers(TransportTessage.Incoming transportTessage)
    {
       try
       {
          //todo: review: Why would we need to call wrapped here? We should never have anything unwrapped on the protocol, right?
          //The whole wrapped tevent travels the wire, so a received tevent arrives already wrapped; Wrapped normalizes and passes it through unchanged.
          var wrappedTevent = PublisherTevent.WrapIfNeeded((ITevent)transportTessage.GetOrDeserializeTessage());
-         //An arriving best-effort tevent is already a committed fact on its publisher: it queues for this endpoint's observers on
-         //arrival, before the transactional handling below - dispatched off-thread, per-observer FIFO.
+         //The publisher has already committed an arriving best-effort tevent. So it is enqueued for this endpoint's observers at
+         //once, before the handlers run in their transaction. The observers run on other threads, and each observes its tevents
+         //in order.
          _observationDispatcher.QueueForObservers(wrappedTevent);
          return wrappedTevent;
       }
@@ -71,9 +67,9 @@ class BestEffortTeventDirectDispatcher
       }
       catch(OperationCanceledException cancelled) when(endpointForcedStop.IsCancellationRequested && cancelled.CancellationToken == endpointForcedStop)
       {
-         //An orderly forced stop withdrew this handling. The best-effort delivery has no durable retry.
+         //The forced stop cancelled the handling. Best-effort delivery stores nothing, so there is no retry.
       }
-#pragma warning disable CA1031 //The best-effort tier has no store to retry from: a failed handling is reported and the tevent is gone - never bounced to the sender, whose delivery already succeeded and who has nothing durable to redeliver from.
+#pragma warning disable CA1031 //The best-effort tier stores nothing that could be retried, so the failure is reported and the tevent is lost. The failure is not returned to the sender: its delivery has succeeded, and it has stored nothing that it could deliver again.
       catch(Exception exception)
 #pragma warning restore CA1031
       {

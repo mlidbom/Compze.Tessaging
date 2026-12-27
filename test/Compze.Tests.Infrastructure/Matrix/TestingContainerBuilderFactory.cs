@@ -7,7 +7,6 @@ namespace Compze.Tests.Infrastructure.Matrix;
 
 public static class TestingContainerBuilderFactory
 {
-   ///<summary>Creates the selected container's builder.</summary>
    public static IContainerBuilder CreateTestingContainerBuilder(this DIContainer @this) =>
       @this switch
       {

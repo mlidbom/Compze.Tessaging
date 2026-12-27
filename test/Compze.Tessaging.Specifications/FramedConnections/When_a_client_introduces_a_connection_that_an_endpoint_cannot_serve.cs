@@ -6,13 +6,10 @@ using Compze.Tests.Infrastructure.Matrix;
 
 namespace Compze.Tessaging.Specifications.FramedConnections;
 
-///<summary>A client using a different protocol version receives the endpoint's preface so it can report both<br/>
-/// versions. A client using the same version but sending an invalid introduction receives no response.</summary>
 public abstract class When_a_client_introduces_a_connection_that_an_endpoint_cannot_serve : GreeterEndpointSpecification
 {
    TestClientConnection _connection = null!;
 
-   ///<summary>What the client says first: its preface, and what it says after it.</summary>
    protected abstract ReadOnlyMemory<byte> ClientHandshake { get; }
 
    protected override async Task InitializeAsyncInternal()

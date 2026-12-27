@@ -15,10 +15,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.Specifications.Typermedia;
 
-///<summary>The core waiting-send pin: a remote typermedia send whose type has no live route does not explode — it waits,<br/>
-/// within the endpoint's handler-availability timeout, for the route to appear, then proceeds normally. Pinned by firing the<br/>
-/// navigation before the serving endpoint exists at all: the send is already waiting when the serving endpoint is composed,<br/>
-/// announced, and first met (see <c>src/Compze.Tessaging/dev_docs/peers.md</c>).</summary>
 public class Given_an_endpoint_whose_typermedia_navigation_races_discovery : UniversalTestBase
 {
    readonly TestingEndpointHost _host;
@@ -67,7 +63,7 @@ public class Given_an_endpoint_whose_typermedia_navigation_races_discovery : Uni
 
    [PCT] public async Task a_tuery_sent_before_the_serving_endpoint_exists_waits_and_succeeds_on_its_first_contact()
    {
-      //The navigation begins now, with no live route anywhere: the serving endpoint is not merely down, it has never existed.
+      //The navigation starts while there is no live route. The serving endpoint is not merely down: it has never existed.
       var tueryTask = _navigatorEndpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>().GetAsync(new LateEndpointTuery());
 
       var lateEndpoint = _host.RegisterEndpoint(new LateHandlerEndpointDeclaration());

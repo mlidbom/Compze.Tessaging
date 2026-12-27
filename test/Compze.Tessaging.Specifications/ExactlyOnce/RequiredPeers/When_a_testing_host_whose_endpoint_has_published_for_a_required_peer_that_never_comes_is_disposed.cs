@@ -11,7 +11,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce.RequiredPeers;
 
-///<summary>A testing host awaits every tessage in flight as it is disposed, and fails if that takes too long.</summary>
 public class When_a_testing_host_whose_endpoint_has_published_for_a_required_peer_that_never_comes_is_disposed : UniversalTestBase
 {
    [PCT] public async Task it_stops_the_endpoint_without_waiting_for_the_peer()

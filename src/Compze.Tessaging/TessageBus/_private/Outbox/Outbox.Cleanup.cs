@@ -8,25 +8,20 @@ namespace Compze.Tessaging.TessageBus._private.Outbox;
 
 partial class Outbox
 {
-   ///<summary>Deletes received tessages on a dedicated thread, preserving required predecessors<br/>
-   /// (<see cref="ITessageStorage.DeleteReceivedTessagesExceptRequiredPredecessorsAsync"/>). A delivery stream waits for<br/>
-   /// storage to mark its batch as received, then requests cleanup for the receiver without waiting for deletion.</summary>
-   ///<remarks>Each pass checks all eligible rows for the receiver. If cleanup stops with rows pending, the receiver's next<br/>
-   /// acknowledgement schedules another pass, even after a restart. A storage failure is fatal to the endpoint.</remarks>
    internal sealed class Cleanup : IDisposable
    {
       //performance: On threadripper's durable MySQL, delivery with cleanup measured up to a fifth slower than without it
-      //   in two of the seven throughput scenarios: one tevent after another, and ten at once in order per key. Not explained:
-      //   a guess is that deleting a tessage row has InnoDB check the dispatching rows' foreign key, and lock where such rows
-      //   would be, which inserts of new rows wait for. dev_docs/measurements/deleting-handled-tessages-at-once-or-keeping-them.md,
-      //   section 6, has the numbers. Magnus, 2026-12-20: "Fine tuning performance on MySql can wait."
+      //   in two of the seven throughput scenarios:
+      //   - Ten at once in order per key: in each run, one or two cleanup statements (MySqlOutboxSqlLayer.DeleteTessagesAsync) took
+      //     8 to 9 seconds in all. Each time, the update that numbers the outbox's rows took as long, and ended with it. So they
+      //     probably blocked each other. Why isn't known.
+      //   - One tevent after another: not explained. A guess is that deleting a tessage row has InnoDB check the dispatching rows'
+      //     foreign key, and lock where such rows would be, which inserts of new rows wait for.
+      //   dev_docs/measurements/deleting-handled-tessages-at-once-or-keeping-them.md, section 6, has the numbers.
+      //   Magnus, 2026-12-20: "Fine tuning performance on MySql can wait."
 
-      ///<summary>Maximum deletions per receiver in one pass. A full batch schedules the receiver for the next pass.</summary>
       const int MaxTessagesPerReceiverPerPass = 500;
 
-      ///<summary>Minimum interval between cleanup passes. Each pass combines acknowledgements into one transaction per<br/>
-      /// receiver. Committing each acknowledgement separately slowed delivery on MySQL by up to a fifth because each<br/>
-      /// commit waits for the disk.</summary>
       static readonly TimeSpan MinPassInterval = TimeSpan.FromSeconds(1);
 
       readonly ITessageStorage _storage;
@@ -53,11 +48,9 @@ partial class Outbox
       internal void Start()
       {
          State.Assert(_loop == null);
-         _loop = _taskRunner.RunOnNamedThreadAsync("OutboxCleanup", Loop, ThreadPriority.BelowNormal);
+         _loop = _taskRunner.RunOnNamedThreadAsync("OutboxCleanup", Loop);
       }
 
-      ///<summary>Schedules cleanup for <paramref name="receiverId"/> after the outbox marks a batch as received.<br/>
-      /// If cleanup has stopped, the rows await the receiver's next acknowledgement.</summary>
       internal void RequestCleanup(EndpointId receiverId)
       {
          if(_receivers.Locked(it =>
@@ -94,10 +87,11 @@ partial class Outbox
          }
       }
 
-      ///<summary>Completes one batch for <paramref name="receiverId"/> even during shutdown. Some engines report command<br/>
-      /// cancellation as a server error, which the endpoint would treat as fatal.</summary>
       void CleanUpReceiver(EndpointId receiverId)
       {
+         //todo: The batch could take the stop's token, _stopping's: the connection pools now report a cancelled command as an
+         //   OperationCanceledException on every database, which Loop takes for the stop. Without it, a stop waits for a statement of the
+         //   batch that the database server holds, such as one that waits for a lock.
          if(WaitOnCleanupThread(_storage.DeleteReceivedTessagesExceptRequiredPredecessorsAsync(receiverId, MaxTessagesPerReceiverPerPass, CancellationToken.None)) == MaxTessagesPerReceiverPerPass) RequestCleanup(receiverId);
       }
 
@@ -106,7 +100,6 @@ partial class Outbox
       static TResult WaitOnCleanupThread<TResult>(Task<TResult> task) => task.GetAwaiter().GetResult();
 #pragma warning restore VSTHRD002
 
-      ///<summary>Stops cleanup after the current receiver's batch completes.</summary>
       internal async Task StopAsync()
       {
          _receivers.Locked(it => it.IsStopped = true);

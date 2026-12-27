@@ -2,28 +2,21 @@ using Compze.Tessaging.Endpoints.ExactlyOnce;
 
 namespace Compze.Tessaging.TessageBus;
 
-///<summary>Whether the tessages a handler handles are ordered: handled in the order its exactly-once endpoint's inbox<br/>
-/// admitted them. Chosen where the handler is registered. It applies where the inbox handles the tessage: a tessage sent or<br/>
-/// published by another endpoint, and a tommand whose handler is deferred. A handler that runs in its sender's or<br/>
-/// publisher's unit of work is outside that order.</summary>
-///<remarks>Admission is unchanged by it: the inbox still admits each tessage once, in the order its sender sent it. Only the<br/>
-/// order of handling changes, and only for the tessages whose handlers are unordered: a sender's other tessages retain their<br/>
-/// order among themselves.</remarks>
+///<summary>Whether an exactly-once endpoint handles the tessages of a handler in the order it received them.</summary>
+///<remarks>It applies to the exactly-once tessages that the endpoint receives from other endpoints, and to the<br/>
+/// tommands of deferred handlers (<see cref="IDeferredTommandHandlerRegistrar"/>). It does not apply to a handler<br/>
+/// that runs in the unit of work of the publisher or the sender.</remarks>
 public enum HandlingOrder
 {
-   ///<summary>The default: handled one at a time, in the order the inbox admitted them, with every other ordered tessage of<br/>
-   /// the endpoint. One that keeps failing blocks those behind it, until the endpoint's<br/>
-   /// <see cref="RetryPolicy"/> gives up and it is marked failed.</summary>
-   ///<remarks>An endpoint that declares an ordering partitioner (<see cref="ExactlyOnceEndpointBuilder.PartitionHandlingOrderBy"/>)<br/>
-   /// preserves the order within each ordering partition instead: a tessage the partitioner puts in a partition is handled one at<br/>
-   /// a time, in admission order, with the tessages of that partition, and at the same time as those of other partitions. One<br/>
-   /// it returns null for is ordered among all the others. An application can take a partition offline<br/>
-   /// (<see cref="IOrderingPartitions"/>): its tessages then wait out of the order, unhandled, until it is back online.</remarks>
+   ///<summary>The default. The endpoint handles its ordered tessages one at a time, in the order it received them.<br/>
+   /// A tessage that keeps failing blocks those behind it, until the endpoint's <see cref="RetryPolicy"/> gives up<br/>
+   /// and the tessage is marked failed.</summary>
+   ///<remarks>An endpoint with an ordering partitioner preserves the order within each partition instead. See<br/>
+   /// <see cref="ExactlyOnceEndpointBuilder.PartitionHandlingOrderBy"/>.</remarks>
    Ordered,
 
-   ///<summary>Handled as soon as the inbox has capacity, up to 20 tessages at once, at the same time as any other tessage,<br/>
-   /// whatever was admitted before it. One that keeps failing blocks nothing: while it waits to be retried, it is none of<br/>
-   /// the 20. The handler then runs at the same time as the endpoint's other handlers, so what it shares with them in memory<br/>
-   /// needs locking. A tevent is unordered only when every handler it runs is.</summary>
+   ///<summary>The endpoint handles the tessages as soon as it can, at the same time as others, up to 20 tessages<br/>
+   /// at once. A tessage that keeps failing blocks no other. Access to memory that the handler shares with other<br/>
+   /// handlers must be synchronized. A tevent is unordered only if all the handlers it runs are.</summary>
    Unordered
 }

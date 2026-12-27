@@ -1,10 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
    <PropertyGroup>
       <Nullable>enable</Nullable>
+      <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
       <!-- TODO:docs: Remove once all public API members have XML documentation comments -->
       <NoWarn>CS1591</NoWarn>
       <Description>Hosts test endpoints on a shared root with explicit transport and persistence, private discovery and tracking of tessages in flight.</Description>
    </PropertyGroup>
+   <ItemGroup>
+      <InternalsVisibleTo Include="Compze.Tessaging.InternalSpecifications" />
+   </ItemGroup>
    <ItemGroup>
       <PackageReference Include="Compze.Underscore" Version="$(CompzeUnderscoreVersion)" />
    </ItemGroup>

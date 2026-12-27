@@ -9,8 +9,6 @@ using Compze.Tessaging.TessageBus._internal.AtLeastOnce;
 
 namespace Compze.Tessaging.TessageBus._private.AtLeastOnce;
 
-///<summary>Commits the short transitions before and after outside work. Each transition checks the generation and
-/// original unhandled inbox row while holding both database locks. The delegate never inherits these locks.</summary>
 sealed class TommandExecutionJournal(ITessagingSqlLayer.IInboxSqlLayer sql, TommandRunnerOwnership ownership, IScopeFactory scopes, TessagingSerializer serializer)
 {
    readonly ITessagingSqlLayer.IInboxSqlLayer _sql = sql;
@@ -23,6 +21,8 @@ sealed class TommandExecutionJournal(ITessagingSqlLayer.IInboxSqlLayer sql, Tomm
       internal int? PreviousAttemptWithoutOutcome { get; } = previousAttemptWithoutOutcome;
    }
 
+   ///<returns>Null if the tommand is no longer unhandled. A claim in phase <see cref="Phase.AwaitingPolicy"/> or <see cref="Phase.Retry"/><br/>
+   /// grants no handling attempt, and only contains the stored state.</returns>
    internal async Task<Claim?> ClaimAsync(TessageId id, DateTime now, CancellationToken stopping)
    {
       Claim? granted = null;
@@ -36,10 +36,10 @@ sealed class TommandExecutionJournal(ITessagingSqlLayer.IInboxSqlLayer sql, Tomm
                return new Claim(previous, null);
 
             State.Assert(previous is not { Phase: Phase.Started } || previous.Generation != _ownership.Generation,
-                         $"This generation already granted attempt {previous!.Number} of tommand {id}. Another attempt cannot start while it might be running.");
-            var begun = AttemptState.Start(_ownership.Generation, previous);
-            await _sql.WriteAttemptAsync(id, begun, stopping).caf();
-            return granted = new Claim(begun, previous?.Phase == Phase.Started ? previous.Number : null);
+                         $"This tommand runner generation has already started attempt {previous!.Number} of tommand {id}. Another attempt cannot start while that attempt might still be running.");
+            var started = AttemptState.Start(_ownership.Generation, previous);
+            await _sql.WriteAttemptAsync(id, started, stopping).caf();
+            return granted = new Claim(started, previous?.Phase == Phase.Started ? previous.Number : null);
          }).caf();
       }
       catch(Exception) when(granted != null)
@@ -49,18 +49,18 @@ sealed class TommandExecutionJournal(ITessagingSqlLayer.IInboxSqlLayer sql, Tomm
       }
    }
 
-   internal Task RecordFailureAsync(TessageId id, AttemptState begun, AttemptState failed) =>
-      TransitionAsync(id, begun, failed, _ => Task.CompletedTask);
+   internal Task RecordFailureAsync(TessageId id, AttemptState startedAttempt, AttemptState failed) =>
+      TransitionAsync(id, startedAttempt, failed, _ => Task.CompletedTask);
 
    internal Task RetryAsync(TessageId id, AttemptState failed, AttemptState retry) =>
       TransitionAsync(id, failed, retry, _ => Task.CompletedTask);
 
    internal Task CompleteAsync(TransportTessage.Incoming input, AttemptState expected, TommandHandlerResult result, DateTime? markedFailedUtc)
    {
-      var outputs = new PendingTommandResult(result, _serializer);
+      var outputs = new ReturnedTessages(result, _serializer);
       return TransitionAsync(input.TessageId, expected, null, async scope =>
       {
-         await outputs.DeliverAsync(scope).caf();
+         await outputs.PublishAndSendAsync(scope).caf();
          var count = markedFailedUtc is {} utc
             ? await _sql.MarkAsFailedAsync(input.TessageId, input.TessageTypeId, null, utc, CancellationToken.None).caf()
             : await _sql.DeleteHandledAsync(input.TessageId, CancellationToken.None).caf();
@@ -68,9 +68,6 @@ sealed class TommandExecutionJournal(ITessagingSqlLayer.IInboxSqlLayer sql, Tomm
       });
    }
 
-   ///<summary>A locking read settles an uncertain commit. If the operation rolled back, its live caller still owns
-   /// the failure, decision or result, so retries that same write once. A repeated rollback faults the endpoint with
-   /// the original row recoverable. A repeated lost reply is settled too.</summary>
    async Task TransitionAsync(TessageId id, AttemptState expected, AttemptState? next, Func<IUnitOfWorkResolver, Task> work)
    {
       for(var attempt = 1; ; attempt++)

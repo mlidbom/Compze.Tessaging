@@ -46,13 +46,13 @@ partial class PgSqlOutboxSqlLayer
          CONSTRAINT IX_{tables.Prefix}_OutboxStreamPosition UNIQUE ( {Dispatch.EndpointId}, {Dispatch.DeliveryStreamSequenceNumber} )
        )
        """,
-      //The rows the outbox's numbering has yet to number, which a round reads.
+      //The rows that have no sequence number yet. Each numbering round of the outbox reads them.
       $"""
        CREATE INDEX IF NOT EXISTS IX_{tables.Prefix}_OutboxUnnumbered ON {tables.OutboxTessageDispatching} ( {Dispatch.TessageId} )
            WHERE {Dispatch.DeliveryStreamSequenceNumber} IS NULL
        """,
-      //One row per receiver peer: the last sequence number assigned in that pair's delivery stream, which a round of the outbox's
-      //numbering advances as it numbers the pair's committed rows.
+      //One row for each receiving peer: the last sequence number assigned in the delivery stream to it. A numbering round of the
+      //outbox advances it when it numbers the committed rows for that peer.
       $"""
        CREATE TABLE IF NOT EXISTS {tables.OutboxDeliveryStreamCounters}
        (
@@ -62,7 +62,8 @@ partial class PgSqlOutboxSqlLayer
         PRIMARY KEY ( {Counter.EndpointId} )
        )
        """,
-      //One row, a mark, for each tevent held for a required peer. No foreign key: every deletion of a dispatching row would look for a mark.
+      //One row, called a mark, for each tevent held for a required peer. It has no foreign key, because each deletion of a
+      //dispatching row would then have to search this table for a mark.
       $"""
        CREATE TABLE IF NOT EXISTS {tables.OutboxHeldTevents}
        (
@@ -73,7 +74,8 @@ partial class PgSqlOutboxSqlLayer
         PRIMARY KEY ( {Held.EndpointId}, {Held.TessageId} )
        )
        """,
-      //What could match the type of each held tevent as it was published: one row for each type in a type closure.
+      //The types by which subscriptions could match each held tevent, as they were when it was published: one row for each type
+      //in a type closure.
       $"""
        CREATE TABLE IF NOT EXISTS {tables.OutboxHeldTeventTypeClosures}
        (

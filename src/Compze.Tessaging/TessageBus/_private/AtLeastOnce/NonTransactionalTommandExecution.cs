@@ -13,8 +13,6 @@ using Compze.Tessaging.TessageBus._internal.AtLeastOnce;
 
 namespace Compze.Tessaging.TessageBus._private.AtLeastOnce;
 
-///<summary>Runs a claimed tommand in its own scope, joins the invocation, and settles its durable outcome.
-/// A timeout is recorded even if the cancelled delegate still blocks its registration and the endpoint's stop.</summary>
 sealed class NonTransactionalTommandExecution(NonTransactionalTommandRunner runner, TransportTessage.Incoming input,
                                               EndpointId sender, NonTransactionalTommandRegistration registration, IAtLeastOnceTommand tommand)
 {
@@ -51,7 +49,8 @@ sealed class NonTransactionalTommandExecution(NonTransactionalTommandRunner runn
             return await DecideAfterFailureAsync(failure, exception, stopping).caf();
          }
 
-         //A binding failure here faults the endpoint and leaves the claim recoverable. Only a consumer method's failure uses the policy.
+         //If the handler's dependencies could not be bound, this throws. That is fatal to the endpoint, and the claim can be
+         //recovered. The retry policy applies only when the consumer's handler itself fails.
          var result = (await invocation.caf())._assert().NotNull();
          await _runner.Journal.CompleteAsync(_input, claim.State, result, markedFailedUtc: null).caf();
          return new Outcome();
@@ -59,20 +58,20 @@ sealed class NonTransactionalTommandExecution(NonTransactionalTommandRunner runn
       finally { await lifetime.DisposeAsync().caf(); }
    }
 
-   async Task<Outcome> SettleTimeoutAsync(AttemptState begun, Task invocation, TommandHandlingAttemptLifetime lifetime, CancellationToken stopping)
+   async Task<Outcome> SettleTimeoutAsync(AttemptState startedAttempt, Task invocation, TommandHandlingAttemptLifetime lifetime, CancellationToken stopping)
    {
-      var timeout = new TimeoutException($"Attempt {begun.Number} of tommand {_input.TessageId} exceeded {_registration.HandlingAttemptTimeout}. The endpoint is joining the cancelled handler before any new attempt.");
+      var timeout = new TimeoutException($"Attempt {startedAttempt.Number} of tommand {_input.TessageId} exceeded its timeout of {_registration.HandlingAttemptTimeout}, and was cancelled. The endpoint waits for its handler to end before it starts a new attempt.");
       this.Log().Warning(timeout, timeout.Message);
       AttemptState failure;
-      try { failure = await RecordFailureAsync(begun, timeout, lifetime, timedOut: true).caf(); }
+      try { failure = await RecordFailureAsync(startedAttempt, timeout, lifetime, timedOut: true).caf(); }
       finally { await invocation.caf(ConfigureAwaitOptions.SuppressThrowing); }
       return await DecideAfterFailureAsync(failure, timeout, stopping).caf();
    }
 
-   async Task<AttemptState> RecordFailureAsync(AttemptState begun, Exception exception, TommandHandlingAttemptLifetime lifetime, bool timedOut)
+   async Task<AttemptState> RecordFailureAsync(AttemptState startedAttempt, Exception exception, TommandHandlingAttemptLifetime lifetime, bool timedOut)
    {
-      var failure = begun.WithFailure(HandlingFailure.FromException(exception), lifetime.Elapsed, lifetime.EndedUtc, timedOut);
-      await _runner.Journal.RecordFailureAsync(_input.TessageId, begun, failure).caf();
+      var failure = startedAttempt.WithFailure(HandlingFailure.FromException(exception), lifetime.Elapsed, lifetime.EndedUtc, timedOut);
+      await _runner.Journal.RecordFailureAsync(_input.TessageId, startedAttempt, failure).caf();
       _runner.Administration.PublishTessageHandlingAttemptFailed(CreateFailureDescription(failure), exception);
       return failure;
    }
@@ -80,26 +79,27 @@ sealed class NonTransactionalTommandExecution(NonTransactionalTommandRunner runn
    internal async Task<Outcome> DecideAfterFailureAsync(AttemptState failure, Exception? originalException, CancellationToken stopping)
    {
       stopping.ThrowIfCancellationRequested();
-      //The policy sees the original input even if the failed handler changed its copy; the same input is available after a restart.
+      //The policy gets the original input, even if the failed handler changed its copy. The same input is available after a
+      //restart.
       var tommand = _runner.ReadTommand(_input);
       var decision = _registration.Decide(tommand, failure.CreateFailedAttempt(tommand.Id));
       if(decision.Delay is {} delay)
       {
          var retry = failure.RetryAfter(delay);
          await _runner.Journal.RetryAsync(tommand.Id, failure, retry).caf();
-         LogRetry($"Handling tommand {tommand.Id}, sent by endpoint {_sender}, failed. It is retried in {delay}: {failure.FailedHandlingAttempts} handling attempts of it have failed, for {failure.FailingDuration}.");
+         LogRetry($"Handling tommand {tommand.Id}, sent by endpoint {_sender}, failed. It is retried in {delay}. So far, {failure.FailedHandlingAttempts} handling attempts have failed, over a period of {failure.FailingDuration}.");
          return new Outcome(retry.RetryDueUtc);
       }
 
       var lastFailure = failure.LastFailure;
       var result = _registration.OnGivingUp(tommand, new GivingUpContext(lastFailure, _runner.Clock.TimeProvider))._assert().NotNull();
-      var utc = _runner.Clock.UtcNowToStore;
+      var utc = _runner.Clock.UtcNowWithStoragePrecision;
       await _runner.Journal.CompleteAsync(_input, failure, result, utc).caf();
-      LogMarkedFailed($"Marked tommand {tommand.Id}, sent by endpoint {_sender}, failed: its retry policy gave up on it after {failure.FailedHandlingAttempts} failed handling attempts, for {failure.FailingDuration}.");
+      LogMarkedFailed($"Marked tommand {tommand.Id}, sent by endpoint {_sender}, as failed: its retry policy gave up on it after {failure.FailedHandlingAttempts} failed handling attempts, over a period of {failure.FailingDuration}.");
       _runner.Administration.PublishTessageMarkedFailed(CreateFailureDescription(failure), utc, lastFailure);
       return new Outcome(terminalFailure: originalException ?? new InvalidOperationException(lastFailure.ToString()));
 
-      //After a restart the decision is made on the failure the store recorded, with no exception at hand.
+      //originalException is null when the decision is made after a restart, from the failure that the store recorded.
       void LogRetry(string message)
       {
          if(originalException != null) this.Log().Warning(originalException, message);

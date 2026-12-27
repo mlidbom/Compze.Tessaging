@@ -15,10 +15,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.Specifications.Typermedia;
 
-///<summary>The synchronous <c>Get</c> and <c>Post</c> of <see cref="IRemotableTypermediaNavigator"/>, of a type the endpoint serves itself,<br/>
-/// run the handler on the calling thread, and so only a handler registered in its synchronous form: waiting for an asynchronous one<br/>
-/// needs a free thread-pool thread, and stalls while the pool is busy. On encountering a handler registered in its asynchronous form, they fail at<br/>
-/// once, before the handler runs, saying to call <c>GetAsync</c> or <c>PostAsync</c>.</summary>
 public class Given_an_endpoint_navigating_typermedia_it_serves_itself_through_handlers_registered_in_their_asynchronous_forms : UniversalTestBase
 {
    readonly TestingEndpointHost _host;
@@ -88,17 +84,17 @@ public class Given_an_endpoint_navigating_typermedia_it_serves_itself_through_ha
 
    static string GetRejectionMessage(Action synchronousCall) => Invoking(synchronousCall).Must().Throw<InvalidOperationException>().Which.Message;
 
-   static bool IdentifiesTessageAndAsyncMethod<TTessage>(string rejection, string asynchronousForm) =>
-      rejection.Contains(typeof(TTessage).Name, StringComparison.Ordinal) && rejection.Contains(asynchronousForm, StringComparison.Ordinal);
+   static bool HasTessageTypeAndAsyncMethod<TTessage>(string rejection, string asyncMethod) =>
+      rejection.Contains(typeof(TTessage).Name, StringComparison.Ordinal) && rejection.Contains(asyncMethod, StringComparison.Ordinal);
 
    [PCT] public void getting_the_tuery_synchronously_fails_saying_to_call_GetAsync() =>
-      GetRejectionMessage(GetTuerySynchronously).Must().Satisfy(it => IdentifiesTessageAndAsyncMethod<NumberTuery>(it, nameof(IRemotableTypermediaNavigator.GetAsync)));
+      GetRejectionMessage(GetTuerySynchronously).Must().Satisfy(it => HasTessageTypeAndAsyncMethod<NumberTuery>(it, nameof(IRemotableTypermediaNavigator.GetAsync)));
 
    [PCT] public void posting_the_tommand_with_a_result_synchronously_fails_saying_to_call_PostAsync() =>
-      GetRejectionMessage(PostResultTommandSynchronously).Must().Satisfy(it => IdentifiesTessageAndAsyncMethod<RecordNumberTommand>(it, nameof(IRemotableTypermediaNavigator.PostAsync)));
+      GetRejectionMessage(PostResultTommandSynchronously).Must().Satisfy(it => HasTessageTypeAndAsyncMethod<RecordNumberTommand>(it, nameof(IRemotableTypermediaNavigator.PostAsync)));
 
    [PCT] public void posting_the_tommand_without_a_result_synchronously_fails_saying_to_call_PostAsync() =>
-      GetRejectionMessage(PostVoidTommandSynchronously).Must().Satisfy(it => IdentifiesTessageAndAsyncMethod<RecordNumberVoidTommand>(it, nameof(IRemotableTypermediaNavigator.PostAsync)));
+      GetRejectionMessage(PostVoidTommandSynchronously).Must().Satisfy(it => HasTessageTypeAndAsyncMethod<RecordNumberVoidTommand>(it, nameof(IRemotableTypermediaNavigator.PostAsync)));
 
    public class after_each_synchronous_call_is_rejected : Given_an_endpoint_navigating_typermedia_it_serves_itself_through_handlers_registered_in_their_asynchronous_forms
    {

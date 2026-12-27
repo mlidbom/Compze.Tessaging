@@ -21,11 +21,6 @@ using Compze.TypeIdentifiers;
 
 namespace Compze.Tessaging.InternalSpecifications;
 
-///<summary>Recording a peer's advertisement is what satisfies a handler's waiting send: a handling transaction can sit inside<br/>
-/// its open unit of work awaiting exactly the peer knowledge the recording provides, so the recording must complete while such<br/>
-/// a transaction is open: its reads run unenlisted, and its save commits in a transaction of its own. This specification pins<br/>
-/// that: the recording is awaited <em>inside</em> an open transaction that wrote the domain database, so were the recording ever<br/>
-/// to queue behind that transaction, it would deadlock here until the timeout fails the specification.</summary>
 public class Given_an_open_transaction_that_wrote_the_domain_database : UniversalTestBase
 {
    static readonly EndpointId UndiscoveredPeerId = new(Guid.Parse("CEA2F22C-1E90-438D-9318-5A46774ABF9A"));
@@ -62,14 +57,15 @@ public class Given_an_open_transaction_that_wrote_the_domain_database : Universa
 
       await TransactionScopeBX.ExecuteAsync(async () =>
       {
-         //The transaction's write: an inbox admission, the same kind of write a handling transaction's claim performs.
+         //The transaction writes an inbox admission, which is the same kind of write as the claim of a handling transaction.
          var position = new DeliveryStreamPosition(AdmittedTommandSenderId, sequenceNumber: 1, predecessorSequenceNumber: 0);
          var batch = new InboxBatch([(tommand.Id, tommandTypeId, serializedTommand, position)]);
          (await inbox.AdmitAsync(batch)).NewTessages.Must().Be(1);
 
-         //Awaited inside the still-open scope: a recording that queued behind the domain database's write path could never
-         //complete before this scope does, so it would burn the whole timeout and fail the specification.
-         await peerRegistry.RecordAdvertisementAsync(new EndpointInformation("NeverMetPeer", UndiscoveredPeerId, []), CancellationToken.None)
+         //Awaited while the scope is still open. If recording the advertisement had to wait for this transaction's write to the
+         //domain database, it could never complete before the scope does. The timeout would then expire, and the specification
+         //would fail.
+         await peerRegistry.RecordAdvertisementAsync(new EndpointInformation("NeverMetPeer", UndiscoveredPeerId, [], new SubscriptionNotificationSupport(Guid.CreateVersion7(), [])), CancellationToken.None)
                            .WaitWithTimeoutDumpAsync(TimeSpan.FromSeconds(10), "recording an undiscovered peer's advertisement inside an open transaction that wrote the domain database");
       });
 

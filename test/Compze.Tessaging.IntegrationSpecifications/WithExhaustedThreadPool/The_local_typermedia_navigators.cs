@@ -1,0 +1,94 @@
+using Compze.DependencyInjection;
+using Compze.Must;
+using Compze.Tessaging.Typermedia;
+using Compze.Tests.Infrastructure.Threading;
+using Compze.Threading.Testing;
+using Compze.Tests.Infrastructure.XUnit;
+using Compze.Tessaging.IntegrationSpecifications.Engine;
+using Compze.Tessaging.IntegrationSpecifications.InProcess;
+using Xunit;
+using static Compze.Must.MustActions;
+using Compze.UnitOfWork;
+
+#pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
+
+namespace Compze.Tessaging.IntegrationSpecifications.WithExhaustedThreadPool;
+
+public class The_local_typermedia_navigators : Given_a_container_composing_a_LocalTessagingEngine
+{
+   readonly List<string> _registeredGreeters = [];
+
+   RegisteredGreeterCount RegisterGreeter(RegisterGreeterAndGetTotalCountStrictlyLocalTommand tommand)
+   {
+      _registeredGreeters.Add(tommand.Name);
+      return new RegisteredGreeterCount(_registeredGreeters.Count);
+   }
+
+   string GetGreetingViaNavigatorSession() =>
+      ExhaustedThreadPool.RunWithTimeoutDump(() => Container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.Resolve<ILocalTypermediaNavigatorSession>().Execute(new GetGreetingStrictlyLocalTuery { Name = "World" }).Message));
+
+   int RegisterGreeterAndGetCountViaNavigatorSession() =>
+      ExhaustedThreadPool.RunWithTimeoutDump(() => Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<ILocalTypermediaNavigatorSession>().Execute(new RegisterGreeterAndGetTotalCountStrictlyLocalTommand { Name = "Greta" }).Value));
+
+   string GetGreetingViaIndependentNavigator() =>
+      ExhaustedThreadPool.RunWithTimeoutDump(() => Container.RootResolver.Resolve<IIndependentLocalTypermediaNavigator>().Execute(new GetGreetingStrictlyLocalTuery { Name = "World" }).Message);
+
+   int RegisterGreeterAndGetCountViaIndependentNavigator() =>
+      ExhaustedThreadPool.RunWithTimeoutDump(() => Container.RootResolver.Resolve<IIndependentLocalTypermediaNavigator>().Execute(new RegisterGreeterAndGetTotalCountStrictlyLocalTommand { Name = "Greta" }).Value);
+
+   [Collection(nameof(ExhaustedThreadPoolSpecifications))]
+   public class with_synchronous_handlers : The_local_typermedia_navigators
+   {
+      public with_synchronous_handlers() =>
+         ComposeContainerWithEngine(engine => engine.RegisterTypermediaHandlers(handle =>
+         {
+            handle.Tueries.ForTuery((GetGreetingStrictlyLocalTuery tuery) => new Greeting { Message = $"Hello {tuery.Name}!" });
+            handle.Tommands.ForTommand((RegisterGreeterAndGetTotalCountStrictlyLocalTommand tommand) => RegisterGreeter(tommand));
+         }));
+
+      [PCT] public void a_synchronous_tuery_through_the_navigator_session_returns_the_handlers_result() =>
+         GetGreetingViaNavigatorSession().Must().Be("Hello World!");
+
+      [PCT] public void a_synchronous_tommand_through_the_navigator_session_returns_the_handlers_result() =>
+         RegisterGreeterAndGetCountViaNavigatorSession().Must().Be(1);
+
+      [PCT] public void a_synchronous_tuery_through_the_independent_navigator_returns_the_handlers_result() =>
+         GetGreetingViaIndependentNavigator().Must().Be("Hello World!");
+
+      [PCT] public void a_synchronous_tommand_through_the_independent_navigator_returns_the_handlers_result() =>
+         RegisterGreeterAndGetCountViaIndependentNavigator().Must().Be(1);
+   }
+
+   [Collection(nameof(ExhaustedThreadPoolSpecifications))]
+   public class with_handlers_registered_in_their_asynchronous_forms : The_local_typermedia_navigators
+   {
+      public with_handlers_registered_in_their_asynchronous_forms() =>
+         ComposeContainerWithEngine(engine => engine.RegisterTypermediaHandlers(handle =>
+         {
+            handle.Tueries.ForTuery(async (GetGreetingStrictlyLocalTuery tuery) =>
+            {
+               await Task.Yield();
+               return new Greeting { Message = $"Hello {tuery.Name}!" };
+            });
+            handle.Tommands.ForTommand(async (RegisterGreeterAndGetTotalCountStrictlyLocalTommand tommand) =>
+            {
+               await Task.Yield();
+               return RegisterGreeter(tommand);
+            });
+         }));
+
+      static string GetRejectionMessage(Action synchronousCall) => Invoking(synchronousCall).Must().Throw<InvalidOperationException>().Which.Message;
+
+      [PCT] public void a_synchronous_tuery_through_the_navigator_session_fails_saying_to_call_ExecuteAsync() =>
+         GetRejectionMessage(() => GetGreetingViaNavigatorSession()).Must().Contain(nameof(ILocalTypermediaNavigatorSession.ExecuteAsync));
+
+      [PCT] public void a_synchronous_tommand_through_the_navigator_session_fails_saying_to_call_ExecuteAsync() =>
+         GetRejectionMessage(() => RegisterGreeterAndGetCountViaNavigatorSession()).Must().Contain(nameof(ILocalTypermediaNavigatorSession.ExecuteAsync));
+
+      [PCT] public void a_synchronous_tuery_through_the_independent_navigator_fails_saying_to_call_ExecuteAsync() =>
+         GetRejectionMessage(() => GetGreetingViaIndependentNavigator()).Must().Contain(nameof(IIndependentLocalTypermediaNavigator.ExecuteAsync));
+
+      [PCT] public void a_synchronous_tommand_through_the_independent_navigator_fails_saying_to_call_ExecuteAsync() =>
+         GetRejectionMessage(() => RegisterGreeterAndGetCountViaIndependentNavigator()).Must().Contain(nameof(IIndependentLocalTypermediaNavigator.ExecuteAsync));
+   }
+}

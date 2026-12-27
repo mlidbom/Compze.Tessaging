@@ -4,7 +4,6 @@ using Compze.TypeIdentifiers;
 
 namespace Compze.Tests.AbstractionsOnlyTapi;
 
-///<summary>The type identity of this tapi's tessage types: an assembly declares exactly one mapper.</summary>
 #pragma warning disable CA1812 // Instantiated via reflection through the [assembly: AssemblyTypeMapper(typeof(...))] attribute.
 class AssemblyTypeMapper : IAssemblyTypeMapper
 {

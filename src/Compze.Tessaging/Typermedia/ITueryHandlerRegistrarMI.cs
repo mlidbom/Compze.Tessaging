@@ -5,7 +5,7 @@ using static Compze.Tessaging.Engine.HandlerRegistration._private.HandlerBinder<
 
 namespace Compze.Tessaging.Typermedia;
 
-///<summary>Registers tuery handlers whose parameters are resolved from the scope.</summary>
+///<summary>Registers handlers whose parameters after the tuery are resolved from the scope.</summary>
 public static class ITueryHandlerRegistrarMI
 {
    extension(ITueryHandlerRegistrar @this)

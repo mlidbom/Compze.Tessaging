@@ -3,31 +3,22 @@ using System.Net.Sockets;
 
 namespace Compze.Tests.Infrastructure.Net;
 
-///<summary>Starts a <see cref="TcpListener"/> on the loopback address, at a port the operating system picks: what a<br/>
-/// specification's stand-in for an endpoint or a peer listens with.</summary>
-///<remarks>When Windows fails the bind with <see cref="SocketError.NoBufferSpaceAvailable"/> (WSAENOBUFS, 10055), it binds<br/>
-/// once more. On some Windows machines, such as those that run Hyper-V, Windows fails about one bind to a free port in<br/>
-/// 16,000 so, while thousands of ports are free, and a specification would fail as often.</remarks>
-///<remarks>Compze's own listeners retry the same way through <c>TcpListeningSocket</c> in Compze.Tessaging, the production<br/>
-/// one, whose documentation says what in Windows fails the bind. This is a second copy of that retry because the type is<br/>
-/// internal, and specification projects can't reach Compze's internals.</remarks>
 public static class EphemeralPortTcpListener
 {
-   ///<summary>The caller owns the listener. <see cref="TcpListener.LocalEndpoint"/> reports the selected port.</summary>
    public static TcpListener StartOnLoopback()
    {
       try
       {
-         return StartedOnce();
+         return StartNewListener();
       }
       catch(SocketException bindFailure) when(bindFailure.SocketErrorCode == SocketError.NoBufferSpaceAvailable)
       {
          //hack: Windows' port tracker fails a bind to port 0 whose random pick is 65535 with WSAENOBUFS. See
          //   windows-port-tracker-fails-a-random-port in dev_docs/hacks-and-fragile-ways.md.
-         return StartedOnce();
+         return StartNewListener();
       }
 
-      static TcpListener StartedOnce()
+      static TcpListener StartNewListener()
       {
          var listener = new TcpListener(IPAddress.Loopback, port: 0);
          try
@@ -35,7 +26,7 @@ public static class EphemeralPortTcpListener
             listener.Start();
             return listener;
          }
-         catch //Resource cleanup, not handling: a listener whose bind failed still holds its socket, and no caller came to own it.
+         catch //This only releases the socket and rethrows. A listener that failed to bind still holds its socket, and no caller has received the listener.
          {
             listener.Dispose();
             throw;

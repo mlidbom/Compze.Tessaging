@@ -40,6 +40,9 @@
     <Project Path="test/Compze.Tessaging.Specifications/Compze.Tessaging.Specifications.csproj" />
     <Project Path="test/Compze.Tessaging.StoredFormats.Specifications/Compze.Tessaging.StoredFormats.Specifications.csproj" />
   </Folder>
+  <Folder Name="/Website/">
+    <Project Path="website/Compze.Tessaging.Website/Compze.Tessaging.Website.csproj" />
+  </Folder>
   <Folder Name="/_Tests/">
     <Project Path="test/Compze.Tests.AbstractionsOnlyTapi/Compze.Tests.AbstractionsOnlyTapi.csproj" />
     <Project Path="test/Compze.Tests.AcrossMachines.Lab/Compze.Tests.AcrossMachines.Lab.csproj" />

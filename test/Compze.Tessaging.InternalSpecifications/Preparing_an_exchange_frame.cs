@@ -42,8 +42,8 @@ public class Preparing_an_exchange_frame
       using var bytes = new MemoryStream();
       ExchangeFraming.EncodeResponse(response).Write(bytes, 19);
       bytes.Position = 0;
-      var (id, reply) = ExchangeFraming.ReadResponse(bytes);
+      var (id, reply) = ExchangeFraming.ReadResponseOrStopNotice(bytes);
       id.Must().Be(19UL);
-      return reply;
+      return reply!;
    }
 }

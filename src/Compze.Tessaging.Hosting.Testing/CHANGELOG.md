@@ -4,11 +4,86 @@ All notable changes to Compze.Tessaging.Hosting.Testing will be documented in th
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 0.121.3-alpha
+
+- **The texts of some exceptions are reworded,** in shorter sentences and standard technical English. The exception types and the values in the
+  messages are unchanged. If your tests look for a text, check them.
+
+## 0.121.2-alpha
+
+- **The documentation comments and the README are rewritten,** and nearly every public type and member has a documentation comment now. No public type or member
+  changed.
+
+## 0.121.1-alpha
+
+- No changes of its own: every release publishes all the packages of Compze.Tessaging's repository.
+
+## 0.121.0-alpha
+
+- No changes of its own: every release publishes all the packages of Compze.Tessaging's repository.
+
+## 0.120.0-alpha
+
+- **Async work passed to `IScopeFactoryMI.ExecuteInIsolatedScope` no longer compiles,** as this version requires a newer
+  Compze.DependencyInjection. Such a call could dispose the scope while the work was still using it. The compile error, CS0619, names the async form
+  to use. Nothing changes at run time, and this package's own API is unchanged.
+- **Requires newer versions of the packages it is built on. Raise those that you reference yourself together with it:**
+  - Compze.DependencyInjection 0.76.0-alpha (was 0.75.0-alpha). Raise Compze.DependencyInjection.Microsoft or
+    Compze.DependencyInjection.Autofac, whichever you use, to that version too: each requires exactly its own version of
+    Compze.DependencyInjection.
+
+## 0.119.1-alpha
+
+- No changes of its own: every release publishes all the packages of Compze.Tessaging's repository.
+
+## 0.119.0-alpha
+
+- No changes of its own: every release publishes all the packages of Compze.Tessaging's repository.
+
+## 0.118.0-alpha
+
+- No changes of its own: every release publishes all the packages of Compze.Tessaging's repository.
+
+## 0.117.2-alpha
+
+- **Fixed: on SQL Server, disposing a `TestingEndpointHost` could now and then throw although nothing had failed,** and so fail a test
+  that had passed. It could happen when an endpoint declares required peers, and its normal stop was taken for a fatal failure. The fix
+  is in Compze.Tessaging.MicrosoftSql: see its changelog.
+
+## 0.117.1-alpha
+
+- **Fixed: on Windows over TCP, disposing a `TestingEndpointHost` could now and then throw although nothing had failed,** and so fail a
+  test that had passed. An endpoint's normal stop was taken for a fatal failure. The fix is in Compze.Tessaging: see its changelog.
+
+## 0.117.0-alpha
+
+- **No longer brings in Compze.Contracts,** which came with Compze.Threading, Compze.DependencyInjection and
+  Compze.TypeIdentifiers. If your code uses Compze.Contracts and got it only through this package, it no longer compiles:
+  reference Compze.Contracts 0.8.0 yourself.
+- **The assertion exceptions that Compze.Threading and Compze.DependencyInjection throw change type.**
+  `StateAssertionFailedException` and `ArgumentAssertionFailedException` are those of `Compze.Internals.Contracts.Exceptions`
+  now, and were those of `Compze.Contracts.Exceptions`. They report a bug in the calling code, such as registering a
+  component after the container was built. A specification that names an old type fails, and a `catch` that names one catches
+  nothing, and both still compile while something else brings in Compze.Contracts. Name the .NET exception that it derives
+  from instead, which works before and after the upgrade: `InvalidOperationException` for the first, and `ArgumentException`
+  for the second.
+- **Requires newer versions of the packages it is built on. Raise those that you reference yourself together with it:**
+  - Compze.Threading 0.33.0 (was 0.32.1) and Compze.Threading.Interprocess 0.34.0-alpha (was 0.33.2-alpha). Always raise
+    these two together: each version of Compze.Threading.Interprocess requires one exact version of Compze.Threading.
+  - Compze.DependencyInjection 0.75.0-alpha (was 0.74.0-alpha). Raise Compze.DependencyInjection.Microsoft or
+    Compze.DependencyInjection.Autofac, whichever you use, to that version too: each requires exactly its own version of
+    Compze.DependencyInjection.
+  - Compze.Internals.SystemBX 0.112.0-alpha (was 0.111.0-alpha).
+
+## 0.116.1-alpha
 
 **Compze.Tessaging.Hosting.Testing is now released from [mlidbom/Compze.Tessaging](https://github.com/mlidbom/Compze.Tessaging), with a version that it shares
-with the other packages released there.** Its package id, namespaces and code are those of 0.116.0-alpha. Raise it together with
+with the other packages released there.** Its package id and namespaces are those of 0.116.0-alpha. Raise it together with
 Compze's packages: those up to 0.116.0-alpha require it at exactly their own version.
+
+- **Fixed: disposing a `TestingEndpointHost` no longer fails because another program holds a file of its endpoint registry for a
+  moment,** as a virus scanner can on Windows. The host tries for up to 10 seconds to delete it. If a file is still held then, the
+  exception names the file and the processes that hold it.
 
 ## 0.116.0-alpha
 

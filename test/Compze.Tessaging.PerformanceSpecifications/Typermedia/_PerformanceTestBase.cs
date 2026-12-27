@@ -33,14 +33,14 @@ public abstract class PerformanceTestBase : UniversalTestBase
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequirePerformanceSpecificationTypeMappings();
 
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
-         .ForTuery((MyRemoteTuery _) => new MyTueryResult())
-         .ForTuery((MyLocalStrictlyLocalTuery _) => new MyTueryResult());
+         .ForTuery((RemoteTuery _) => new TueryResult())
+         .ForTuery((LocalTuery _) => new TueryResult());
    }
 
    protected override async Task InitializeAsyncInternal()
    {
       await Host.StartAsync().caf();
-      Client = await MatrixTypermediaClient.ConnectToAsync(ServerEndpoint.Address!, registrar => registrar.RequirePerformanceSpecificationTypeMappings()).caf();
+      Client = MatrixTypermediaClient.Build(ServerEndpoint.Address!, registrar => registrar.RequirePerformanceSpecificationTypeMappings());
    }
 
    protected override async Task DisposeAsyncInternal()
@@ -49,7 +49,7 @@ public abstract class PerformanceTestBase : UniversalTestBase
       await Host.DisposeAsync().caf();
    }
 
-   protected internal class MyRemoteTuery : Remotable.NonTransactional.Tueries.Tuery<MyTueryResult>;
-   protected internal class MyLocalStrictlyLocalTuery : StrictlyLocal.Tueries.StrictlyLocalTuery<MyLocalStrictlyLocalTuery, MyTueryResult>;
-   protected internal class MyTueryResult;
+   protected internal class RemoteTuery : Remotable.NonTransactional.Tueries.Tuery<TueryResult>;
+   protected internal class LocalTuery : StrictlyLocal.Tueries.StrictlyLocalTuery<LocalTuery, TueryResult>;
+   protected internal class TueryResult;
 }

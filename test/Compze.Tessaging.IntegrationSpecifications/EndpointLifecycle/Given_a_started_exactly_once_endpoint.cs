@@ -16,9 +16,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.IntegrationSpecifications.EndpointLifecycle;
 
-///<summary>Stopping an endpoint (<see cref="IEndpoint.StopAsync"/>) is the mirror of starting it, and a step of its own<br/>
-/// before disposal: a stopped endpoint serves nothing, while its container keeps serving, and it holds its process lock, until<br/>
-/// the endpoint is disposed — so a caller whose components are bound to one thread stops first, then disposes from that thread.</summary>
 public class Given_a_started_exactly_once_endpoint : UniversalTestBase
 {
    readonly IDependencyInjectionContainer _rootContainer;
@@ -27,8 +24,8 @@ public class Given_a_started_exactly_once_endpoint : UniversalTestBase
 
    public Given_a_started_exactly_once_endpoint()
    {
-      //One root container for every host the specifications create: the database pool lives in it, so an endpoint with the
-      //same identity on a second host joins the same domain database - the one the process lock is held in.
+      //The hosts that the specifications create share one root container, because it contains the database pool. So an endpoint
+      //with the same identity in a second host uses the same domain database, in which the process lock is held.
       _rootContainer = TestEnv.DIContainer.CreateTestingContainerBuilder()
                               ._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded())
                               .Build();
@@ -48,7 +45,6 @@ public class Given_a_started_exactly_once_endpoint : UniversalTestBase
       }
    }
 
-   ///<summary>A component of the endpoint's container that records the thread its disposal runs on.</summary>
    sealed class DisposalThreadRecorder : IDisposable
    {
       public int? DisposingThreadId { get; private set; }
@@ -78,7 +74,7 @@ public class Given_a_started_exactly_once_endpoint : UniversalTestBase
            .Which.Message.Must().Contain($"Endpoint '{StoppedEndpointDeclaration.Name}' ({StoppedEndpointDeclaration.Id}) has been disposed");
 
       [PCT] public async Task awaiting_readiness_throws_ObjectDisposedException() =>
-         await InvokingAsync(() => _endpoint.AwaitReadinessAsync(ReadinessTypes.From(typeof(MyTuery)))).Must().ThrowAsync<ObjectDisposedException>();
+         await InvokingAsync(() => _endpoint.AwaitReadinessAsync(ReadinessTypes.From(typeof(SampleTuery)))).Must().ThrowAsync<ObjectDisposedException>();
    }
 
    public class after_it_stops : Given_a_started_exactly_once_endpoint
@@ -100,7 +96,7 @@ public class Given_a_started_exactly_once_endpoint : UniversalTestBase
 
       [PCT] public async Task starting_it_again_fails_loud_stating_that_a_stopped_endpoint_never_starts_again() =>
          (await InvokingAsync(async () => await _endpoint.StartAsync()).Must().ThrowAsync<InvalidOperationException>())
-           .Which.Message.Must().Contain("a stopped endpoint never starts again");
+           .Which.Message.Must().Contain("A stopped endpoint cannot be started again");
 
       public class and_an_endpoint_with_the_same_identity_then_starts_on_another_host : after_it_stops
       {
@@ -156,9 +152,6 @@ public class Given_a_started_exactly_once_endpoint : UniversalTestBase
          [PCT] public void that_endpoint_runs_because_the_disposal_released_the_process_lock() => _otherHostEndpoint.IsRunning.Must().BeTrue();
       }
 
-      ///<summary>The scenario stopping exists for: a UI thread blocking on the disposal of an endpoint whose container holds<br/>
-      /// components bound to it. The container disposes the component it created last first, so the recorder - resolved after<br/>
-      /// the stop, created last - shows which thread the container's disposal began on.</summary>
       public class and_is_then_disposed_by_a_thread_blocking_on_the_disposal_after_resolving_a_disposable_component : after_it_stops
       {
          DisposalThreadRecorder _recorder = null!;
@@ -170,7 +163,7 @@ public class Given_a_started_exactly_once_endpoint : UniversalTestBase
             _recorder = _endpoint.ServiceLocator.Resolve<DisposalThreadRecorder>();
             _disposingThreadId = await Task.Run(() =>
             {
-#pragma warning disable VSTHRD002 // Disposing synchronously, to record the thread the endpoint disposes on, is what this specifies.
+#pragma warning disable VSTHRD002 // The specification requires a synchronous disposal, because it records the thread on which the endpoint is disposed.
                _endpoint.DisposeAsync().AsTask().GetAwaiter().GetResult();
 #pragma warning restore VSTHRD002
                return Environment.CurrentManagedThreadId;

@@ -6,6 +6,7 @@ using Compze.DependencyInjection;
 using Compze.Must;
 using Compze.Hosting.SameMachine;
 using Compze.Tessaging.Endpoints;
+using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tessaging.Hosting.Testing;
 using Compze.Tessaging.Typermedia;
@@ -32,7 +33,7 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls : UniversalT
       _server = new Server(_announcements.Registry);
       _endpoint = _host.RegisterEndpoint(_server);
       await _host.StartAsync();
-      _client = await MatrixTypermediaClient.ConnectToAsync(_endpoint.Address!, registrar => registrar.RequireTessagingSpecificationTypeMappings());
+      _client = MatrixTypermediaClient.Build(_announcements.Registry, registrar => registrar.RequireTessagingSpecificationTypeMappings());
    }
 
    protected override async Task DisposeAsyncInternal()
@@ -67,25 +68,25 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls : UniversalT
       {
          await Task.WhenAll(names.Select(name => _server.Call(name).Entered.Task)).WaitAsync(CallTimeout);
          var address = _endpoint.Address!;
-         var stopping = _endpoint.StopAsync();
+         var stopTask = _endpoint.StopAsync();
          using var timeout = new CancellationTokenSource(CallTimeout);
          while(_announcements.Registry.ServerEndpointAddresses.Contains(address))
             await Task.Delay(TimeSpan.FromMilliseconds(10), timeout.Token);
          _server.ReleaseAll();
          var results = await Task.WhenAll(calls).WaitAsync(timeout.Token);
          results.Select(result => result.Message).Must().SequenceEqual(names);
-         await stopping.WaitAsync(timeout.Token);
+         await stopTask.WaitAsync(timeout.Token);
       }
       finally { _server.ReleaseAll(); }
    }
 
-   [PCT] public async Task a_post_rejected_by_the_stopping_endpoint_can_execute_once_on_its_successor()
+   [PCT] public async Task a_post_rejected_by_the_stopping_endpoint_executes_once_on_its_successor()
    {
-      var running = _client.Navigator.GetAsync(new GreetingTuery { Name = "admitted" });
+      var runningCall = _client.Navigator.GetAsync(new GreetingTuery { Name = "admitted" });
       await _server.Call("admitted").Entered.Task.WaitAsync(CallTimeout);
       var address = _endpoint.Address!;
       _announcements.Registry.ServerEndpointAddresses.Contains(address).Must().BeTrue();
-      var stopping = _endpoint.StopAsync();
+      var stopTask = _endpoint.StopAsync();
       try
       {
          using var timeout = new CancellationTokenSource(CallTimeout);
@@ -94,20 +95,18 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls : UniversalT
             timeout.Token.ThrowIfCancellationRequested();
             _announcements.Registry.AwaitPossibleMembershipChange(TimeSpan.FromMilliseconds(100), timeout.Token);
          }
-         var post = RegisterGreeterTommand.Create("Greta");
-         await InvokingAsync(() => _client.Navigator.PostAsync(post)).Must().ThrowAsync<EndpointStoppingBeforeExecutionException>();
-         _server.Posts.Must().Be(0);
+         var postTask = _client.Navigator.PostAsync(RegisterGreeterTommand.Create("Greta"));
          _server.ReleaseAll();
-         (await running.WaitAsync(CallTimeout)).Message.Must().Be("admitted");
-         await stopping.WaitAsync(CallTimeout);
+         (await runningCall.WaitAsync(CallTimeout)).Message.Must().Be("admitted");
+         await stopTask.WaitAsync(CallTimeout);
 
          await using var successorHost = MatrixEndpointHost.Create();
-         var successor = new Server();
-         var serving = successorHost.RegisterEndpoint(successor);
+         var successor = new Server(_announcements.Registry);
+         successorHost.RegisterEndpoint(successor);
          await successorHost.StartAsync();
-         await _client.ConnectAsync(serving.Address!);
-         (await _client.Navigator.PostAsync(post)).Name.Must().Be("Greta");
+         (await postTask.WaitAsync(CallTimeout)).Name.Must().Be("Greta");
          successor.Posts.Must().Be(1);
+         _server.Posts.Must().Be(0);
       }
       finally { _server.ReleaseAll(); }
    }
@@ -120,7 +119,7 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls : UniversalT
       _server.Posts.Must().Be(1);
    }
 
-   static string IncompleteCharacter => char.ConvertFromUtf32(0x1F642)[..1];
+   static string UnpairedSurrogate => char.ConvertFromUtf32(0x1F642)[..1];
 
    [PCT] public async Task a_shared_framed_connection_preserves_other_calls_and_reuses_all_slots_after_an_unencodable_reply()
    {
@@ -129,8 +128,8 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls : UniversalT
       {
          await _server.Call("held").Entered.Task.WaitAsync(CallTimeout);
 
-         //The handler's failure detail, which no serializer writes, reaches the reply's frame encoder.
-         _server.PostFailure = new InvalidOperationException(IncompleteCharacter);
+         //No serializer writes the detail of the handler's failure, so it reaches the encoder of the reply's frame unchanged.
+         _server.PostFailure = new InvalidOperationException(UnpairedSurrogate);
          var failure = (await InvokingAsync(() => _client.Navigator.PostAsync(RegisterGreeterTommand.Create("failure detail")).WaitAsync(CallTimeout))
                               .Must().ThrowAsync<TessageHandlerFailedException>()).Which;
          failure.Message.Must().Contain(nameof(EncoderFallbackException));
@@ -146,16 +145,12 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls : UniversalT
       finally { _server.ReleaseAll(); }
    }
 
-   [PCT] public async Task connecting_to_the_retired_instance_fails_before_sending_without_waiting_out_the_connect_timeout()
+   [PCT] public async Task a_client_that_waits_for_no_endpoint_fails_to_call_the_retired_instance_without_waiting_out_the_connect_timeout()
    {
       var address = _endpoint.Address!;
       await _endpoint.StopAsync();
-      await InvokingAsync(ConnectToRetiredEndpointAsync).Must().ThrowAsync<TessageNotExecutedException>();
-
-      async Task ConnectToRetiredEndpointAsync()
-      {
-         await using var fresh = await MatrixTypermediaClient.ConnectToAsync(address, registrar => registrar.RequireTessagingSpecificationTypeMappings()).WaitAsync(TimeSpan.FromSeconds(5));
-      }
+      await using var fresh = MatrixTypermediaClient.Build(IEndpointRegistry.FromAddresses(address), registrar => registrar.RequireTessagingSpecificationTypeMappings(), handlerAvailabilityTimeout: TimeSpan.Zero);
+      await InvokingAsync(() => fresh.Navigator.GetAsync(new GreetingTuery()).WaitAsync(TimeSpan.FromSeconds(5))).Must().ThrowAsync<NoHandlerForTypermediaTypeException>();
    }
 
    sealed class Server(InterprocessEndpointRegistry? announcements = null, TimeProvider? clock = null) : BestEffortEndpointDeclaration<Server>, IEndpointIdentity

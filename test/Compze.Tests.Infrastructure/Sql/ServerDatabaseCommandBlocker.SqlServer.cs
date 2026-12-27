@@ -8,8 +8,7 @@ public sealed partial class ServerDatabaseCommandBlocker
 {
    sealed class SqlServer(SqlConnection holder, IReservedDatabase database) : ServerLock
    {
-      ///<summary>The lock of a session of its own on <paramref name="database"/>, which it opens.</summary>
-      internal static async Task<ServerLock> OpenedOnAsync(IReservedDatabase<SqlConnection> database) =>
+      internal static async Task<ServerLock> OpenAsync(IReservedDatabase<SqlConnection> database) =>
          new SqlServer((SqlConnection)await database.OpenIndependentSessionAsync().ConfigureAwait(false), database);
 
       internal override SqlConnection Holder { get; } = holder;

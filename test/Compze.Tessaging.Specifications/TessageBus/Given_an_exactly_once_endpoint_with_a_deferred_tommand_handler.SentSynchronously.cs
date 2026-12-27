@@ -9,12 +9,8 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Specifications.TessageBus;
 
-///<summary>The steps sent with the synchronous <see cref="IUnitOfWorkTommandSender.Send"/>: the endpoint's inbox admits each in its<br/>
-/// sender's unit of work, with synchronous commands, and handles it in one of its own once the sender has committed, as it does a<br/>
-/// step sent with <see cref="IUnitOfWorkTommandSender.SendAsync"/>.</summary>
 public abstract partial class Given_an_exactly_once_endpoint_with_a_deferred_tommand_handler
 {
-   ///<summary>Sends <paramref name="stepNumbers"/>' steps synchronously, in order, in one unit of work, which then commits.</summary>
    protected void SendSynchronouslyInUnitOfWork(params int[] stepNumbers) =>
       _endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
       {
@@ -23,7 +19,6 @@ public abstract partial class Given_an_exactly_once_endpoint_with_a_deferred_tom
             SendSynchronously(new DeferredStep(stepNumber), unitOfWork);
       });
 
-   ///<summary>Sends step <paramref name="stepNumber"/> synchronously in a unit of work that then throws, so that it rolls back.</summary>
    protected void SendSynchronouslyInRolledBackUnitOfWork(int stepNumber)
    {
       try
@@ -37,7 +32,8 @@ public abstract partial class Given_an_exactly_once_endpoint_with_a_deferred_tom
       catch(IntentionalUnitOfWorkRollbackException) {}
    }
 
-   //Registered before the send, so it runs before the hook with which the send makes the step ready to handle at the commit.
+   //Registered before the send, so that at the commit it runs before the callback with which the send makes the step ready to be
+   //handled.
    void SendSynchronously(DeferredStep step, IUnitOfWorkResolver unitOfWork)
    {
       unitOfWork.OnCommittedSuccessfully(() => _committedStepSends.Enqueue(step.Number));
@@ -57,7 +53,7 @@ public abstract partial class Given_an_exactly_once_endpoint_with_a_deferred_tom
 
       [PCT] public void the_handler_runs_in_a_unit_of_work_other_than_the_senders() => GetHandledStep(1).UnitOfWork.Must().NotBe(SendingUnitsOfWork.Single());
 
-      [PCT] public void the_handler_runs_once_the_sender_has_committed() => GetHandledStep(1).SenderHadCommitted.Must().BeTrue();
+      [PCT] public void the_handler_runs_once_the_sender_has_committed() => GetHandledStep(1).WasSenderCommitted.Must().BeTrue();
    }
 
    public class when_a_unit_of_work_sends_it_a_step_synchronously_and_rolls_back_and_another_then_sends_it_a_step_synchronously_and_commits : Given_an_exactly_once_endpoint_with_a_deferred_tommand_handler
@@ -70,7 +66,7 @@ public abstract partial class Given_an_exactly_once_endpoint_with_a_deferred_tom
          await HandledGate.AwaitPassedThroughCountEqualToAsync(1, timeout: HandlingTimeout);
       }
 
-      //Step 1 would be handled before step 2, which its sender sent after it, had it been admitted.
+      //If step 1 had been admitted, it would be handled before step 2, which the sender sent after it.
       [PCT] public void the_handler_handles_only_the_step_whose_sender_committed() => HandledStepNumbers.Must().SequenceEqual([2]);
    }
 

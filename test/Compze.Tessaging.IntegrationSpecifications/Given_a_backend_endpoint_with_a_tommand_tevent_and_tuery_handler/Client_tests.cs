@@ -10,19 +10,19 @@ public class Client_tests : EndpointHostTestBase
 {
    [PCT] public void Can_execute_tuery_via_Navigator()
    {
-      var result = Navigator.Get(new MyTuery());
+      var result = Navigator.Get(new SampleTuery());
       result.Must().NotBeNull();
    }
 
    [PCT] public void Can_post_tommand_via_Navigator()
    {
-      var result = Navigator.Post(MyAtMostOnceTypermediaTommandWithResult.Create());
+      var result = Navigator.Post(SampleAtMostOnceTypermediaTommandWithResult.Create());
       result.Must().NotBeNull();
    }
 
    [PCT] public void Can_execute_tuery_via_Navigator_using_NavigationSpecification()
    {
-      var result = Navigator.Navigate(NavigationSpecification.Get(new MyTuery()));
+      var result = Navigator.Navigate(NavigationSpecification.Get(new SampleTuery()));
       result.Must().NotBeNull();
    }
 }

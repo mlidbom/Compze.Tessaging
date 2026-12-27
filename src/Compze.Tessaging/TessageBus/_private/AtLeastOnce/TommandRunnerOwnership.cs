@@ -9,9 +9,6 @@ using Compze.Tessaging.TessageBus._internal.AtLeastOnce;
 
 namespace Compze.Tessaging.TessageBus._private.AtLeastOnce;
 
-///<summary>The right to run outside work for this endpoint and store. The machine-local lock covers the whole
-/// lifetime of every delegate. The durable generation fences database transitions, including after a lost
-/// database session. A generation closed after joining the delegates can be replaced on any machine.</summary>
 sealed class TommandRunnerOwnership(ITessagingSqlLayer.IInboxSqlLayer storage, EndpointId endpointId, TommandRunnerLockDomain lockDomain)
 {
    readonly ITessagingSqlLayer.IInboxSqlLayer _storage = storage;
@@ -19,7 +16,8 @@ sealed class TommandRunnerOwnership(ITessagingSqlLayer.IInboxSqlLayer storage, E
    readonly EndpointId _endpointId = endpointId;
    readonly Guid _generation = Guid.NewGuid();
    IProcessLockHold? _runnerLock;
-   //A failed stop can leave a writer alive. Only a joined close or process death releases its OS hold.
+   //After a failed stop, a writer may still be running. These references prevent the operating system's locks from being released
+   //before the writers have ended or the process ends.
    static readonly IThreadShared<HashSet<IProcessLockHold>> ProcessRunnerLocks = IThreadShared.New(new HashSet<IProcessLockHold>());
 
    internal Guid Generation => _generation;
@@ -29,9 +27,9 @@ sealed class TommandRunnerOwnership(ITessagingSqlLayer.IInboxSqlLayer storage, E
       var initial = await TransactionScopeBX.ExecuteAsync(async () =>
       {
          if(await ReadLockedAsync(forUpdate: true, cancellationToken).caf() is {} existing) return existing;
-         var fresh = TommandRunnerOwnershipState.Create();
-         await WriteAsync(fresh, creating: true, cancellationToken).caf();
-         return fresh;
+         var created = TommandRunnerOwnershipState.Create();
+         await WriteAsync(created, insert: true, cancellationToken).caf();
+         return created;
       }).caf();
 
       var directory = _lockDomain.GetOrCreateDirectory();
@@ -50,15 +48,16 @@ sealed class TommandRunnerOwnership(ITessagingSqlLayer.IInboxSqlLayer storage, E
          {
             var owner = (await ReadLockedAsync(forUpdate: true, cancellationToken).caf())._assert().NotNull();
             State.Assert(owner.StoreId == initial.StoreId);
-            //An earlier version's generation on this machine is its process's: while this one holds that version's runner lock, the process is dead.
+            //A generation that an earlier version left open on this machine belongs to a process of that version. If this process
+            //holds that version's runner lock, that process has ended.
             var isAbandonedLegacyGeneration = legacyRunnerLock != null && owner.IsOpenIn(legacyDomainId, machine);
-            State.Assert(owner.Generation == null || owner.IsFrom(domain, machine) || isAbandonedLegacyGeneration, () =>
-               $"Endpoint {_endpointId} has an unclosed tommand runner generation {owner.Generation} on {owner.Location}. " +
+            State.Assert(owner.Generation == null || owner.IsOwnedBy(domain, machine) || isAbandonedLegacyGeneration, () =>
+               $"According to the database, the tommand runner of endpoint {_endpointId} is still open on {owner.Location} (generation {owner.Generation}). " +
                (owner.IsOpenIn(legacyDomainId, machine)
-                   ? "An earlier version of Tessaging, before 0.40.0-alpha, runs it on this machine: stop that process, then start this one. "
-                   : $"Its lock domain is {owner.LockDomainId}, while this process sees {domain} in {directory.FullName}. " +
-                     "Restart under the previous account with its original machine-local directory or restore that persistent volume. " +
-                     "Complete a clean endpoint stop there before moving it. If that host was lost, verify externally that its work has ended before administrative recovery."));
+                   ? "A process with a version of Tessaging before 0.40.0-alpha is running it on this machine. Stop that process, and then start this one. "
+                   : $"Its lock domain is {owner.LockDomainId}, but the lock domain of this process is {domain}, in {directory.FullName}. " +
+                     "Start the endpoint again on the original machine, with the original account and directory, or restore the original persistent volume. " +
+                     "Stop the endpoint normally there, and then move it. If the original machine has been lost, verify in another way that its work has ended before an administrator recovers the endpoint."));
             await WriteAsync(owner.WithOpenGeneration(domain, machine, _generation), false, cancellationToken).caf();
          }).caf();
          _runnerLock = runnerLock;
@@ -71,16 +70,13 @@ sealed class TommandRunnerOwnership(ITessagingSqlLayer.IInboxSqlLayer storage, E
       }
    }
 
-   ///<summary>Journal steps share the runner row until commit. A takeover or close must wait for them all.<br/>
-   /// Only <see cref="OpenAsync"/> and <see cref="CloseAfterJoiningAsync"/> may write the row.</summary>
    internal async Task AssertCurrentInTransactionAsync(CancellationToken cancellationToken)
    {
       var owner = await ReadLockedAsync(forUpdate: false, cancellationToken).caf();
       State.Assert(owner?.Generation == _generation, $"This process no longer owns endpoint {_endpointId}'s tommand runner generation {_generation}.");
    }
 
-   ///<summary>Closes the generation, then releases the runner lock.</summary>
-   internal async Task CloseAfterJoiningAsync()
+   internal async Task CloseAfterWorkEndedAsync()
    {
       if(_runnerLock is not {} runnerLock) return;
       await TransactionScopeBX.ExecuteAsync(async () =>
@@ -97,6 +93,6 @@ sealed class TommandRunnerOwnership(ITessagingSqlLayer.IInboxSqlLayer storage, E
    Task<TommandRunnerOwnershipState?> ReadLockedAsync(bool forUpdate, CancellationToken cancellationToken) =>
       _storage.LockAndReadRunnerOwnershipAsync(forUpdate, cancellationToken);
 
-   Task WriteAsync(TommandRunnerOwnershipState owner, bool creating, CancellationToken cancellationToken) =>
-      _storage.WriteRunnerOwnershipAsync(owner, creating, cancellationToken);
+   Task WriteAsync(TommandRunnerOwnershipState owner, bool insert, CancellationToken cancellationToken) =>
+      _storage.WriteRunnerOwnershipAsync(owner, insert, cancellationToken);
 }

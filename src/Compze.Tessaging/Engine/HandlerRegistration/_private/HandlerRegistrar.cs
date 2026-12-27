@@ -2,7 +2,6 @@ using Compze.Internals.Contracts;
 
 namespace Compze.Tessaging.Engine.HandlerRegistration._private;
 
-///<summary>A registrar can add handlers or observers only while its registration callback is running.</summary>
 abstract class HandlerRegistrar
 {
    volatile bool _isCallbackCompleted;
@@ -20,5 +19,5 @@ abstract class HandlerRegistrar
    }
 
    protected void AssertCallbackActive() =>
-      State.Assert(!_isCallbackCompleted, () => "The registration callback has ended, and the registrar exists only inside it.");
+      State.Assert(!_isCallbackCompleted, () => "The registration callback has ended. The registrar can be used only inside the callback.");
 }

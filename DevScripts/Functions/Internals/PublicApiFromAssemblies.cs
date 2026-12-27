@@ -31,10 +31,6 @@ sealed class ApiMember
    public required string Declaration { get; init; }
 }
 
-/// <summary>
-/// Candidates for an implicit constructor. A class that declares only private or internal constructors has no
-/// public or protected parameterless constructor in the assembly, even though its DocFX page lists no constructors.
-/// </summary>
 static class ParameterlessConstructors
 {
    public static IEnumerable<ApiMember> GetPublicAndProtectedConstructors(MetadataReader reader)
@@ -59,7 +55,6 @@ static class ParameterlessConstructors
       }
    }
 
-   /// <summary>DocFX preserves each type's own generic arity and separates nested types with a dot.</summary>
    static string DocfxUid(MetadataReader reader, TypeDefinition type)
    {
       var declaring = type.GetDeclaringType();
@@ -69,11 +64,6 @@ static class ParameterlessConstructors
    }
 }
 
-///<summary>
-/// Reads the extension blocks a compiled library declares. The compiler emits each block of a static class as a nested
-/// grouping type, named &lt;G&gt;$&lt;hash&gt;, that holds a skeleton of each member, as declared, marked with the name of a
-/// nested marker type, &lt;M&gt;$&lt;hash&gt;, whose method &lt;Extension&gt;$ takes the block's receiver as its parameter.
-///</summary>
 static class ExtensionBlocks
 {
    public static IEnumerable<ApiMember> MembersIn(MetadataReader reader)
@@ -132,10 +122,6 @@ static class ExtensionBlocks
       }
    }
 
-   ///<summary>
-   /// Each marker type's receiver, by the marker type's name, from its &lt;Extension&gt;$ method's parameter. The marker type
-   /// has the block's type parameters, as declared, where the grouping type has names of the compiler's own, such as $T0.
-   ///</summary>
    static Dictionary<string, Receiver> GetReceiversByMarker(MetadataReader reader, TypeNames names, TypeDefinition grouping)
    {
       var receivers = new Dictionary<string, Receiver>(StringComparer.Ordinal);
@@ -160,7 +146,6 @@ static class ExtensionBlocks
       return receivers;
    }
 
-   ///<summary>The marker type's name that the compiler's ExtensionMarkerAttribute on a skeleton member holds.</summary>
    static string MarkerOf(MetadataReader reader, CustomAttributeHandleCollection attributes)
    {
       foreach(var handle in attributes)
@@ -185,7 +170,6 @@ static class ExtensionBlocks
    static ImmutableArray<string> GenericParameterNames(MetadataReader reader, GenericParameterHandleCollection parameters)
       => [..parameters.Select(it => reader.GetString(reader.GetGenericParameter(it).Name))];
 
-   ///<summary>A method's parameters as C# declares them: <c>ref</c>, <c>out</c>, <c>in</c> and <c>params</c>, the type, the name, and a default value.</summary>
    static string Parameters(MetadataReader reader, TypeNames names, MethodDefinition method, ImmutableArray<string> types)
    {
       var byPosition = method.GetParameters().Select(it => reader.GetParameter(it)).Where(it => it.SequenceNumber > 0).ToDictionary(it => it.SequenceNumber);
@@ -238,7 +222,6 @@ static class ExtensionBlocks
    }
 }
 
-///<summary>An extension block's receiver: its type, the block's declaration, such as <c>extension&lt;T&gt;(Box&lt;T&gt; box)</c>, and the block's type parameters.</summary>
 sealed class Receiver(string type, string declaration, ImmutableArray<string> typeParameters)
 {
    public string Type { get; } = type;
@@ -246,14 +229,12 @@ sealed class Receiver(string type, string declaration, ImmutableArray<string> ty
    public ImmutableArray<string> TypeParameters { get; } = typeParameters;
 }
 
-///<summary>The names of the generic parameters in scope: the type's, and the method's.</summary>
 sealed class GenericNames(ImmutableArray<string> typeParameters, ImmutableArray<string> methodParameters)
 {
    public ImmutableArray<string> TypeParameters { get; } = typeParameters;
    public ImmutableArray<string> MethodParameters { get; } = methodParameters;
 }
 
-///<summary>Writes the types of signatures as C# names them in a declaration, without their namespaces, as DocFX does.</summary>
 sealed class TypeNames : ISignatureTypeProvider<string, GenericNames>
 {
    public string GetPrimitiveType(PrimitiveTypeCode typeCode) => typeCode switch

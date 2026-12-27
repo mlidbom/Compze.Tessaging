@@ -9,8 +9,6 @@ using Compze.Tessaging._private.Transport.Advertisement;
 
 namespace Compze.Tessaging.Peers._private;
 
-///<summary>Tracks peers discovered during the lifetime of the process in <see cref="KnownPeerMap"/>.<br/>
-/// An endpoint without a database discovers its peers again after a restart.</summary>
 [UsedImplicitly] class ProcessLifetimePeerRegistry : IPeerRegistry
 {
    readonly ITypeMap _typeMap;
@@ -31,7 +29,7 @@ namespace Compze.Tessaging.Peers._private;
       var previous = _knownPeers.Find(peer.Id);
       await _lifecycleObservers.NotifyAdvertisementRecordedAsync(previous, peer, cancellationToken).caf();
       _knownPeers.AddOrUpdate(peer);
-      await _lifecycleObservers.NotifyAdvertisementInEffectAsync(peer, cancellationToken).caf();
+      await _lifecycleObservers.NotifyAdvertisementAppliedAsync(peer, cancellationToken).caf();
    }
 
    public IReadOnlyList<KnownPeer> Peers => _knownPeers.Peers;

@@ -21,17 +21,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Hosting;
 
-///<summary>
-/// Two best-effort endpoints (<see cref="BestEffortEndpointDeclaration{TIdentity}"/>) converse in typermedia —
-/// request/response neither queues nor persists, so the tier serves it identically to the exactly-once tier. The requesting
-/// endpoint navigates the responding endpoint's tueries and tommands through its own
-/// <see cref="IRemotableTypermediaNavigator"/>, routed by its router's live reconciliation against the registry its
-/// environment declared it discovers through — never by a configured address. The responding endpoint's environment declares
-/// no registry: it only serves, and navigating from it to a type another endpoint would serve fails loud naming the missing
-/// declaration. The host is the
-/// production host and the environment is the specification's own — nothing is pre-registered: everything each endpoint is
-/// comes from its declaration and its environment.
-///</summary>
 public class Given_two_best_effort_endpoints_conversing_in_typermedia : UniversalTestBase
 {
    readonly TemporaryEndpointRegistry _registry = new();
@@ -46,7 +35,8 @@ public class Given_two_best_effort_endpoints_conversing_in_typermedia : Universa
                                              MatrixBestEffortEnvironment.WithDiscovery(_registry.Registry));
 
       _requestingEndpoint = _host.RegisterEndpoint(new RequestingEndpointDeclaration());
-      //The responding endpoint announces where it listens but declares no discovery: it is reachable, and navigates nowhere.
+      //The responding endpoint announces its address but declares no discovery. So others can reach it, but it can't navigate to
+      //other endpoints.
       _respondingEndpoint = _host.RegisterEndpoint(new RespondingEndpointDeclaration(), MatrixBestEffortEnvironment.WithAnnouncement(_registry.Registry));
    }
 
@@ -65,14 +55,14 @@ public class Given_two_best_effort_endpoints_conversing_in_typermedia : Universa
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar
          .RequireIntegrationSpecificationTypeMappings()
-         ._mutate(it => it.Register(Scoped.For<GreetingFlourisher>().CreatedBy(() => new GreetingFlourisher())));
+         ._mutate(it => it.Register(Scoped.For<GreetingDecorator>().CreatedBy(() => new GreetingDecorator())));
 
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
          .ForTuery((ResponderIdentityTuery _) => new ResponderIdentityResource(Name));
 
       protected override void RegisterTypermediaTommandHandlers(ITypermediaTommandHandlerRegistrar handle) => handle
          .ForTommand((RegisterGreetingTypermediaTommand tommand) => new GreetingRegisteredConfirmationResource(tommand.Greeting))
-         .ForTommand((RegisterGreetingWithFlourishTommand tommand, GreetingFlourisher flourisher) => new GreetingRegisteredConfirmationResource(flourisher.AddFlourish(tommand.Greeting)))
+         .ForTommand((RegisterGreetingWithFlourishTommand tommand, GreetingDecorator greetingDecorator) => new GreetingRegisteredConfirmationResource(greetingDecorator.AddFlourish(tommand.Greeting)))
          .ForTommand((AsyncRegisterGreetingTommand tommand, IUnitOfWorkResolver _) => Task.FromResult(new GreetingRegisteredConfirmationResource(tommand.Greeting)));
    }
 
@@ -86,7 +76,7 @@ public class Given_two_best_effort_endpoints_conversing_in_typermedia : Universa
 
    [PCT] public void a_remote_tuery_returns_the_responding_endpoints_identity_in_a_record_member_renamed_by_JsonPropertyName() =>
       NavigateFromRequester(navigator => navigator.Get(new ResponderIdentityTuery()))
-        .AnsweredBy.Must().Be(RespondingEndpointDeclaration.Name);
+        .ResponderName.Must().Be(RespondingEndpointDeclaration.Name);
 
    [PCT] public void a_tommand_posted_on_one_endpoint_is_handled_by_the_endpoint_handling_its_type_and_its_result_comes_back() =>
       NavigateFromRequester(navigator => navigator.Post(RegisterGreetingTypermediaTommand.Create("hello from the asking endpoint")))
@@ -103,7 +93,7 @@ public class Given_two_best_effort_endpoints_conversing_in_typermedia : Universa
    [PCT] public void navigating_from_the_endpoint_that_declared_no_discovery_registry_to_a_type_it_does_not_serve_fails_loud_naming_the_missing_declaration() =>
       Invoking(() => _respondingEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteInIsolatedScope(
                   scope => scope.Resolve<IRemotableTypermediaNavigator>().Get(new UnhandledTuery())))
-        .Must().Throw<Exception>().Which.Message.Must().Contain("DiscoverEndpointsThrough/ParticipateIn");
+        .Must().Throw<Exception>().Which.Message.Must().Contain("DiscoverEndpointsThrough or ParticipateIn");
 
    TResult NavigateFromRequester<TResult>(Func<IRemotableTypermediaNavigator, TResult> navigate) =>
       _requestingEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteInIsolatedScope(scope => navigate(scope.Resolve<IRemotableTypermediaNavigator>()));
@@ -112,7 +102,10 @@ public class Given_two_best_effort_endpoints_conversing_in_typermedia : Universa
 
    protected internal class UnhandledTuery : Remotable.NonTransactional.Tueries.Tuery<ResponderIdentityResource>;
 
-   protected internal sealed record ResponderIdentityResource([property: JsonPropertyName("endpoint")] string AnsweredBy);
+   protected internal sealed class ResponderIdentityResource(string responderName)
+   {
+      [JsonPropertyName("endpoint")] public string ResponderName { get; } = responderName;
+   }
 
    protected internal class RegisterGreetingTypermediaTommand : Remotable.AtMostOnce.AtMostOnceTypermediaTommand<GreetingRegisteredConfirmationResource>
    {
@@ -158,7 +151,7 @@ public class Given_two_best_effort_endpoints_conversing_in_typermedia : Universa
       public string Greeting { get; private init; } = "";
    }
 
-   class GreetingFlourisher
+   class GreetingDecorator
    {
       public string AddFlourish(string greeting) => $"{greeting}, with a flourish!";
    }

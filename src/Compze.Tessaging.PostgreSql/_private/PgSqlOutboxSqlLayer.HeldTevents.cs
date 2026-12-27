@@ -13,12 +13,11 @@ using TessageTable = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.Outb
 
 namespace Compze.Tessaging.PostgreSql._private;
 
-///<summary>The tevents the outbox holds for required peers, on PostgreSQL.</summary>
 partial class PgSqlOutboxSqlLayer
 {
-   NpgsqlCommand ConfigureHeldTeventInsertCommand(NpgsqlCommand command, TessageId tessageId, ITessagingSqlLayer.HeldDeliveries heldFor)
+   NpgsqlCommand ConfigureHeldTeventInsertCommand(NpgsqlCommand command, TessageId tessageId, ITessagingSqlLayer.HeldDeliveries heldDeliveries)
    {
-      var rows = heldFor.PeerIds.Select((_, index) => $"(@{HeldTable.EndpointId}_{index}, @{HeldTable.TessageId}, @{HeldTable.TypeClosureId})");
+      var rows = heldDeliveries.PeerIds.Select((_, index) => $"(@{HeldTable.EndpointId}_{index}, @{HeldTable.TessageId}, @{HeldTable.TypeClosureId})");
       command.SetCommandText(
                  $"""
 
@@ -28,8 +27,8 @@ partial class PgSqlOutboxSqlLayer
 
                   """)
              .AddParameter(HeldTable.TessageId, tessageId.Value)
-             .AddParameter(HeldTable.TypeClosureId, heldFor.TypeClosure.Id);
-      heldFor.PeerIds.ForEach((peerId, index) => command.AddParameter($"{HeldTable.EndpointId}_{index}", peerId.Value));
+             .AddParameter(HeldTable.TypeClosureId, heldDeliveries.TypeClosure.Id);
+      heldDeliveries.PeerIds.ForEach((peerId, index) => command.AddParameter($"{HeldTable.EndpointId}_{index}", peerId.Value));
       return command;
    }
 
@@ -67,7 +66,7 @@ partial class PgSqlOutboxSqlLayer
                                              .AddParameter("Most", maxCount),
                            cancellationToken);
 
-   public Task<IReadOnlyList<ITessagingSqlLayer.HeldTevent>> GetHeldTeventsAmongAsync(EndpointId peerId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken) =>
+   public Task<IReadOnlyList<ITessagingSqlLayer.HeldTevent>> FindHeldTeventsByIdsAsync(EndpointId peerId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken) =>
       ReadHeldTeventsAsync(command => command.SetCommandText($"{SelectHeldTevents} WHERE h.{HeldTable.EndpointId} = @{HeldTable.EndpointId} AND h.{HeldTable.TessageId} = ANY(@Ids)")
                                              .AddParameter(HeldTable.EndpointId, peerId.Value)
                                              .AddParameter("Ids", NpgsqlDbType.Array | NpgsqlDbType.Uuid, tessageIds.Select(it => it.Value).ToArray()),

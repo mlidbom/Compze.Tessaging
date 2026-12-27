@@ -13,9 +13,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.InternalSpecifications;
 
-///<summary>A failure in the engine's own machinery that it can't go on from, such as the queue of an observer failing outside the<br/>
-/// observer's call, is reported to <see cref="FatalFailures"/>. Nothing a consumer does can cause one, so only a specification of<br/>
-/// internals can report one. The engine of a plain container stops on it, as an endpoint does.</summary>
 public class When_a_fatal_failure_is_reported_in_the_engine_of_a_plain_container : UniversalTestBase
 {
    static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(15);
@@ -44,19 +41,19 @@ public class When_a_fatal_failure_is_reported_in_the_engine_of_a_plain_container
       Publish(1);
       await Engine.AwaitNoTessagesInFlightAsync();
       _container.RootResolver.Resolve<FatalFailures>().Report(_fatalFailure);
-      _stoppedException = await FailureOf(() => Engine.Stopped.WaitAsync(TestTimeout));
+      _stoppedException = await CaptureFailureAsync(() => Engine.Stopped.WaitAsync(TestTimeout));
 
       try { Publish(2); }
       catch(InvalidOperationException rejection) { _subsequentPublicationRejection = rejection; }
 
-      _drainException = await FailureOf(() => Engine.AwaitNoTessagesInFlightAsync());
-      _subsequentStopException = await FailureOf(() => Engine.StopAsync());
-      _containerDisposalException = await FailureOf(() => _container.DisposeAsync().AsTask());
+      _drainException = await CaptureFailureAsync(() => Engine.AwaitNoTessagesInFlightAsync());
+      _subsequentStopException = await CaptureFailureAsync(() => Engine.StopAsync());
+      _containerDisposalException = await CaptureFailureAsync(() => _container.DisposeAsync().AsTask());
    }
 
    protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync();
 
-   static async Task<Exception?> FailureOf(Func<Task> action)
+   static async Task<Exception?> CaptureFailureAsync(Func<Task> action)
    {
       var task = action();
       await Task.WhenAny(task);

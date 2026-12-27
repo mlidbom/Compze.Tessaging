@@ -8,56 +8,47 @@ using Compze.Tessaging.Typermedia;
 
 namespace Compze.Tessaging._private.Transport.FramedConnections;
 
-///<summary>One duplex connection to a peer, opened through the transport's <see cref="IConnectionOpener"/>, carrying the<br/>
-/// exchanges of every caller to that peer, synchronous and asynchronous alike. A slot of the window belongs to an exchange<br/>
-/// until its terminal reply is consumed, including when its caller has already abandoned its wait.</summary>
-///<remarks>It reads and writes on two threads of its own, with blocking calls only, from the connect to the close, so that it<br/>
-/// needs no thread-pool thread: a synchronous caller waiting for its reply gets it even while every pool thread is busy. The<br/>
-/// reader thread opens the connection, negotiates, starts the writer thread, and then reads each reply and passes it to its<br/>
-/// exchange. The writer thread writes the exchanges waiting to be written, in the order they were enqueued, while fewer than<br/>
-/// the window are in flight.</remarks>
-///<remarks>Every caller enqueues its exchange on the one queue, under the connection's monitor. The two kinds of caller differ<br/>
-/// only in how they wait for the reply: a synchronous caller (<see cref="ExchangeSynchronously"/>) with a blocking wait on the monitor,<br/>
-/// which the reader's update wakes; an asynchronous one (<see cref="ExchangeAsync"/>) by awaiting a task that the same update<br/>
-/// completes.</remarks>
 sealed class ClientConnection : IAsyncDisposable
 {
    //review: Within a second of failing in the across-machines lab on 2026-12-02, with wire version 2, while the server's acceptance
    //   waited for a superseded connection's reader. Since version 3 the acceptance no longer waits for it, but the budget deserves a look.
-   static readonly TimeSpan OpenAndNegotiateTimeout = TimeSpan.FromSeconds(10);
+   static readonly TimeSpan DefaultOpenAndNegotiateTimeout = TimeSpan.FromSeconds(10);
 
    readonly IConnectionOpener _opener;
    readonly EndpointAddress _address;
    readonly ExchangeFraming.ClientIntroduction _introduction;
-   readonly Action<ClientConnection> _retired;
+   readonly Action<ClientConnection> _onRetired;
+   readonly ConnectionLog _log;
+   readonly TimeSpan _openAndNegotiateTimeout;
    readonly IAwaitableMonitor _state = IAwaitableMonitor.New();
    readonly CancellationTokenSource _closing = new();
    readonly LinkedList<Exchange> _writeQueue = [];
    readonly Dictionary<ulong, Exchange> _inFlight = [];
    readonly Queue<ulong> _cancellations = [];
    Stream? _stream;
-   ///<summary>How many exchanges may be in flight at once, as negotiated: zero until then, so nothing is written before.</summary>
    int _window;
    ulong _lastId;
    Exception? _closed;
-   int _threadsRunning;
+   bool _closedByDisposal;
+   bool _isServerStopping;
+   int _runningThreadCount;
 
-   internal ClientConnection(IConnectionOpener opener, EndpointAddress address, ExchangeFraming.ClientIntroduction introduction, Action<ClientConnection> retired)
+   internal ClientConnection(IConnectionOpener opener, EndpointAddress address, ExchangeFraming.ClientIntroduction introduction, Action<ClientConnection> onRetired, ConnectionLog log, TimeSpan? openAndNegotiateTimeout = null)
    {
       _opener = opener;
       _address = address;
       _introduction = introduction;
-      _retired = retired;
+      _onRetired = onRetired;
+      _log = log;
+      _openAndNegotiateTimeout = openAndNegotiateTimeout ?? DefaultOpenAndNegotiateTimeout;
    }
 
    internal void Start()
    {
-      _state.Update(() => { _threadsRunning = 1; });
+      _state.Update(() => { _runningThreadCount = 1; });
       StartThread(RunReader, "reader");
    }
 
-   ///<summary>A synchronous caller's exchange: enqueues <paramref name="request"/>, and waits on this thread for its reply. Null<br/>
-   /// when the request was certainly never written, so a replacement connection can send it.</summary>
    internal TransportResponse? ExchangeSynchronously(TransportRequest request, CancellationToken token)
    {
       var exchange = new Exchange(ExchangeFraming.EncodeRequest(request), TransportRequest.IsTypermedia(request.Kind), isAsync: false);
@@ -67,8 +58,6 @@ sealed class ClientConnection : IAsyncDisposable
       return _state.Read(exchange.GetOutcome);
    }
 
-   ///<summary>An asynchronous caller's exchange: enqueues <paramref name="request"/>, and awaits its reply. Null when the request<br/>
-   /// was certainly never written, so a replacement connection can send it.</summary>
    internal async Task<TransportResponse?> ExchangeAsync(TransportRequest request, CancellationToken token)
    {
       var exchange = new Exchange(ExchangeFraming.EncodeRequest(request), TransportRequest.IsTypermedia(request.Kind), isAsync: true);
@@ -79,21 +68,23 @@ sealed class ClientConnection : IAsyncDisposable
 
    bool TryEnqueue(Exchange exchange) => _state.Update(() =>
    {
+      if(_isServerStopping)
+      {
+         exchange.Complete(TransportResponse.Stopping);
+         return true;
+      }
       if(_closed != null) return false;
-      exchange.WaitingNode = _writeQueue.AddLast(exchange);
+      exchange.QueueNode = _writeQueue.AddLast(exchange);
       return true;
    });
 
-   ///<summary>Ends an exchange whose caller stopped waiting for it. One the writer hasn't claimed leaves the queue. One it has<br/>
-   /// claimed retains its window slot until the reply arrives. The server receives a cancellation for a typermedia call and<br/>
-   /// may stop executing.</summary>
    void Abandon(Exchange exchange, CancellationToken token) => _state.Update(() =>
    {
       if(exchange.HasEnded) return;
-      var claimed = exchange.Id != 0;
-      if(!claimed) _writeQueue.Remove(exchange.WaitingNode!);
+      var mayHaveBeenSent = exchange.Id != 0;
+      if(!mayHaveBeenSent) _writeQueue.Remove(exchange.QueueNode!);
       else if(exchange.IsTypermedia) _cancellations.Enqueue(exchange.Id);
-      exchange.Fail(new RemoteCallCanceledException(claimed, token));
+      exchange.Fail(new RemoteCallCanceledException(mayHaveBeenSent, token));
    });
 
    internal PeerExchangeFailedException CreatePreSendFailure() => _state.Read(() =>
@@ -105,25 +96,19 @@ sealed class ClientConnection : IAsyncDisposable
    PeerExchangeFailedException CreateMissingReplyFailure() =>
       IsConnectionFailure ? PeerExchangeFailedException.FromLostConnection(_address, _closed!) : PeerExchangeFailedException.FromMissingReply(_address, _closed!);
 
-   ///<summary>Whether the connection itself failed: no server is at the address, it did not respond in time, or the connection broke. Every other<br/>
-   /// end has a cause that calling again does not remove, such as a server that denies access or speaks another version of the protocol, or<br/>
-   /// this client's disposal.</summary>
    bool IsConnectionFailure => _closed is IOException or SocketException or TimeoutException;
 
-   ///<summary>Whether a replacement connection to the same address could work where this one ended. Not when no server<br/>
-   /// is at the address, when the server denies access, does not speak the protocol or speaks another version of it, or when<br/>
-   /// this client was disposed.</summary>
-   internal bool CanReconnect => _state.Read(() => _closed is not (NoServerAtAddressException or UnauthorizedAccessException or InvalidDataException or ProtocolVersionMismatchException or ObjectDisposedException));
+   internal bool CanReconnect => _state.Read(() => !_closedByDisposal && _closed is not (NoServerAtAddressException or UnauthorizedAccessException or InvalidDataException or ProtocolVersionMismatchException));
 
    void StartThread(Action work, string role) =>
       new Thread(() => RunUntilClosed(work)) { IsBackground = true, Name = $"Compze.Tessaging connection to {_address}: {role}" }.Start();
 
-#pragma warning disable CA1031 // A thread's entry point: what ends its work ends the connection, and every exchange on the connection reports it to its caller.
+#pragma warning disable CA1031 // A thread's entry point. Any exception that ends the thread's work closes the connection, and every exchange on the connection reports it to its caller.
    void RunUntilClosed(Action work)
    {
       try { work(); }
-      catch(Exception ended) { Close(ended); }
-      finally { _state.Update(() => { _threadsRunning--; }); }
+      catch(Exception exception) { Close(exception); }
+      finally { _state.Update(() => { _runningThreadCount--; }); }
    }
 #pragma warning restore CA1031
 
@@ -137,42 +122,42 @@ sealed class ClientConnection : IAsyncDisposable
    Stream OpenAndNegotiate()
    {
       using var opening = CancellationTokenSource.CreateLinkedTokenSource(_closing.Token);
-      using var openingTimer = DedicatedThreadTimer.Schedule(OpenAndNegotiateTimeout, opening.Cancel);
-      var stream = RunWithOpeningTimeout(opening, "the connect to complete", OpenStream);
-      //The stream is read and written with blocking calls, which only disposing it ends.
-      using(opening.Token.Register(stream.Dispose))
-      {
-         var window = RunWithOpeningTimeout(opening, "the endpoint to respond to the negotiation", _ => ExchangeFraming.NegotiateAsClient(stream, _introduction));
-         _state.Update(() => { _window = window; });
-      }
+      using var openingTimer = DedicatedThreadTimer.Schedule(_openAndNegotiateTimeout, opening.Cancel);
+      var stream = RunWithOpeningTimeout(opening, "the connection to be established", OpenStream);
+      var window = RunWithOpeningTimeout(opening, "the endpoint to respond to the negotiation", token => Negotiate(stream, token));
+      _state.Update(() => { _window = window; });
       return stream;
    }
 
-   ///<summary>Runs one opening <paramref name="step"/> and converts a timeout into a <see cref="TimeoutException"/><br/>
-   /// identifying <paramref name="operationDescription"/>. Logs the delay even if a replacement connection succeeds.</summary>
+   int Negotiate(Stream stream, CancellationToken opening)
+   {
+      int window;
+      using(opening.Register(stream.Dispose)) window = ExchangeFraming.NegotiateAsClient(stream, _introduction);
+      opening.ThrowIfCancellationRequested(); //Cancellation may have closed the stream just as the negotiation ended.
+      return window;
+   }
+
    T RunWithOpeningTimeout<T>(CancellationTokenSource opening, string operationDescription, Func<CancellationToken, T> step)
    {
       try { return step(opening.Token); }
-      catch(Exception cutShort) when(opening.IsCancellationRequested && !_closing.IsCancellationRequested)
+      catch(Exception exception) when(opening.IsCancellationRequested && !_closing.IsCancellationRequested)
       {
-         var timeout = new TimeoutException($"Could not open and negotiate a connection to {_address} within {OpenAndNegotiateTimeout.TotalSeconds:0} seconds: it waited for {operationDescription}.", cutShort);
-         this.Log().Warning(timeout, "Gave up opening a connection. The requests that waited for it are sent over a new connection.");
+         var timeout = new TimeoutException($"Could not open and negotiate a connection to {_address} within {_openAndNegotiateTimeout.TotalSeconds:0} seconds: it waited for {operationDescription}.", exception);
+         _log.ReportFailure(this.Log(), timeout, "Gave up opening a connection. The requests that waited for it are sent over a new connection.");
          throw timeout;
       }
    }
 
-   ///<summary>Opens the stream and makes it this connection's, which disposes it from then on. A connection that was<br/>
-   /// closed while its stream was being opened disposes the stream here: nothing else has seen it.</summary>
    Stream OpenStream(CancellationToken opening)
    {
       var stream = _opener.OpenConnection(_address, opening);
-      var closedWhileOpening = _state.Update(() =>
+      var wasClosedDuringOpening = _state.Update(() =>
       {
          if(_closed != null) return true;
          _stream = stream;
          return false;
       });
-      if(!closedWhileOpening) return stream;
+      if(!wasClosedDuringOpening) return stream;
 
       stream.Dispose();
       throw new OperationCanceledException("The connection was closed while it was being opened.");
@@ -183,7 +168,7 @@ sealed class ClientConnection : IAsyncDisposable
       var start = _state.Update(() =>
       {
          if(_closed != null) return false;
-         _threadsRunning++;
+         _runningThreadCount++;
          return true;
       });
       if(start) StartThread(WriteFrames, "writer");
@@ -191,15 +176,31 @@ sealed class ClientConnection : IAsyncDisposable
 
    void ReadReplies(Stream stream)
    {
-      while(true)
+      bool isFinished;
+      do
       {
-         var (id, reply) = ExchangeFraming.ReadResponse(stream);
-         _state.Update(() =>
+         var (id, reply) = ExchangeFraming.ReadResponseOrStopNotice(stream);
+         isFinished = _state.Update(() =>
          {
-            if(!_inFlight.Remove(id, out var exchange)) throw new InvalidDataException($"No outstanding request has exchange id {id}.");
-            exchange.Complete(reply);
+            if(reply == null) StopSendingRequests();
+            else CompleteExchange(id, reply);
+            return _isServerStopping && _inFlight.Count == 0;
          });
-      }
+      } while(!isFinished);
+      Close(new IOException($"The endpoint at {_address} is stopping, and has replied to every request sent to it."));
+   }
+
+   void StopSendingRequests()
+   {
+      _isServerStopping = true;
+      foreach(var exchange in _writeQueue) exchange.Complete(TransportResponse.Stopping);
+      _writeQueue.Clear();
+   }
+
+   void CompleteExchange(ulong id, TransportResponse reply)
+   {
+      if(!_inFlight.Remove(id, out var exchange)) throw new InvalidDataException($"No outstanding request has exchange id {id}.");
+      exchange.Complete(reply);
    }
 
    void WriteFrames()
@@ -212,12 +213,8 @@ sealed class ClientConnection : IAsyncDisposable
       }
    }
 
-   ///<summary>Cancellations go out ahead of requests, and regardless of the window. A request goes out while fewer than the<br/>
-   /// window are in flight. Once the exchange ids are exhausted, the next request waits for every reply, and then closes the<br/>
-   /// connection (<see cref="DequeueFrameIfOpen"/>).</summary>
    bool HasWritableFrame => _cancellations.Count != 0 || (_writeQueue.Count != 0 && _inFlight.Count < _window && (_lastId < ulong.MaxValue || _inFlight.Count == 0));
 
-   ///<summary>Null once the connection is closed.</summary>
    (ulong Id, ExchangeFraming.EncodedFrame? Encoded)? DequeueFrameIfOpen()
    {
       if(_closed != null) return null;
@@ -225,30 +222,27 @@ sealed class ClientConnection : IAsyncDisposable
       if(_lastId == ulong.MaxValue) throw new IOException("The connection exhausted its exchange ids and drained its outstanding replies.");
       var next = _writeQueue.First!.Value;
       _writeQueue.RemoveFirst();
-      next.WaitingNode = null;
+      next.QueueNode = null;
       next.Id = checked(++_lastId);
       _inFlight.Add(next.Id, next);
       return (next.Id, next.Frame);
    }
 
-   ///<summary>Closes the connection, and waits for its two threads to end.</summary>
    public async ValueTask DisposeAsync()
    {
-      Close(new ObjectDisposedException(nameof(FramedConnectionEndpointTransportClient)));
-      await _state.TryAwaitAsync(() => _threadsRunning == 0).caf();
+      Close(new ObjectDisposedException(nameof(FramedConnectionEndpointTransportClient)), isDisposal: true);
+      await _state.TryAwaitAsync(() => _runningThreadCount == 0).caf();
       _closing.Dispose();
    }
 
-   ///<summary>Ends the connection for <paramref name="cause"/>, unless it has ended already. Every exchange waiting to be<br/>
-   /// written ends as certainly never written, and every exchange in flight as missing a reply: it may have executed. Ending an<br/>
-   /// opening under way, and disposing the stream, ends the reader's and writer's blocking calls.</summary>
-   void Close(Exception cause)
+   void Close(Exception cause, bool isDisposal = false)
    {
       Stream? stream = null;
-      var closedNow = _state.Update(() =>
+      var isFirstClose = _state.Update(() =>
       {
          if(_closed != null) return false;
          _closed = cause;
+         _closedByDisposal = isDisposal;
          stream = _stream;
          foreach(var exchange in _writeQueue) exchange.Complete(reply: null);
          foreach(var exchange in _inFlight.Values) exchange.Fail(CreateMissingReplyFailure());
@@ -257,15 +251,13 @@ sealed class ClientConnection : IAsyncDisposable
          _cancellations.Clear();
          return true;
       });
-      if(!closedNow) return;
+      if(!isFirstClose) return;
 
-      _retired(this);
+      _onRetired(this);
       _closing.Cancel();
       stream?.Dispose();
    }
 
-   ///<summary>One request and its outcome. It ends once, with whichever comes first: its reply, its connection's close, or its<br/>
-   /// caller abandoning it. Changed only under the connection's monitor.</summary>
    sealed class Exchange(ExchangeFraming.EncodedFrame frame, bool isTypermedia, bool isAsync)
    {
       readonly TaskCompletionSource<TransportResponse?>? _completion = isAsync ? new(TaskCreationOptions.RunContinuationsAsynchronously) : null;
@@ -274,15 +266,12 @@ sealed class ClientConnection : IAsyncDisposable
 
       internal ExchangeFraming.EncodedFrame Frame { get; } = frame;
       internal bool IsTypermedia { get; } = isTypermedia;
-      internal LinkedListNode<Exchange>? WaitingNode { get; set; }
-      ///<summary>Zero until the writer claims the exchange for writing.</summary>
+      internal LinkedListNode<Exchange>? QueueNode { get; set; }
       internal ulong Id { get; set; }
       internal bool HasEnded { get; private set; }
 
-      ///<summary>What an asynchronous caller awaits.</summary>
       internal Task<TransportResponse?> Completion => _completion._assert().NotNull().Task;
 
-      ///<summary>Ends the exchange with <paramref name="reply"/>: null when the request was certainly never written.</summary>
       internal void Complete(TransportResponse? reply)
       {
          if(HasEnded) return;
@@ -299,7 +288,6 @@ sealed class ClientConnection : IAsyncDisposable
          _completion?.TrySetException(failure);
       }
 
-      ///<summary>For a synchronous caller, once the exchange has ended: its reply, or the failure that ended it, thrown.</summary>
       internal TransportResponse? GetOutcome()
       {
          State.Assert(HasEnded);

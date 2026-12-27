@@ -20,22 +20,18 @@ using Compze.TypeIdentifiers;
 
 namespace Compze.Tessaging.InternalSpecifications;
 
-///<summary>The inbox acknowledges a tessage to its sender at admission, so a hard crash between admission and<br/>
-/// handler-commit leaves a row whose handling never finished and for which no redelivery will ever come — the sender was<br/>
-/// notified of its arrival. The endpoint's next process must honor the delivery guarantee: its inbox<br/>
-/// recovery scan re-enqueues every admitted but unhandled tessage at start, and the handler runs.</summary>
 public class Given_a_domain_database_storing_an_admitted_but_unhandled_inbox_tessage : UniversalTestBase
 {
    static readonly EndpointId CrashedSenderId = new(Guid.Parse("A93F5B27-1E60-4D84-B7C2-08D4F6E39A15"));
 
    readonly TestingEndpointHost _host;
-   readonly ExactlyOnceEndpoint _rebornEndpoint;
+   readonly ExactlyOnceEndpoint _restartedEndpoint;
    readonly IThreadGate _tommandHandlerThreadGate = IThreadGate.NewOpen(WaitTimeout.Seconds(30), "TommandHandlerThreadGate");
 
    public Given_a_domain_database_storing_an_admitted_but_unhandled_inbox_tessage()
    {
       _host = MatrixEndpointHost.Create();
-      _rebornEndpoint = _host.RegisterEndpoint(new RestartedEndpointDeclaration(this));
+      _restartedEndpoint = _host.RegisterEndpoint(new RestartedEndpointDeclaration(this));
    }
 
    class RestartedEndpointDeclaration : ExactlyOnceEndpointDeclaration<RestartedEndpointDeclaration>, IEndpointIdentity
@@ -52,17 +48,17 @@ public class Given_a_domain_database_storing_an_admitted_but_unhandled_inbox_tes
          .ForTommand((PreCrashTommand _) => _specification._tommandHandlerThreadGate.AwaitPassThroughAsync());
    }
 
-   //The crash is scripted through the inbox sql layer: the tessage is admitted exactly as an arriving
-   //delivery would be - acknowledged to its sender, registered UnHandled - and then no handler ever runs, which is
-   //precisely what a process killed between admission and handler-commit leaves behind.
+   //The crash is simulated through the inbox's SQL layer. The tessage is admitted exactly as an arriving delivery is:
+   //acknowledged to its sender and registered as UnHandled. Then no handler runs. A process that is killed after the admission
+   //and before the handler's commit leaves exactly the same state.
    protected override async Task InitializeAsyncInternal()
    {
-      var inbox = _rebornEndpoint.ServiceLocator.Resolve<ITessagingSqlLayer.IInboxSqlLayer>();
+      var inbox = _restartedEndpoint.ServiceLocator.Resolve<ITessagingSqlLayer.IInboxSqlLayer>();
       await inbox.InitAsync();
 
       var tommand = new PreCrashTommand();
-      var serializedTommand = _rebornEndpoint.ServiceLocator.Resolve<TessagingSerializer>().SerializeTessage(tommand);
-      var tommandTypeId = _rebornEndpoint.ServiceLocator.Resolve<ITypeMap>().GetId(tommand.GetType());
+      var serializedTommand = _restartedEndpoint.ServiceLocator.Resolve<TessagingSerializer>().SerializeTessage(tommand);
+      var tommandTypeId = _restartedEndpoint.ServiceLocator.Resolve<ITypeMap>().GetId(tommand.GetType());
 
       var position = new DeliveryStreamPosition(CrashedSenderId, sequenceNumber: 1, predecessorSequenceNumber: 0);
       var batch = new InboxBatch([(tommand.Id, tommandTypeId, serializedTommand, position)]);

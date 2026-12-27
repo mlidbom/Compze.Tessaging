@@ -1,6 +1,6 @@
 namespace Compze.Tests.Infrastructure.Matrix;
 
-#pragma warning disable CA1724 //We don't much care that it has the same name as a namespace somewhere else.
+#pragma warning disable CA1724 //A namespace elsewhere has the same name, which causes no problem here.
 
 public enum SqlLayer
 {

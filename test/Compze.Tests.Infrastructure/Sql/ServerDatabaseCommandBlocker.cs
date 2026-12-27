@@ -8,36 +8,32 @@ using Npgsql;
 
 namespace Compze.Tests.Infrastructure.Sql;
 
-///<summary>Holds the next matching endpoint command on a real lock in its database. The database server confirms
-/// that the command is waiting. Disposing the blocker closes the session holding the lock.</summary>
 public sealed partial class ServerDatabaseCommandBlocker : IAsyncDisposable, IObserver<DiagnosticListener>, IObserver<KeyValuePair<string, object?>>
 {
    readonly ServerLock _lock;
    readonly Func<string, bool> _matches;
-   readonly bool _afterMatchedSql;
+   readonly bool _blockAfterMatchedSql;
    readonly TaskCompletionSource<(int SessionId, DbCommand Command)> _waiter = new(TaskCreationOptions.RunContinuationsAsynchronously);
    IDisposable? _listeners;
    IDisposable? _commands;
 
-   ServerDatabaseCommandBlocker(ServerLock serverLock, Func<string, bool> matches, bool afterMatchedSql)
+   ServerDatabaseCommandBlocker(ServerLock serverLock, Func<string, bool> matches, bool blockAfterMatchedSql)
    {
       _lock = serverLock;
       _matches = matches;
-      _afterMatchedSql = afterMatchedSql;
+      _blockAfterMatchedSql = blockAfterMatchedSql;
    }
 
-   ///<summary>Holds the first command on <paramref name="database"/> whose assigned SQL text <paramref name="matches"/>. With
-   /// <paramref name="afterMatchedSql"/>, the server executes that SQL before waiting. Statements appended later follow the wait.</summary>
-   public static async Task<ServerDatabaseCommandBlocker> HoldAsync(IReservedDatabase database, Func<string, bool> matches, bool afterMatchedSql = false)
+   public static async Task<ServerDatabaseCommandBlocker> BlockNextCommandAsync(IReservedDatabase database, Func<string, bool> matches, bool blockAfterMatchedSql = false)
    {
       ServerLock serverLock = database switch
       {
-         IReservedDatabase<SqlConnection> sqlServer => await SqlServer.OpenedOnAsync(sqlServer).ConfigureAwait(false),
-         IReservedDatabase<NpgsqlConnection> postgreSql => await PostgreSql.OpenedOnAsync(postgreSql).ConfigureAwait(false),
-         IReservedDatabase<MySqlConnection> mySql => await MySql.OpenedOnAsync(mySql).ConfigureAwait(false),
+         IReservedDatabase<SqlConnection> sqlServer => await SqlServer.OpenAsync(sqlServer).ConfigureAwait(false),
+         IReservedDatabase<NpgsqlConnection> postgreSql => await PostgreSql.OpenAsync(postgreSql).ConfigureAwait(false),
+         IReservedDatabase<MySqlConnection> mySql => await MySql.OpenAsync(mySql).ConfigureAwait(false),
          _ => throw new InvalidOperationException($"{database} is no database of a SQL layer's.")
       };
-      var blocker = new ServerDatabaseCommandBlocker(serverLock, matches, afterMatchedSql);
+      var blocker = new ServerDatabaseCommandBlocker(serverLock, matches, blockAfterMatchedSql);
       try
       {
          if(Convert.ToInt32(await ScalarAsync(serverLock.Holder, serverLock.TakeLockSql).ConfigureAwait(false), CultureInfo.InvariantCulture) != 1)
@@ -52,9 +48,8 @@ public sealed partial class ServerDatabaseCommandBlocker : IAsyncDisposable, IOb
       }
    }
 
-   ///<summary>The executing command, once the server confirms it is waiting on this fixture's lock.</summary>
    public Task<DbCommand> AwaitBlockedAsync(TimeSpan timeout) => AwaitLockWaitAsync(blocked: true, timeout);
-   public Task AwaitNoLongerBlockedAsync(TimeSpan timeout) => AwaitLockWaitAsync(blocked: false, timeout);
+   public Task AwaitUnblockedAsync(TimeSpan timeout) => AwaitLockWaitAsync(blocked: false, timeout);
 
    async Task<DbCommand> AwaitLockWaitAsync(bool blocked, TimeSpan timeout)
    {
@@ -68,7 +63,6 @@ public sealed partial class ServerDatabaseCommandBlocker : IAsyncDisposable, IOb
       return waiter.Command;
    }
 
-   ///<summary>Ends only the database session blocked on this fixture's lock, to exercise connection loss under a live endpoint.</summary>
    public async Task DisconnectBlockedSessionAsync() => await _lock.DisconnectAsync((await _waiter.Task.ConfigureAwait(false)).SessionId).ConfigureAwait(false);
 
    static async Task<object?> ScalarAsync(DbConnection connection, string sql)
@@ -89,7 +83,7 @@ public sealed partial class ServerDatabaseCommandBlocker : IAsyncDisposable, IOb
       if(_waiter.Task.IsCompleted || entry.Value is not DbCommand { Connection: {} connection } command) return;
       if(!_lock.SharesDatabaseWith(connection)) return;
       if(_matches(command.CommandText) && _waiter.TrySetResult((_lock.GetSessionId(connection), command)))
-         command.CommandText = _afterMatchedSql
+         command.CommandText = _blockAfterMatchedSql
                                   ? command.CommandText.TrimEnd().TrimEnd(';') + "; " + _lock.WaitForLockSql
                                   : _lock.WaitForLockSql + command.CommandText;
    }

@@ -7,12 +7,6 @@ using Compze.xUnitBDD;
 
 namespace Compze.Tessaging.Tests.CodePolicies;
 
-///<summary>Enforces that specifications test the public API: those that reach into internal
-/// code live only in test projects dedicated to that — marked by <c>Internals</c> in their name, like the
-/// <c>*.InternalSpecifications</c> family. Every other test project tests the public API exclusively, so a test project without
-/// <c>Internals</c> in its name must receive ZERO <see cref="InternalsVisibleToAttribute"/> grants.</summary>
-///<remarks>Checked at the grant, not the usage: an InternalsVisibleTo grant to an ordinary test project is a standing invitation
-/// to write white-box tests there, so it is a violation even while unused.</remarks>
 public static class TestProjectInternalsVisibleToPolicy
 {
    [XF] public static void Only_test_projects_with_Internals_in_their_name_receive_InternalsVisibleTo_grants()

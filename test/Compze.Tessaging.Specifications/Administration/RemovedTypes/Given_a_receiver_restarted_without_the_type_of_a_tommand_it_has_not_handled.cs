@@ -1,0 +1,45 @@
+using Compze.Must;
+using Compze.Tessaging.Endpoints.ExactlyOnce;
+using Compze.Tessaging.Specifications.ExactlyOnce;
+using Compze.Tests.Infrastructure.XUnit;
+using static Compze.Must.MustActions;
+
+#pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
+
+namespace Compze.Tessaging.Specifications.Administration.RemovedTypes;
+
+public class Given_a_receiver_restarted_without_the_type_of_a_tommand_it_has_not_handled : RestartedReceiverSpecification
+{
+   readonly NumberedExactlyOnceTommand _tommand = new(1);
+   Exception _startFailure = null!;
+
+   protected override RetryPolicy ReceiverRetryPolicy => RetryPolicy.RetryForever;
+
+   protected override async Task InitializeAsyncInternal()
+   {
+      await StartWithSenderAsync();
+      await SendAsync(_tommand);
+      await AwaitNextFailedHandlingAttemptAsync();
+      _startFailure = (await InvokingAsync(() => RestartReceiverAsync(AvailableTypes.Tapi)).Must().ThrowAsync<Exception>()).Which;
+      await OnStartFailedAsync();
+   }
+
+   protected virtual Task OnStartFailedAsync() => Task.CompletedTask;
+
+   [PCT] public void the_receiver_does_not_start() => Receiver.IsRunning.Must().BeFalse();
+   [PCT] public void the_failure_names_the_tommands_type() => _startFailure.ToString().Must().Contain(typeof(NumberedExactlyOnceTommand).FullName!);
+
+   public class when_the_receiver_is_restarted_with_the_type_again : Given_a_receiver_restarted_without_the_type_of_a_tommand_it_has_not_handled
+   {
+      TessageId _handled = null!;
+
+      protected override async Task OnStartFailedAsync()
+      {
+         ShouldHandlingSucceed = true;
+         await RestartReceiverAsync(AvailableTypes.All);
+         _handled = await AwaitNextHandledAsync();
+      }
+
+      [PCT] public void the_receiver_handles_the_tommand() => _handled.Must().Be(_tommand.Id);
+   }
+}

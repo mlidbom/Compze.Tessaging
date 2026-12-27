@@ -4,15 +4,10 @@ using Compze.Threading.Tasks;
 
 namespace Compze.Tests.Infrastructure.Sql;
 
-///<summary>Captures the open connection used by a particular command during a fixture's setup, synchronous or asynchronous.
-/// Commands run by other fixtures, on other threads or in asynchronous flows of their own, cannot supply its connection.</summary>
 public sealed class DatabaseCommandConnectionCapture : IObserver<DiagnosticListener>, IObserver<KeyValuePair<string, object?>>
 {
-   ///<summary>The capture of the asynchronous setup whose flow this is, if any: <see cref="CaptureAsync"/> sets it, and what the setup awaits<br/>
-   /// and starts carries it.</summary>
    static readonly AsyncLocal<DatabaseCommandConnectionCapture?> CurrentCapture = new();
 
-   ///<summary>The thread of a synchronous setup: null for an asynchronous one, which <see cref="CurrentCapture"/> follows instead.</summary>
    readonly int? _fixtureThread;
    readonly Func<DbCommand, bool> _matches;
    DbConnection? _connection;
@@ -39,8 +34,6 @@ public sealed class DatabaseCommandConnectionCapture : IObserver<DiagnosticListe
       }
    }
 
-   ///<summary>As <see cref="Capture"/>, for a setup that awaits: a command <paramref name="setup"/> runs, on whichever thread, and what it starts<br/>
-   /// runs, can supply the connection.</summary>
    public static async Task<DbConnection> CaptureAsync(Func<Task> setup, Func<DbCommand, bool> matches)
    {
       var capture = new DatabaseCommandConnectionCapture(matches, fixtureThread: null);

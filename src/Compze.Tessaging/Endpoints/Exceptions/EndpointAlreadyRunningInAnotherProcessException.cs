@@ -1,11 +1,11 @@
 namespace Compze.Tessaging.Endpoints.Exceptions;
 
-///<summary>An endpoint runs in exactly one process at a time, and another live process already holds this endpoint's process<br/>
-/// lock in the domain database's endpoint catalog. Thrown at startup — two processes claiming the same endpoint is a<br/>
-/// misconfiguration, typically a double deployment. The rejection is immediate: the lock is exclusivity a live holder holds<br/>
-/// (a database session of its own), so it being held is itself proof of a live holder —<br/>
-/// a crashed process's lock is released by the infrastructure, letting a restart claim the endpoint with no waiting.<br/>
-/// The message names the endpoint, the domain database its lock is in, with that database's server, and the holding process.</summary>
+///<summary>Thrown when an exactly-once endpoint is started while another instance of it holds the endpoint, in<br/>
+/// another process or in this one. The message names the endpoint, its domain database, and the process that holds<br/>
+/// it.</summary>
+///<remarks>A process that has crashed does not hold the endpoint any more, so the endpoint can be started again at<br/>
+/// once. See <see cref="ExactlyOnce.ExactlyOnceEndpointBuilder.EnableProcessHandover"/> for starting an endpoint<br/>
+/// while an earlier process still runs it.</remarks>
 public class EndpointAlreadyRunningInAnotherProcessException : Exception
 {
    internal EndpointAlreadyRunningInAnotherProcessException(string message) : base(message) {}

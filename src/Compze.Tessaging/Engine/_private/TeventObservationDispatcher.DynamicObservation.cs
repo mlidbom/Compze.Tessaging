@@ -6,8 +6,6 @@ namespace Compze.Tessaging.Engine._private;
 
 sealed partial class TeventObservationDispatcher
 {
-   ///<summary>The dynamic observers one call to <see cref="TeventObservationDispatcher.ObserveTevents"/> created, which observe until<br/>
-   /// this ends them: <see cref="IDynamicTeventObservation"/>.</summary>
    sealed class DynamicObservation : IDynamicTeventObservation
    {
       readonly TeventObservationDispatcher _dispatcher;
@@ -23,15 +21,12 @@ sealed partial class TeventObservationDispatcher
 
       public Task EndAsync(CancellationToken cancellationToken = default)
       {
-         //review-naming: EndAsync, the end that waits, beside Dispose, the end that doesn't.
          State.Assert(!_queues.Any(it => it.IsCurrentObserverQueue),
-                      () => $"{nameof(IDynamicTeventObservation.EndAsync)} was called from inside a call of one of the observers it ends, so it would wait for itself. Dispose the observation instead, which ends them without waiting.");
+                      () => $"{nameof(IDynamicTeventObservation.EndAsync)} was called from one of the observers that it ends, so it would wait for itself. Dispose the observation instead, which ends the observers without waiting.");
          Dispose();
          return AwaitFinalObserverCallsAsync(cancellationToken);
       }
 
-      ///<summary>Completes as the last of the observers' calls under way returns, on the thread that runs that call's end, or at<br/>
-      /// once when none is under way. Cancelling <paramref name="cancellationToken"/> cancels it.</summary>
       Task AwaitFinalObserverCallsAsync(CancellationToken cancellationToken)
       {
          if(_queues.Count == 0) return Task.CompletedTask;

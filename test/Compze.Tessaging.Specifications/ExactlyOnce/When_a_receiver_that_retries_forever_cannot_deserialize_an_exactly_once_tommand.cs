@@ -8,10 +8,6 @@ using Compze.Threading;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce;
 
-///<summary>The Sender sends the Receiver a tommand it can't deserialize, and then one it can. The Receiver's retry policy is<br/>
-/// <see cref="RetryPolicy.RetryForever"/>, which preserves handling order even if the first tommand cannot be deserialized. The tommand<br/>
-/// blocks later ordered tessages until a deployment can handle it. The host is disposed once<br/>
-/// at least two handling attempts have failed, without waiting for all tessages in flight to complete.</summary>
 public class When_a_receiver_that_retries_forever_cannot_deserialize_an_exactly_once_tommand() : ExactlyOnceSenderAndReceiverSpecification(RetryPolicy.RetryForever)
 {
    IReadOnlyList<string> _observedAdministrationTeventKinds = [];

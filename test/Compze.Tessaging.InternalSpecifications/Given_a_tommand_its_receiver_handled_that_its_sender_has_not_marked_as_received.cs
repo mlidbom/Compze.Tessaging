@@ -25,12 +25,6 @@ using Compze.Underscore;
 
 namespace Compze.Tessaging.InternalSpecifications;
 
-///<summary>The Receiver's inbox acknowledges a tessage at its admission, and the Sender marks it as received once the<br/>
-/// acknowledgment arrives. A Sender whose process ends between the two, as when it stops while the acknowledgment travels,<br/>
-/// still owes the tessage in its outbox, though the Receiver admitted it and may have handled it: the Sender's next process<br/>
-/// delivers it again, and the Receiver acknowledges that redelivery as a duplicate and handles nothing. The endpoints'<br/>
-/// earlier processes are scripted through their sql layers: the Sender knows the Receiver, and owes it the tommand,<br/>
-/// first in their delivery stream; the Receiver admitted the tommand, and handled it.</summary>
 public class Given_a_tommand_its_receiver_handled_that_its_sender_has_not_marked_as_received : UniversalTestBase
 {
    static readonly TimeSpan ConnectionTimeout = TimeSpan.FromSeconds(15);
@@ -54,22 +48,22 @@ public class Given_a_tommand_its_receiver_handled_that_its_sender_has_not_marked
       var serializedTommand = _sender.ServiceLocator.Resolve<TessagingSerializer>().SerializeTessage(tommand);
       var tommandTypeId = _sender.ServiceLocator.Resolve<ITypeMap>().GetId(tommand.GetType());
 
-      var sendersPeerRegistry = _sender.ServiceLocator.Resolve<ITessagingSqlLayer.IPeerRegistrySqlLayer>();
-      await sendersPeerRegistry.InitAsync();
-      await TransactionScopeBX.ExecuteAsync(() => sendersPeerRegistry.SaveAdvertisementAsync(ReceiverDeclaration.Id, new HashSet<string> { tommandTypeId.CanonicalString }, CancellationToken.None));
+      var senderPeerRegistry = _sender.ServiceLocator.Resolve<ITessagingSqlLayer.IPeerRegistrySqlLayer>();
+      await senderPeerRegistry.InitAsync();
+      await TransactionScopeBX.ExecuteAsync(() => senderPeerRegistry.SaveAdvertisementAsync(ReceiverDeclaration.Id, new HashSet<string> { tommandTypeId.CanonicalString }, CancellationToken.None));
 
-      var sendersOutbox = _sender.ServiceLocator.Resolve<ITessagingSqlLayer.IOutboxSqlLayer>();
-      await sendersOutbox.InitAsync();
-      await TransactionScopeBX.ExecuteAsync(() => sendersOutbox.SaveTessageAsync(new ITessagingSqlLayer.OutboxTessageWithReceivers(serializedTommand, tommandTypeId, tommand.Id, [ReceiverDeclaration.Id]), CancellationToken.None));
+      var senderOutbox = _sender.ServiceLocator.Resolve<ITessagingSqlLayer.IOutboxSqlLayer>();
+      await senderOutbox.InitAsync();
+      await TransactionScopeBX.ExecuteAsync(() => senderOutbox.SaveTessageAsync(new ITessagingSqlLayer.OutboxTessageWithReceivers(serializedTommand, tommandTypeId, tommand.Id, [ReceiverDeclaration.Id]), CancellationToken.None));
       var round = await _sender.ServiceLocator.Resolve<Outbox.ITessageStorage>().NumberCommittedTessagesAsync(maxCount: 10, CancellationToken.None);
       round.NumberedTessages.Single().Tessage.DeliveryStreamSequenceNumber.Must().Be(1L);
 
-      var receiversInbox = _receiver.ServiceLocator.Resolve<ITessagingSqlLayer.IInboxSqlLayer>();
-      await receiversInbox.InitAsync();
+      var receiverInbox = _receiver.ServiceLocator.Resolve<ITessagingSqlLayer.IInboxSqlLayer>();
+      await receiverInbox.InitAsync();
       var position = new DeliveryStreamPosition(SenderDeclaration.Id, sequenceNumber: 1, predecessorSequenceNumber: 0);
       var batch = new InboxBatch([(tommand.Id, tommandTypeId, serializedTommand, position)]);
-      (await receiversInbox.AdmitAsync(batch)).NewTessages.Must().Be(1);
-      (await receiversInbox.DeleteHandledAsync(tommand.Id, CancellationToken.None)).Must().Be(1);
+      (await receiverInbox.AdmitAsync(batch)).NewTessages.Must().Be(1);
+      (await receiverInbox.DeleteHandledAsync(tommand.Id, CancellationToken.None)).Must().Be(1);
    }
 
    protected override async Task DisposeAsyncInternal()
@@ -88,7 +82,7 @@ public class Given_a_tommand_its_receiver_handled_that_its_sender_has_not_marked
    public class when_the_endpoints_start_again : Given_a_tommand_its_receiver_handled_that_its_sender_has_not_marked_as_received
    {
       AggregateException? _hostDisposalException;
-      IReadOnlyList<ITessagingSqlLayer.UndeliveredTessage> _undeliveredAfterHostDisposal = null!;
+      IReadOnlyList<ITessagingSqlLayer.UndeliveredTessage> _undeliveredTessagesAfterHostDisposal = null!;
 
       protected override async Task InitializeAsyncInternal()
       {
@@ -96,16 +90,14 @@ public class Given_a_tommand_its_receiver_handled_that_its_sender_has_not_marked
          await _host!.StartAsync();
          await AwaitSenderConnectionAsync();
          _hostDisposalException = await CaptureHostDisposalExceptionAsync();
-         _undeliveredAfterHostDisposal = await GetUndeliveredTessagesAsync();
+         _undeliveredTessagesAfterHostDisposal = await GetUndeliveredTessagesAsync();
       }
 
-      ///<summary>The connection's delivery stream takes in what the Sender owes the Receiver as the connection is made, so the<br/>
-      /// redelivery is under way once the connection is.</summary>
       async Task AwaitSenderConnectionAsync()
       {
-         var sendersRouter = _sender.ServiceLocator.Resolve<ITessagingRouter>();
+         var senderRouter = _sender.ServiceLocator.Resolve<ITessagingRouter>();
          var deadline = DateTime.UtcNow + ConnectionTimeout;
-         while(!sendersRouter.HasLiveConnectionTo(ReceiverDeclaration.Id))
+         while(!senderRouter.HasLiveConnectionTo(ReceiverDeclaration.Id))
          {
             if(DateTime.UtcNow > deadline) throw new TimeoutException($"The Sender had no connection to the Receiver {ConnectionTimeout} after the host started.");
             await Task.Delay(TimeSpan.FromMilliseconds(10));
@@ -127,18 +119,17 @@ public class Given_a_tommand_its_receiver_handled_that_its_sender_has_not_marked
          }
       }
 
-      ///<summary>Read through a host built over the same databases, and disposed unstarted.</summary>
       async Task<IReadOnlyList<ITessagingSqlLayer.UndeliveredTessage>> GetUndeliveredTessagesAsync()
       {
          BuildHost();
-         var sendersOutbox = _sender.ServiceLocator.Resolve<ITessagingSqlLayer.IOutboxSqlLayer>();
-         await sendersOutbox.InitAsync();
-         return await sendersOutbox.GetUndeliveredTessagesForEndpointAsync(ReceiverDeclaration.Id, CancellationToken.None);
+         var senderOutbox = _sender.ServiceLocator.Resolve<ITessagingSqlLayer.IOutboxSqlLayer>();
+         await senderOutbox.InitAsync();
+         return await senderOutbox.GetUndeliveredTessagesForEndpointAsync(ReceiverDeclaration.Id, CancellationToken.None);
       }
 
       [PCT] public void the_receiver_does_not_handle_the_tommand_again() => _tommandHandlerThreadGate.Passed.Must().Be(0);
       [PCT] public void disposing_the_host_reports_no_failure() => _hostDisposalException.Must().BeNull();
-      [PCT] public void the_sender_has_marked_the_tommand_as_received_once_the_host_is_disposed() => _undeliveredAfterHostDisposal.Must().BeEmpty();
+      [PCT] public void the_sender_has_marked_the_tommand_as_received_once_the_host_is_disposed() => _undeliveredTessagesAfterHostDisposal.Must().BeEmpty();
    }
 
    class SenderDeclaration : ExactlyOnceEndpointDeclaration<SenderDeclaration>, IEndpointIdentity

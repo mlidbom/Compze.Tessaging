@@ -1,0 +1,62 @@
+using Compze.Must;
+using Compze.Tessaging.Typermedia;
+using Compze.Tests.Infrastructure.Threading;
+using Compze.Threading.Testing;
+using Compze.Tests.Infrastructure.XUnit;
+using Compze.Tessaging.IntegrationSpecifications.SameMachine;
+using Compze.Tests.SameMachine.EndpointHostProcess;
+using Xunit;
+using static Compze.Must.MustActions;
+
+#pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
+
+namespace Compze.Tessaging.IntegrationSpecifications.WithExhaustedThreadPool;
+
+[Collection(nameof(ExhaustedThreadPoolSpecifications))]
+public class The_remotable_typermedia_navigator_calling_another_process : Given_a_separate_process_hosting_a_typermedia_endpoint_discovered_through_a_shared_interprocess_registry.after_a_first_synchronous_tuery
+{
+   readonly CancellationTokenSource _callerCancellation = new();
+
+   protected override void DisposeInternal()
+   {
+      _callerCancellation.Dispose();
+      base.DisposeInternal();
+   }
+
+   [PCT] public void a_synchronous_Get_receives_a_response_from_the_other_process() =>
+      ExhaustedThreadPool.RunWithTimeoutDump(() => Navigator.Get(new HostEndpointIdentityTuery()))
+                         .ResponderName.Must().Be(EndpointHostProcessEndpointIdentity.Name);
+
+   [PCT] public void a_synchronous_Post_of_a_tommand_with_a_result_returns_the_result_of_its_execution_there() =>
+      ExhaustedThreadPool.RunWithTimeoutDump(() => Navigator.Post(new HostProcessResultTommand()))
+                         .ExecutedBy.Must().Be(EndpointHostProcessEndpointIdentity.Name);
+
+   [PCT] public void a_synchronous_Post_of_a_tommand_without_a_result_returns_once_it_has_executed_there() =>
+      ExhaustedThreadPool.RunWithTimeoutDump(() => Navigator.Post(new HostProcessVoidTommand()));
+
+   [PCT] public void a_synchronous_navigation_that_gets_a_tuery_then_posts_a_tommand_returns_the_tommands_result() =>
+      ExhaustedThreadPool.RunWithTimeoutDump(() => NavigationSpecification.Get(new HostEndpointIdentityTuery())
+                                                                          .Post(_ => new HostProcessResultTommand())
+                                                                          .NavigateOn(Navigator))
+                         .ExecutedBy.Must().Be(EndpointHostProcessEndpointIdentity.Name);
+
+   [PCT] public void a_synchronous_Get_whose_deadline_passes_while_its_handler_runs_throws_TessageOutcomeUnknownException() =>
+      Invoking(() => ExhaustedThreadPool.RunWithTimeoutDump(() => Navigator.Get(new NonRespondingHostTuery(), deadline: RemoteCallDeadline.Seconds(1))))
+        .Must().Throw<TessageOutcomeUnknownException>();
+
+   [PCT] public void a_synchronous_Get_its_caller_cancels_while_its_handler_runs_throws_RemoteCallCanceledException_saying_it_may_have_executed() =>
+      Invoking(() => ExhaustedThreadPool.RunWithTimeoutDump(() =>
+                                                            {
+                                                               ScheduleCallerCancellationOnDedicatedThread(TimeSpan.FromSeconds(1));
+                                                               return Navigator.Get(new NonRespondingHostTuery(), _callerCancellation.Token);
+                                                            }))
+        .Must().Throw<RemoteCallCanceledException>()
+        .Which.MayHaveExecuted.Must().BeTrue();
+
+   void ScheduleCallerCancellationOnDedicatedThread(TimeSpan delay) =>
+      new Thread(() =>
+      {
+         Thread.Sleep(delay);
+         _callerCancellation.Cancel();
+      }) { IsBackground = true, Name = "The caller's cancel" }.Start();
+}

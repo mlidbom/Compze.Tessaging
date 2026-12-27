@@ -1,9 +1,9 @@
 namespace Compze.Tessaging.Typermedia;
 
-///<summary>The receiver rejected the request before execution or the caller established that it never sent it. Repeating this attempt cannot duplicate its handler's work.</summary>
-///<remarks>When the receiver speaks another version of Compze's transport protocol than this process does, its<br/>
-/// <see cref="Exception.InnerException"/> is an <see cref="ProtocolVersionMismatchException"/>, which says how a<br/>
-/// process that launches the receiver recovers.</remarks>
+///<summary>Thrown when a remotable tuery or typermedia tommand was not executed. The call can safely be made<br/>
+/// again.</summary>
+///<remarks>The derived exceptions indicate why the endpoint that handles the type could not be reached. If the call's<br/>
+/// deadline expired, the inner exception is a <see cref="TimeoutException"/>.</remarks>
 public class TessageNotExecutedException : Exception
 {
    internal TessageNotExecutedException(string details, Exception? cause = null) : base(details, cause) {}

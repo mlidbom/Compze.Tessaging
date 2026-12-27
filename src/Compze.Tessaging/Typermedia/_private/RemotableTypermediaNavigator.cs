@@ -21,7 +21,8 @@ static class RemotableTypermediaNavigatorRegistrar
 #pragma warning disable CA1068 // The public navigator accepts the caller's token before its optional deadline.
 [UsedImplicitly] class RemotableTypermediaNavigator(ITypermediaRouting typermediaRouting, TimeProvider clock) : IRemotableTypermediaNavigator
 {
-   //Singleton, deliberately: remote navigation has no unit-of-work relationship to be scoped to - a typermedia tessage cannot be sent remotely from within a transaction, and routing is a singleton - so there is nothing a scope would give it.
+   //A singleton, because a scope would add nothing. Remote navigation never belongs to a unit of work, since a typermedia tessage
+   //can't be sent to another endpoint within a transaction, and routing is a singleton too.
    public static void RegisterWith(IComponentRegistrar registrar)
       => registrar.Register(Singleton.For<IRemotableTypermediaNavigator>()
                                      .CreatedBy((ITypermediaRouting typermediaRouting, TimeProvider clock) => new RemotableTypermediaNavigator(typermediaRouting, clock)));
@@ -51,17 +52,15 @@ static class RemotableTypermediaNavigatorRegistrar
       NavigateAsync(tommand, deadline, cancellationToken, call => _typermediaRouting.PostAsync(tommand, call));
 
    public TResult Get<TResult>(IRemotableTuery<TResult> tuery, CancellationToken cancellationToken, RemoteCallDeadline? deadline) where TResult : class =>
-      Navigate(tuery, deadline, cancellationToken, call => tuery is IResultCreatingTuery<TResult> selfCreating
-                                                             ? TessageValidator.RequireResult(selfCreating, selfCreating.CreateResult())
+      Navigate(tuery, deadline, cancellationToken, call => tuery is IResultCreatingTuery<TResult> resultCreatingTuery
+                                                             ? TessageValidator.RequireResult(resultCreatingTuery, resultCreatingTuery.CreateResult())
                                                              : _typermediaRouting.Get(tuery, call));
 
    public Task<TResult> GetAsync<TResult>(IRemotableTuery<TResult> tuery, CancellationToken cancellationToken, RemoteCallDeadline? deadline) where TResult : class =>
-      NavigateAsync(tuery, deadline, cancellationToken, call => tuery is IResultCreatingTuery<TResult> selfCreating
-                                                                  ? Task.FromResult(TessageValidator.RequireResult(selfCreating, selfCreating.CreateResult()))
+      NavigateAsync(tuery, deadline, cancellationToken, call => tuery is IResultCreatingTuery<TResult> resultCreatingTuery
+                                                                  ? Task.FromResult(TessageValidator.RequireResult(resultCreatingTuery, resultCreatingTuery.CreateResult()))
                                                                   : _typermediaRouting.GetAsync(tuery, call));
 
-   ///<summary>A synchronous call, from start to finish on the calling thread: for a type another endpoint serves, every wait in<br/>
-   /// it is woken without a thread-pool thread.</summary>
    TResult Navigate<TResult>(ITypermediaTessage tessage, RemoteCallDeadline? deadline, CancellationToken caller, Func<RemoteCallLifetime, TResult> navigate)
    {
       using var call = RemoteCallLifetime.CreateForCaller(RemoteCallBudget.FromDeadline(deadline, _clock), caller);
@@ -104,7 +103,7 @@ static class RemotableTypermediaNavigatorRegistrar
    static void AssertValidToSendRemote(ITessage tessage)
    {
       Argument.Assert(tessage is not IAdministrationTessage,
-                      $"{tessage.GetType().FullName} is of the administration API, which the application's {nameof(IRemotableTypermediaNavigator)} doesn't navigate: navigate it on {nameof(ITessagingAdministration)}.{nameof(ITessagingAdministration.Navigator)}.");
+                      $"{tessage.GetType().FullName} belongs to the administration API, which the application's {nameof(IRemotableTypermediaNavigator)} cannot navigate. Use {nameof(ITessagingAdministration)}.{nameof(ITessagingAdministration.Navigator)} instead.");
       TessageValidator.AssertValidToSendRemote(tessage);
    }
 }

@@ -12,10 +12,10 @@ class NullOpTessagesInFlightTracker : ITessagesInFlightTracker
    public void ExactlyOnceBacklogLoadFinished() {}
    public void ConnectionInstallationStarted(EndpointId peerId) {}
    public void ConnectionInstallationFinished(EndpointId peerId) {}
-   public void OutboxNumberingDue() {}
-   public void OutboxNumberingRan() {}
-   public void QueuedForBestEffortDelivery(TransportTessage.Outgoing transportTessage, EndpointId remoteEndpointId) {}
-   public void QueuedForExactlyOnceDelivery(TransportTessage.Outgoing transportTessage, EndpointId receiverId, TessageHolderStep deliveryStreamStep) {}
+   public void OutboxNumberingRoundRequested() {}
+   public void OutboxNumberingRoundEnded() {}
+   public void BestEffortDeliveryQueued(TransportTessage.Outgoing transportTessage, EndpointId remoteEndpointId) {}
+   public void ExactlyOnceDeliveryQueued(TransportTessage.Outgoing transportTessage, EndpointId receiverId, TessageHolderStep deliveryStreamStep) {}
    public void ExactlyOnceDeliveryCompleted(TransportTessage.Outgoing transportTessage, EndpointId receiverId) {}
    public void EnqueuedForHandling(TransportTessage.Incoming tessage, EndpointId handlingEndpointId, TessageHolderStep? handlingStep) {}
    public void HandlingEnded(TransportTessage.Incoming tessage, EndpointId handlingEndpointId, Exception? exception) {}

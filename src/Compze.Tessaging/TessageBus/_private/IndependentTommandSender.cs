@@ -15,9 +15,6 @@ static class IndependentTommandSenderRegistrar
       => registrar.Register(_private.IndependentTommandSender.RegisterWith);
 }
 
-///<summary>The <see cref="IIndependentTommandSender"/>: runs each send as its own unit of work — <c>ExecuteUnitOfWork</c><br/>
-/// around the endpoint's <see cref="IUnitOfWorkTommandSender"/> — after asserting that the caller stands outside any ambient<br/>
-/// transaction, so an independent send can never silently join a caller's unit of work.</summary>
 [UsedImplicitly] class IndependentTommandSender : IIndependentTommandSender
 {
    public static void RegisterWith(IComponentRegistrar registrar)
@@ -42,5 +39,5 @@ static class IndependentTommandSenderRegistrar
 
    static void AssertNoAmbientTransaction() =>
       State.Assert(Transaction.Current == null,
-                   () => $"{nameof(IIndependentTommandSender)} was called from within an ambient transaction — inside a unit of work. An independent send runs as its own unit of work; called here it would silently join the caller's transaction instead of standing alone. Send through {nameof(IUnitOfWorkTommandSender)}, which deliberately joins the caller's unit of work.");
+                   () => $"{nameof(IIndependentTommandSender)} was called within an ambient transaction, such as that of a unit of work. It must send in its own unit of work, but here it would join the caller's transaction. Use {nameof(IUnitOfWorkTommandSender)} to send within the caller's unit of work.");
 }

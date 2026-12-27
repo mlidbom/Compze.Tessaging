@@ -18,10 +18,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Observation;
 
-///<summary>What an endpoint's dynamic observers observe from other endpoints is subscribed to where it is composed, with<br/>
-/// <see cref="EndpointBuilder.SubscribeForDynamicObservers{TTevent}"/>: the observing endpoint declares nothing else, and its peer<br/>
-/// routes the subscribed tevents to it from the start. So a dynamic observer created right before a publish on the other<br/>
-/// endpoint observes it, with no round trip between.</summary>
 public class Given_an_endpoint_observing_best_effort_tevents_from_other_endpoints_and_an_endpoint_publishing_them : UniversalTestBase
 {
 #pragma warning disable CA2213 // Disposed in DisposeAsyncInternal through the base lifecycle, which the analyzer cannot see
@@ -45,10 +41,8 @@ public class Given_an_endpoint_observing_best_effort_tevents_from_other_endpoint
 
    protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync();
 
-   ///<summary>A dynamic observer on the observing endpoint, which records the sequence number of each tevent it observes<br/>
-   /// and passes through <paramref name="gate"/>.</summary>
    IDisposable ObserveAtSubscriber(ConcurrentQueue<int> observedSequenceNumbers, IThreadGate gate) =>
-      _observingEndpoint.ServiceLocator.Resolve<IDynamicTeventObservers>().ObserveTevents(observe => observe.ForTevent((IMyPriceTevent.Quoted tevent) =>
+      _observingEndpoint.ServiceLocator.Resolve<IDynamicTeventObservers>().ObserveTevents(observe => observe.ForTevent((IPriceTevent.Quoted tevent) =>
       {
          observedSequenceNumbers.Enqueue(tevent.SequenceNumber);
          gate.AwaitPassThrough();
@@ -56,7 +50,7 @@ public class Given_an_endpoint_observing_best_effort_tevents_from_other_endpoint
 
    void PublishAtSource(int sequenceNumber) =>
       _publishingEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
-         unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new MyBestEffortTevent { SequenceNumber = sequenceNumber }));
+         unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new SampleBestEffortTevent { SequenceNumber = sequenceNumber }));
 
    public class with_a_dynamic_observer_created_right_before_tevent_1_is_published : Given_an_endpoint_observing_best_effort_tevents_from_other_endpoints_and_an_endpoint_publishing_them
    {
@@ -77,23 +71,23 @@ public class Given_an_endpoint_observing_best_effort_tevents_from_other_endpoint
 
       public class after_it_is_disposed_and_a_second_dynamic_observer_observes_tevent_2 : with_a_dynamic_observer_created_right_before_tevent_1_is_published
       {
-         readonly ConcurrentQueue<int> _observedBySecondObserver = [];
+         readonly ConcurrentQueue<int> _secondObserverObservations = [];
          readonly IThreadGate _secondObserverGate = IThreadGate.NewOpen(WaitTimeout.Seconds(10), nameof(_secondObserverGate));
 
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
             Observation.Dispose();
-            ObserveAtSubscriber(_observedBySecondObserver, _secondObserverGate);
+            ObserveAtSubscriber(_secondObserverObservations, _secondObserverGate);
             PublishAtSource(2);
-            //Tevent 2 is queued for the dynamic observers as it arrives, so once the second observer has observed it, the disposed
-            //one had been left out of the arrival's queueing.
+            //Tevent 2 is enqueued for all the dynamic observers when it arrives. So once the second observer has observed it, it
+            //is certain that it was not enqueued for the disposed one.
             await _secondObserverGate.AwaitPassedThroughCountEqualToAsync(1);
          }
 
          [PCT] public void the_disposed_observer_observed_only_tevent_1() => ObservedSequenceNumbers.Must().SequenceEqual([1]);
 
-         [PCT] public void the_second_observer_observed_tevent_2() => _observedBySecondObserver.Must().SequenceEqual([2]);
+         [PCT] public void the_second_observer_observed_tevent_2() => _secondObserverObservations.Must().SequenceEqual([2]);
       }
    }
 
@@ -112,6 +106,6 @@ public class Given_an_endpoint_observing_best_effort_tevents_from_other_endpoint
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationSpecificationTypeMappings();
 
-      protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.SubscribeForDynamicObservers<IMyPriceTevent.Quoted>();
+      protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.SubscribeForDynamicObservers<IPriceTevent.Quoted>();
    }
 }

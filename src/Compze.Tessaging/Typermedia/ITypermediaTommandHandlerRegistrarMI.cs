@@ -5,7 +5,7 @@ using static Compze.Tessaging.Engine.HandlerRegistration._private.HandlerBinder<
 
 namespace Compze.Tessaging.Typermedia;
 
-///<summary>Registers tommand handlers whose parameters are resolved from the unit of work.</summary>
+///<summary>Registers handlers whose parameters after the tommand are resolved from the unit of work.</summary>
 public static class ITypermediaTommandHandlerRegistrarMI
 {
    extension(ITypermediaTommandHandlerRegistrar @this)

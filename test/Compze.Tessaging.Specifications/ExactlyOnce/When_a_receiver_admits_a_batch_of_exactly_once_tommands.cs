@@ -16,7 +16,7 @@ public class When_a_receiver_admits_a_batch_of_exactly_once_tommands() : Exactly
    {
       await StartHostAsync();
       var tommands = Enumerable.Range(1, 7).Select(it => new NumberedExactlyOnceTommand(it)).ToArray();
-      var frames = Frames();
+      var frames = CreateFrames();
       using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
       await using(var client = await TestClientConnection.OpenAsync(Receiver.Address!, timeout.Token))
       {
@@ -30,7 +30,7 @@ public class When_a_receiver_admits_a_batch_of_exactly_once_tommands() : Exactly
 
          async Task DeliverAsync(ulong exchange, int first, int last, int predecessor, byte expected)
          {
-            await client.Stream.WriteAsync(frames.Batch(exchange, first, predecessor, tommands[(first - 1)..last]), timeout.Token);
+            await client.Stream.WriteAsync(frames.EncodeBatch(exchange, first, predecessor, tommands[(first - 1)..last]), timeout.Token);
             (await client.ReadOutcomeAsync(timeout.Token)).Must().Be((exchange, expected));
          }
       }
@@ -48,7 +48,7 @@ public class When_a_receiver_admits_a_batch_of_exactly_once_tommands() : Exactly
       await using(var client = await TestClientConnection.OpenAsync(Receiver.Address!, timeout.Token))
       {
          await client.IntroduceAndAwaitAcceptanceAsync(Guid.NewGuid(), 1, timeout.Token);
-         var batch = Frames().Batch(1, 1, 0, [..Enumerable.Range(0, 100).Select(it => new NumberedExactlyOnceTommand(it))]);
+         var batch = CreateFrames().EncodeBatch(1, 1, 0, [..Enumerable.Range(0, 100).Select(it => new NumberedExactlyOnceTommand(it))]);
          await client.Stream.WriteAsync(batch, timeout.Token);
          (await client.ReadOutcomeAsync(timeout.Token)).Must().Be((1UL, FramedConnectionWire.Success));
       }
@@ -65,6 +65,6 @@ public class When_a_receiver_admits_a_batch_of_exactly_once_tommands() : Exactly
       HandledTommandNumbers.Must().SequenceEqual(Enumerable.Range(0, 100));
    }
 
-   ExactlyOnceTommandFrames Frames() =>
+   ExactlyOnceTommandFrames CreateFrames() =>
       new(Receiver.ServiceLocator.Resolve<ITypeMap>().GetId(typeof(NumberedExactlyOnceTommand)).CanonicalString);
 }

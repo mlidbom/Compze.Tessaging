@@ -23,9 +23,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Engine;
 
-///<summary>A generic host given the container through the service provider factory of Compze.DependencyInjection.Microsoft.Extensions.Hosting<br/>
-/// or Compze.DependencyInjection.Autofac.Extensions.Hosting disposes the container as the host is disposed. The application stops the<br/>
-/// engine as the host stops, in a hosted service of its own: the host stops its hosted services before it disposes the container.</summary>
 public class Given_a_generic_host_whose_container_composes_a_LocalTessagingEngine : UniversalTestBase
 {
    readonly ConcurrentQueue<int> _observedSequenceNumbers = [];
@@ -34,7 +31,7 @@ public class Given_a_generic_host_whose_container_composes_a_LocalTessagingEngin
    Given_a_generic_host_whose_container_composes_a_LocalTessagingEngine(Action<IServiceCollection> configureServices)
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.LocalTessagingEngine(engine => engine.ObserveTevents(observe => observe.ForTevent(async (IMyNumberTevent.Published tevent) =>
+      builder.Registrar.LocalTessagingEngine(engine => engine.ObserveTevents(observe => observe.ForTevent(async (INumberTevent.Published tevent) =>
       {
          await Task.Delay(TimeSpan.FromMilliseconds(50));
          _observedSequenceNumbers.Enqueue(tevent.SequenceNumber);
@@ -44,13 +41,13 @@ public class Given_a_generic_host_whose_container_composes_a_LocalTessagingEngin
       _host = hostBuilder.Build();
    }
 
-   async Task RunThenPublishAsync()
+   async Task StartHostAndPublishTeventsAsync()
    {
       await _host.StartAsync();
       var scopeFactory = _host.Services.GetRequiredService<IScopeFactory>();
       for(var sequenceNumber = 1; sequenceNumber <= 5; sequenceNumber++)
       {
-         var publishedTevent = new MyNumberedTevent(sequenceNumber);
+         var publishedTevent = new NumberedTevent(sequenceNumber);
          scopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(publishedTevent));
       }
    }
@@ -70,7 +67,7 @@ public class Given_a_generic_host_whose_container_composes_a_LocalTessagingEngin
 
       protected override async Task InitializeAsyncInternal()
       {
-         await RunThenPublishAsync();
+         await StartHostAndPublishTeventsAsync();
          await StopAndDisposeHostAsync();
          _observationsAtDisposal = [.._observedSequenceNumbers];
       }
@@ -94,12 +91,12 @@ public class Given_a_generic_host_whose_container_composes_a_LocalTessagingEngin
 
       protected override async Task InitializeAsyncInternal()
       {
-         await RunThenPublishAsync();
+         await StartHostAndPublishTeventsAsync();
          _disposalFailure = (await InvokingAsync(StopAndDisposeHostAsync).Must().ThrowAsync<Exception>()).Which;
       }
 
       [PCT] public void disposing_the_host_throws_saying_to_stop_the_engine_first() =>
-         _disposalFailure.ToString().Must().Contain($"Stop it first, with {nameof(ILocalTessagingEngine)}.{nameof(ILocalTessagingEngine.StopAsync)}");
+         _disposalFailure.ToString().Must().Contain($"First stop it with {nameof(ILocalTessagingEngine)}.{nameof(ILocalTessagingEngine.StopAsync)}");
    }
 
    static void UseContainerAsServiceProvider(IHostBuilder hostBuilder, IContainerBuilder builder)

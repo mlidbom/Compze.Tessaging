@@ -13,7 +13,7 @@ partial class PgSqlInboxSqlLayer
 {
    public async Task<InboxBatch.Admission> AdmitAsync(InboxBatch batch)
    {
-      //Intern before taking a connection. A cache miss can need a connection of its own.
+      //Intern the type ids before opening the connection, because a cache miss can require a separate connection.
       var types = batch.Rows.Select(it => _typeIdInterner.GetOrInternId(it.Type)).ToArray();
       return await TransactionScopeBX.ExecuteAsync(async () =>
       {
@@ -37,8 +37,6 @@ partial class PgSqlInboxSqlLayer
       }).caf();
    }
 
-   ///<summary>The insert reads the advance's RETURNING row. Without it nothing may be inserted. The ordered select gives<br/>
-   /// recovery the new suffix in stream order.</summary>
    string AdmissionSql() =>
       $"""
        WITH previous AS (

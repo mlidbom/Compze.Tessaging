@@ -28,7 +28,7 @@ partial class HandlerAvailability : IHandlerAvailability
    readonly IPeerRegistry _peerRegistry;
    readonly TessageHandlerMap _handlerMap;
    readonly HandlerAvailabilityTimeout _timeout;
-   readonly TimeProvider _clock;
+   readonly TypermediaRouteWaitFactory _typermediaRouteWaitFactory;
 
    internal HandlerAvailability(ITessagingRouter router, IPeerRegistry peerRegistry, TessageHandlerMap handlerMap, HandlerAvailabilityTimeout timeout, TimeProvider clock)
    {
@@ -36,10 +36,10 @@ partial class HandlerAvailability : IHandlerAvailability
       _peerRegistry = peerRegistry;
       _handlerMap = handlerMap;
       _timeout = timeout;
-      _clock = clock;
+      _typermediaRouteWaitFactory = new TypermediaRouteWaitFactory(router, timeout, clock, HandlerWaitEndReason.EndpointStop);
    }
 
-   public ITypermediaRouteWait CreateTypermediaRouteWait(ITypermediaTessage tessage) => TypermediaRouteWait.Create(this, tessage);
+   public ITypermediaRouteWait CreateTypermediaRouteWait(ITypermediaTessage tessage) => _typermediaRouteWaitFactory.Create(tessage);
 
    public EndpointId AwaitBindableReceiver(Type tommandType, CancellationToken cancellationToken)
    {
@@ -60,35 +60,33 @@ partial class HandlerAvailability : IHandlerAvailability
    public async Task AwaitHandlersAsync(ReadinessTypes readinessTypes, TimeSpan? timeout, CancellationToken cancellationToken)
    {
       var effectiveTimeout = timeout ?? _timeout.Duration;
-      List<Type> stillUnavailable = [];
+      List<Type> unavailableTypes = [];
       if(await _router.TryAwaitRoutingConditionAsync(
-            () => (stillUnavailable = [..readinessTypes.Types.Where(tessageType => !IsHandlerAvailable(tessageType))]).Count == 0,
+            () => (unavailableTypes = [..readinessTypes.Types.Where(tessageType => !IsHandlerAvailable(tessageType))]).Count == 0,
             new WaitTimeout(effectiveTimeout),
             cancellationToken).caf())
          return;
 
       throw new EndpointNotReadyException(
-         $"The endpoint could still not reach a handler for every awaited type when its handler-availability timeout expired (waited {effectiveTimeout.TotalSeconds:0.###}s). Still unavailable: "
-         + string.Join("; ", stillUnavailable.Select(DescribeHandlerUnavailability)));
+         $"The endpoint's handler-availability timeout expired (waited {effectiveTimeout.TotalSeconds:0.###}s) before the endpoint could reach a handler for each awaited type. Types without an available handler: "
+         + string.Join("; ", unavailableTypes.Select(DescribeHandlerUnavailability)));
    }
 
-   ///<summary>A local handler, a bindable tommand receiver or an unambiguous live request/response route<br/>
-   /// allows a send to proceed immediately. The outbox queues a tommand for a single known offline receiver.</summary>
    bool IsHandlerAvailable(Type tessageType) =>
       _handlerMap.HasTommandOrTueryHandler(tessageType) || IsRemoteHandlerAvailable(tessageType);
 
    bool IsRemoteHandlerAvailable(Type tessageType)
    {
-      State.Assert(!_router.IsStopRequested, () => "The endpoint is stopping, so it waits for no other endpoint to connect any more: a wait for its readiness ends here.");
+      State.Assert(!_router.IsStopRequested, () => "The endpoint is stopping, so it no longer waits for other endpoints to connect, and its readiness cannot be awaited.");
       return tessageType.Is<IAtLeastOnceTommand>()
                 ? HasBindableReceiver(tessageType)
                 : HasUnambiguousTypermediaRoute(tessageType);
    }
 
-   bool HasBindableReceiver(Type tommandType) => _router.FindLiveHandlerConnection(tommandType) != null || _peerRegistry.GetHandlerIds(tommandType).Count == 1;
+   bool HasBindableReceiver(Type tommandType) => GetReceiverCandidates(tommandType).SoleCandidateId != null;
 
-   ///<summary>A typermedia tessage routed by its type needs exactly one live route. The type of an<br/>
-   /// <see cref="IEndpointAddressedTypermediaTessage"/> can have many, since each tessage names the endpoint it goes to.</summary>
+   ReceiverCandidates GetReceiverCandidates(Type tommandType) => ReceiverCandidates.Get(_router, _peerRegistry, tommandType);
+
    bool HasUnambiguousTypermediaRoute(Type tessageType)
    {
       var liveRouteCount = _router.GetTypermediaRoutes(tessageType).Count;
@@ -97,12 +95,17 @@ partial class HandlerAvailability : IHandlerAvailability
 
    string DescribeHandlerUnavailability(Type tessageType)
    {
-      if(!tessageType.Is<IAtLeastOnceTommand>() && _router.GetTypermediaRoutes(tessageType) is { Count: > 1 } ambiguousRoutes)
-         return $"{tessageType.GetFullNameCompilable()} (more than one connected endpoint advertises it: {string.Join(", ", ambiguousRoutes.Select(route => route.HandlerEndpointId))})";
+      if(GetConnectedHandlerIds(tessageType) is { Count: > 1 } connectedHandlerIds)
+         return $"{tessageType.GetFullNameCompilable()} (more than one connected endpoint handles it: {string.Join(", ", connectedHandlerIds)})";
 
       var knownHandlerIds = _peerRegistry.GetHandlerIds(tessageType);
       return knownHandlerIds.Count == 0
-                ? $"{tessageType.GetFullNameCompilable()} (nothing this endpoint has ever discovered serves it)"
-                : $"{tessageType.GetFullNameCompilable()} (known peers whose last-known advertisement serves it: {string.Join(", ", knownHandlerIds)}, none live)";
+                ? $"{tessageType.GetFullNameCompilable()} (no endpoint that this endpoint has discovered handles it)"
+                : $"{tessageType.GetFullNameCompilable()} (none of the known peers that handle it is connected: {string.Join(", ", knownHandlerIds)})";
    }
+
+   IReadOnlyList<EndpointId> GetConnectedHandlerIds(Type tessageType) =>
+      tessageType.Is<IAtLeastOnceTommand>()
+         ? _router.GetConnectedTommandHandlerIds(tessageType)
+         : [.._router.GetTypermediaRoutes(tessageType).Select(route => route.HandlerEndpointId)];
 }

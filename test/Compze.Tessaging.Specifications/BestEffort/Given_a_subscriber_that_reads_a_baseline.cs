@@ -13,14 +13,14 @@ public class Given_a_subscriber_that_reads_a_baseline
    {
       await using var topology = new BaselineTopology();
       await topology.StartAsync();
-      (await topology.ReadPublisherAsync()).Must().Be(0);
-      topology.Reads.TryRead(out _).Must().BeFalse();
+      (await topology.ReadPublisherStateAsync()).Must().Be(0);
+      topology.BaselineReads.TryRead(out _).Must().BeFalse();
       await topology.ConnectPublisherAsync();
-      (await topology.NextReadAsync()).Must().Be(0);
+      (await topology.AwaitNextBaselineReadAsync()).Must().Be(0);
       (await topology.OtherRegistration.Task.WaitAsync(BaselineTopology.WaitTimeout)).Must().Be(0);
       topology.UnrelatedRegistration.IsCompleted.Must().BeFalse();
       await topology.PublishAsync(1);
-      (await topology.NextTeventAsync()).Must().Be(1);
+      (await topology.AwaitNextTeventAsync()).Must().Be(1);
    }
 
    [PCT] public Task a_publication_before_first_contact_that_commits_after_the_first_read_requests_a_second_read() =>
@@ -33,17 +33,17 @@ public class Given_a_subscriber_that_reads_a_baseline
    {
       await using var topology = new BaselineTopology();
       await topology.StartAsync();
-      await Xunit.Assert.ThrowsAsync<PublicationRollbackException>(() => topology.Sending.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(async work =>
+      await Xunit.Assert.ThrowsAsync<PublicationRollbackException>(() => topology.PublisherEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(async work =>
       {
          await work.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(new CountedPublication { Number = 1 });
          await topology.ConnectPublisherAsync();
-         (await topology.NextReadAsync()).Must().Be(0);
+         (await topology.AwaitNextBaselineReadAsync()).Must().Be(0);
          throw new PublicationRollbackException();
       }));
-      (await topology.ReadPublisherAsync()).Must().Be(0);
+      (await topology.ReadPublisherStateAsync()).Must().Be(0);
       await topology.PublishAsync(2);
-      (await topology.NextTeventAsync()).Must().Be(2);
-      topology.Reads.TryRead(out _).Must().BeFalse();
+      (await topology.AwaitNextTeventAsync()).Must().Be(2);
+      topology.BaselineReads.TryRead(out _).Must().BeFalse();
    }
 
    sealed class PublicationRollbackException : Exception;
@@ -55,21 +55,21 @@ public class Given_a_subscriber_that_reads_a_baseline
       if(initiallyKnown)
       {
          await topology.ConnectPublisherAsync();
-         (await topology.NextReadAsync()).Must().Be(0);
-         await topology.PublisherDiscovery.DiscoverAsync(topology.Sending);
+         (await topology.AwaitNextBaselineReadAsync()).Must().Be(0);
+         await topology.PublisherDiscovery.DiscoverAsync(topology.PublisherEndpoint);
       }
 
-      await topology.Sending.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(async work =>
+      await topology.PublisherEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(async work =>
       {
          var publication = new CountedPublication { Number = 1 };
          await work.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(publication);
          publication.PayloadReads.Must().Be(0);
          await topology.ConnectPublisherAsync();
-         (await topology.NextReadAsync()).Must().Be(0);
+         (await topology.AwaitNextBaselineReadAsync()).Must().Be(0);
          // The baseline tuery now sees the new state. Only the successful commit can request this second read.
          topology.State = 1;
       });
-      (await topology.NextReadAsync()).Must().Be(1);
+      (await topology.AwaitNextBaselineReadAsync()).Must().Be(1);
       topology.Tevents.TryRead(out _).Must().BeFalse();
    }
 }

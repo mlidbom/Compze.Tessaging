@@ -9,7 +9,7 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
 {
    public void Map(IAssemblyTypeMappingRegistrar map)
    {
-      map.Map<Typermedia.PerformanceTestBase.MyRemoteTuery>("1061c1d5-f5cd-4885-88ad-1fd48d405ff0")
+      map.Map<Typermedia.PerformanceTestBase.RemoteTuery>("1061c1d5-f5cd-4885-88ad-1fd48d405ff0")
          .Map<ExactlyOnce.ThroughputTommand>("90ab2e1f-707f-48dd-b2f6-532f9bb36697")
          .Map<ExactlyOnce.IThroughputTevent>("b39949f3-976f-43af-a6e9-d7744e06c0f3")
          .Map<ExactlyOnce.IThroughputTevent.Published>("8f6065eb-a9ec-44b8-87ac-4041fb69eaa3")

@@ -8,8 +8,6 @@ using Compze.Tessaging._private.SystemBX.ThreadingBX;
 
 namespace Compze.Tessaging.TessageBus._private.BestEffortDelivery;
 
-///<summary>The installed best-effort delivery attachments of this publisher instance. The attachment number lets a
-/// committed publish detect subscriptions installed since it selected its queues.</summary>
 sealed class BestEffortAttachments(EndpointInstance instance, SubscriptionNotificationHandlers handlers, ITypeMap typeMap, SubscriptionNotificationRetry retry)
 {
    readonly EndpointInstance _instance = instance;
@@ -24,11 +22,11 @@ sealed class BestEffortAttachments(EndpointInstance instance, SubscriptionNotifi
    internal BestEffortAttachment Attach(EndpointInformation peer, EndpointAddress address, IEndpointInformationQueryTransport transport, ITaskRunner tasks, CancellationToken stopping) =>
       _monitor.Locked(() =>
       {
-         var interested = peer.SubscriptionNotifications?.PublishersOfInterest.Contains(_instance.Endpoint) == true;
-         var number = interested ? _number + 1 : 0;
+         var isInterested = peer.SubscriptionNotifications.PublishersOfInterest.Contains(_instance.Endpoint);
+         var number = isInterested ? _number + 1 : 0;
          var attachment = new BestEffortAttachment(_instance, _handlers, peer, _typeMap, address, transport, number, _retry, stopping);
          _attached.Add(peer.Id, attachment);
-         if(interested) Volatile.Write(ref _number, number);
+         if(isInterested) Volatile.Write(ref _number, number);
          attachment.Start(tasks);
          return attachment;
       });
@@ -41,7 +39,7 @@ sealed class BestEffortAttachments(EndpointInstance instance, SubscriptionNotifi
       _monitor.Locked(() =>
       {
          foreach(var attachment in _attached.Values)
-            if(attachment.HasMatchingSubscriptionSince(publicationAttachmentNumber, wrapperType)) attachment.NotifyDeliveryStartedOrResumed();
+            if(attachment.IsMatchingSubscriberNewerThan(publicationAttachmentNumber, wrapperType)) attachment.NotifyDeliveryStartedOrResumed();
       });
    }
 

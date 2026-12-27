@@ -4,11 +4,273 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 0.121.3-alpha
+
+- **The texts of the exceptions and log messages are reworded,** in shorter sentences and standard technical English. The exception types, the log
+  levels and the values in the messages are unchanged. If your code, your tests or a log monitor look for a text, check them. For example, an endpoint
+  that `stopped on a fatal failure in its own machinery` is now one that `stopped on an internal fatal failure`.
+
+## 0.121.2-alpha
+
+- **Fixed: an endpoint stopped when it was connected to two endpoints that handle the same exactly-once or at-least-once tommand type,** as when a handler
+  moves to another endpoint and both endpoints run for a while. Any endpoint that knew the type and discovered both stopped with an `ArgumentException`, also
+  one that never sends the tommand, and its start failed for as long as both ran. Now it connects to both, and exchanges everything else with them as usual.
+  - **A send of that tommand waits until only one of them is connected,** and the tommand then goes to that one. The send waits for at most the
+    handler-availability timeout, 30 seconds by default. Then it throws an exception that names the endpoints and says what to do: stop the one that should no
+    longer handle the type. While the sending endpoint is stopping, the send throws at once.
+  - **`IEndpoint.AwaitReadinessAsync` waits in the same way** for such a type. Its `EndpointNotReadyException` names the endpoints.
+  - **A tommand that has already been sent stays with its receiver.** It's delivered to the endpoint that it was sent to, exactly once and in order, also while
+    the other one is connected.
+- **Fixed: publishing a tevent to other endpoints could fail with an `ArgumentException` because of a constraint on a covariant type parameter.** The message
+  said that a type, such as `System.Object`, "violates the constraint of type". Tevents that implement interfaces such as these can be published now:
+
+  ```csharp
+  interface ISelfTevent<out TSelf> : IRemotableTevent where TSelf : ISelfTevent<TSelf>;
+  interface INewTevent<out T> : IRemotableTevent where T : new();
+  interface IPairTevent<out T, out U> : IRemotableTevent where U : T;
+  ```
+
+  - **The endpoint must map every type that a subscription to the tevent can contain,** as for any tevent. When a constraint refers to a type parameter, it
+    can't always be determined whether a type is possible. The endpoint must then map that type too. If it doesn't, the exception names the type.
+- **Fixed: a subscriber could miss a tevent without any exception, if the publishing endpoint didn't map a type in the subscription.** Publishing should have
+  failed with an exception that names the type, and does now. It happened in two cases:
+  - **An array as the argument of a covariant type parameter,** if the array has several dimensions, or the type parameter has a constraint such as
+    `where T : IList`. A tevent with `Derived[]` matches a subscription with `Base[]`, but the endpoint wasn't required to map `Base`.
+  - **The same generic type as an argument in two of the tevent's interfaces,** if one of them has a stricter constraint on it, as in
+    `class Published : IStrictTevent<IBox<Letter>>, IOtherTevent<IBox<Letter>>`, where `IStrictTevent<out T>` requires `T : IBox<Letter>`.
+- **Fixed: a tevent held for a peer that `RequirePeers` names could be deleted instead of stranded,** if the peer subscribes with `object`, or a collection
+  interface such as `ICollection<Base>`, as a type argument, where the tevent has an interface or an array. It happened only when the publishing endpoint no longer
+  mapped another type in that subscription. The fix applies to tevents published with this version.
+- **Publishing can require a type mapping that it didn't require before,** if a covariant type parameter of the tevent has a constraint with a generic type or an
+  array inside another generic type, such as `where T : IBox<IBox<Letter>>`. The exception names the type to map.
+- **The documentation comments and the README are rewritten,** and nearly every public type and member has a documentation comment now. No public type or member
+  changed with it.
+
+## 0.121.1-alpha
+
+- **Fixed: over TCP, some failures to connect to an endpoint gave you a `SocketException`, where the documentation promises an `IOException`.** It's the
+  exception that says why no process could be reached: in the `FailedConnections` of a `NoHandlerForTypermediaTypeException`, and as the `InnerException` of a
+  `HandlerUnavailableException`. So a caller that looks for an `IOException` to know that a server is down didn't recognize these failures.
+  - **These give an `IOException` now:** a host name that can't be resolved, a host or network that can't be reached, a connection that is reset while it's being
+    made, and any other error from the operating system. A refused connection, and an address where nothing responds, already did.
+  - **Its message names the address and the reason,** and its `InnerException` is the `SocketException`. If you look for the `SocketException` itself, you
+    find it there now.
+
+## 0.121.0-alpha
+
+- **Upgrade all of an application's processes together: this version changes what they send each other.** The transport's
+  protocol is at version 8, so a process with this version and one with 0.120.0-alpha or earlier can't call each other. A
+  call between them fails with a `TessageNotExecutedException`, and exactly-once tessages wait in the outbox. A pipe's name now begins
+  `Compze.v8.`. What is stored is unchanged, and so is the public API.
+- **Fixed: a tommand posted just as another endpoint finished its stop could fail with a `TessageOutcomeUnknownException`.** The endpoint closed
+  its connections without a word, so the caller couldn't know that the tommand had never been read. Over TCP, the result of one that had been executed
+  could be lost in the same way. Now a stopping endpoint tells its callers so. It finishes what it executes and rejects what arrives later, and each caller
+  closes the connection once it has every answer. A rejected call waits for the endpoint's next process, as before.
+  - **It's the same** for calls from an endpoint and from a `TypermediaClient`, over named pipes and TCP.
+  - **A call still fails so** when the endpoint's process crashes or is killed, when its stop is forced, such as when a handler still runs
+    after 30 seconds, and when the connection is lost.
+  - **A stop can take up to five seconds longer** when the process of a caller hangs. The endpoint then closes the connection itself, and logs a warning.
+- **An answer to discovery must say which instance of the endpoint gives it.** Every endpoint's does already.
+
+## 0.120.0-alpha
+
+- **Async work passed to a synchronous unit of work, or to a synchronous scope, no longer compiles,** as this version requires newer versions of the packages
+  that have those methods. The unit of work could commit, and the scope end, while the work was still running, and nothing rolled back when the work then
+  failed. The compile error, CS0619, names the async form to use. Nothing changes at run time, and this package's own API is unchanged.
+
+  ```csharp
+  // No longer compiles
+  scopeFactory.ExecuteUnitOfWork(async unitOfWork => await unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(tevent));
+
+  // Use this
+  await scopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork => await unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(tevent));
+  ```
+
+  - It's the same for `IScopeFactoryMI.ExecuteInIsolatedScope`, whose async form is `ExecuteInIsolatedScopeAsync`.
+- **Requires newer versions of the packages it is built on. Raise those that you reference yourself together with it:**
+  - Compze.DependencyInjection 0.76.0-alpha (was 0.75.0-alpha). Raise Compze.DependencyInjection.Microsoft or
+    Compze.DependencyInjection.Autofac, whichever you use, to that version too: each requires exactly its own version of
+    Compze.DependencyInjection.
+  - Compze.UnitOfWork 0.84.0-alpha (was 0.83.0-alpha).
+  - Compze.Internals.UnitOfWork 0.84.0-alpha (was 0.83.0-alpha).
+  - Compze.Internals.TransactionsBX 0.82.0-alpha (was 0.81.0-alpha).
+
+## 0.119.1-alpha
+
+- **Fixed: a `TypermediaClient` no longer logs a warning when it gives up opening a connection,** as it does after 10 seconds when a process accepts the
+  connection and then hangs. The warning went to the standard error of a program that hasn't chosen a log backend, even when its calls succeeded. The client logs it at
+  debug level now, as its other connection failures, and a call that fails says why in its exception. An endpoint still logs the warning.
+
+## 0.119.0-alpha
+
+- **Changed, and the compiler doesn't point it out: a tuery or typermedia tommand whose handler is known but unavailable throws the new
+  `HandlerUnavailableException`,** where it threw a `NoHandlerForTypermediaTypeException`. That one now means only that no endpoint which the caller has
+  discovered handles the type. It's the same for calls from an endpoint and from a `TypermediaClient`.
+  - **When it's thrown:** as before, an endpoint that restarts causes no exception by itself. The call waits for the endpoint's next process, 30 seconds by default, and only
+    throws when none comes. It throws at once when you have declared a timeout of zero, and when the calling endpoint is stopping or the client is being disposed.
+  - **Its `InnerException` says why** the endpoint isn't available, such as an `EndpointStoppingBeforeExecutionException` or an `IOException`. It's null when
+    nothing has failed, as when the endpoint has left the registry.
+- **What you must change:**
+  - **If you catch `NoHandlerForTypermediaTypeException` because a server can be down, catch `HandlerUnavailableException` too.** You need both. A client that was built while
+    the server was down has never discovered it, can't know what it handles, and still throws the first.
+
+    ```csharp
+    // Before
+    catch(NoHandlerForTypermediaTypeException) { /* The server is down. */ }
+
+    // Now
+    catch(TessageNotExecutedException failure) when(failure is HandlerUnavailableException or NoHandlerForTypermediaTypeException) { /* The server is down. */ }
+    ```
+
+  - **If you look at the `InnerException` of a `TessageOutcomeUnknownException`:** when a tuery's connection was lost and no next process came, it's the
+    `HandlerUnavailableException` now.
+  - **If you catch `EndpointStoppingBeforeExecutionException`:** a call that was rejected, and whose caller was then stopped too, threw it. It's the
+    `InnerException` of the `HandlerUnavailableException` now.
+  - **If you look for a `ProtocolVersionMismatchException` in `FailedConnections`:** you still find it there when the caller has never discovered the server. When a process
+    of another version has replaced a server that the caller had discovered, it's the `InnerException` of the `HandlerUnavailableException` if that process is at the same
+    address. At another address, as always with named pipes, only the exception's message names it.
+  - **Code that catches `TessageNotExecutedException` isn't affected.** Both exceptions derive from it.
+
+## 0.118.0-alpha
+
+- **Changed: a `TypermediaClient` finds the endpoints that it calls through a registry, and waits for them, as an endpoint does.** Until now it
+  called the addresses that you connected it to, and a call failed as soon as the endpoint there stopped or was replaced. Now its
+  navigator behaves as an endpoint's:
+  - **A call waits for an endpoint that isn't running yet,** or that is being replaced by its next process, for 30 seconds by default.
+  - **A call that certainly wasn't executed is sent again,** as when the endpoint was stopping. So is a tuery whose connection was lost,
+    once. A tommand that may have been executed is never sent again.
+  - **A tuery whose connection was lost, and that then finds no next process in time,** throws a `TessageOutcomeUnknownException` with the
+    `NoHandlerForTypermediaTypeException` as its `InnerException`, since it may have been executed the first time.
+  - **Disposing the client ends its waiting calls at once.**
+- **What you must change: `TypermediaClient.Build` takes the registry, and `TypermediaClient.ConnectAsync` and `TypermediaClient.Connect` are gone.** You connect to
+  nothing, and just call:
+
+  ```csharp
+  // Before
+  await using var client = TypermediaClient.Build(new MicrosoftContainerBuilder(), it => it.ConfigureTransport(...));
+  await client.ConnectAsync(address);
+
+  // Now, with the registry that the endpoints announce themselves in
+  await using var client = TypermediaClient.Build(new MicrosoftContainerBuilder(), registry, it => it.ConfigureTransport(...));
+
+  // Now, for endpoints at addresses that you know
+  await using var client = TypermediaClient.Build(new MicrosoftContainerBuilder(), IEndpointRegistry.FromAddresses(address), it => it.ConfigureTransport(...));
+  ```
+
+  - **If you counted on a call failing at once when no endpoint is there,** declare `SetHandlerAvailabilityTimeout(TimeSpan.Zero)` as you build
+    the client.
+  - **If you caught what `ConnectAsync` threw,** catch the call's `NoHandlerForTypermediaTypeException` instead. It's a `TessageNotExecutedException`, as
+    before. The reason, such as a `ProtocolVersionMismatchException`, is no longer its `InnerException`. It's in its `FailedConnections`, by the address.
+  - **If you connected again and repeated a call when an endpoint was replaced,** remove that code.
+  - **An endpoint must announce itself in the registry** for a client to find it there.
+- **Added: `TypermediaClientBuilder.SetHandlerAvailabilityTimeout`** declares how long a client's calls wait for an endpoint, as
+  `EndpointBuilder.SetHandlerAvailabilityTimeout` does for an endpoint's.
+- **Added: `IEndpointRegistry.FromAddresses`,** a registry that always lists the addresses that you give it. An endpoint can use it too, with
+  `EndpointBuilder.DiscoverEndpointsThrough`.
+- **Added: `NoHandlerForTypermediaTypeException.FailedConnections`:** the registered addresses where no process could be reached, each with the exception that says
+  why, for calls from an endpoint too. The message lists them as well.
+- **A client whose registry can't be read goes on** with the endpoints that it knows, and reads the registry again. A call that finds no handler meanwhile
+  has the registry's failure as the `InnerException` of its `NoHandlerForTypermediaTypeException`.
+- **Fixed: one process that hangs no longer keeps an endpoint from starting, or from finding other endpoints.** An endpoint asked the processes in its
+  registry one after another which endpoint they are, and waited without limit for each to answer. Now it asks them all at the same time, and each has 15 seconds.
+- **If you implement `IEndpointRegistry` yourself, check `AwaitPossibleMembershipChange`:** its `cancellationToken` was cancelled only as the endpoint stopped. Now it's cancelled
+  each time that a process has answered which endpoint it is, and the method is to return soon then. It can throw an `OperationCanceledException` instead.
+- **Fixed: a process that the registry lists at two addresses, such as by its machine's name and by its IP address, is no longer reconnected to every second.** It stays
+  connected at one address for as long as it can be reached there.
+- **Fixed: a process at a registered address whose answer to which endpoint it is isn't valid, such as that of a program with a bug, no longer stops the endpoint
+  that asked.** The endpoint logs it as a warning, goes on with all the others, and asks that process again.
+- **Fixed: on SQL Server, an exactly-once endpoint stopped on a fatal failure when a peer came back without its subscription to a type of
+  which more than about 2,100 tevents waited for it.** The same went for a peer that no longer handled a type of tommand. The failure was a
+  `SqlException` which says "The incoming request has too many parameters". The endpoint stranded none of the tessages, so it stopped again
+  each time that it started and discovered the peer. Now it strands them all, as it already did with fewer. PostgreSQL has a
+  limit of the same kind, at 65,535, which no longer matters either.
+- **Fixed: an exactly-once endpoint could stop on a fatal failure when a peer came back without a subscription, or a tommand handler, that
+  it had before.** The endpoint then strands the tessages of those types that wait for the peer. If the database picked that transaction as
+  the victim of a deadlock, the endpoint stopped on the database's exception. It could happen while the endpoint was also recording what
+  the peer had received, or numbering new tessages to it. Now the endpoint runs the transaction again.
+- **Fixed: an exactly-once endpoint that was stopped or disposed normally could stop on a fatal failure instead, if the database picked its
+  transaction as a deadlock victim at that moment.** It could happen on every database, to an endpoint that declares required peers, when it
+  was stopped just as it had discovered one of them and was deciding which of the tevents that it held for that peer to deliver. The stop or
+  the disposal then threw an `AggregateException` which says that the endpoint "stopped on a fatal failure in its own machinery", around the
+  database's exception for the deadlock, and the host stopped its other endpoints. It took a deadlock and a stop at the same moment, so it
+  was very rare. Nothing was lost: the tevents stayed held until the endpoint discovered the peer again.
+
+## 0.117.2-alpha
+
+- No changes of its own: every release publishes all the packages of Compze.Tessaging's repository.
+
+## 0.117.1-alpha
+
+- **Fixed: on Windows over TCP, an endpoint that was stopped or disposed normally could now and then stop on a fatal failure
+  instead.** The stop or the disposal then threw an `AggregateException` which says that the endpoint "stopped on a fatal failure in its
+  own machinery", around `SocketException` 995 [The I/O operation has been aborted because of either a thread exit or an application
+  request]. The host stopped its other endpoints. The stop was also cut short: handlers that were still running were cancelled, and
+  exactly-once tessages that waited to be handled went on waiting until the endpoint's next start. None was lost. A failure of the
+  endpoint's own is still reported, also when it comes right before a stop.
+- **Fixed: on Linux over TCP, an endpoint could stop on a fatal failure when the machine of one of its clients vanished,** or the network
+  to it broke. Linux often reports that as "host unreachable" or "network unreachable" rather than as a timeout, and the endpoint took
+  that for a failure of its own. Now it ends its connection to that client and goes on serving the others.
+- **Fixed: a request that waited for a connection could fail when opening the connection took ten seconds, the longest it may
+  take.** If the time ran out just as the endpoint accepted the connection, the request failed with a `TessageNotExecutedException`, or
+  with a `TessageOutcomeUnknownException` although it had never been sent. Now it is sent over a new connection, as it already was when
+  the time ran out at any other moment.
+
+## 0.117.0-alpha
+
+- **No longer brings in Compze.Contracts,** which came with Compze.Threading, Compze.DependencyInjection and
+  Compze.TypeIdentifiers. If your code uses Compze.Contracts and got it only through this package, it no longer compiles:
+  reference Compze.Contracts 0.8.0 yourself.
+- **The assertion exceptions that Compze.Threading and Compze.DependencyInjection throw change type.**
+  `StateAssertionFailedException` and `ArgumentAssertionFailedException` are those of `Compze.Internals.Contracts.Exceptions`
+  now, and were those of `Compze.Contracts.Exceptions`. They report a bug in the calling code, such as registering a
+  component after the container was built. A specification that names an old type fails, and a `catch` that names one catches
+  nothing, and both still compile while something else brings in Compze.Contracts. Name the .NET exception that it derives
+  from instead, which works before and after the upgrade: `InvalidOperationException` for the first, and `ArgumentException`
+  for the second.
+- **The type name of such an exception changes too, where this package tells you a handler's failure:** in
+  `TessageHandlerFailedException.OriginalExceptionType`, in `HandlingFailure.ExceptionType`, and in the inbox's column
+  `ExceptionType`. Failures stored before the upgrade keep the old name. The names are for showing and logging, and Compze
+  compares them with nothing.
+- **Requires newer versions of the packages it is built on. Raise those that you reference yourself together with it:**
+  - Compze.Threading 0.33.0 (was 0.32.1) and Compze.Threading.Interprocess 0.34.0-alpha (was 0.33.2-alpha). Always raise
+    these two together: each version of Compze.Threading.Interprocess requires one exact version of Compze.Threading.
+  - Compze.DependencyInjection 0.75.0-alpha (was 0.74.0-alpha). Raise Compze.DependencyInjection.Microsoft or
+    Compze.DependencyInjection.Autofac, whichever you use, to that version too: each requires exactly its own version of
+    Compze.DependencyInjection.
+  - Compze.TypeIdentifiers 0.74.0-alpha (was 0.73.0-alpha). If the restore then warns NU1608 [Detected package version
+    outside of dependency constraint] of Compze.Internals.TypeIdentifiers.Interning, which Compze.DocumentDb and Compze's
+    tevent stores up to 0.117.0-alpha bring in, reference its version 0.76.0-alpha yourself: each version of it requires one
+    exact version of Compze.TypeIdentifiers.
+  - Compze.TypeIdentifiers.DependencyInjection 0.71.0-alpha (was 0.70.1-alpha).
+  - Compze.Abstractions 0.112.0-alpha (was 0.111.0-alpha).
+  - Compze.Internals.Serialization 0.117.0-alpha (was 0.116.0-alpha). If you use Compze.Serialization.Testing, raise it to
+    that version too: it requires exactly the same version.
+  - Compze.UnitOfWork 0.83.0-alpha (was 0.82.0-alpha).
+  - Compze.Internals.UnitOfWork 0.83.0-alpha (was 0.82.0-alpha).
+  - Compze.Internals.Logging 0.78.0-alpha (was 0.77.0-alpha).
+  - Compze.Internals.SystemBX 0.112.0-alpha (was 0.111.0-alpha).
+  - Compze.Internals.TransactionsBX 0.81.0-alpha (was 0.80.0-alpha).
+
+## 0.116.1-alpha
 
 **Compze.Tessaging is now released from [mlidbom/Compze.Tessaging](https://github.com/mlidbom/Compze.Tessaging), with a version that it shares
-with the other packages released there.** Its package id, namespaces and code are those of 0.116.0-alpha. Raise it together with
+with the other packages released there.** Its package id and namespaces are those of 0.116.0-alpha. Raise it together with
 Compze's packages: those up to 0.116.0-alpha require it at exactly their own version.
+
+- **Fixed: on Windows, stopping an endpoint while other threads kept every processor busy could take seconds, and so fail with a
+  `TimeoutException`.** The threads that deliver tessages to other endpoints, and the one that deletes delivered tessages from the outbox, ran
+  at a lower than normal priority. Windows then gave each of them a processor only every few seconds, and the stop waited for them.
+  It happened above all when an endpoint was stopped just as it connected to another. The threads have normal priority now, so
+  delivery itself no longer stalls on a busy machine either.
+- **Fixed: a commit that throws because the container was already disposed no longer leaves database connections open.** When you
+  publish a tevent in a transaction that you began yourself, and dispose the container before the engine has stopped and before the transaction
+  commits, the commit throws, since no observer can observe the tevent any more. It threw before the handlers of
+  `Transaction.TransactionCompleted` registered later had run, such as the one that disposes a connection. Now it throws the
+  same exception after them.
+- **Fixed: disposing a container before its `ILocalTessagingEngine` has stopped now counts every observation it drops.** The disposal
+  throws and says how many observations were dropped, as `ILocalTessagingEngine` documents. An observation whose turn came after the
+  disposal had begun, but before it reached the engine, was missing from the count. It only showed up in the log, as an
+  `ObjectDisposedException`.
 
 ## 0.116.0-alpha
 

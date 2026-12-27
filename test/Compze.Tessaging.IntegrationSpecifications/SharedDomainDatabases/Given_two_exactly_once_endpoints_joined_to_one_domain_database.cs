@@ -21,12 +21,6 @@ using Compze.Tessaging.Tests.Infrastructure.Matrix;
 
 namespace Compze.Tessaging.IntegrationSpecifications.SharedDomainDatabases;
 
-///<summary>The domain database is the domain's, never an endpoint's: any number of endpoints join one, each storing in its<br/>
-/// own prefixed table-set (<c>EndpointTableSet</c>) and sharing the domain-level tables — the endpoint catalog, the<br/>
-/// type-id interner — and they converse exactly-once through their prefixed outboxes and inboxes side by side in the one<br/>
-/// database. The catalog is also where the domain database's endpoint rules are enforced: a name only ever belongs to one<br/>
-/// endpoint, and an endpoint id never silently re-keys itself under a new name. Its endpoints join the database from hosts started<br/>
-/// at different times, so its pool leaves the schema to them, as production does.</summary>
 public class Given_two_exactly_once_endpoints_joined_to_one_domain_database : UniversalTestBase
 {
    const string DomainDatabaseName = "NeighborsDomainDatabase";
@@ -40,8 +34,8 @@ public class Given_two_exactly_once_endpoints_joined_to_one_domain_database : Un
 
    public Given_two_exactly_once_endpoints_joined_to_one_domain_database()
    {
-      //The database pool lives in the root container, so every host sharing it resolves DomainDatabaseName to the one
-      //domain database - including the extra hosts the catalog-rule specifications below start endpoints from.
+      //The root container contains the database pool, so every host that shares the container resolves DomainDatabaseName to the
+      //same domain database. That includes the extra hosts that the specifications of the catalog's rules create below.
       _rootContainer = TestEnv.DIContainer.CreateTestingContainerBuilder()
                               ._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded(TestDatabaseSchemas.CreatedByUsers))
                               .Build();
@@ -121,7 +115,8 @@ public class Given_two_exactly_once_endpoints_joined_to_one_domain_database : Un
       var startFailure = (await InvokingAsync(async () => await otherHost.StartAsync()).Must().ThrowAsync<AggregateException>()).Which;
       startFailure.Flatten().InnerExceptions.Single().Message.Must()
                   .Contain(FirstNeighborEndpointDeclaration.Name)
-                  .Contain("taken in this domain database's endpoint catalog");
+                  .Contain("is already used by another endpoint")
+                  .Contain("in the endpoint catalog of this domain database");
 
       await otherHost.DisposeAsync();
    }
@@ -133,7 +128,7 @@ public class Given_two_exactly_once_endpoints_joined_to_one_domain_database : Un
 
       var startFailure = (await InvokingAsync(async () => await otherHost.StartAsync()).Must().ThrowAsync<AggregateException>()).Which;
       startFailure.Flatten().InnerExceptions.Single().Message.Must()
-                  .Contain($"registered in this domain database's endpoint catalog under the name '{FirstNeighborEndpointDeclaration.Name}'")
+                  .Contain($"is registered in the endpoint catalog of this domain database with the name '{FirstNeighborEndpointDeclaration.Name}'")
                   .Contain(RenamedNeighborDeclaration.Name);
 
       await otherHost.DisposeAsync();

@@ -15,7 +15,7 @@ public class Parallelism_policies : EndpointHostTestBase
       TueryHandlerThreadGate.Close();
 
       var tasks = Task.WhenAll(1.Through(5)
-                                .Select(_ => Navigator.GetAsync(new MyTuery())));
+                                .Select(_ => Navigator.GetAsync(new SampleTuery())));
 
       await TueryHandlerThreadGate.AwaitQueueLengthEqualToAsync(5);
       OpenGates();
@@ -25,7 +25,7 @@ public class Parallelism_policies : EndpointHostTestBase
    [PCT] public async Task Five_tuery_handlers_can_execute_in_parallel_when_using_Tuery()
    {
       TueryHandlerThreadGate.Close();
-      var tasks = 1.Through(5).Select(_ => Task.RunOnDedicatedThreadAsync(() => Navigator.Get(new MyTuery()))).ToList();
+      var tasks = 1.Through(5).Select(_ => Task.RunOnDedicatedThreadAsync(() => Navigator.Get(new SampleTuery()))).ToList();
 
       await TueryHandlerThreadGate.AwaitQueueLengthEqualToAsync(5);
       TueryHandlerThreadGate.Open();
@@ -34,20 +34,20 @@ public class Parallelism_policies : EndpointHostTestBase
 
    [PCT] public async Task Two_tevent_handlers_cannot_execute_in_parallel()
    {
-      MyExactlyOnceTeventRemoteHandlerThreadGate.Close();
-      await Navigator.PostAsync(MyReceivePaymentTommand.Create());
-      await Navigator.PostAsync(MyReceivePaymentTommand.Create());
+      RemoteExactlyOnceTeventHandlerThreadGate.Close();
+      await Navigator.PostAsync(ReceivePaymentTommand.Create());
+      await Navigator.PostAsync(ReceivePaymentTommand.Create());
 
-      await MyExactlyOnceTeventRemoteHandlerThreadGate.AwaitQueueLengthEqualToAsync(1);
-      (await MyExactlyOnceTeventRemoteHandlerThreadGate.TryAwaitQueueLengthEqualToAsync(2, WaitTimeout.Milliseconds(100))).Must().Be(false);
+      await RemoteExactlyOnceTeventHandlerThreadGate.AwaitQueueLengthEqualToAsync(1);
+      (await RemoteExactlyOnceTeventHandlerThreadGate.TryAwaitQueueLengthEqualToAsync(2, WaitTimeout.Milliseconds(100))).Must().Be(false);
    }
 
    [PCT] public async Task Two_exactly_once_tommand_handlers_cannot_execute_in_parallel()
    {
       CloseGates();
 
-      await RemoteEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new MyExactlyOnceTommand());
-      await RemoteEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new MyExactlyOnceTommand());
+      await RemoteEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new SampleExactlyOnceTommand());
+      await RemoteEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new SampleExactlyOnceTommand());
 
       await BackendExactlyOnceTommandHandlerThreadGate.AwaitQueueLengthEqualToAsync(1);
       (await BackendExactlyOnceTommandHandlerThreadGate.TryAwaitQueueLengthEqualToAsync(2, timeout: WaitTimeout.Milliseconds(100))).Must().Be(false);

@@ -10,14 +10,14 @@ public class Failure_tests : EndpointHostTestBase
    [PCT] public async Task If_tommand_handler_with_result_throws_awaiting_SendAsync_throws()
    {
       TommandHandlerWithResultThreadGate.ThrowPostPassThrough(_thrownException);
-      await InvokingAsync(async () => await Navigator.PostAsync(MyAtMostOnceTypermediaTommandWithResult.Create()))
+      await InvokingAsync(async () => await Navigator.PostAsync(SampleAtMostOnceTypermediaTommandWithResult.Create()))
                    .Must().ThrowAsync<Exception>();
    }
 
    [PCT] public async Task If_tommand_handler_with_result_throws_an_exception_that_is_no_deadlock_the_handler_runs_once()
    {
       TommandHandlerWithResultThreadGate.ThrowPostPassThrough(_thrownException);
-      await InvokingAsync(async () => await Navigator.PostAsync(MyAtMostOnceTypermediaTommandWithResult.Create()))
+      await InvokingAsync(async () => await Navigator.PostAsync(SampleAtMostOnceTypermediaTommandWithResult.Create()))
            .Must().ThrowAsync<Exception>();
       TommandHandlerWithResultThreadGate.Passed.Must().Be(1);
    }
@@ -25,14 +25,14 @@ public class Failure_tests : EndpointHostTestBase
    [PCT] public async Task If_tuery_handler_throws_awaiting_TueryAsync_throws()
    {
       TueryHandlerThreadGate.ThrowPostPassThrough(_thrownException);
-      await InvokingAsync(() => Navigator.GetAsync(new MyTuery()))
+      await InvokingAsync(() => Navigator.GetAsync(new SampleTuery()))
            .Must().ThrowAsync<Exception>();
    }
 
    [PCT] public void If_tuery_handler_throws_Tuery_throws()
    {
       TueryHandlerThreadGate.ThrowPostPassThrough(_thrownException);
-      var exception = Invoking(() => Navigator.Get(new MyTuery())).Must().Throw<Exception>().Which;
+      var exception = Invoking(() => Navigator.Get(new SampleTuery())).Must().Throw<Exception>().Which;
       exception.Must().NotBeNull();
    }
 

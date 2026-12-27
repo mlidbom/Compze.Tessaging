@@ -21,8 +21,6 @@ using Compze.Threading.Testing;
 
 namespace Compze.Tessaging.Specifications.HandlerRegistration;
 
-///<summary>One method that takes an <see cref="ILocalTessagingEngineBuilder"/> declares an application's handlers and<br/>
-/// observers, unchanged, for a plain container's engine and for an endpoint's.</summary>
 public class Given_one_method_declaring_an_applications_handlers_and_observers : UniversalTestBase
 {
    const int PublishedNumber = 7;

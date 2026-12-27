@@ -8,12 +8,10 @@ using Compze.Threading.Tasks;
 
 namespace Compze.Tessaging.TessageBus._private.AtLeastOnce;
 
-///<summary>The method and execution policy registered for one concrete at-least-once tommand type.</summary>
 abstract class NonTransactionalTommandRegistration
 {
    NonTransactionalTommandRegistration(IReadOnlyList<Type> dependencies) => Dependencies = dependencies;
 
-   ///<summary>The service types the container must supply for the handler to run: as <see cref="TessageHandler{TTessage,TContext}.Dependencies"/>.</summary>
    internal IReadOnlyList<Type> Dependencies { get; }
 
    internal abstract int MaximumConcurrentHandlingAttempts { get; }
@@ -22,8 +20,6 @@ abstract class NonTransactionalTommandRegistration
    internal abstract ITommandRetryDecision Decide(IAtLeastOnceTommand tommand, IFailedTommandHandlingAttempt failure);
    internal abstract TommandHandlerResult OnGivingUp(IAtLeastOnceTommand tommand, IGivingUpContext context);
 
-   ///<summary>Whether to mark a permanent failure, such as an unreadable tommand, on the first handling attempt.<br/>
-   /// Only <see cref="RetryPolicy.RetryForever"/> retries. A custom policy requires the deserialized tommand.</summary>
    internal abstract bool GivesUpOnPermanentFailure { get; }
 
    internal static NonTransactionalTommandRegistration Create<TTommand>(BoundHandler<Func<TTommand, IScopeResolver, Func<TommandHandlerResult>>> boundHandler, TommandExecutionPolicy<TTommand> policy)

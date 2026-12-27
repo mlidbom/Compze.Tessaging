@@ -2,18 +2,17 @@ using Compze.Tessaging.Engine;
 
 namespace Compze.Tessaging.TessageBus;
 
-///<summary>The tommand and tevent handler registrars available inside
-/// <see cref="ILocalTessagingEngineBuilder.RegisterTessageBusHandlers"/> and
-/// <see cref="Endpoints.EndpointBuilder.RegisterTessageBusHandlers"/>.
-/// Matching tevent handlers run in registration order across both tevent registrars.</summary>
+///<summary>Registers handlers of tevents and exactly-once tommands. Can be used only until the callback it is<br/>
+/// passed to returns.</summary>
+///<remarks>The handlers of a tevent run in the order they were registered, across both tevent registrars.</remarks>
 public interface ITessageBusHandlerRegistrar
 {
-   //review-naming: ITessageBusHandlerRegistrar and its ExactlyOnceTommands, ExactlyOnceTevents and BestEffortTevents properties identify the subscription being declared.
+   ///<summary>Registers handlers of exactly-once tommands.</summary>
    IExactlyOnceTommandHandlerRegistrar ExactlyOnceTommands { get; }
+   ///<summary>Registers handlers of exactly-once tevents.</summary>
    IExactlyOnceTeventHandlerRegistrar ExactlyOnceTevents { get; }
+   ///<summary>Registers handlers of tevents that are not exactly-once.</summary>
    IBestEffortTeventHandlerRegistrar BestEffortTevents { get; }
 
-   ///<summary>Lets the engine have handlers and observers, of typermedia too, that take what the container can't supply, for a test<br/>
-   /// that composes only the part of an application it tests. Such a handler fails when it runs.</summary>
    internal void AllowMissingDependencies();
 }

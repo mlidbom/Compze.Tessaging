@@ -16,13 +16,12 @@ using Compze.Internals.TypeIdentifiers.Interning.PostgreSql.Wiring;
 
 namespace Compze.Tessaging.PostgreSql.Wiring;
 
-///<summary>Registers the PostgreSQL backend for Tessaging.</summary>
+///<summary>Registers PostgreSQL storage for exactly-once endpoints.</summary>
 public static class PgSqlTessagingRegistrar
 {
-   ///<summary>Contributes the inbox, outbox, peer registry and endpoint catalog tables to the domain database's schema, and migrates the<br/>
-   /// inboxes and outboxes of its endpoints in a migration of the database's serialized data.<br/>
-   /// Declare the database first with <c>PgSqlDomainDatabaseRegistrar.PgSqlDomainDatabase</c>.<br/>
-   /// Registers the database's <see cref="ITypeIdInterner"/> unless one is already registered.</summary>
+   ///<summary>Stores an exactly-once endpoint's inbox, outbox and known endpoints in its domain database. First<br/>
+   /// declare the database with <c>PgSqlDomainDatabase</c>. It adds the tables to the database's schema. A<br/>
+   /// migration of the database's serialized data includes the tessages in them.</summary>
    public static IComponentRegistrar PgSqlTessagingSqlLayer(this IComponentRegistrar registrar) =>
       registrar.PgSqlTypeIdInterner()
                .PgSqlDatabaseProcessLocks()

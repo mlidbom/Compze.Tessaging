@@ -19,9 +19,6 @@ using Compze.Threading.Testing;
 
 namespace Compze.Tessaging.IntegrationSpecifications.SameMachine;
 
-///<summary>The tessaging router keeps reconciling its connections with the registry's membership: an endpoint that appears — here in a<br/>
-/// host started AFTER the sender's host, so the sender's startup connection pass could not have seen it — is discovered and connected<br/>
-/// to, and until it is discovered, sending to it fails loud rather than queueing for an unknown handler.</summary>
 public class Given_two_hosts_sharing_an_interprocess_registry_where_the_receiving_host_starts_last : UniversalTestBase
 {
    readonly TemporaryEndpointRegistry _registry = new();
@@ -33,9 +30,10 @@ public class Given_two_hosts_sharing_an_interprocess_registry_where_the_receivin
 
    public Given_two_hosts_sharing_an_interprocess_registry_where_the_receiving_host_starts_last()
    {
-      //Production hosts, and the shared interprocess registry - not a testing host's own registry - is how the endpoints
-      //find each other, exactly as separate processes would. The test databases on a root that outlives the endpoints, as their packages
-      //say: an endpoint's process lock is released after its container's disposal, on a session the pool opened.
+      //The endpoints run in production hosts and find each other through the shared interprocess registry, as separate processes
+      //would, and not through a testing host's own registry. The test databases are registered in a root container that outlives
+      //the endpoints, as the documentation of their packages requires. An endpoint's process lock is released after its container
+      //has been disposed, on a database session that the pool opened.
       _root = TestEnv.DIContainer.CreateTestingContainerBuilder()._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded()).Build();
       _senderHost = EndpointHost.Production.Create(CreateEndpointContainerBuilder, new SharedRegistryEnvironment(_registry.Registry));
       _senderEndpoint = _senderHost.RegisterEndpoint(new SenderEndpointDeclaration());
@@ -46,8 +44,6 @@ public class Given_two_hosts_sharing_an_interprocess_registry_where_the_receivin
 
    IContainerBuilder CreateEndpointContainerBuilder() => _root.CreateCloneContainerBuilder();
 
-   ///<summary>The current test's transport and domain-database binding, plus participation in the specification's shared<br/>
-   /// interprocess registry — the discovery this specification is about.</summary>
    class SharedRegistryEnvironment : IEndpointEnvironment
    {
       readonly InterprocessEndpointRegistry _registry;
@@ -101,24 +97,7 @@ public class Given_two_hosts_sharing_an_interprocess_registry_where_the_receivin
 
    [PCT] public async Task a_tommand_sent_by_the_sender_reaches_the_receivers_handler_once_reconciliation_has_discovered_it()
    {
-      //Until the sender's reconciliation loop has discovered the receiver, the handler is unknown and sending fails loud -
-      //the stated contract. The retry loop rides that loudness until discovery completes.
-      var retryDeadline = DateTime.UtcNow + TimeSpan.FromSeconds(15);
-      while(true)
-      {
-         try
-         {
-            await _senderEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new ReconciliationTommand());
-            break;
-         }
-#pragma warning disable CA1031 //Retrying until the reconciliation loop discovers the receiver; past the deadline the filter is false and the real exception propagates.
-         catch(Exception) when(DateTime.UtcNow < retryDeadline)
-#pragma warning restore CA1031
-         {
-            await Task.Delay(100);
-         }
-      }
-
+      await _senderEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new ReconciliationTommand());
       await _receivedTommandGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
    }
 

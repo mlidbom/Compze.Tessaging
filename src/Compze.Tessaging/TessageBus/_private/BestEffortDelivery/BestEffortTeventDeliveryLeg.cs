@@ -18,9 +18,6 @@ namespace Compze.Tessaging.TessageBus._private.BestEffortDelivery;
 
 static class BestEffortTeventDeliveryRegistrar
 {
-   ///<summary><paramref name="requiredPeers"/> and <paramref name="unqueuedPeers"/> are captured by reference and read when<br/>
-   /// the container builds — after the composition's <c>RequirePeers</c>/<c>DoNotQueueTeventsFor</c> declarations, which the<br/>
-   /// distributed Tessaging feature collects into them.</summary>
    public static IComponentRegistrar BestEffortTeventDelivery(this IComponentRegistrar registrar, IReadOnlyList<EndpointId> requiredPeers, IReadOnlyList<EndpointId> unqueuedPeers, BestEffortSubscriptionDeclarations subscriptions)
       => registrar.Register(Singleton.For<SubscriptionNotificationRetry>().CreatedBy((TimeProvider clock) => new SubscriptionNotificationRetry(clock)))
                   .Register(Singleton.For<SubscriptionNotificationHandlers>()
@@ -31,19 +28,18 @@ static class BestEffortTeventDeliveryRegistrar
                                                    => new BestEffortAttachments(instance, handlers, map, retry)))
                   .Register(Singleton.For<BestEffortTeventQueues>()
                                      .CreatedBy((ITypeMap typeMap, ITessagesInFlightTracker tessagesInFlightTracker) => new BestEffortTeventQueues(requiredPeers, unqueuedPeers, typeMap, tessagesInFlightTracker)))
-                  //The stream factory grants the router's connections their best-effort delivery streams, each draining its peer's queue - the same wiring idiom as the exactly-once stream factory the outbox registers.
+                  //This factory creates the best-effort delivery stream of each of the router's connections. The stream drains
+                  //the queue of the connection's peer. The outbox registers the factory of the exactly-once streams in the same
+                  //way.
                   .Register(Singleton.For<TessagingConnection.BestEffortDeliveryStream.Factory>()
                                      .CreatedBy((BestEffortTeventQueues queues, BestEffortAttachments attachments) => new TessagingConnection.BestEffortDeliveryStream.Factory(queues, attachments)))
                   .Register(BestEffortTeventDeliveryLeg.RegisterWith);
 }
 
-///<summary>Queues best-effort tevents for known subscribers, including disconnected peers. Each <see cref="UnitOfWorkBatch"/><br/>
-/// enqueues during prepare. A live connection drains its <see cref="BestEffortTeventQueues.PeerQueue"/> in commit order<br/>
-/// once the unit of work commits. See <c>src/Compze.Tessaging/dev_docs/tevent-delivery-model.md</c>.</summary>
 partial class BestEffortTeventDeliveryLeg : IBestEffortTeventDeliveryLeg
 {
    internal static void RegisterWith(IComponentRegistrar registrar)
-      //Wiring the leg into the delivery-leg set is what makes the endpoint's IUnitOfWorkTeventPublisher route best-effort tevents across the wire.
+      //Because of this registration, the endpoint's IUnitOfWorkTeventPublisher delivers best-effort tevents to other endpoints.
       => registrar.Register(Singleton.ForSet<IBestEffortTeventDeliveryLeg>()
                                      .CreatedBy((IPeerRegistry peerRegistry, BestEffortTeventQueues queues, ITessagesInFlightTracker tessagesInFlightTracker, ITypeMap typeMap, TessagingSerializer serializer, BestEffortAttachments attachments)
                                                    => new BestEffortTeventDeliveryLeg(peerRegistry, queues, tessagesInFlightTracker, typeMap, serializer, attachments)));
@@ -55,7 +51,6 @@ partial class BestEffortTeventDeliveryLeg : IBestEffortTeventDeliveryLeg
    readonly ITypeMap _typeMap;
    readonly TessagingSerializer _serializer;
 
-   ///<summary>What each unit of work that has yet to complete publishes, by its transaction's local identifier.</summary>
    readonly IThreadShared<Dictionary<string, UnitOfWorkBatch>> _batchesByTransactionId = IThreadShared.New(new Dictionary<string, UnitOfWorkBatch>());
 
    BestEffortTeventDeliveryLeg(IPeerRegistry peerRegistry, BestEffortTeventQueues queues, ITessagesInFlightTracker tessagesInFlightTracker, ITypeMap typeMap, TessagingSerializer serializer, BestEffortAttachments attachments)
@@ -70,16 +65,16 @@ partial class BestEffortTeventDeliveryLeg : IBestEffortTeventDeliveryLeg
 
    public void PublishBestEffort(IPublisherTevent<IRemotableTevent> wrappedTevent)
    {
-      //Known subscribers include disconnected peers. Local participation handlers run in process.
-      //Until discovery, required peers receive all publications because their subscriptions are unknown.
-      //Read the queues before the registry. Discovery records the advertisement before filtering held tevents.
-      //Reading in reverse order could miss a peer in both collections during that transition.
+      //The known subscribers include peers that are not connected. The local handlers are not among them, because they run in
+      //this process. Until a required peer is discovered, it gets every publication, because its subscriptions are unknown. The
+      //queues are read before the registry, because discovery records the advertisement before it filters the held tevents. In
+      //the opposite order, a peer that is being discovered could be missed in both.
       var attachmentNumber = _attachments.Number;
       var wrapperType = wrappedTevent.GetType();
-      var peersAwaitingFirstContact = _queues.PeersAwaitingFirstContact;
-      var subscriberIds = peersAwaitingFirstContact.Count == 0
+      var peersAwaitingDiscovery = _queues.PeersAwaitingDiscovery;
+      var subscriberIds = peersAwaitingDiscovery.Count == 0
                              ? _peerRegistry.GetSubscriberIds(wrappedTevent)
-                             : [..peersAwaitingFirstContact.Union(_peerRegistry.GetSubscriberIds(wrappedTevent))];
+                             : [..peersAwaitingDiscovery.Union(_peerRegistry.GetSubscriberIds(wrappedTevent))];
       var transaction = Transaction.Current._assert().NotNull();
       var reservations = new List<BestEffortTeventQueues.PeerQueue>(subscriberIds.Count);
       try
@@ -108,14 +103,14 @@ partial class BestEffortTeventDeliveryLeg : IBestEffortTeventDeliveryLeg
       void ReleaseReservations() => reservations.ForEach(it => it.ReleaseReservation());
    }
 
-   //Without reservations the commit callback only needs the attachment number and type. The payload can be collected.
+   //Without reservations, the commit callback needs only the attachment number and the wrapper type, so the tevent itself can be
+   //garbage collected.
    void RegisterSubscriberCheckForUnreservedPublication(Transaction transaction, long attachmentNumber, Type wrapperType) =>
       transaction.OnCommittedSuccessfully(() => _attachments.CheckNewSubscribersOnCommit(attachmentNumber, wrapperType));
 
    TransportTessage.Outgoing SerializeForDelivery(IPublisherTevent<IRemotableTevent> wrappedTevent) =>
       TransportTessage.Outgoing.Create(wrappedTevent, TessageId.New(), _typeMap, _serializer);
 
-   ///<summary>Appends <paramref name="publication"/> to the batch for <paramref name="transaction"/>.</summary>
    void AddToUnitOfWorkBatch(Transaction transaction, Publication publication)
    {
       var newBatch = _batchesByTransactionId.Locked(UnitOfWorkBatch? (batches) =>

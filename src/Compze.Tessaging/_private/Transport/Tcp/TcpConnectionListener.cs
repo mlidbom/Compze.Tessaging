@@ -9,14 +9,6 @@ using Compze.Tessaging._private.Transport.FramedConnections;
 
 namespace Compze.Tessaging._private.Transport.Tcp;
 
-///<summary>The TCP transport's <see cref="IConnectionListener"/>: listens on one IP address of this machine, at a port the<br/>
-/// operating system picks when listening starts, and sets every connection it accepts up as <see cref="TcpConnection"/><br/>
-/// describes.</summary>
-///<remarks>One accept loop is enough: connections that arrive during dispatch wait in the listening socket's own<br/>
-/// queue, where a named pipe needs a listening instance per connection.</remarks>
-///<remarks>The accept loop runs as a task of the endpoint's <see cref="ITaskRunner"/>, so a failure that ends it other than the<br/>
-/// stop is the endpoint's fatal failure (<see cref="FatalFailures"/>): an endpoint that accepts no connection is broken, and<br/>
-/// stops at once, with that failure, rather than serve no one unnoticed.</remarks>
 sealed class TcpConnectionListener : IConnectionListener
 {
    readonly IPAddress _listenAddress;
@@ -32,7 +24,6 @@ sealed class TcpConnectionListener : IConnectionListener
       _taskRunner = taskRunner;
    }
 
-   ///<summary>Known once listening has started: the port is the operating system's choice at that moment.</summary>
    public EndpointAddress Address => _address._assert().NotNull();
 
    public void StartListening(Action<Stream> serveConnection)
@@ -49,7 +40,8 @@ sealed class TcpConnectionListener : IConnectionListener
       if(_acceptLoop is not {} acceptLoop) return;
       _acceptLoop = null;
       await _cancellationSource.CancelAsync().caf();
-      //Closing the listening socket interrupts an accept the token has not yet reached, so the loop unwinds on the cancellation.
+      //Closing the socket also interrupts an accept that the token hasn't cancelled yet, so the loop ends because of the
+      //cancellation in either case.
       ListeningSocket.Dispose();
       await acceptLoop.caf();
    }
@@ -74,8 +66,6 @@ sealed class TcpConnectionListener : IConnectionListener
       }
    }
 
-   ///<summary>Waits for a client to connect, and returns the connection, which the caller owns. Null when the listener<br/>
-   /// stopped while it waited. A connection that its client reset while it waited to be accepted is skipped.</summary>
    async Task<Stream?> AcceptUntilStoppedAsync()
    {
       Socket connectedSocket;
@@ -83,7 +73,7 @@ sealed class TcpConnectionListener : IConnectionListener
       {
          connectedSocket = await TcpConnection.AcceptSkippingResetConnectionsAsync(ListeningSocket, _cancellationSource.Token).caf();
       }
-#pragma warning disable CA1031 //The filter makes this narrow: only while stopping — the canceled accept / closed listening socket is the shutdown signal itself, not a failure.
+#pragma warning disable CA1031 //The filter limits this to when the listener is stopping. The cancelled accept or the closed listening socket is then how the stop ends the loop, and not a failure.
       catch(Exception) when(_cancellationSource.IsCancellationRequested)
 #pragma warning restore CA1031
       {

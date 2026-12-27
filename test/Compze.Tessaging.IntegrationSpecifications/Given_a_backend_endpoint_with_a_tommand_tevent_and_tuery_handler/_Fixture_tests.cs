@@ -13,21 +13,21 @@ public class EndpointHostTest_Tests : EndpointHostTestBase
    [PCT]  public async Task If_tommand_handler_throws_disposing_host_throws_AggregateException_containing_the_thrown_exception()
    {
       BackendExactlyOnceTommandHandlerThreadGate.ThrowPostPassThrough(_thrownException);
-      await RemoteEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new MyExactlyOnceTommand());
+      await RemoteEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new SampleExactlyOnceTommand());
       await AssertHostDisposalAggregatesHandlerFailureAsync();
    }
 
    [PCT]  public async Task If_tommand_handler_with_result_throws_PostAsync_throws_TessageHandlerFailedException()
    {
       TommandHandlerWithResultThreadGate.ThrowPostPassThrough(_thrownException);
-      await InvokingAsync(async () => await Navigator.PostAsync(MyAtMostOnceTypermediaTommandWithResult.Create()))
+      await InvokingAsync(async () => await Navigator.PostAsync(SampleAtMostOnceTypermediaTommandWithResult.Create()))
                          .Must().ThrowAsync<TessageHandlerFailedException>();
    }
 
    [PCT]  public async Task If_tevent_handler_throws_disposing_host_throws_AggregateException_containing_the_thrown_exception()
    {
-      MyExactlyOnceTeventRemoteHandlerThreadGate.ThrowPostPassThrough(_thrownException);
-      await Navigator.PostAsync(MyReceivePaymentTommand.Create());
+      RemoteExactlyOnceTeventHandlerThreadGate.ThrowPostPassThrough(_thrownException);
+      await Navigator.PostAsync(ReceivePaymentTommand.Create());
       await AssertHostDisposalAggregatesHandlerFailureAsync();
    }
 
@@ -35,7 +35,7 @@ public class EndpointHostTest_Tests : EndpointHostTestBase
    {
       TueryHandlerThreadGate.ThrowPostPassThrough(_thrownException);
       //urgent: this seems to do some pretty strange async related things
-      await InvokingAsync(() => Navigator.GetAsync(new MyTuery()))
+      await InvokingAsync(() => Navigator.GetAsync(new SampleTuery()))
                          .Must().ThrowAsync<TessageHandlerFailedException>();
    }
 

@@ -4,12 +4,12 @@ using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.TessageBus;
 
-///<summary>Wraps tevents that are published without a publisher-identifying wrapper: every tevent is wrapped before routing,<br/>
-/// and a tevent dispatched unwrapped is wrapped by <see cref="WrapTevent{TTevent}"/> in a <see cref="PublisherTevent{TTevent}"/> closed over its runtime type.</summary>
+///<summary>Wraps tevents that have no publisher-specific <see cref="IPublisherTevent{TTevent}"/> wrapper.</summary>
 public static class PublisherTevent
 {
-   ///<summary>Wraps <paramref name="tevent"/> in a <see cref="PublisherTevent{TTevent}"/> closed over its runtime type,<br/>
-   /// so that the wrapper is assignable to <see cref="IPublisherTevent{TTevent}"/> of every tevent type the wrapped tevent itself is assignable to.</summary>
+   ///<summary>Wraps <paramref name="tevent"/> in a <see cref="PublisherTevent{TTevent}"/> of its runtime type. The<br/>
+   /// wrapper is assignable to <see cref="IPublisherTevent{TTevent}"/> of every tevent type that<br/>
+   /// <paramref name="tevent"/> is assignable to.</summary>
    public static IPublisherTevent<TTevent> WrapTevent<TTevent>(TTevent tevent) where TTevent : class, ITevent
    {
       Argument.NotNull(tevent);
@@ -18,22 +18,25 @@ public static class PublisherTevent
                                                    .Invoke(tevent);
    }
 
-   ///<summary>The tevent in its wrapped form: an already-wrapped tevent passes through as it stands; anything else is wrapped by <see cref="WrapTevent{TTevent}"/>.<br/>
-   /// Every tevent is wrapped before routing - a boundary that receives a tevent that may or may not already be wrapped normalizes here.</summary>
-   internal static IPublisherTevent<ITevent> WrapIfNeeded(ITevent tevent) => tevent as IPublisherTevent<ITevent> ?? WrapTevent(tevent);
+   internal static IPublisherTevent<ITevent> WrapIfNeeded(ITevent tevent)
+   {
+      //review: The tevent that wraps a tevent of a shared tomponent in Compze.Teventive, such as an IShippingAddressTevent<IAddressChanged>,
+      //   is both a tevent of a taggregate and an IPublisherTevent. If it is published without the wrapper of its taggregate, it passes
+      //   here as if it already identified its publisher, and is routed without it. Decide whether that can't happen, or needs an assertion.
+      return tevent as IPublisherTevent<ITevent> ?? WrapTevent(tevent);
+   }
 
-   ///<summary>The wrapper type every wrapping of <paramref name="teventType"/> is assignable to: <see cref="IPublisherTevent{TTevent}"/> closed over it.<br/>
-   /// This is the one translation rule of the routing model: subscribing to, filtering by, or ignoring an inner tevent type means matching every<br/>
-   /// <see cref="IPublisherTevent{TTevent}"/> of it. A type that is already a wrapper type passes through unchanged.</summary>
+   ///<summary><see cref="IPublisherTevent{TTevent}"/> of <paramref name="teventType"/>, or<br/>
+   /// <paramref name="teventType"/> itself if it is a wrapper type. Every wrapped tevent of<br/>
+   /// <paramref name="teventType"/> is assignable to it.</summary>
    public static Type GetWrapperInterfaceType(Type teventType) =>
       teventType.Is<IPublisherTevent<ITevent>>() ? teventType : typeof(IPublisherTevent<>).MakeGenericType(teventType);
 }
 
-///<summary>The root implementation of <see cref="IPublisherTevent{TTevent}"/>: a wrapper that carries the wrapped tevent's full type information<br/>
-/// but identifies no publisher beyond it. Publisher-specific wrappers implement more derived wrapper interfaces; this is what a tevent is wrapped in when<br/>
-/// its publisher declares none, via <see cref="PublisherTevent.WrapTevent{TTevent}"/>.</summary>
+///<summary>The wrapper of a tevent whose publisher does not wrap it itself. It does not identify the publisher.</summary>
 public class PublisherTevent<TTevent>(TTevent tevent) : IPublisherTevent<TTevent>
    where TTevent : ITevent
 {
+   ///<inheritdoc/>
    public TTevent Tevent { get; } = tevent;
 }

@@ -1,0 +1,53 @@
+using System.Net;
+using Compze.Hosting.AcrossMachines;
+using Compze.Must;
+using Compze.Tessaging.Endpoints;
+using Compze.Tessaging.Endpoints.Discovery;
+using Compze.Tests.Infrastructure;
+using Compze.Tests.Infrastructure.Threading;
+using Compze.Threading.Testing;
+using Compze.Tessaging.IntegrationSpecifications.AcrossMachines;
+using Compze.xUnitBDD;
+using Xunit;
+
+#pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
+
+namespace Compze.Tessaging.IntegrationSpecifications.WithExhaustedThreadPool;
+
+[Collection(nameof(ExhaustedThreadPoolSpecifications))]
+public class An_endpoint_registry_server_whose_clients_reset_connections_waiting_to_be_accepted : UniversalTestBase
+{
+   const string RegistryName = "the registry opened after the resets";
+
+   readonly EndpointRegistryServer _server = EndpointRegistryServer.StartListeningAt(new IPEndPoint(IPAddress.Loopback, port: 0));
+   readonly EndpointAddress _announcedAddress = new(new Uri("compze.tcp://192.0.2.1:1001/"));
+   readonly List<NetworkEndpointRegistry> _registries = [];
+
+   protected override async Task InitializeAsyncInternal()
+   {
+      await base.InitializeAsyncInternal();
+      var announcingRegistry = OpenRegistry();
+      announcingRegistry.AnnounceEndpointAddress(new EndpointId(Guid.NewGuid()), _announcedAddress);
+      announcingRegistry.AwaitListedAddresses(_announcedAddress); //The server has received the announcement by now.
+   }
+
+   protected override async Task DisposeAsyncInternal()
+   {
+      foreach(var registry in _registries) await registry.DisposeAsync();
+      await _server.DisposeAsync();
+      await base.DisposeAsyncInternal();
+   }
+
+   NetworkEndpointRegistry OpenRegistry()
+   {
+      var registry = NetworkEndpointRegistry.Open(RegistryName, _server.Address);
+      _registries.Add(registry);
+      return registry;
+   }
+
+   [XF] public void a_registry_opened_after_them_lists_an_address_another_announced()
+   {
+      ExhaustedThreadPool.RunWithTimeoutDump(() => TcpConnectionResetsBeforeAccept.ResetPendingConnections(_server.Address));
+      OpenRegistry().AwaitListedAddresses(_announcedAddress).Must().SequenceEqual([_announcedAddress]);
+   }
+}

@@ -7,8 +7,8 @@ public class Publisher_conscious_subscription_tests : EndpointHostTestBase
 {
    [PCT] public async Task Remote_subscriber_to_the_publishers_wrapper_type_receives_the_wrapped_tevent_the_publisher_published()
    {
-      await Navigator.PostAsync(MyReceivePaymentTommand.Create());
+      await Navigator.PostAsync(ReceivePaymentTommand.Create());
 
-      await MyRemotePublisherConsciousTeventHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1);
+      await RemotePublisherConsciousTeventHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1);
    }
 }

@@ -21,8 +21,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce;
 
-///<summary>The handler of a typermedia tommand that a client posts sends an <see cref="UnhandledTommand"/>, which no endpoint handles, so the send<br/>
-/// waits for a receiver to be discovered, for an hour. The stop of the handler's endpoint waits for the handler.</summary>
 public class When_an_endpoint_stops_while_a_typermedia_tommands_handler_waits_for_a_receiver : UniversalTestBase
 {
    static readonly TimeSpan WaitTimeout = TimeSpan.FromSeconds(30);
@@ -36,9 +34,9 @@ public class When_an_endpoint_stops_while_a_typermedia_tommands_handler_waits_fo
    protected override async Task InitializeAsyncInternal() => await _host.StartAsync();
    protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync();
 
-   async Task AssertSendFailsAtOnceAsync(IRemotableTypermediaTommand tommand)
+   async Task AssertSendFailsImmediatelyAsync(IRemotableTypermediaTommand tommand)
    {
-      await using var post = await ExternalCall.StartAsync(_worker, navigator => navigator.PostAsync(tommand));
+      await using var post = ExternalCall.Start(_worker, navigator => navigator.PostAsync(tommand));
       await _workerDeclaration.SendStarted.Task.WaitAsync(WaitTimeout);
 
       await _worker.StopAsync().WaitAsync(WaitTimeout);
@@ -47,16 +45,15 @@ public class When_an_endpoint_stops_while_a_typermedia_tommands_handler_waits_fo
          .Contain("the endpoint was stopping");
    }
 
-   [PCT] public Task an_asynchronous_send_fails_at_once_saying_that_the_endpoint_was_stopping() => AssertSendFailsAtOnceAsync(RecordNumberVoidTommand.Create(1));
+   [PCT] public Task an_asynchronous_send_fails_at_once_saying_that_the_endpoint_was_stopping() => AssertSendFailsImmediatelyAsync(RecordNumberVoidTommand.Create(1));
 
-   [PCT] public Task a_synchronous_send_fails_at_once_saying_that_the_endpoint_was_stopping() => AssertSendFailsAtOnceAsync(new RecordCallDeadlineTommand());
+   [PCT] public Task a_synchronous_send_fails_at_once_saying_that_the_endpoint_was_stopping() => AssertSendFailsImmediatelyAsync(new RecordCallDeadlineTommand());
 
    sealed class WorkerDeclaration : ExactlyOnceEndpointDeclaration<WorkerDeclaration>, IEndpointIdentity
    {
       public static string Name => "WaitingWorker";
       public static EndpointId Id { get; } = new(Guid.Parse("6a83f0d2-59c7-4e1b-a4d6-3c70b9e8f215"));
 
-      ///<summary>Completes when a handler sends its tommand.</summary>
       internal TaskCompletionSource SendStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
       protected override TimeSpan? HandlerAvailabilityTimeout => TimeSpan.FromHours(1);

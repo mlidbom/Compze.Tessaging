@@ -16,11 +16,6 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.Specifications.Typermedia;
 
-///<summary>The ambiguous half of waiting sends, on the endpoint's own navigation path: several live endpoints advertising one<br/>
-/// typermedia type is a diagnosable condition the send waits out — a rolling replacement resolves it the moment the retiring<br/>
-/// endpoint retracts — and only the timeout triggers <see cref="MultipleHandlersForTypermediaTypeException"/>, naming the<br/>
-/// endpoints, never a silent pick. (The external client's router is pinned separately: its throws stay immediate, because a<br/>
-/// client's connections change only by its own explicit connects.)</summary>
 public class Given_an_endpoint_navigating_a_typermedia_type_two_live_endpoints_advertise : UniversalTestBase
 {
    readonly TestingEndpointHost _host;
@@ -41,12 +36,11 @@ public class Given_an_endpoint_navigating_a_typermedia_type_two_live_endpoints_a
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
 
-      //Short deliberately: this specification pins the timeout message, so waiting out the full default would only slow the suite.
+      //Deliberately short: the specification asserts on what the failure says after the timeout, so waiting for the default
+      //timeout would only slow the suite.
       protected override TimeSpan? HandlerAvailabilityTimeout => TimeSpan.FromMilliseconds(100);
    }
 
-   ///<summary>What the two advertising endpoints share — everything but identity: the declaration of one handler for the<br/>
-   /// contested tuery type, responding under the identity's own name.</summary>
    abstract class HandlerEndpointDeclaration<TIdentity> : BestEffortEndpointDeclaration<TIdentity> where TIdentity : IEndpointIdentity
    {
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
@@ -70,8 +64,8 @@ public class Given_an_endpoint_navigating_a_typermedia_type_two_live_endpoints_a
    protected override async Task InitializeAsyncInternal()
    {
       await _host.StartAsync().caf();
-      //The ambiguity pin needs BOTH advertising handlers visible to the navigator endpoint before it navigates - with only one
-      //discovered, the navigation would succeed instead of failing loud naming both.
+      //The navigator endpoint must have discovered both handlers before it navigates. If it had discovered only one, the
+      //navigation would succeed instead of throwing an exception that names both.
       await _host.AwaitEndpointsHaveDiscoveredEachOtherAsync().caf();
    }
 
@@ -82,5 +76,5 @@ public class Given_an_endpoint_navigating_a_typermedia_type_two_live_endpoints_a
           .Must().ThrowAsync<MultipleHandlersForTypermediaTypeException>())
       .Which.Message.Must().Contain(FirstHandlerEndpointDeclaration.Id.ToString())
       .Contain(SecondHandlerEndpointDeclaration.Id.ToString())
-      .Contain("did not change within");
+      .Contain("handler-availability timeout expired");
 }

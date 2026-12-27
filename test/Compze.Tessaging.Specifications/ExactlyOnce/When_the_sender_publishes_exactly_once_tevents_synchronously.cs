@@ -6,9 +6,6 @@ using Compze.Threading;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce;
 
-///<summary>The Sender publishes five exactly-once tevents with the synchronous <c>Publish</c>, three in one unit of work and one in each of<br/>
-/// two more: their outbox rows are written by synchronous commands in each unit of work's transaction, and delivered as those of<br/>
-/// <c>PublishAsync</c> are.</summary>
 public class When_the_sender_publishes_exactly_once_tevents_synchronously() : ExactlyOnceSenderAndReceiverSpecification(null)
 {
    protected override async Task InitializeAsyncInternal()
@@ -18,7 +15,8 @@ public class When_the_sender_publishes_exactly_once_tevents_synchronously() : Ex
       PublishInUnitOfWork(new NumberedExactlyOnceTevent(4));
       PublishInUnitOfWork(new NumberedExactlyOnceTevent(5));
       await HandledTeventsGate.AwaitPassedThroughCountEqualToAsync(5, timeout: WaitTimeout.Seconds(30));
-      //Disposed once no tessages are in flight, so that a tevent delivered again is seen if it is handled again.
+      //Disposes the host only when no tessages are in flight, so that a tevent that is delivered again and handled twice is
+      //detected.
       await DisposeHostAsync();
    }
 

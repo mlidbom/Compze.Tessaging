@@ -1,3 +1,5 @@
+using System.Runtime.ExceptionServices;
+using System.Transactions;
 using Compze.Internals.Contracts;
 using Compze.Internals.Contracts.Exceptions;
 using Compze.Tessaging._private.CommitOrder;
@@ -9,13 +11,13 @@ namespace Compze.Tessaging.Engine._private;
 
 sealed partial class TeventObservationDispatcher
 {
-   ///<summary>One unit of work's tevents in publication order. Each matching observer queue gets a pending<br/>
-   /// position during preparation or when a dynamic observer registers while the commit is pending.</summary>
    sealed class UnitOfWorkBatch : CommitOrderedPublications
    {
       readonly TeventObservationDispatcher _dispatcher;
       readonly List<IPublisherTevent<ITevent>> _tevents;
       readonly List<ObserverDispatchQueue.UnitOfWorkPosition> _positions = [];
+      readonly Transaction _transaction;
+      StateAssertionFailedException? _unreportedPostCommitFailure;
       bool _isPrepared;
 
       internal UnitOfWorkBatch(TeventObservationDispatcher dispatcher, UnitOfWorkId unitOfWork, IPublisherTevent<ITevent> firstTevent)
@@ -23,27 +25,31 @@ sealed partial class TeventObservationDispatcher
          _dispatcher = dispatcher;
          UnitOfWork = unitOfWork;
          _tevents = [firstTevent];
+         _transaction = Transaction.Current._assert().NotNull().Clone();
       }
 
       internal UnitOfWorkId UnitOfWork { get; }
 
-      ///<summary>Adds <paramref name="tevent"/>, published in the unit of work after those before it. Called within the dispatcher's<br/>
-      /// lock of its uncommitted units of work, as <see cref="EnqueuePendingPublications"/> reads them.</summary>
       internal void Add(IPublisherTevent<ITevent> tevent)
       {
-         State.Assert(!_isPrepared, $"The {tevent.Tevent.GetType().FullName} was published in a unit of work that had prepared to commit: its tevents already had queue positions, so this one could be observed only out of order. Publish before the unit of work commits.");
+         State.Assert(!_isPrepared, $"The {tevent.Tevent.GetType().FullName} was published in a unit of work that had already prepared to commit. The queue positions of the unit of work's tevents had already been assigned, so this tevent could be observed only out of order. Publish it before the unit of work commits.");
          _tevents.Add(tevent);
       }
 
-      protected override void EnqueuePendingPublications() => _dispatcher._uncommittedUnitsOfWork.Update(it =>
+      protected override void EnqueuePendingPublications()
       {
-         _isPrepared = true;
-         EnqueuePendingObservations(_dispatcher.GetAllQueues());
-         it.StartCommit(this);
-      });
+         _dispatcher._uncommittedUnitsOfWork.Update(it =>
+         {
+            _isPrepared = true;
+            EnqueuePendingObservations(_dispatcher.GetAllQueues());
+            it.StartCommit(this);
+         });
+         //The handlers of TransactionCompleted run in the order in which they were registered, and if one throws, the rest don't
+         //run. So this handler must run after the handlers that dispose the connections. It is therefore registered while the
+         //transaction prepares, after the participants that do their work then, such as the outbox, which can open a connection.
+         _transaction.TransactionCompleted += (_, _) => ThrowUnreportedPostCommitFailure();
+      }
 
-      ///<summary>Enqueues pending observations in matching <paramref name="queues"/> while the dispatcher holds<br/>
-      /// the lock on uncommitted units of work. This also covers new queues created during commit.</summary>
       internal void EnqueuePendingObservations(IEnumerable<ObserverDispatchQueue> queues)
       {
          foreach(var queue in queues)
@@ -71,11 +77,14 @@ sealed partial class TeventObservationDispatcher
          }
          catch(StateAssertionFailedException failure)
          {
-            //bug: When the caller owns the transaction there is no runner to report the failure after cleanup.
-            //   Throwing here skips later Transaction.TransactionCompleted handlers, including connection disposal.
-            if(!UnitOfWork.TryReportPostCommitFailure(failure)) throw;
+            if(!UnitOfWork.TryReportPostCommitFailure(failure)) _unreportedPostCommitFailure = failure;
             return false;
          }
+      }
+
+      void ThrowUnreportedPostCommitFailure()
+      {
+         if(_unreportedPostCommitFailure is {} failure) ExceptionDispatchInfo.Throw(failure);
       }
 
       protected override void OnTransactionNotCommitted()
@@ -88,7 +97,6 @@ sealed partial class TeventObservationDispatcher
          finally { RemoveBatch(); }
       }
 
-      ///<summary>Ends commit tracking and returns the positions to commit or withdraw. New queues can no longer join.</summary>
       IReadOnlyList<ObserverDispatchQueue.UnitOfWorkPosition> CompleteCommitAndGetPositions() =>
          _dispatcher._uncommittedUnitsOfWork.Update(it =>
          {
@@ -96,6 +104,10 @@ sealed partial class TeventObservationDispatcher
             return _positions.ToList();
          });
 
-      void RemoveBatch() => _dispatcher._uncommittedUnitsOfWork.Update(it => it.Remove(UnitOfWork));
+      void RemoveBatch()
+      {
+         _dispatcher._uncommittedUnitsOfWork.Update(it => it.Remove(UnitOfWork));
+         _transaction.Dispose();
+      }
    }
 }

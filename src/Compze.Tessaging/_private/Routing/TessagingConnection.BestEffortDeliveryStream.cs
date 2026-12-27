@@ -7,18 +7,8 @@ namespace Compze.Tessaging._private.Routing;
 
 partial class TessagingConnection
 {
-   ///<summary>The connection's best-effort delivery stream: the pump that drains the peer's in-memory queue<br/>
-   /// (<see cref="BestEffortTeventQueues.PeerQueue"/>, which outlives the connection) in publish order while the connection is<br/>
-   /// live. A delivery failure pauses the stream whole: the one tessage in flight at the failure is dropped, loudly — without<br/>
-   /// receiver dedup a re-send could duplicate it — while everything queued behind it stays queued in order, and draining resumes<br/>
-   /// once the peer responds to a tessage-free probe (or a new connection to the returned peer drains the same queue). The tier's<br/>
-   /// loss surface is exactly: that single in-flight tessage, a crash of this process (memory is memory), and queue overflow<br/>
-   /// (see <c>src/Compze.Tessaging/dev_docs/peers.md</c>).</summary>
    internal class BestEffortDeliveryStream
    {
-      ///<summary>Creates the <see cref="BestEffortDeliveryStream"/> each connection carries, binding it to the peer's queue in<br/>
-      /// <see cref="BestEffortTeventQueues"/> — registered by the best-effort delivery wiring, which owns the queues: the same<br/>
-      /// wiring-supplies-the-streams idiom as the exactly-once stream factory the outbox registers.</summary>
       internal class Factory
       {
          readonly BestEffortTeventQueues _queues;
@@ -39,6 +29,9 @@ partial class TessagingConnection
       Task? _sendLoop;
       int _consecutiveProbeFailures;
 
+      internal bool HasFailedToReachPeer => _hasFailedToReachPeer;
+      volatile bool _hasFailedToReachPeer;
+
       readonly BestEffortAttachments _attachments;
       BestEffortAttachment? _attachment;
       internal bool ConsumeRediscoveryRequest() => _attachment?.ConsumeRediscoveryRequest() == true;
@@ -52,27 +45,22 @@ partial class TessagingConnection
 
       internal void Start()
       {
-         //Resolved here rather than at construction: the peer's identity arrives with the connection's InitAsync. A required
-         //peer discovered for the first time has its held tevents resolved against its just-learned subscriptions before draining
-         //starts. The router recorded the advertisement in the peer registry before this runs (ConnectAsync), which is the
-         //ordering the delivery leg's queues-before-registry read relies on.
+         //The queue is resolved here and not in the constructor. When a required peer is discovered for the first time, this
+         //filters the tevents held for it by the subscriptions that are now known, before delivery starts. The router has already
+         //recorded the advertisement in the peer registry (ConnectAsync). The delivery leg relies on that order, because it reads
+         //the queues before the registry.
          _peerQueue = _queues.GetConnectedPeerQueue(_connection.EndpointInformation);
 
-         //Attached here, synchronously, before the loop's thread exists - the router adds this connection and starts its
-         //delivery under one hold of its monitor, so by the time anything can route a publish to the peer its queue accepts.
-         //Attaching from inside the loop instead made the queue start accepting only once a freshly spawned BelowNormal thread
-         //got scheduled, and an unqueued peer's tevents published in that window were dropped with the connection live.
+         //Attached here, before the send loop's thread exists. The router adds this connection and starts its delivery while it
+         //holds its monitor, so the queue accepts tevents before any publication can be routed to the peer. When the send loop
+         //attached the stream instead, the queue accepted tevents only once the new thread was running. Tevents published to an
+         //unqueued peer before that were dropped, although the connection was live.
          _peerQueue.AttachDrainingStream();
          _attachment = _attachments.Attach(_connection.EndpointInformation, _connection.RemoteAddress, _connection._endpointDiscoveryQueryTransport, _connection._taskRunner, _connection._cancellationSource.Token);
-         _sendLoop = _connection._taskRunner.RunOnNamedThreadAsync($"BestEffortDelivery-{_connection.EndpointInformation.Id.Value:N}", SendLoop, ThreadPriority.BelowNormal);
+         _sendLoop = _connection._taskRunner.RunOnNamedThreadAsync($"BestEffortDelivery-{_connection.EndpointInformation.Id.Value:N}", SendLoop);
       }
 
-      ///<summary>This connection stops being the peer's delivery path — called as delivery stops, so the queue stops accepting<br/>
-      /// the moment the connection stops being live rather than whenever the send loop's thread gets round to noticing.</summary>
-      ///<remarks>For an unqueued peer this also empties the queue: such a peer's tevents exist only while it is there to<br/>
-      /// receive them, so whatever the stopping stream never got to send must not survive to be delivered on the peer's return.<br/>
-      /// The same drop-stream-whole boundary a failed delivery produces (<see cref="DropUnqueuedPeerBacklog"/>),<br/>
-      /// reached by the connection ending instead of by a send failing.</remarks>
+      ///<summary>Drops the queued tessages if offline queueing is disabled for the peer.</summary>
       internal void DetachFromPeerQueue()
       {
          _attachments.Detach(_connection.EndpointInformation.Id);
@@ -82,12 +70,11 @@ partial class TessagingConnection
          var unsentTessages = _peerQueue.DequeueAll();
          if(unsentTessages.Count == 0) return;
 
-         this.Log().Info($"Delivery to unqueued endpoint {_connection.EndpointInformation.Id} stopped with {unsentTessages.Count} tessage(s) still queued: they are dropped rather than queued for the peer's return - the composition declared this endpoint queues nothing for it.");
+         this.Log().Info($"Best-effort delivery to endpoint {_connection.EndpointInformation.Id} stopped. The {unsentTessages.Count} tessage(s) that were still queued are dropped, because the endpoint is declared as an unqueued peer.");
          foreach(var dropped in unsentTessages)
             _connection._tessagesInFlightTracker.BestEffortDeliveryEnded(dropped, _connection.EndpointInformation.Id);
       }
 
-      ///<summary>Joins the actual send loop. The router bounds a connection drop and the endpoint bounds a stop attempt.</summary>
       internal Task AwaitSendLoopTerminationAsync() => Task.WhenAll(_sendLoop ?? Task.CompletedTask, _attachment?.Stopped ?? Task.CompletedTask);
 
       void SendLoop()
@@ -98,8 +85,8 @@ partial class TessagingConnection
          {
             while(!_connection._cancellationSource.IsCancellationRequested)
             {
-               //Dequeued before sending, never peeked: nothing on this tier is ever re-sent - there is no receiver dedup to
-               //make a re-send safe - so a tessage whose delivery attempt fails is gone rather than risked twice.
+               //The tessage is dequeued before it is sent, and not only peeked at. The best-effort tier never sends a tessage
+               //twice, because receivers don't deduplicate its tessages. If the delivery fails, the tessage is lost.
                var pending = _peerQueue.TryDequeue();
 
                if(pending == null)
@@ -111,14 +98,20 @@ partial class TessagingConnection
                try
                {
                   Post(pending);
+                  _hasFailedToReachPeer = false;
                   this.Log().Debug($"Delivered best-effort tessage {pending.TessageId} to endpoint {_connection.EndpointInformation.Id}");
                }
-               //The peer isn't there, or responded with a failure of its own: the failure policies below are the best-effort tier's
-               //handling of both. Any other failure is this endpoint's own, and fatal: it propagates out of the send loop.
+               //The peer is unreachable, or responded with a failure. The best-effort tier's failure policies below handle both.
+               //Any other failure is this endpoint's own. It is fatal, and propagates out of the send loop.
                catch(PeerExchangeFailedException exception)
                {
-                  //Shutdown cancelled the in-flight send: exit the loop rather than treating it as a delivery failure to drop or pause on.
+                  //If the stop cancelled the send, exit the loop. This is not a delivery failure for which tessages are dropped
+                  //or the stream pauses.
                   _connection._cancellationSource.Token.ThrowIfCancellationRequested();
+                  _hasFailedToReachPeer = exception.IsPeerUnreachable;
+                  //todo: A tevent that the subscriber rejected because it is stopping (PeerExchangeFailedException.IsPeerStopping), or that never reached it, certainly
+                  //   wasn't handled. It is dropped all the same, although a queued subscriber's next process could get it, in order. Keeping it at the head of the queue
+                  //   changes what best-effort delivery guarantees, so it is Magnus's to decide.
                   if(_peerQueue.IsOfflineQueueingDisabled)
                      DropUnqueuedPeerBacklog(failedTessage: pending, exception);
                   else
@@ -147,31 +140,22 @@ partial class TessagingConnection
          }
       }
 
-      ///<summary>The failure policy of a peer with offline queueing disabled (<c>DoNotQueueTeventsFor</c>): the failed<br/>
-      /// tessage and everything queued behind it are dropped together, so the subscriber's gap is one clean boundary — never a<br/>
-      /// silent mid-stream skip — and the loop keeps attempting whatever is published afterwards. No pause, no probe: the<br/>
-      /// composition declared it does not care whether this peer is up.</summary>
       void DropUnqueuedPeerBacklog(TransportTessage.Outgoing failedTessage, Exception exception)
       {
          var droppedBacklog = _peerQueue.DequeueAll();
-         this.Log().Warning(exception, $"Best-effort delivery to unqueued endpoint {_connection.EndpointInformation.Id} failed: dropping the entire backlog - the failed tessage {failedTessage.TessageId} plus {droppedBacklog.Count} tessage(s) queued behind it. The subscriber resumes from tessages published after this point.");
+         this.Log().Warning(exception, $"Best-effort delivery to endpoint {_connection.EndpointInformation.Id} failed. The failed tessage {failedTessage.TessageId} and the {droppedBacklog.Count} tessage(s) queued after it are dropped, because the endpoint is declared as an unqueued peer. It receives only tessages that are published from now on.");
 
          foreach(var dropped in droppedBacklog)
             _connection._tessagesInFlightTracker.BestEffortDeliveryEnded(dropped, _connection.EndpointInformation.Id);
          _attachment!.NotifyDeliveryStartedOrResumed();
       }
 
-      ///<summary>Pause-stream-whole: the failed tessage was in flight at the failure moment — the one intrinsically ambiguous<br/>
-      /// loss, dropped loudly — and the remainder stays queued in order while delivery pauses. Draining resumes only when the<br/>
-      /// peer responds to the endpoint-information query: a tessage-free probe, so waiting out an outage never spends real tessages<br/>
-      /// finding out whether the peer is back. A peer that returns at a new address resumes through the router instead — the<br/>
-      /// replacement connection's stream drains this same queue, and this paused loop dies with its dropped connection.</summary>
       void DropInFlightTessageAndPauseUntilProbeSucceeds(TransportTessage.Outgoing failedTessage, Exception exception)
       {
-         this.Log().Warning(exception, $"Best-effort delivery to endpoint {_connection.EndpointInformation.Id} failed: the in-flight tessage {failedTessage.TessageId} is dropped - without receiver dedup a re-send could duplicate it - and the stream pauses with the remainder queued, resuming when the peer is reachable again.");
+         this.Log().Warning(exception, $"Best-effort delivery to endpoint {_connection.EndpointInformation.Id} failed. The failed tessage {failedTessage.TessageId} is dropped, because sending it again could deliver it twice. The tessages queued after it are delivered when the endpoint responds again.");
 
          _consecutiveProbeFailures = 0;
-         var failedProbes = IDeduplicatingFailureReporter.New(probeFailure => this.Log().Warning(probeFailure, $"Probe of endpoint {_connection.EndpointInformation.Id} failed; best-effort delivery stays paused, probing again, backing off, and the log reports again only a failure that differs, and the probe the peer responds to."));
+         var failedProbes = IDeduplicatingFailureReporter.New(probeFailure => this.Log().Warning(probeFailure, $"Probing endpoint {_connection.EndpointInformation.Id} failed. Best-effort delivery to it stays paused, and the probe is retried with increasing delays. Consecutive identical failures are logged only once. The next successful probe is logged too."));
          while(!_connection._cancellationSource.IsCancellationRequested)
          {
             var backoff = TimeSpan.FromSeconds(0.5 * Math.Pow(2, Math.Min(_consecutiveProbeFailures, 7)));
@@ -183,15 +167,18 @@ partial class TessagingConnection
 #pragma warning disable VSTHRD002 // On the delivery stream's own named thread (RunOnNamedThreadAsync): the wait blocks no thread-pool thread.
                _connection._endpointDiscoveryQueryTransport.GetAsync(new EndpointInformationQuery(), _connection.RemoteAddress, _connection._cancellationSource.Token).GetAwaiter().GetResult();
 #pragma warning restore VSTHRD002
+               _hasFailedToReachPeer = false;
                _attachment!.NotifyDeliveryStartedOrResumed();
-               this.Log().Info($"Endpoint {_connection.EndpointInformation.Id} responded to the probe; best-effort delivery resumes with the queued remainder.");
+               this.Log().Info($"Endpoint {_connection.EndpointInformation.Id} responded to the probe. Best-effort delivery resumes with the queued tessages.");
                return;
             }
-            //The peer is still not there, or still failing: exactly what is being waited out. Any other failure is fatal.
+            //The peer is still unreachable, or still responds with a failure, so the stream remains paused. Any other failure is
+            //fatal.
             catch(PeerExchangeFailedException probeException)
             {
-               //Shutdown cancelled the probe: exit rather than counting it as the peer still being unreachable.
+               //If the stop cancelled the probe, exit, and don't count the probe as failed.
                _connection._cancellationSource.Token.ThrowIfCancellationRequested();
+               _hasFailedToReachPeer = probeException.IsPeerUnreachable;
                _consecutiveProbeFailures++;
                failedProbes.Report(probeException);
             }

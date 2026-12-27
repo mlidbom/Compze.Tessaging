@@ -5,7 +5,8 @@ using static Compze.Tessaging.Engine.HandlerRegistration._private.HandlerBinder<
 
 namespace Compze.Tessaging.TessageBus;
 
-///<summary>Registers tevent observers with dependencies resolved from the observation scope.</summary>
+///<summary>Registers observers whose parameters after the tevent, or the tevents, are resolved from the scope of<br/>
+/// the call.</summary>
 public static class ITeventObservationRegistrarMI
 {
    extension(ITeventObservationRegistrar @this)

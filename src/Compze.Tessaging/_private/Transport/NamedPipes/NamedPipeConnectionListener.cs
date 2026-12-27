@@ -7,24 +7,8 @@ using Compze.Tessaging._private.Transport.FramedConnections;
 
 namespace Compze.Tessaging._private.Transport.NamedPipes;
 
-///<summary>The named-pipe transport's <see cref="IConnectionListener"/>: listens on a freshly named pipe, created<br/>
-/// <see cref="PipeOptions.CurrentUserOnly"/> so that only processes running as the same user can connect.</summary>
-///<remarks>A fixed set of listening instances stays ready to accept: a pipe accepts one connection per instance, so each<br/>
-/// instance that accepts a connection passes it to the callback and is at once replaced by a new instance. No instance ever<br/>
-/// waits on a handler, so every one of them stays ready to accept even under a burst of clients.</remarks>
-///<remarks>A few instances are enough (<see cref="ListeningInstanceCount"/>). A client maintains one connection to an endpoint and<br/>
-/// sends all its calls over it (<see cref="FramedConnectionEndpointTransportClient"/>), so an endpoint is connected to about<br/>
-/// once per client, and an instance is taken only for the moment a connection is being made. A client that finds every<br/>
-/// instance taken waits until one is free (<see cref="NamedPipeConnectionOpener"/>), so a burst of clients is accepted a few<br/>
-/// at a time. On systems other than Windows, .NET's pipes are Unix domain sockets: there the clients of a burst wait in the<br/>
-/// listening socket's queue, as over TCP, whatever the number of instances.</remarks>
-///<remarks>Each instance's loop is a task of the endpoint's <see cref="ITaskRunner"/>, so a failure that ends one other than the<br/>
-/// stop is the endpoint's fatal failure (<see cref="FatalFailures"/>): the endpoint stops at once, with that failure, rather than<br/>
-/// go on with one listening instance fewer, unnoticed, until it accepts no connection at all.</remarks>
 sealed class NamedPipeConnectionListener : IConnectionListener
 {
-   ///<summary>How many listening instances wait for clients at once. Each costs an endpoint work at its start and at its<br/>
-   /// stop, where each one's wait is cancelled.</summary>
    const int ListeningInstanceCount = 4;
 
    readonly ITaskRunner _taskRunner;
@@ -34,9 +18,6 @@ sealed class NamedPipeConnectionListener : IConnectionListener
 
    internal NamedPipeConnectionListener(ITaskRunner taskRunner) => _taskRunner = taskRunner;
 
-   ///<summary>Fixed at construction, although listening starts at <see cref="StartListening"/>: the pipe's name is this<br/>
-   /// listener's own choice. The listening instances exist once <see cref="StartListening"/> returns, so an address<br/>
-   /// published after that is one a client finds a pipe at.</summary>
    public EndpointAddress Address => NamedPipeAddress.CreateLocalAddressForPipe(_pipeName);
 
    public void StartListening(Action<Stream> serveConnection)
@@ -45,11 +26,6 @@ sealed class NamedPipeConnectionListener : IConnectionListener
       _listenerLoops = [..Enumerable.Range(0, ListeningInstanceCount).Select(_ => StartListenerLoopAsync(serveConnection))];
    }
 
-   ///<summary>Opens a new listening instance, which is waiting for a client when this returns, and runs its loop until the<br/>
-   /// listener stops. The task runner reports a failure that ends the loop.</summary>
-   ///<remarks>The loop begins on the calling thread rather than on one of the task runner's, so that the instance's wait has<br/>
-   /// begun before its address can be published. A client that connects to an instance before its wait begins, and closes<br/>
-   /// at once, fails the wait.</remarks>
    Task StartListenerLoopAsync(Action<Stream> serveConnection)
    {
       var listenerLoop = ListenerLoopAsync(CreateListeningInstance(), serveConnection);
@@ -72,29 +48,30 @@ sealed class NamedPipeConnectionListener : IConnectionListener
 
    async Task ListenerLoopAsync(NamedPipeServerStream instance, Action<Stream> serveConnection)
    {
-      //The instance not yet passed to serveConnection is the loop's to close, also when the loop ends on a failure.
+      //The loop must close the instance that it hasn't yet passed to serveConnection, also when a failure ends the loop.
       try
       {
          while(!_cancellationSource.IsCancellationRequested)
          {
             try
             {
-               //Windows documents one failure of this wait that concerns one client alone: a client that connects to an instance
-               //and closes its end before the instance waits, here between CreateListeningInstance and this call, fails
-               //ConnectNamedPipe with ERROR_NO_DATA, which .NET throws as an IOException. It stops the endpoint, as every failure
-               //that ends the loop does. Never seen. If it is, skip it as the TCP listener skips its counterpart, a connection
-               //reset before it was accepted (TcpConnection.AcceptSkippingResetConnectionsAsync).
+               //Windows documents one failure of this wait that concerns only a single client. If a client connects to an
+               //instance and closes its end before the instance starts to wait, that is, between CreateListeningInstance and this
+               //call, ConnectNamedPipe fails with ERROR_NO_DATA, and .NET throws an IOException. Like every failure that ends the
+               //loop, that stops the endpoint. It has never been observed. If it is, skip the client, as the TCP listener skips a
+               //connection that was reset before it was accepted (TcpConnection.AcceptSkippingResetConnectionsAsync).
                await instance.WaitForConnectionAsync(_cancellationSource.Token).caf();
             }
-#pragma warning disable CA1031 //The filter makes this narrow: only while stopping — the canceled wait / disposed listener is the shutdown signal itself, not a failure.
+#pragma warning disable CA1031 //The filter limits this to when the listener is stopping. The cancelled wait or the disposed listener is then how the stop ends the loop, and not a failure.
             catch(Exception) when(_cancellationSource.IsCancellationRequested)
 #pragma warning restore CA1031
             {
                return;
             }
 
-            //Pass the accepted connection to the callback to be served on its own task and loop back at once to accept the next: this
-            //instance never blocks on a handler, so every listening instance stays ready to accept even under a burst of clients.
+            //The callback serves the accepted connection in a task of its own, and the loop continues at once with the next one.
+            //This instance never waits for a handler, so every listening instance can accept, even when many clients connect at
+            //the same time.
             var accepted = instance;
             instance = CreateListeningInstance();
             serveConnection(accepted);

@@ -9,21 +9,18 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Readiness;
 
-///<summary>A <see cref="ReadinessTypes"/> set contains only remotable single-handler tessage types — tueries, typermedia<br/>
-/// tommands, exactly-once tommands — the kinds for which "a handler is available" means anything. Anything else, and a set<br/>
-/// that would be empty, fails at build time, before any wait for readiness.</summary>
 public class ReadinessTypes_specification
 {
    [XF] public void an_explicit_set_containing_a_tevent_type_fails_loud_naming_the_type_and_the_allowed_kinds() =>
-      Invoking(() => ReadinessTypes.From(typeof(MyBestEffortTevent)))
+      Invoking(() => ReadinessTypes.From(typeof(SampleBestEffortTevent)))
          .Must().Throw<Exception>()
-         .Which.Message.Must().Contain(nameof(MyBestEffortTevent))
-         .Contain("not a remotable single-handler tessage type");
+         .Which.Message.Must().Contain(nameof(SampleBestEffortTevent))
+         .Contain("is not a type whose readiness can be awaited. These are concrete remotable tessage types with exactly one handler: tueries, typermedia tommands, exactly-once tommands and at-least-once tommands.");
 
    [XF] public void an_explicit_empty_set_fails_loud() =>
       Invoking(() => ReadinessTypes.From([]))
          .Must().Throw<Exception>()
-         .Which.Message.Must().Contain("Awaiting readiness for nothing");
+         .Which.Message.Must().Contain("No tessage types were given");
 
    [XF] public void a_reflected_assembly_set_contains_the_assemblys_single_handler_types_and_nothing_else()
    {
@@ -31,7 +28,7 @@ public class ReadinessTypes_specification
 
       types.Must().Contain(typeof(LateEndpointExactlyOnceTommand));
       types.Must().Contain(typeof(LateEndpointTuery));
-      //A tevent in the same assembly is filtered out, never an error: it is simply not a readiness concern.
+      //A tevent in the same assembly is ignored and causes no error, because readiness doesn't concern tevents.
       types.Contains(typeof(Given_an_exactly_once_endpoint_whose_placed_orders_are_observed.OrderPlaced)).Must().BeFalse();
    }
 
@@ -39,7 +36,7 @@ public class ReadinessTypes_specification
       //System.Private.CoreLib contains no tessage types at all.
       Invoking(() => ReadinessTypes.FromAssemblyContaining<object>())
          .Must().Throw<Exception>()
-         .Which.Message.Must().Contain("contains no remotable single-handler tessage types");
+         .Which.Message.Must().Contain("contains no types whose readiness can be awaited");
 
    [XF] public void a_namespace_set_contains_the_namespace_subtrees_single_handler_types()
    {

@@ -1,6 +1,5 @@
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Hosting.SameMachine;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Tessaging.Endpoints;
@@ -19,9 +18,6 @@ using Compze.Tests.Infrastructure.SystemBX;
 
 namespace Compze.Tessaging.IntegrationSpecifications.EndpointLifecycle;
 
-///<summary>An endpoint whose stop fails retracting its address, because the <see cref="InterprocessEndpointRegistry"/> it<br/>
-/// announced its address to was disposed meanwhile. Disposal throws what the stop failed on only when disposal stopped the<br/>
-/// endpoint, and every failure it encounters after it, so that no later failure hides the stop's.</summary>
 public class Given_an_endpoint_whose_stop_fails_retracting_its_address : UniversalTestBase
 {
    private protected InvalidOperationException? ComponentDisposalFailure;
@@ -34,20 +30,19 @@ public class Given_an_endpoint_whose_stop_fails_retracting_its_address : Univers
    {
       await base.InitializeAsyncInternal();
       using var registry = new TemporaryEndpointRegistry();
-      FailingEndpoint = new Failing(ComponentDisposalFailure, ObserverFailure).Build(TestEnv.DIContainer.CreateTestingContainerBuilder(),
-                                                                                    MatrixBestEffortEnvironment.WithAnnouncement(registry.Registry));
+      FailingEndpoint = new FailingEndpointDeclaration(ComponentDisposalFailure, ObserverFailure).Build(TestEnv.DIContainer.CreateTestingContainerBuilder(),
+                                                                                                       MatrixBestEffortEnvironment.WithAnnouncement(registry.Registry));
       await FailingEndpoint.StartAsync();
       if(ComponentDisposalFailure != null) FailingEndpoint.ServiceLocator.Resolve<DisposalFailingComponent>();
-      if(ObserverFailure != null) await FailingEndpoint.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new MySpecialGreetingRequestedTevent());
+      if(ObserverFailure != null) await FailingEndpoint.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new SpecialGreetingRequestedTevent());
    }
 
-   ///<summary>What the endpoint's <see cref="IEndpoint.Stopped"/> task faulted with, once the endpoint has stopped.</summary>
    private protected async Task<Exception> GetStopFailureAsync() =>
       (await InvokingAsync(() => FailingEndpoint!.Stopped).Must().ThrowAsync<ObjectDisposedException>()).Which;
 
    protected override async Task DisposeAsyncInternal()
    {
-      if(FailingEndpoint != null) await FailingEndpoint.DisposeAsync(); //Only when the specification failed before its disposal: a second disposal does nothing.
+      if(FailingEndpoint != null) await FailingEndpoint.DisposeAsync(); //Has an effect only if the specification failed before it disposed the endpoint. A second disposal does nothing.
       await base.DisposeAsyncInternal();
    }
 
@@ -111,12 +106,9 @@ public class Given_an_endpoint_whose_stop_fails_retracting_its_address : Univers
       }
    }
 
-   ///<summary>An endpoint whose container holds a <see cref="DisposalFailingComponent"/> when there is a<br/>
-   /// <paramref name="componentDisposalFailure"/>, and whose tevent observer fails with <paramref name="observerFailure"/> when<br/>
-   /// there is one.</summary>
-   sealed class Failing(Exception? componentDisposalFailure, Exception? observerFailure) : BestEffortEndpointDeclaration<Failing>, IEndpointIdentity
+   sealed class FailingEndpointDeclaration(Exception? componentDisposalFailure, Exception? observerFailure) : BestEffortEndpointDeclaration<FailingEndpointDeclaration>, IEndpointIdentity
    {
-      public static string Name => nameof(Failing);
+      public static string Name => nameof(FailingEndpointDeclaration);
       public static EndpointId Id { get; } = new(Guid.Parse("4c4f02e6-6f43-4d3b-9a1e-2a8a51f7b6d3"));
 
       readonly Exception? _componentDisposalFailure = componentDisposalFailure;
@@ -131,10 +123,10 @@ public class Given_an_endpoint_whose_stop_fails_retracting_its_address : Univers
 
       protected override void ObserveTevents(ITeventObservationRegistrar observe)
       {
-         if(_observerFailure != null) observe.ForTevent<IMyGreetingTevent.Requested>(ThrowObservationFailure);
+         if(_observerFailure != null) observe.ForTevent<IGreetingTevent.Requested>(ThrowObservationFailure);
       }
 
-      void ThrowObservationFailure(IMyGreetingTevent.Requested tevent, IScopeResolver scope) => throw _observerFailure!;
+      void ThrowObservationFailure(IGreetingTevent.Requested tevent, IScopeResolver scope) => throw _observerFailure!;
    }
 
    sealed class DisposalFailingComponent : IDisposable

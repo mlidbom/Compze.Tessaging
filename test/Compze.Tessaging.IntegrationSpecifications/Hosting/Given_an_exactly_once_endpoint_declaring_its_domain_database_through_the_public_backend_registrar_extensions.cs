@@ -27,24 +27,18 @@ using System.Diagnostics;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Hosting;
 
-///<summary>
-/// The consumer-proof for the domain-database registrar extensions: an exactly-once endpoint whose environment declares its persistence
-/// exactly the way a consumer declares it — the current backend's public registrar extension (<c>MsSqlDomainDatabase(...)</c>,
-/// <c>MySqlDomainDatabase(...)</c>, <c>PgSqlDomainDatabase(...)</c>, which the test database pool backs) followed by Tessaging's sql layer, never the testing hosts' backend switch. The
-/// endpoint then converses with itself, proving the whole durable vertical — schema creation included — stands on the
-/// extension-declared pool.
-///</summary>
 public class Given_an_exactly_once_endpoint_declaring_its_domain_database_through_the_public_backend_registrar_extensions : UniversalTestBase
 {
    readonly IDependencyInjectionContainer _root;
    readonly IEndpointHost _host;
    readonly ExactlyOnceEndpoint _endpoint;
-   bool _tommandHandled;
+   bool _wasTommandHandled;
 
    public Given_an_exactly_once_endpoint_declaring_its_domain_database_through_the_public_backend_registrar_extensions()
    {
-      //The test databases on a root that outlives the endpoint, as their packages say: the endpoint's process lock is released after its
-      //container's disposal, on a session the pool opened.
+      //The test databases are registered in a root container that outlives the endpoint, as the documentation of their packages
+      //requires. The endpoint's process lock is released after its container has been disposed, on a database session that the
+      //pool opened.
       _root = CreateRootBuilder().Build();
       _host = EndpointHost.Production.Create(() => _root.CreateCloneContainerBuilder(), new PublicBackendRegistrarEnvironment());
 
@@ -64,9 +58,6 @@ public class Given_an_exactly_once_endpoint_declaring_its_domain_database_throug
       return builder;
    }
 
-   ///<summary>The environment whose database binding is this specification's point: the domain database declared exactly the<br/>
-   /// way a consumer declares it — the current backend's public registrar extension followed by Tessaging's sql layer, never the<br/>
-   /// testing hosts' backend switch — plus the current test's transport.</summary>
    class PublicBackendRegistrarEnvironment : IEndpointEnvironment
    {
       public void Configure(EndpointBuilder endpointBuilder) =>
@@ -101,7 +92,7 @@ public class Given_an_exactly_once_endpoint_declaring_its_domain_database_throug
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) => handle
          .ForTommand((PersistenceProbeTommand _) =>
           {
-             _specification._tommandHandled = true;
+             _specification._wasTommandHandled = true;
              return Task.CompletedTask;
           });
    }
@@ -119,7 +110,7 @@ public class Given_an_exactly_once_endpoint_declaring_its_domain_database_throug
    [PCT] public async Task a_tommand_the_endpoint_sends_itself_is_handled_through_the_extension_declared_persistence()
    {
       await _endpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new PersistenceProbeTommand());
-      _tommandHandled.Must().BeTrue();
+      _wasTommandHandled.Must().BeTrue();
    }
 
    protected internal class PersistenceProbeTommand : Remotable.ExactlyOnce.Tommand;

@@ -4,63 +4,55 @@ using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.IntegrationSpecifications.InProcess;
 
-#pragma warning disable CA1040 // Marker interfaces used for type-routing — a tevent's interface hierarchy IS its routing
-///<summary>A greeting: the tevents of its being requested.</summary>
-public interface IMyGreetingTevent : ITevent
+#pragma warning disable CA1040 // Deliberate marker interfaces: a tevent is routed by its interfaces alone
+public interface IGreetingTevent : ITevent
 {
-   ///<summary>A greeting was requested.</summary>
-   interface Requested : IMyGreetingTevent;
+   interface Requested : IGreetingTevent;
 
-   ///<summary>A greeting was requested in a special way: a kind of <see cref="Requested"/>, so a subscriber to that gets it too.</summary>
    interface SpeciallyRequested : Requested;
 }
 
-///<summary>The weather, which nothing about greetings relates to: what a subscriber that must not get a greeting's tevents subscribes to.</summary>
-public interface IMyWeatherTevent : ITevent
+public interface IWeatherTevent : ITevent
 {
-   ///<summary>The weather changed.</summary>
-   interface Changed : IMyWeatherTevent;
+   interface Changed : IWeatherTevent;
 }
 #pragma warning restore CA1040
 
-class MySpecialGreetingRequestedTevent : IMyGreetingTevent.SpeciallyRequested;
+class SpecialGreetingRequestedTevent : IGreetingTevent.SpeciallyRequested;
 
-///<summary>A number, carrying its publish's sequence number — for pinning that observation dispatch preserves publish order (per-observer FIFO).</summary>
-public interface IMyNumberTevent : ITevent
+public interface INumberTevent : ITevent
 {
    int SequenceNumber { get; }
 
-   ///<summary>The specification published the number.</summary>
-   interface Published : IMyNumberTevent;
+   interface Published : INumberTevent;
 }
 
-class MyNumberedTevent(int sequenceNumber) : IMyNumberTevent.Published
+class NumberedTevent(int sequenceNumber) : INumberTevent.Published
 {
    public int SequenceNumber { get; } = sequenceNumber;
 }
 
-public class MyGreeting
+public class Greeting
 {
    public string Message { get; set; } = "";
 }
 
-public class MyStrictlyLocalGreetingTuery : StrictlyLocal.Tueries.StrictlyLocalTuery<MyStrictlyLocalGreetingTuery, MyGreeting>
+public class GetGreetingStrictlyLocalTuery : StrictlyLocal.Tueries.StrictlyLocalTuery<GetGreetingStrictlyLocalTuery, Greeting>
 {
    public string Name { get; set; } = "";
 }
 
-public class MyStrictlyLocalRegisterGreeterTommand : StrictlyLocal.Tommands.StrictlyLocalTommand
+public class RegisterGreeterStrictlyLocalTommand : StrictlyLocal.Tommands.StrictlyLocalTommand
 {
    public string Name { get; set; } = "";
 }
 
-///<summary>The result-bearing strictly local tommand kind: registering the greeter returns the total number of greeters registered so far.</summary>
 sealed class RegisteredGreeterCount(int value)
 {
    internal int Value { get; } = value;
 }
 
-class MyStrictlyLocalRegisterGreeterReturningTotalCountTommand : StrictlyLocal.Tommands.StrictlyLocalTommand<RegisteredGreeterCount>
+class RegisterGreeterAndGetTotalCountStrictlyLocalTommand : StrictlyLocal.Tommands.StrictlyLocalTommand<RegisteredGreeterCount>
 {
    public string Name { get; init; } = "";
 }

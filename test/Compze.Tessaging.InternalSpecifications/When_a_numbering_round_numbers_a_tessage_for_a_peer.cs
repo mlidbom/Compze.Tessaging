@@ -19,18 +19,13 @@ using Compze.TypeIdentifiers;
 
 namespace Compze.Tessaging.InternalSpecifications;
 
-///<summary>What a round passes to the peers' delivery streams once it has committed. By then, a peer that hadn't advertised when the round looked<br/>
-/// may have, and its stream may have started. The outbox has then bound or deleted what was held for the peer, but nothing has made the<br/>
-/// stream wait for a round that numbered only tessages bound to it.</summary>
-///<remarks>Specified through the outbox's storage, since nothing public shows what a round passes on. That a peer gets everything in that case is<br/>
-/// specified by <c>RequiredPeers.When_a_known_peer_is_discovered_while_the_outbox_numbers_what_is_stored_for_it</c>.</remarks>
 public abstract class When_a_numbering_round_numbers_a_tessage_for_a_peer : UniversalTestBase
 {
    static readonly EndpointId Peer = new(Guid.Parse("e2b6d079-8f41-4c3a-a5d8-17c90e4b6f25"));
 
    readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
    readonly ExactlyOnceEndpoint _sender;
-   Outbox.NumberingRoundResult _round = Outbox.NumberingRoundResult.Nothing;
+   Outbox.NumberingRoundResult _round = Outbox.NumberingRoundResult.Empty;
 
    protected When_a_numbering_round_numbers_a_tessage_for_a_peer() => _sender = _host.RegisterEndpoint(new Sender());
 
@@ -61,7 +56,7 @@ public abstract class When_a_numbering_round_numbers_a_tessage_for_a_peer : Univ
       return Storage.SaveTessageAsync(Storage.CreateWireRepresentation(tevent, tevent.Tevent.Id), [], new ITessagingSqlLayer.HeldDeliveries([Peer], typeClosure));
    }
 
-   KnownPeer CreatePeerThatSubscribesToTheTevent()
+   KnownPeer CreateOrderedTeventSubscriber()
    {
       var typeMap = _sender.ServiceLocator.Resolve<ITypeMap>();
       return new KnownPeer(Peer, new HashSet<string> { typeMap.GetId(typeof(IPublisherTevent<IOrderedTevent.Published>)).CanonicalString }, typeMap);
@@ -71,7 +66,7 @@ public abstract class When_a_numbering_round_numbers_a_tessage_for_a_peer : Univ
    {
       protected override Task StoreAsync()
       {
-         KnownPeers.Load([CreatePeerThatSubscribesToTheTevent()]);
+         KnownPeers.Load([CreateOrderedTeventSubscriber()]);
          return StoreBoundTommandAsync();
       }
 
@@ -83,7 +78,7 @@ public abstract class When_a_numbering_round_numbers_a_tessage_for_a_peer : Univ
    {
       protected override async Task StoreAsync()
       {
-         KnownPeers.Load([CreatePeerThatSubscribesToTheTevent()]);
+         KnownPeers.Load([CreateOrderedTeventSubscriber()]);
          await StoreHeldTeventAsync();
          await StoreBoundTommandAsync();
       }
@@ -104,7 +99,7 @@ public abstract class When_a_numbering_round_numbers_a_tessage_for_a_peer : Univ
    {
       protected override Task StoreAsync()
       {
-         KnownPeers.AddOrUpdate(CreatePeerThatSubscribesToTheTevent());
+         KnownPeers.AddOrUpdate(CreateOrderedTeventSubscriber());
          return StoreHeldTeventAsync();
       }
 

@@ -1,6 +1,7 @@
 using Compze.DependencyInjection.Microsoft;
 using Compze.Must;
 using Compze.Tessaging.Endpoints;
+using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Hosting.Testing;
 using Compze.Tessaging.Transport.NamedPipes;
@@ -19,17 +20,14 @@ public class When_a_testing_host_serves_a_pure_client_without_a_database
       var endpoint = host.RegisterEndpoint(new RespondingEndpointDeclaration());
       await host.StartAsync();
 
-      await using var client = TypermediaClient.Build(new MicrosoftContainerBuilder(), configure =>
+      await using var client = TypermediaClient.Build(new MicrosoftContainerBuilder(), IEndpointRegistry.FromAddresses(endpoint.Address!), configure =>
       {
          configure.ConfigureTransport(registrar => registrar.NamedPipeEndpointTransportClient());
          configure.DeclareRequiredTypeMappings(registrar => registrar.RequireIntegrationSpecificationTypeMappings());
       });
-      await client.ConnectAsync(endpoint.Address!);
-      (await client.Navigator.GetAsync(new ResponderIdentityTuery())).AnsweredBy.Must().Be(RespondingEndpointDeclaration.Name);
+      (await client.Navigator.GetAsync(new ResponderIdentityTuery())).ResponderName.Must().Be(RespondingEndpointDeclaration.Name);
    }
 
-   ///<summary>The host was given no binding of its endpoints' databases, so it leaves the binding to the environment an endpoint is<br/>
-   /// registered in: its own binds none.</summary>
    [XF] public async Task adding_an_exactly_once_endpoint_that_nothing_binds_a_database_of_fails_naming_the_missing_declaration()
    {
       var builder = new MicrosoftContainerBuilder();

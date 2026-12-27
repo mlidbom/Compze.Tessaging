@@ -7,10 +7,6 @@ namespace Compze.Tessaging.Tests.Infrastructure.Given_a_backend_endpoint_with_a_
 
 public abstract partial class EndpointHostTestBase
 {
-   ///<summary>The Remote endpoint: the Backend's peer. Identity fixed for the same reason as<br/>
-   /// <see cref="BackendEndpointDeclaration"/>. The constructor flags script deployments where the endpoint returns with a<br/>
-   /// reduced advertisement after removal of its tommand handler or its tevent subscriptions (see the<br/>
-   /// advertisement lifecycle in <c>src/Compze.Tessaging/dev_docs/peers.md</c>).</summary>
    protected class RemoteEndpointDeclaration : ExactlyOnceEndpointDeclaration<RemoteEndpointDeclaration>, IEndpointIdentity
    {
       public static string Name => "Remote";
@@ -27,9 +23,9 @@ public abstract partial class EndpointHostTestBase
          _subscribeToTevents = subscribeToTevents;
       }
 
-      //Marked failed at the first failure: the specifications that make this endpoint's exactly-once handlers throw pin how
-      //a tessage marked failed surfaces through the testing host, and none of them expects a later handling attempt to succeed. The
-      //retries themselves are specified in Compze.Tessaging.Specifications.
+      //A tessage is marked failed at its first failure. The specifications in which this endpoint's exactly-once handlers throw
+      //assert how the testing host reports a tessage that was marked failed, and none of them expects a later handling attempt to
+      //succeed. Compze.Tessaging.Specifications specifies the retries themselves.
       protected override RetryPolicy? RetryPolicy => RetryPolicy.GiveUpAfter(TimeSpan.Zero);
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingTestTypeMappings();
@@ -45,30 +41,31 @@ public abstract partial class EndpointHostTestBase
       {
          if(!_subscribeToTevents) return;
 
-         handle.ForTevent((IMyPaymentTevent.Received _) => _fixture.MyExactlyOnceTeventRemoteHandlerThreadGate.AwaitPassThroughAsync())
-               //Publisher-conscious subscription: subscribing to the publisher's wrapper type receives the wrapped tevent as the Backend published it.
-               .ForTevent((IMyShopTevent<IMyPaymentTevent> _) => _fixture.MyRemotePublisherConsciousTeventHandlerThreadGate.AwaitPassThroughAsync());
+         handle.ForTevent((IPaymentTevent.Received _) => _fixture.RemoteExactlyOnceTeventHandlerThreadGate.AwaitPassThroughAsync())
+               //Subscribes to the wrapper type of the publisher, and so receives the tevent with the wrapper with which the
+               //Backend published it.
+               .ForTevent((IShopTevent<IPaymentTevent> _) => _fixture.RemotePublisherConsciousTeventHandlerThreadGate.AwaitPassThroughAsync());
       }
 
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle)
       {
          if(!_subscribeToTevents) return;
 
-         handle.ForTevent((IMyPriceTevent.Quoted tevent) =>
+         handle.ForTevent((IPriceTevent.Quoted tevent) =>
          {
             _fixture.RemotelyReceivedBestEffortTevents.Enqueue(tevent);
-            _fixture.MyBestEffortTeventRemoteHandlerThreadGate.AwaitPassThrough();
+            _fixture.RemoteBestEffortTeventHandlerThreadGate.AwaitPassThrough();
          });
       }
 
-      //Observation - the transaction-ignoring subscription kind: an arriving tevent is queued for these observers on
-      //arrival (it is already a committed fact on its publisher), before and outside the transactional handling above.
+      //An observer doesn't participate in the transaction of the handlers above. An arriving tevent is enqueued for these
+      //observers at once, before the handlers run, because its publisher has already committed it.
       protected override void ObserveTevents(ITeventObservationRegistrar observe)
       {
          if(!_subscribeToTevents) return;
 
-         observe.ForTevent((IMyPaymentTevent.Received _) => _fixture.MyExactlyOnceTeventRemoteObserverThreadGate.AwaitPassThrough())
-                .ForTevent((IMyPriceTevent.Quoted _) => _fixture.MyBestEffortTeventRemoteObserverThreadGate.AwaitPassThrough());
+         observe.ForTevent((IPaymentTevent.Received _) => _fixture.RemoteExactlyOnceTeventObserverThreadGate.AwaitPassThrough())
+                .ForTevent((IPriceTevent.Quoted _) => _fixture.RemoteBestEffortTeventObserverThreadGate.AwaitPassThrough());
       }
    }
 }

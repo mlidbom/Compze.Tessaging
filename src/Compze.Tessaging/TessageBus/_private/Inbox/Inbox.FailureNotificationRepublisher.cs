@@ -12,10 +12,6 @@ namespace Compze.Tessaging.TessageBus._private.Inbox;
 
 partial class Inbox
 {
-   ///<summary>Republishes <see cref="ITessageMarkedFailed"/> for each stored failure on startup. A process can exit<br/>
-   /// between recording a failure and notifying observers, so observers must tolerate duplicate notifications.<br/>
-   /// With observers registered, the background task waits for publishing capacity. Shutdown waits for it<br/>
-   /// to finish before draining administration tevents.</summary>
    sealed class FailureNotificationRepublisher : IDisposable
    {
       const int PageSize = 100;
@@ -38,7 +34,6 @@ partial class Inbox
          _taskRunner = taskRunner;
       }
 
-      ///<summary>Starts republishing, on a task of its own, unless nothing observes the endpoint's administration tevents.</summary>
       internal void Start()
       {
          if(!_administrationTevents.HasObservers) return;
@@ -46,7 +41,6 @@ partial class Inbox
          _taskRunner.Run(TaskName, RunAsync);
       }
 
-      ///<summary>Ends the republishing, and waits until it has ended. Does nothing more once it has.</summary>
       internal async Task StopAsync()
       {
          await _stopping.CancelAsync().caf();
@@ -59,14 +53,14 @@ partial class Inbox
          {
             await RepublishAllAsync().caf();
          }
-         catch(OperationCanceledException) when(_stopping.IsCancellationRequested) {} //The endpoint's stop ended it.
+         catch(OperationCanceledException) when(_stopping.IsCancellationRequested) {} //The endpoint is stopping.
          finally
          {
             _state.Update(it => it.IsRunning = false);
          }
       }
 
-      //Read the same order as the administration pages.
+      //Reads the failed tessages in the same order as the administration's pages.
       async Task RepublishAllAsync()
       {
          var cursor = FailedTessagesCursor.First;
@@ -80,7 +74,7 @@ partial class Inbox
             }
 
             if(page.Count < PageSize) return;
-            cursor = FailedTessagesCursor.After(page[^1]);
+            cursor = FailedTessagesCursor.StartAfter(page[^1]);
          }
       }
 
@@ -91,12 +85,11 @@ partial class Inbox
             new HandlingFailure(failed.ExceptionType, failed.ExceptionMessage, failed.ExceptionStackTrace),
             _stopping.Token).caf();
 
-      ///<summary>Returns the deserialized tessage for a typed notification or null if its type is gone or deserialization fails.</summary>
       ITessage? TryDeserialize(ITessagingSqlLayer.FailedTessage failed)
       {
-         if(failed.Type.IsGone)
+         if(failed.Type.IsRemoved)
          {
-            this.Log().Warning($"Republishing that tessage {failed.TessageId} was marked failed only untyped: this endpoint's code doesn't have, or doesn't map, the type {failed.Type.GoneType.Name}.");
+            this.Log().Warning($"The notification that tessage {failed.TessageId} was marked failed is republished without the tessage itself, because its type {failed.Type.RemovedType.Name} no longer exists in this endpoint's code, or is no longer mapped.");
             return null;
          }
 
@@ -104,11 +97,11 @@ partial class Inbox
          {
             return failed.DeserializeApplicationTessage(_typeMap, _serializer);
          }
-#pragma warning disable CA1031 //One tessage of the walk: whatever its deserialization fails with, it is republished untyped, the failure logged, and the walk goes on.
+#pragma warning disable CA1031 //This is one tessage of many. Whatever its deserialization throws is logged, its failure is republished untyped, and the loop continues with the next tessage.
          catch(Exception deserializationFailure)
 #pragma warning restore CA1031
          {
-            this.Log().Warning(deserializationFailure, $"Republishing that tessage {failed.TessageId} was marked failed only untyped: its body could not be deserialized.");
+            this.Log().Warning(deserializationFailure, $"The notification that tessage {failed.TessageId} was marked failed is republished without the tessage itself, because its body could not be deserialized.");
             return null;
          }
       }

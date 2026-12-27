@@ -13,18 +13,16 @@ using TessageTable = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.Outb
 
 namespace Compze.Tessaging.MicrosoftSql._private;
 
-///<summary>The tevents the outbox holds for required peers, on SQL Server.</summary>
 partial class MsSqlOutboxSqlLayer
 {
    const string TessageIdsFromJson = "OPENJSON(@Ids) WITH (TessageId uniqueidentifier '$') ids";
 
    static string SerializeTessageIds(IReadOnlyList<TessageId> tessageIds) => JsonSerializer.Serialize(tessageIds.Select(it => it.Value));
 
-   ///<summary>Appends the insert of one mark for each peer that the tessage of <paramref name="command"/> is held for.</summary>
-   void AppendHeldTeventInserts(SqlCommand command, ITessagingSqlLayer.HeldDeliveries heldFor)
+   void AppendHeldTeventInserts(SqlCommand command, ITessagingSqlLayer.HeldDeliveries heldDeliveries)
    {
-      command.AddParameter(HeldTable.TypeClosureId, heldFor.TypeClosure.Id);
-      heldFor.PeerIds.ForEach(
+      command.AddParameter(HeldTable.TypeClosureId, heldDeliveries.TypeClosure.Id);
+      heldDeliveries.PeerIds.ForEach(
          (peerId, index) => command.AppendCommandText($"""
 
                                                        INSERT {_tables.OutboxHeldTevents}
@@ -75,7 +73,7 @@ partial class MsSqlOutboxSqlLayer
                                              .AddParameter("Most", maxCount),
                            cancellationToken);
 
-   public Task<IReadOnlyList<ITessagingSqlLayer.HeldTevent>> GetHeldTeventsAmongAsync(EndpointId peerId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken) =>
+   public Task<IReadOnlyList<ITessagingSqlLayer.HeldTevent>> FindHeldTeventsByIdsAsync(EndpointId peerId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken) =>
       ReadHeldTeventsAsync(command => command.SetCommandText(
                                                  $"""
                                                   SELECT {HeldTeventColumns}

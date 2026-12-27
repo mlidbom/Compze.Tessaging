@@ -17,14 +17,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Specifications.TessageBus;
 
-///<summary>An exactly-once endpoint whose handlers run blocking work on a thread of their own and await it, so that they complete<br/>
-/// their tasks on that thread, and another exactly-once endpoint that publishes to it. What the endpoint does after such a handler,<br/>
-/// the next handler and the commit of the handling's unit of work, runs on the thread pool, not on the thread the handler<br/>
-/// completed on: such a thread may end meanwhile, and Windows cancels the I/O a thread began when it ends.</summary>
-///<remarks>The blocking work takes a tenth of a second, so that the handler's await has registered its continuation before the<br/>
-/// work's task completes, and the handler resumes on the work's thread. The work's thread is started as code outside Compze may start<br/>
-/// one, through the BCL, whose task runs its continuations on that thread: <see cref="Task.RunOnDedicatedThreadAsync(Action)"/>'s<br/>
-/// task runs them on the thread pool, and the handler would complete its task there.</remarks>
 public abstract class Given_an_exactly_once_endpoint_whose_handlers_complete_their_tasks_on_dedicated_threads : UniversalTestBase
 {
    static readonly WaitTimeout HandlingTimeout = WaitTimeout.Seconds(30);
@@ -40,11 +32,10 @@ public abstract class Given_an_exactly_once_endpoint_whose_handlers_complete_the
       _otherEndpoint = _host.RegisterEndpoint(new OtherEndpoint());
    }
 
-   ///<summary>Passed through once by each tessage handled, as its handling's unit of work commits.</summary>
    IThreadGate HandledGate { get; } = IThreadGate.NewOpen(HandlingTimeout, nameof(HandledGate));
 
-   protected bool? HandlingCommittedOnThreadPoolThread { get; private set; }
-   protected bool? SecondHandlerRanOnThreadPoolThread { get; private set; }
+   protected bool? WasHandlingCommittedOnThreadPoolThread { get; private set; }
+   protected bool? WasSecondHandlerRunOnThreadPoolThread { get; private set; }
 
    protected override async Task InitializeAsyncInternal()
    {
@@ -67,7 +58,7 @@ public abstract class Given_an_exactly_once_endpoint_whose_handlers_complete_the
    {
       unitOfWork.OnCommittedSuccessfully(() =>
       {
-         HandlingCommittedOnThreadPoolThread = Thread.CurrentThread.IsThreadPoolThread;
+         WasHandlingCommittedOnThreadPoolThread = Thread.CurrentThread.IsThreadPoolThread;
          HandledGate.AwaitPassThrough();
       });
       await Task.Factory.StartNew(() => Thread.Sleep(BlockingWorkDuration), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
@@ -75,7 +66,7 @@ public abstract class Given_an_exactly_once_endpoint_whose_handlers_complete_the
 
    Task RecordSecondHandlerThread()
    {
-      SecondHandlerRanOnThreadPoolThread = Thread.CurrentThread.IsThreadPoolThread;
+      WasSecondHandlerRunOnThreadPoolThread = Thread.CurrentThread.IsThreadPoolThread;
       return Task.CompletedTask;
    }
 
@@ -89,7 +80,7 @@ public abstract class Given_an_exactly_once_endpoint_whose_handlers_complete_the
          await AwaitHandledAsync();
       }
 
-      [PCT] public void the_handling_commits_on_a_thread_pool_thread() => HandlingCommittedOnThreadPoolThread.Must().Be(true);
+      [PCT] public void the_handling_commits_on_a_thread_pool_thread() => WasHandlingCommittedOnThreadPoolThread.Must().Be(true);
    }
 
    public class when_the_other_endpoint_publishes_a_tevent_whose_first_handler_completes_on_a_thread_of_its_own
@@ -102,8 +93,8 @@ public abstract class Given_an_exactly_once_endpoint_whose_handlers_complete_the
          await AwaitHandledAsync();
       }
 
-      [PCT] public void the_second_handler_runs_on_a_thread_pool_thread() => SecondHandlerRanOnThreadPoolThread.Must().Be(true);
-      [PCT] public void the_handling_commits_on_a_thread_pool_thread() => HandlingCommittedOnThreadPoolThread.Must().Be(true);
+      [PCT] public void the_second_handler_runs_on_a_thread_pool_thread() => WasSecondHandlerRunOnThreadPoolThread.Must().Be(true);
+      [PCT] public void the_handling_commits_on_a_thread_pool_thread() => WasHandlingCommittedOnThreadPoolThread.Must().Be(true);
    }
 
    class OtherEndpoint : ExactlyOnceEndpointDeclaration<OtherEndpoint>, IEndpointIdentity

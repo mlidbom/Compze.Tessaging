@@ -4,9 +4,6 @@ using Compze.Tessaging.Typermedia;
 
 namespace Compze.Tests.AcrossMachines.Lab;
 
-///<summary>Sends rounds of <see cref="RemoteLabTuery"/> to <see cref="LabEndpoint"/> on another machine.<br/>
-/// Each line reports response time and machine or the failure and elapsed time. The caller supplies<br/>
-/// a direct connection or discovers the endpoint through the lab registry.</summary>
 sealed class Conversation
 {
    readonly IRemotableTypermediaNavigator _navigator;
@@ -19,14 +16,13 @@ sealed class Conversation
       _options = options;
    }
 
-   ///<summary>Runs successive rounds for the configured duration.</summary>
    public async Task RunAsync()
    {
       var elapsed = Stopwatch.StartNew();
       for(var round = 1; _options.Duration is not {} duration || elapsed.Elapsed < duration; round++)
       {
-         var thisRound = round;
-         await Task.WhenAll(Enumerable.Range(1, _options.TueriesPerRound).Select(numberInRound => SendTueryAndReportAsync($"{thisRound}.{numberInRound}")));
+         var roundNumber = round;
+         await Task.WhenAll(Enumerable.Range(1, _options.TueriesPerRound).Select(numberInRound => SendTueryAndReportAsync($"{roundNumber}.{numberInRound}")));
          await Task.Delay(_options.PauseBetweenRounds);
       }
    }
@@ -37,9 +33,9 @@ sealed class Conversation
       try
       {
          var response = await _navigator.GetAsync(new RemoteLabTuery(_options.ResponsePayloadCharacters, _options.ResponseDelay), deadline: _options.NewTueryDeadline);
-         LabReport.WriteLine($"tuery {tueryNumber} received a response from {response.AnsweredByMachine} in {LabReport.FormatElapsedMilliseconds(tueryTimer)} ms, carrying {response.Payload.Length} characters");
+         LabReport.WriteLine($"tuery {tueryNumber} received a response from {response.RespondingMachine} in {LabReport.FormatElapsedMilliseconds(tueryTimer)} ms, carrying {response.Payload.Length} characters");
       }
-#pragma warning disable CA1031 // Whatever a tuery fails with is what the lab exists to observe: it is reported, and the conversation goes on to see what the next tuery experiences.
+#pragma warning disable CA1031 // The purpose of the lab is to observe how a tuery fails, whatever it throws. So the failure is reported, and the conversation continues, to show what happens to the next tuery.
       catch(Exception failure)
 #pragma warning restore CA1031
       {
@@ -48,7 +44,6 @@ sealed class Conversation
       }
    }
 
-   ///<summary>The failure and what caused it, innermost last, each as its type and the first line of its message.</summary>
    static string FormatFailureSummary(Exception failure)
    {
       var exceptionChain = new List<string>();

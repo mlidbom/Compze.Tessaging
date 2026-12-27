@@ -11,7 +11,7 @@ public class When_the_receiver_cannot_deserialize_an_arriving_exactly_once_teven
 {
    static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(30);
 
-   TaskStatus _receiversStoppedTaskStatus;
+   TaskStatus _receiverStoppedTaskStatus;
    IReadOnlyList<string> _receiverFailureMessages = [];
    IReadOnlyList<int> _teventsHandledBeforeRestart = [];
    NumberedExactlyOnceTevent _second = null!;
@@ -24,22 +24,23 @@ public class When_the_receiver_cannot_deserialize_an_arriving_exactly_once_teven
       await SendAsync(1);
       await HandledGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(30));
       _second = NumberedExactlyOnceTevent.CreateWithFirstDeserializationFailure(2);
-      //The whole batch must roll back, including the first tevent which the observer could read.
+      //The whole batch must be rolled back, including the first tevent, which the observer could read.
       await PublishInUnitOfWorkAsync(new NumberedExactlyOnceTevent(1), _second);
       await AwaitReceiverStopOrConditionAsync(() => HandledTeventNumbers.Contains(2), TestTimeout);
 
-      _receiversStoppedTaskStatus = Receiver.Stopped.Status;
+      _receiverStoppedTaskStatus = Receiver.Stopped.Status;
       _receiverFailureMessages = ReceiverFailureMessages;
       _teventsHandledBeforeRestart = HandledTeventNumbers;
 
       await DisposeHostWithoutAwaitingTessagesInFlightAsync();
       await StartHostAsync();
       await HandledTeventsGate.AwaitPassedThroughCountEqualToAsync(2, timeout: WaitTimeout.Seconds(30));
-      //Disposed once no tessages are in flight, so that a tevent delivered again is seen if it is handled again.
+      //Disposes the host only when no tessages are in flight, so that a tevent that is delivered again and handled twice is
+      //detected.
       await DisposeHostAsync();
    }
 
-   [PCT] public void the_receivers_Stopped_task_faults() => _receiversStoppedTaskStatus.Must().Be(TaskStatus.Faulted);
+   [PCT] public void the_receivers_Stopped_task_faults() => _receiverStoppedTaskStatus.Must().Be(TaskStatus.Faulted);
 
    [PCT] public void the_fault_identifies_the_tevent_the_receiver_could_not_register() =>
       _receiverFailureMessages.Must().Satisfy(messages => messages.Any(it => it.ContainsOrdinal("could not register") && it.ContainsOrdinal(_second.Id.ToString())));

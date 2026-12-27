@@ -20,12 +20,6 @@ using Compze.Tessaging.Tests.Infrastructure.Matrix;
 
 namespace Compze.Tessaging.IntegrationSpecifications.ProtocolVersions;
 
-///<summary>An endpoint discovers its peers through a registry that lists an endpoint of the transport protocol's next<br/>
-/// version, where the endpoint itself speaks the current one. The next is one that no Compze speaks yet, so that endpoint is<br/>
-/// simulated (<see cref="SimulatedNextVersionEndpoint"/>).</summary>
-///<remarks>The endpoint cannot retrieve the peer's advertisement, so it passes it over. Whatever the peer serves is then<br/>
-/// missing, and a call that waits for a handler of it ends as one for a type that nothing serves. What that failure<br/>
-/// says is the only place that explains the incompatibility.</remarks>
 public class Given_an_endpoint_whose_registry_lists_an_endpoint_that_speaks_a_later_version_of_the_transport_protocol : UniversalTestBase
 {
    readonly TemporaryEndpointRegistry _registry = new();
@@ -40,7 +34,8 @@ public class Given_an_endpoint_whose_registry_lists_an_endpoint_that_speaks_a_la
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationSpecificationTypeMappings();
 
-      //Short deliberately: the specification pins what the failure says after the timeout, so waiting out the default would only slow the suite.
+      //Deliberately short: the specification asserts on what the failure says after the timeout, so waiting for the default
+      //timeout would only slow the suite.
       protected override TimeSpan? HandlerAvailabilityTimeout => TimeSpan.FromMilliseconds(100);
    }
 
@@ -63,6 +58,6 @@ public class Given_an_endpoint_whose_registry_lists_an_endpoint_that_speaks_a_la
    [PCT] public async Task navigating_a_typermedia_type_that_nothing_it_discovered_serves_fails_naming_the_endpoint_it_passed_over_the_version_each_of_the_two_speaks_and_which_to_upgrade() =>
       (await InvokingAsync(() => _navigatingEndpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>().GetAsync(new UnhandledTuery()))
             .Must().ThrowAsync<NoHandlerForTypermediaTypeException>())
-     .Which.Message.Must().Contain($"The endpoint at {_laterVersionEndpoint.Address.Uri} speaks version {SimulatedNextVersionEndpoint.ProtocolVersion} of Compze's transport protocol and this process speaks version {TestTransportProtocol.Version}.")
-     .Contain("Upgrade the Compze packages of this process, which speaks the older version.");
+     .Which.Message.Must().Contain($"{_laterVersionEndpoint.Address.Uri}: The endpoint uses version {SimulatedNextVersionEndpoint.ProtocolVersion} of Compze's transport protocol, but this process uses version {TestTransportProtocol.Version}")
+     .Contain("Upgrade the Compze packages of this process, which uses the older version.");
 }

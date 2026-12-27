@@ -22,12 +22,9 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.InternalSpecifications;
 
-///<summary>An endpoint with nontransactional handlers holds an OS lock while its tommand runner runs, of the folder its<br/>
-/// <see cref="ExactlyOnceEndpointBuilder.StoreTommandRunnerLocksIn"/> declares. The folder is shared by every process of the account on the<br/>
-/// machine, so it must not retain a file for every endpoint that ever ran.</summary>
 public class The_folder_of_the_tommand_runner_locks : UniversalTestBase
 {
-   const int ManyEndpoints = 10;
+   const int ConcurrentEndpointCount = 10;
    readonly DirectoryInfo _folder = TestProcessDirectory.GetOrCreateSubdirectory("TommandRunnerLockFolders").CreateSubdirectory(Guid.NewGuid().ToString("N"));
    readonly List<TestingEndpointHost> _hosts = [];
    Guid _legacyGenerationStoreId;
@@ -47,7 +44,7 @@ public class The_folder_of_the_tommand_runner_locks : UniversalTestBase
 
    [PCT] public async Task many_endpoints_start_and_stop_at_once()
    {
-      var hosts = await Task.WhenAll(1.Through(ManyEndpoints).Select(_ => StartWorkerAsync()));
+      var hosts = await Task.WhenAll(1.Through(ConcurrentEndpointCount).Select(_ => StartWorkerAsync()));
       await Task.WhenAll(hosts.Select(it => it.DisposeAsync().AsTask())).WaitAsync(TimeSpan.FromSeconds(30));
    }
 
@@ -63,16 +60,14 @@ public class The_folder_of_the_tommand_runner_locks : UniversalTestBase
       using(await IProcessLock.New(new FileInfo(Path.Combine(_folder.FullName, $"{Worker.Id}-{_legacyGenerationStoreId:N}.lock")))
                               .TakeAsync("standing in for a process of an earlier version of Tessaging that runs the endpoint", WaitTimeout.Seconds(30)))
       {
-         (await InvokingAsync(() => host.StartAsync()).Must().ThrowAsync<Exception>()).Which.ToString().Must().Contain("An earlier version of Tessaging");
+         (await InvokingAsync(() => host.StartAsync()).Must().ThrowAsync<Exception>()).Which.ToString().Must().Contain("A process with a version of Tessaging before 0.40.0-alpha is running it on this machine");
       }
    }
 
-   ///<summary>A host of a worker whose runner row holds a generation open in the lock domain of an earlier version of Tessaging on this machine,<br/>
-   /// as such a version's process leaves it when it dies: the earlier domain's id in <c>lock-domain.id</c> in the folder, and the row naming it.</summary>
    async Task<TestingEndpointHost> CreateWorkerWithOpenLegacyGenerationAsync()
    {
-      var earlierVersionsDomain = Guid.NewGuid();
-      await File.WriteAllTextAsync(Path.Combine(_folder.FullName, "lock-domain.id"), earlierVersionsDomain.ToString("D"));
+      var legacyLockDomainId = Guid.NewGuid();
+      await File.WriteAllTextAsync(Path.Combine(_folder.FullName, "lock-domain.id"), legacyLockDomainId.ToString("D"));
       var host = MatrixEndpointHost.Create();
       _hosts.Add(host);
       var endpoint = host.RegisterEndpoint(new Worker(_folder));
@@ -80,8 +75,8 @@ public class The_folder_of_the_tommand_runner_locks : UniversalTestBase
       await sql.InitAsync();
       _legacyGenerationStoreId = Guid.NewGuid();
       var machine = await TommandRunnerLockDomain.FindMachineIdAsync(CancellationToken.None);
-      var ownership = new TommandRunnerOwnershipState(_legacyGenerationStoreId, earlierVersionsDomain, Guid.NewGuid(), "an earlier version's process", machine);
-      await TransactionScopeBX.ExecuteAsync(() => sql.WriteRunnerOwnershipAsync(ownership, creating: true, CancellationToken.None));
+      var ownership = new TommandRunnerOwnershipState(_legacyGenerationStoreId, legacyLockDomainId, Guid.NewGuid(), "an earlier version's process", machine);
+      await TransactionScopeBX.ExecuteAsync(() => sql.WriteRunnerOwnershipAsync(ownership, insert: true, CancellationToken.None));
       return host;
    }
 
@@ -102,7 +97,6 @@ public class The_folder_of_the_tommand_runner_locks : UniversalTestBase
 
       public static string Name => "LockFolderWorker";
 
-      ///<summary>New in each test process, so that what a run of these specifications in another process puts in a shared folder is never this one's.</summary>
       public static EndpointId Id { get; } = new(Guid.NewGuid());
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingInternalSpecificationTypeMappings();

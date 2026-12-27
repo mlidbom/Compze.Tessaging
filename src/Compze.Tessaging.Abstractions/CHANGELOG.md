@@ -4,11 +4,77 @@ All notable changes to Compze.Tessaging.Abstractions will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 0.121.3-alpha
+
+- **The texts of the exceptions and of the analyzer's warnings are reworded,** in shorter sentences and standard technical English. The exception
+  types and the ids of the warnings, CompzeTeventive0013 and CompzeTeventive0014, are unchanged. If your code or your tests look for a text, check them.
+
+## 0.121.2-alpha
+
+- **The documentation comments and the README are rewritten,** and nearly every public type and member has a documentation comment now. No public type or member
+  changed.
+
+## 0.121.1-alpha
+
+- No changes of its own: every release publishes all the packages of Compze.Tessaging's repository.
+
+## 0.121.0-alpha
+
+- No changes of its own: every release publishes all the packages of Compze.Tessaging's repository.
+
+## 0.120.0-alpha
+
+- No changes of its own: every release publishes all the packages of Compze.Tessaging's repository.
+
+## 0.119.1-alpha
+
+- No changes of its own: every release publishes all the packages of Compze.Tessaging's repository.
+
+## 0.119.0-alpha
+
+- No changes of its own: every release publishes all the packages of Compze.Tessaging's repository.
+
+## 0.118.0-alpha
+
+- No changes of its own: every release publishes all the packages of Compze.Tessaging's repository.
+
+## 0.117.2-alpha
+
+- No changes of its own: every release publishes all the packages of Compze.Tessaging's repository.
+
+## 0.117.1-alpha
+
+- No changes of its own: every release publishes all the packages of Compze.Tessaging's repository.
+
+## 0.117.0-alpha
+
+- **No longer brings in Compze.Contracts,** which came with Compze.Threading and Compze.TypeIdentifiers. If your code uses
+  Compze.Contracts and got it only through this package, it no longer compiles: reference Compze.Contracts 0.8.0 yourself.
+- **The assertion exceptions that Compze.Threading throws change type.** `StateAssertionFailedException` and
+  `ArgumentAssertionFailedException` are those of `Compze.Internals.Contracts.Exceptions` now, and were those of
+  `Compze.Contracts.Exceptions`. They report a bug in the calling code, such as waiting asynchronously for a condition on a
+  monitor that the thread holds. A specification that names an old type fails, and a `catch` that names one catches nothing,
+  and both still compile while something else brings in Compze.Contracts. Name the .NET exception that it derives from
+  instead, which works before and after the upgrade: `InvalidOperationException` for the first, and `ArgumentException` for
+  the second.
+- **Requires newer versions of the packages it is built on. Raise those that you reference yourself together with it:**
+  - Compze.Threading 0.33.0 (was 0.32.1). If you use Compze.Threading.Interprocess, raise it to 0.34.0-alpha at the same
+    time: each version of Compze.Threading.Interprocess requires one exact version of Compze.Threading.
+  - Compze.TypeIdentifiers 0.74.0-alpha (was 0.73.0-alpha). If the restore then warns NU1608 [Detected package version
+    outside of dependency constraint] of Compze.Internals.TypeIdentifiers.Interning, which Compze.DocumentDb and Compze's
+    tevent stores up to 0.117.0-alpha bring in, reference its version 0.76.0-alpha yourself: each version of it requires one
+    exact version of Compze.TypeIdentifiers.
+  - Compze.Abstractions 0.112.0-alpha (was 0.111.0-alpha).
+  - Compze.Internals.SystemBX 0.112.0-alpha (was 0.111.0-alpha).
+
+## 0.116.1-alpha
 
 **Compze.Tessaging.Abstractions is now released from [mlidbom/Compze.Tessaging](https://github.com/mlidbom/Compze.Tessaging), with a version that it shares
-with the other packages released there.** Its package id, namespaces and code are those of 0.116.0-alpha. Raise it together with
+with the other packages released there.** Its package id and namespaces are those of 0.116.0-alpha. Raise it together with
 Compze's packages: those up to 0.116.0-alpha require it at exactly their own version.
+
+- The help link of the analyzer that checks how tevent interfaces are nested leads to the page's new address,
+  [compze.net/docs/tessaging/tessage-types.html](https://compze.net/docs/tessaging/tessage-types.html). The old one redirects there.
 
 ## 0.116.0-alpha
 

@@ -16,11 +16,6 @@ using Compze.TypeIdentifiers;
 
 namespace Compze.Tessaging.Specifications.Typermedia;
 
-///<summary>A typermedia call carries how many milliseconds remained until its deadline when its caller sent it, never<br/>
-/// the instant of the deadline. The endpoint that receives it counts them from when the call arrives, by its own<br/>
-/// clock, so the clocks of the two machines need not agree.</summary>
-///<remarks>The caller is played by hand, on the wire of the current test's transport: what it says of the time<br/>
-/// remaining is all the endpoint knows of the deadline.</remarks>
 public abstract class When_a_typermedia_call_arrives_saying_how_long_remained_until_its_deadline : UniversalTestBase
 {
    const byte Success = 1;
@@ -64,8 +59,6 @@ public abstract class When_a_typermedia_call_arrives_saying_how_long_remained_un
       return (await connection.ReadOutcomeAsync(_timeout.Token)).Outcome;
    }
 
-   ///<summary>How long after the call was sent the deadline its handler saw is, and how long after the caller received the response:<br/>
-   /// the call arrived between the two.</summary>
    async Task<(long MillisecondsAfterSend, long MillisecondsAfterResponse)> GetHandlerDeadlineOffsetsAsync()
    {
       var deadline = (await _handlerDeadline.Task).Instant.ToUnixTimeMilliseconds();

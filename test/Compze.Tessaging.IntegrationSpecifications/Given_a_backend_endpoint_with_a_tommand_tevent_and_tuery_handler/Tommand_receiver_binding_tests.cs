@@ -9,24 +9,20 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler;
 
-///<summary>A tommand binds to its one specific receiver at send time — the live handler when one is connected, otherwise the<br/>
-/// sole known peer whose advertisement handles the type — so a handler being down never makes the send explode, while<br/>
-/// every tessage between a sender and a receiver rides that pair's single ordered, receiver-deduped delivery stream: the<br/>
-/// exactly-once in-order guarantee holds by construction (see <c>src/Compze.Tessaging/dev_docs/peers.md</c>, which also records<br/>
-/// why routing at delivery time was evaluated and abandoned).</summary>
 [LongRunning]
 public class Tommand_receiver_binding_tests : EndpointHostTestBase
 {
    [PCT] public async Task A_tommand_sent_while_the_known_handler_endpoint_is_down_is_delivered_when_the_handler_returns()
    {
-      //The Backend discovered the Remote endpoint - the handler of the tommand's type - when the host started; rebuild the host without it: the handler is now down.
+      //The Backend discovered the Remote endpoint, which handles the tommand's type, when the host started. The host is rebuilt
+      //without it, so the handler is now down.
       await Host.DisposeAsync();
       await StartBackendOnlyHostAsync();
 
       //The send succeeds inside the caller's unit of work, bound to the known Remote endpoint.
       await BackendEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new RemoteExactlyOnceTommand());
 
-      await Host.DisposeWithoutAwaitingTessagesInFlightAsync(); //The tommand is undelivered: waiting for no tessages in flight would wait for the handler's return.
+      await Host.DisposeWithoutAwaitingTessagesInFlightAsync(); //The tommand is undelivered, so a wait until no tessages are in flight would last until the handler returns.
       await StartHostAsync();
 
       await RemoteExactlyOnceTommandHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
@@ -37,21 +33,23 @@ public class Tommand_receiver_binding_tests : EndpointHostTestBase
       await Host.DisposeAsync();
       await StartBackendOnlyHostAsync();
 
-      //Bound to the known Remote endpoint - the pair's stream is where its exactly-once in-order guarantee lives.
+      //Bound to the known Remote endpoint. The delivery stream from the Backend to Remote is what guarantees that the tommand is
+      //delivered exactly once and in order.
       await BackendEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new RemoteExactlyOnceTommand());
 
-      //A successor - a NEW endpoint identity advertising the same tommand type - arrives while the Remote endpoint is still down.
+      //A successor starts while the Remote endpoint is still down. It is an endpoint with a new identity that advertises the same
+      //tommand type.
       await Host.DisposeWithoutAwaitingTessagesInFlightAsync();
       await StartHostWithBackendAndRemoteSuccessorAsync();
 
       //The bound tommand must not enter another endpoint's stream: the successor never receives it...
       (await RemoteSuccessorTommandHandlerThreadGate.TryAwaitPassedThroughCountEqualToAsync(1, WaitTimeout.Seconds(2))).Must().BeFalse();
 
-      //...while a NEW tommand binds to the live handler - the successor - and is delivered to it...
+      //...but a new tommand binds to the live handler, the successor, and is delivered to it...
       await BackendEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new RemoteExactlyOnceTommand());
       await RemoteSuccessorTommandHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
 
-      //...and the waiting tommand still reaches its own endpoint when it returns.
+      //...and the waiting tommand is delivered to the Remote endpoint when that returns.
       await Host.DisposeWithoutAwaitingTessagesInFlightAsync();
       await StartHostAsync();
       await RemoteExactlyOnceTommandHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
@@ -63,8 +61,9 @@ public class Tommand_receiver_binding_tests : EndpointHostTestBase
       await Host.DisposeAsync();
       await StartHostWithBackendAndRemoteSuccessorAsync();
 
-      //With neither of them live there is no way to know which is current: binding to the wrong one would strand the tommand.
-      //The send waits out the Backend's handler-availability timeout for one of them to connect, then fails loud.
+      //Neither of them is live, so nothing shows which one is current, and a tommand that was bound to the wrong one would be
+      //stranded. The send waits for one of them to connect until the Backend's handler-availability timeout has expired, and then
+      //throws.
       await Host.DisposeAsync();
       await StartBackendOnlyHostAsync();
 
@@ -78,12 +77,13 @@ public class Tommand_receiver_binding_tests : EndpointHostTestBase
 
    [PCT] public async Task Sending_a_tommand_whose_type_neither_a_known_peer_nor_the_endpoint_itself_handles_fails_after_the_timeout_naming_the_type()
    {
-      //The send waits out the Backend's handler-availability timeout for a first contact with an endpoint handling the type, then fails loud.
-      var message = (await InvokingAsync(async () => await BackendEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new MyUnhandledExactlyOnceTommand()))
+      //The send waits for the first contact with an endpoint that handles the type until the Backend's handler-availability
+      //timeout has expired, and then throws.
+      var message = (await InvokingAsync(async () => await BackendEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new UnhandledExactlyOnceTommand()))
                    .Must().ThrowAsync<Exception>()).Which.Message;
 
-      message.Must().Contain(nameof(MyUnhandledExactlyOnceTommand));
-      message.Must().Contain("neither this endpoint's own handlers nor any known peer's advertisement");
+      message.Must().Contain(nameof(UnhandledExactlyOnceTommand));
+      message.Must().Contain("neither this endpoint nor any of its known peers handles it");
       message.Must().Contain("handler-availability timeout");
    }
 }

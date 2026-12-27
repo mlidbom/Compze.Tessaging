@@ -21,13 +21,6 @@ static class UnitOfWorkTommandSenderRegistrar
       => registrar.Register(_private.UnitOfWorkTommandSender.RegisterWith);
 }
 
-///<summary>The <see cref="IUnitOfWorkTommandSender"/>: the tommand sender, which consults the endpoint's<br/>
-/// <see cref="TessageHandlerMap"/> to honor the consistency law. A tommand whose handler is in the handler map executes inline,<br/>
-/// through the engine's one executor, in the sender's execution — exactly-once by construction: it is one transaction and no<br/>
-/// delivery machinery is involved. A tommand whose handler is in the handler map and deferred is admitted to the endpoint's own<br/>
-/// <see cref="IInbox"/> in the sender's transaction, which handles it in one of its own once the sender has committed. Only a<br/>
-/// tommand whose handler lives elsewhere crosses the endpoint boundary, through the <see cref="IOutbox"/>'s durable<br/>
-/// exactly-once delivery.</summary>
 [UsedImplicitly] class UnitOfWorkTommandSender : IUnitOfWorkTommandSender
 {
    public static void RegisterWith(IComponentRegistrar registrar)
@@ -60,7 +53,7 @@ static class UnitOfWorkTommandSenderRegistrar
       _contextGuard.EnsureAccessValid();
       AssertCanSend(tommand);
       cancellationToken.ThrowIfCancellationRequested();
-      //The consistency law, as for SendAsync.
+      //The same rule as in SendAsync.
       if(_handlerMap.IsTommandHandlingDeferred(tommand.GetType()))
       {
          TessageInspector.AssertValidToExecuteLocally(tommand);
@@ -85,9 +78,9 @@ static class UnitOfWorkTommandSenderRegistrar
       Argument.NotNull(tommand);
       _contextGuard.EnsureAccessValid();
       AssertCanSend(tommand);
-      //The consistency law: in-boundary is immediate and transactional, unless the handler's registration defers it. Because
-      //the handler map is fixed per endpoint instance, a given tommand type is always-inline or never-inline for this endpoint -
-      //there is no per-send lottery.
+      //If this endpoint handles the tommand, the handler runs at once, in the sender's transaction, unless its registration
+      //defers it. The handler map never changes while the endpoint exists, so tommands of a given type are either always or never
+      //executed inline. It doesn't vary from send to send.
       if(_handlerMap.IsTommandHandlingDeferred(tommand.GetType()))
       {
          TessageInspector.AssertValidToExecuteLocally(tommand);
@@ -107,9 +100,6 @@ static class UnitOfWorkTommandSenderRegistrar
       }
    }
 
-   ///<summary>Admits the caller's unit of work, which sends <paramref name="tommand"/>, to the engine's<br/>
-   /// <see cref="UnitOfWorkAdmission"/>, which rejects it once the endpoint's stop has begun, and returns it. Called once the<br/>
-   /// tommand is valid to send, so that a send that breaks a transaction policy says so first.</summary>
    IUnitOfWorkResolver AdmitSendingUnitOfWork(IAtLeastOnceTommand tommand)
    {
       var unitOfWork = IUnitOfWorkResolver.JoinAmbientTransaction(_scopeResolver);

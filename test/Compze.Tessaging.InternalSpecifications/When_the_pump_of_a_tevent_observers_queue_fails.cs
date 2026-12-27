@@ -15,8 +15,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.InternalSpecifications;
 
-///<summary>The pump of an observer's queue fails outside the observer's call when what it reports to after the call throws: here, a<br/>
-/// tracker of tessages in flight that throws once. Nothing a consumer does can fail a pump, so only a specification of internals can.</summary>
 public class When_the_pump_of_a_tevent_observers_queue_fails
 {
    static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(15);
@@ -40,10 +38,11 @@ public class When_the_pump_of_a_tevent_observers_queue_fails
 
       var failure = await host.AwaitFatalStopAsync(endpoint, TestTimeout);
       failure.Flatten().InnerExceptions.Must().Satisfy(it => it is [TaskRunnerException]);
-      failure.Flatten().InnerExceptions[0].InnerException!.Message.Must().Contain(nameof(INumberTevent.Published)).Contain("dropped the 2 observations");
+      failure.Flatten().InnerExceptions[0].InnerException!.Message.Must().Contain(nameof(INumberTevent.Published)).Contain("the 2 observations that were still queued have been dropped");
       observer.ObservedSequenceNumbers.Must().SequenceEqual([1]);
 
-      //Disposing it doesn't throw the fatal failure again, which Stopped reported, and releases the process lock, last.
+      //Disposing the host doesn't throw the fatal failure again, because Stopped has reported it. The disposal releases the
+      //process lock last.
       await host.DisposeAsync();
       await using var successorHost = MatrixEndpointHost.Create(root);
       successorHost.RegisterEndpoint(new ObservingEndpoint(new HeldObserver(), new NullOpTessagesInFlightTracker()));
@@ -90,7 +89,6 @@ public class When_the_pump_of_a_tevent_observers_queue_fails
       public static EndpointId Id { get; } = new(Guid.Parse("0f6a3d52-8b1e-4c7d-9a45-e2b7c1d08f63"));
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingInternalSpecificationTypeMappings();
       protected override void ObserveTevents(ITeventObservationRegistrar observe) => _observer.Register(observe);
-      ///<summary>The declaration's own tracker replaces the testing host's, which the environment gave the endpoint before it.</summary>
       protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.UseTessagesInFlightTracker(_tracker);
    }
 }

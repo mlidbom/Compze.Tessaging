@@ -10,8 +10,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler;
 
-///<summary>A first unit of work publishes an exactly-once tevent and is held in its commit, by a participant of its own that waits<br/>
-/// as it prepares: its rows are written, and it has yet to commit. A second unit of work publishes a tevent to the same receiver.</summary>
 public class When_a_unit_of_work_publishes_while_another_that_published_to_the_same_receiver_is_held_in_its_commit : EndpointHostTestBase
 {
    static readonly TimeSpan CommitTimeout = TimeSpan.FromSeconds(15);
@@ -19,27 +17,27 @@ public class When_a_unit_of_work_publishes_while_another_that_published_to_the_s
    [PCT] public async Task it_commits_while_the_first_is_held_and_both_reach_the_remote_handler()
    {
       var scopes = BackendEndpoint.ServiceLocator.Resolve<IScopeFactory>();
-      var firstCommit = new CommitBlockingPrepareParticipant();
-      var first = Task.Run(() => scopes.ExecuteUnitOfWorkAsync(async unitOfWork =>
+      var firstCommitBlocker = new CommitBlockingPrepareParticipant();
+      var firstUnitOfWorkTask = Task.Run(() => scopes.ExecuteUnitOfWorkAsync(async unitOfWork =>
       {
-         await unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(new MyExactlyOnceTevent());
-         firstCommit.EnlistInAmbientTransaction();
+         await unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(new SampleExactlyOnceTevent());
+         firstCommitBlocker.EnlistInAmbientTransaction();
       }));
-      await firstCommit.AwaitBlockedPrepareAsync();
+      await firstCommitBlocker.AwaitBlockedPrepareAsync();
 
-      var second = Task.Run(() => scopes.ExecuteUnitOfWorkAsync(async unitOfWork =>
-                                     await unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(new MyExactlyOnceTevent())));
-      var secondCommittedBeforeFirstRelease = await CompletesWithinAsync(second, CommitTimeout);
+      var secondUnitOfWorkTask = Task.Run(() => scopes.ExecuteUnitOfWorkAsync(async unitOfWork =>
+                                     await unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(new SampleExactlyOnceTevent())));
+      var wasSecondCommittedBeforeFirstRelease = await TryAwaitCompletionWithinAsync(secondUnitOfWorkTask, CommitTimeout);
 
-      firstCommit.AllowCommit();
-      await first.WaitAsync(CommitTimeout);
-      await second.WaitAsync(CommitTimeout);
-      await MyExactlyOnceTeventRemoteHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(2, timeout: WaitTimeout.Seconds(15));
+      firstCommitBlocker.AllowCommit();
+      await firstUnitOfWorkTask.WaitAsync(CommitTimeout);
+      await secondUnitOfWorkTask.WaitAsync(CommitTimeout);
+      await RemoteExactlyOnceTeventHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(2, timeout: WaitTimeout.Seconds(15));
 
-      secondCommittedBeforeFirstRelease.Must().BeTrue();
+      wasSecondCommittedBeforeFirstRelease.Must().BeTrue();
    }
 
-   static async Task<bool> CompletesWithinAsync(Task task, TimeSpan time)
+   static async Task<bool> TryAwaitCompletionWithinAsync(Task task, TimeSpan time)
    {
       try
       {

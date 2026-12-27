@@ -2,16 +2,14 @@ using Compze.DependencyInjection.Abstractions;
 
 namespace Compze.Tessaging.Endpoints.ExactlyOnce;
 
-///<summary>The non-generic face of an <see cref="ExactlyOnceEndpointDeclaration{TIdentity}"/> — what a host takes<br/>
-/// (<see cref="IEndpointHost.RegisterEndpoint(IExactlyOnceEndpointDeclaration)"/>), since the generic base exists only to<br/>
-/// reach the identity type's statics.</summary>
+///<summary>A declaration of an <see cref="ExactlyOnceEndpoint"/>. Implemented by<br/>
+/// <see cref="ExactlyOnceEndpointDeclaration{TIdentity}"/>.</summary>
 public interface IExactlyOnceEndpointDeclaration
 {
-   ///<summary>Builds this declaration into a running-ready <see cref="ExactlyOnceEndpoint"/>: the template that guarantees<br/>
-   /// every composition the same setup order — the environment declares its choices and the domain database binding, the<br/>
-   /// declaration's aspects and registration overrides follow, the general <see cref="ExactlyOnceEndpointDeclaration{TIdentity}.Declare"/><br/>
-   /// override last, and the build closes the handler map. Called by the host that owns the endpoint<br/>
-   /// (<see cref="IEndpointHost.RegisterEndpoint(IExactlyOnceEndpointDeclaration)"/>) or directly — an endpoint is<br/>
-   /// first-class and needs no host.</summary>
+   ///<summary>Builds the declared endpoint, without starting it.</summary>
+   ///<param name="containerBuilder">Builds the endpoint's own container. Pass a new one for each endpoint.</param>
+   ///<param name="environment">Configures the endpoint's transport, discovery and domain database.</param>
+   ///<exception cref="InvalidOperationException">The configuration is incomplete or contradictory, such as when<br/>
+   /// the container cannot supply what a handler depends on.</exception>
    ExactlyOnceEndpoint Build(IContainerBuilder containerBuilder, IEndpointEnvironment environment);
 }

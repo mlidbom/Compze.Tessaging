@@ -1,0 +1,61 @@
+using Compze.DependencyInjection.Abstractions;
+using Compze.Must;
+using Compze.Tessaging.Endpoints;
+using Compze.Tessaging.Endpoints.BestEffort;
+using Compze.Tessaging.Endpoints.Discovery;
+using Compze.Tessaging.Hosting.Testing;
+using Compze.Tessaging.Typermedia;
+using Compze.Tessaging.Typermedia.Client;
+using Compze.Tests.Infrastructure;
+using Compze.Tests.Infrastructure.Matrix;
+using Compze.Tests.Infrastructure.XUnit;
+using static Compze.Must.MustActions;
+
+#pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
+
+namespace Compze.Tessaging.Specifications.Typermedia;
+
+public class Given_a_pure_client_whose_registry_lists_an_address_where_nothing_listens : UniversalTestBase
+{
+   readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
+   readonly BestEffortEndpoint _endpoint;
+   EndpointAddress _unusedAddress = null!;
+
+   public Given_a_pure_client_whose_registry_lists_an_address_where_nothing_listens() => _endpoint = _host.RegisterEndpoint(new StoppedEndpointDeclaration());
+
+   protected override async Task InitializeAsyncInternal()
+   {
+      await _host.StartAsync();
+      var previousListenAddress = _endpoint.Address!;
+      await _endpoint.StopAsync();
+      _unusedAddress = UseNonEphemeralPort(previousListenAddress);
+   }
+
+   protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync();
+
+   [PCT] public async Task a_call_fails_with_an_IOException_for_the_address()
+   {
+      await using var client = MatrixTypermediaClient.Build(IEndpointRegistry.FromAddresses(_unusedAddress), registrar => registrar.RequireTessagingSpecificationTypeMappings(), handlerAvailabilityTimeout: TimeSpan.Zero);
+      var failure = (await InvokingAsync(() => client.Navigator.GetAsync(new GreetingTuery())).Must().ThrowAsync<NoHandlerForTypermediaTypeException>()).Which;
+      failure.FailedConnections.Keys.Must().SequenceEqual([_unusedAddress]);
+      failure.FailedConnections[_unusedAddress].Must().BeAssignableTo<IOException>();
+      failure.Message.Must().Contain(_unusedAddress.Uri.ToString());
+      failure.InnerException.Must().BeNull();
+   }
+
+   static EndpointAddress UseNonEphemeralPort(EndpointAddress address) =>
+      address.Uri.Port == -1
+         ? address
+         : new EndpointAddress(new UriBuilder(address.Uri) { Port = 1 }.Uri);
+
+   class StoppedEndpointDeclaration : BestEffortEndpointDeclaration<StoppedEndpointDeclaration>, IEndpointIdentity
+   {
+      public static string Name => "StoppedEndpoint";
+      public static EndpointId Id => new(Guid.Parse("b7b1e9a2-6f0c-4d57-9a43-2c8e5d1f7a60"));
+
+      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
+
+      protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
+         .ForTuery((GreetingTuery tuery) => new Greeting { Message = $"Hello {tuery.Name}!" });
+   }
+}

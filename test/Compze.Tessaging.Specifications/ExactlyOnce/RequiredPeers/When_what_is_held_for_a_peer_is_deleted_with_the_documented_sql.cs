@@ -7,8 +7,6 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce.RequiredPeers;
 
-///<summary>The Shop requires Billing and Shipping, which it has never met, and publishes number 1 and an arrival. With the Shop stopped, someone<br/>
-/// executes SQL that the documentation gives, and the Shop is started again and publishes number 2.</summary>
 public abstract class When_what_is_held_for_a_peer_is_deleted_with_the_documented_sql : RequiredPeerSpecification
 {
    protected abstract IReadOnlyList<string> DocumentedSql { get; }
@@ -17,8 +15,8 @@ public abstract class When_what_is_held_for_a_peer_is_deleted_with_the_documente
    {
       await StartShopAsync(Billing, Shipping);
       await PublishAsync(Number(1), Arrival("Ada"));
-      await AwaitNumberedAsync(Billing);
-      await AwaitNumberedAsync(Shipping);
+      await AwaitDeliveriesNumberedAsync(Billing);
+      await AwaitDeliveriesNumberedAsync(Shipping);
       await StopShopAsync();
       Execute(DocumentedSql);
 
@@ -31,7 +29,7 @@ public abstract class When_what_is_held_for_a_peer_is_deleted_with_the_documente
 
    void Execute(IReadOnlyList<string> statements)
    {
-      using var connection = ShopsDatabase.OpenConnection();
+      using var connection = ShopDatabase.OpenConnection();
       foreach(var statement in statements)
       {
          using var command = connection.CreateCommand();
@@ -39,7 +37,6 @@ public abstract class When_what_is_held_for_a_peer_is_deleted_with_the_documente
       }
    }
 
-   ///<summary>The SQL of "Tevents held for a required endpoint" in <c>src/Compze.Tessaging/_docs/administration.md</c>.</summary>
    public class for_one_of_two_peers : When_what_is_held_for_a_peer_is_deleted_with_the_documented_sql
    {
       protected override IReadOnlyList<string> DocumentedSql =>
@@ -55,11 +52,10 @@ public abstract class When_what_is_held_for_a_peer_is_deleted_with_the_documente
          "DELETE FROM E1_OutboxTessages WHERE NOT EXISTS (SELECT 1 FROM E1_OutboxTessageDispatching d WHERE d.TessageId = E1_OutboxTessages.TessageId)"
       ];
 
-      [PCT] public async Task that_peer_receives_what_is_published_since() => (await Billing.NextHandledAsync(1)).Must().SequenceEqual(["number 2"]);
-      [PCT] public async Task the_other_peer_receives_everything_it_subscribes_to() => (await Shipping.NextHandledAsync(2)).Must().SequenceEqual(["number 1", "number 2"]);
+      [PCT] public async Task that_peer_receives_what_is_published_since() => (await Billing.AwaitNextHandledAsync(1)).Must().SequenceEqual(["number 2"]);
+      [PCT] public async Task the_other_peer_receives_everything_it_subscribes_to() => (await Shipping.AwaitNextHandledAsync(2)).Must().SequenceEqual(["number 1", "number 2"]);
    }
 
-   ///<summary>The SQL to execute before going back to a version of Compze that doesn't hold tevents, in the changelog of Compze.Tessaging.</summary>
    public class for_every_peer : When_what_is_held_for_a_peer_is_deleted_with_the_documented_sql
    {
       protected override IReadOnlyList<string> DocumentedSql =>
@@ -74,16 +70,16 @@ public abstract class When_what_is_held_for_a_peer_is_deleted_with_the_documente
          "DELETE FROM E1_OutboxTessages WHERE NOT EXISTS (SELECT 1 FROM E1_OutboxTessageDispatching d WHERE d.TessageId = E1_OutboxTessages.TessageId)"
       ];
 
-      [PCT] public async Task one_peer_receives_what_is_published_since() => (await Billing.NextHandledAsync(1)).Must().SequenceEqual(["number 2"]);
-      [PCT] public async Task the_other_receives_what_is_published_since() => (await Shipping.NextHandledAsync(1)).Must().SequenceEqual(["number 2"]);
+      [PCT] public async Task one_peer_receives_what_is_published_since() => (await Billing.AwaitNextHandledAsync(1)).Must().SequenceEqual(["number 2"]);
+      [PCT] public async Task the_other_receives_what_is_published_since() => (await Shipping.AwaitNextHandledAsync(1)).Must().SequenceEqual(["number 2"]);
 
       [PCT] public async Task the_outbox_stores_nothing_but_the_last_tevent_they_received()
       {
-         await Billing.NextHandledAsync(1);
-         await Shipping.NextHandledAsync(1);
-         await AwaitCleanupLeavingAsync(Billing, "3 received");
-         await AwaitCleanupLeavingAsync(Shipping, "3 received");
-         ShopsDatabase.CountRowsByTableSuffix("OutboxTessages").Must().Be(1L);
+         await Billing.AwaitNextHandledAsync(1);
+         await Shipping.AwaitNextHandledAsync(1);
+         await AwaitDeliveriesRemainingAfterCleanupAsync(Billing, "3 received");
+         await AwaitDeliveriesRemainingAfterCleanupAsync(Shipping, "3 received");
+         ShopDatabase.CountRowsByTableSuffix("OutboxTessages").Must().Be(1L);
       }
    }
 }

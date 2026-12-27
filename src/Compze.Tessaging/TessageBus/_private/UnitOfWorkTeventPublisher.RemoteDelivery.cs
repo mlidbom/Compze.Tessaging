@@ -6,14 +6,11 @@ namespace Compze.Tessaging.TessageBus._private;
 
 partial class UnitOfWorkTeventPublisher
 {
-   ///<summary>The remote delivery a published tevent's declared contract selects, run after participation: by the synchronous<br/>
-   /// <see cref="Publish"/> on the calling thread, or by <see cref="PublishAsync"/>.</summary>
    abstract class RemoteDelivery
    {
       internal abstract void Deliver();
       internal abstract Task DeliverAsync(CancellationToken cancellationToken);
 
-      ///<summary>An <see cref="IExactlyOnceTevent"/>'s: the outbox's rows, written inside the caller's transaction.</summary>
       internal sealed class ExactlyOnce : RemoteDelivery
       {
          readonly IExactlyOnceTeventDeliveryLeg _leg;
@@ -30,8 +27,6 @@ partial class UnitOfWorkTeventPublisher
          internal override Task DeliverAsync(CancellationToken cancellationToken) => _leg.PublishTransactionallyAsync(_wrappedTevent, cancellationToken);
       }
 
-      ///<summary>A remotable tevent's whose type declares no exactly-once guarantee: passed to the best-effort leg, which sends it on<br/>
-      /// commit.</summary>
       internal sealed class BestEffort : RemoteDelivery
       {
          readonly IBestEffortTeventDeliveryLeg _leg;

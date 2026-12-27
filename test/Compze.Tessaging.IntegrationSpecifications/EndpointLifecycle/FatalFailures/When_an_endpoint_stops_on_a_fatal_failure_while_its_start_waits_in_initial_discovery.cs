@@ -22,10 +22,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.IntegrationSpecifications.EndpointLifecycle.FatalFailures;
 
-///<summary>An endpoint stops on a fatal failure (<see cref="IEndpoint.Stopped"/>) while its start (<see cref="IEndpoint.StartAsync"/>)<br/>
-/// waits in initial discovery for a response from a nonresponding peer, with its address announced and its transport listening.<br/>
-/// The fatal failure is a tevent arriving from a publisher, of a type the endpoint doesn't map. Nothing the start's caller did ended<br/>
-/// the start.</summary>
 public class When_an_endpoint_stops_on_a_fatal_failure_while_its_start_waits_in_initial_discovery : UniversalTestBase
 {
    static readonly TimeSpan StartupTimeout = TimeSpan.FromSeconds(30);
@@ -56,7 +52,7 @@ public class When_an_endpoint_stops_on_a_fatal_failure_while_its_start_waits_in_
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingTestTypeMappings();
 
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) => handle
-         .ForTevent((IMyPriceTevent.Quoted _) => {});
+         .ForTevent((IPriceTevent.Quoted _) => {});
    }
 
    class IntegrationTypesPublisher : BestEffortEndpointDeclaration<IntegrationTypesPublisher>, IEndpointIdentity
@@ -71,19 +67,17 @@ public class When_an_endpoint_stops_on_a_fatal_failure_while_its_start_waits_in_
    {
       _discoveryRegistry.Registry.AnnounceEndpointAddress(new EndpointId(Guid.NewGuid()), _nonRespondingPeer.Address);
       await _publisher.StartAsync();
-      var starting = _subscriber.StartAsync();
+      var startTask = _subscriber.StartAsync();
       using(var requestCancellation = new CancellationTokenSource(StartupTimeout)) await _nonRespondingPeer.AwaitRequestAsync(requestCancellation.Token);
-      await PublishUntilStartupEndsAsync(starting);
-      _startupException = (await InvokingAsync(() => starting).Must().ThrowAsync<Exception>()).Which;
+      await PublishUntilStartupEndsAsync(startTask);
+      _startupException = (await InvokingAsync(() => startTask).Must().ThrowAsync<Exception>()).Which;
       _stopStatusAtStartupFailure = _subscriber.Stopped.Status;
    }
 
-   ///<summary>Publishes from the publisher a tevent of a type the subscriber doesn't map, until <paramref name="start"/>, the subscriber's,<br/>
-   /// has ended: a best-effort tevent published before the publisher has discovered the subscriber reaches no one.</summary>
-   async Task PublishUntilStartupEndsAsync(Task start)
+   async Task PublishUntilStartupEndsAsync(Task startTask)
    {
       var publishingDeadline = DateTime.UtcNow + StartupTimeout;
-      while(!start.IsCompleted && DateTime.UtcNow < publishingDeadline)
+      while(!startTask.IsCompleted && DateTime.UtcNow < publishingDeadline)
       {
          _publisher.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
             unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new IntegrationBestEffortTevent()));
@@ -108,12 +102,12 @@ public class When_an_endpoint_stops_on_a_fatal_failure_while_its_start_waits_in_
 
    [PCT] public void the_failure_says_a_fatal_failure_of_the_endpoint_ended_its_start_naming_the_endpoint() =>
       _startupException.Message.Must().Satisfy(it => it.Contains($"The start of endpoint '{CommonTypesOnlySubscriber.Name}'", StringComparison.Ordinal)
-                                                   && it.Contains("was ended by a fatal failure of the endpoint", StringComparison.Ordinal));
+                                                   && it.Contains("failed because of an internal fatal failure, which stopped the endpoint", StringComparison.Ordinal));
 
    [PCT] public void its_inner_exception_is_what_the_endpoints_Stopped_task_faults_with() =>
       new { StartupInnerMessage = _startupException.InnerException?.Message, StopFailureMessage = _subscriber.Stopped.Exception?.InnerException?.Message }
         .Must().Satisfy(it => it.StartupInnerMessage != null && it.StartupInnerMessage == it.StopFailureMessage);
 
    [PCT] public void its_inner_exception_says_the_endpoint_has_no_type_mapping_for_the_tevents_type() =>
-      (_startupException.InnerException?.Message).Must().Satisfy(it => it != null && it.Contains("which it has no type mapping for, so it stops", StringComparison.Ordinal));
+      (_startupException.InnerException?.Message).Must().Satisfy(it => it != null && it.Contains("for which it has no type mapping", StringComparison.Ordinal));
 }

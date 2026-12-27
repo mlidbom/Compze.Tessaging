@@ -18,14 +18,10 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Specifications.TessageBus;
 
-///<summary>The inbox allows up to 20 concurrent handling attempts. The endpoint sends itself numbered steps with<br/>
-/// an unordered deferred handler (<see cref="HandlingOrder.Unordered"/>). After three consecutive failures<br/>
-/// a step waits one second before retrying.</summary>
 public abstract class Given_an_exactly_once_endpoint_whose_inbox_runs_20_handling_attempts_at_once : UniversalTestBase
 {
    static readonly WaitTimeout HandlingTimeout = WaitTimeout.Seconds(30);
 
-   ///<summary>Number of immediate handling attempts before the first retry delay.</summary>
    const int HandlingAttemptsBeforeFirstDelay = 3;
 
    readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
@@ -37,24 +33,18 @@ public abstract class Given_an_exactly_once_endpoint_whose_inbox_runs_20_handlin
 
    protected Given_an_exactly_once_endpoint_whose_inbox_runs_20_handling_attempts_at_once() => _endpoint = _host.RegisterEndpoint(new TestEndpoint(this));
 
-   ///<summary>Passed through once by each step handled.</summary>
    IThreadGate HandledGate { get; } = IThreadGate.NewOpen(HandlingTimeout, nameof(HandledGate));
 
-   ///<summary>Passed through by each step handling attempt that fails.</summary>
    IThreadGate FailedHandlingAttemptsGate { get; } = IThreadGate.NewOpen(HandlingTimeout, nameof(FailedHandlingAttemptsGate));
 
-   ///<summary>Whether handling attempt <paramref name="attemptNumber"/> for step <paramref name="number"/> fails.</summary>
    protected abstract bool ShouldFailHandlingAttempt(int number, int attemptNumber);
 
-   ///<summary>How long the handler of a step takes on a handling attempt that doesn't fail: no time by default.</summary>
    protected TimeSpan SuccessfulHandlingAttemptDuration { get; set; } = TimeSpan.Zero;
 
-   ///<summary>The numbers of the steps handled, in the order their handlers ended.</summary>
    protected IReadOnlyList<int> HandledNumbers => [.. _handled];
 
    protected bool HasHandledStep => !_handled.IsEmpty;
 
-   ///<summary>The most handlers that ran at the same time, failed handling attempts included.</summary>
    protected int MaxConcurrentHandlers => _maxConcurrentHandlers;
 
    protected override async Task InitializeAsyncInternal()
@@ -74,7 +64,6 @@ public abstract class Given_an_exactly_once_endpoint_whose_inbox_runs_20_handlin
 
    protected async Task AwaitHandledCountAsync(int count) => await HandledGate.AwaitAsync(it => it.Passed >= count, timeout: HandlingTimeout);
 
-   ///<summary>Waits until all <paramref name="steps"/> steps have failed enough times to reach their first retry delay.</summary>
    protected async Task AwaitAllStepsPendingRetryAsync(int steps) =>
       await FailedHandlingAttemptsGate.AwaitAsync(it => it.Passed >= steps * HandlingAttemptsBeforeFirstDelay, timeout: HandlingTimeout);
 

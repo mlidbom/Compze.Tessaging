@@ -5,7 +5,7 @@ using static Compze.Tessaging.Engine.HandlerRegistration._private.HandlerBinder<
 
 namespace Compze.Tessaging.TessageBus;
 
-///<summary>Registers deferred tommand handlers whose dependencies are resolved from the inbox's unit of work.</summary>
+///<summary>Registers handlers whose parameters after the tommand are resolved from the unit of work.</summary>
 public static class IDeferredTommandHandlerRegistrarMI
 {
    extension(IDeferredTommandHandlerRegistrar @this)

@@ -17,17 +17,11 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Hosting;
 
-///<summary>
-/// A <see cref="TestingEndpointHost"/> whose receiving endpoint gives up on each tommand and tevent the sending endpoint sends it at
-/// its first failed try, and marks it failed. A specification that means a tessage's handling to fail awaits that failure with
-/// <see cref="TestingEndpointHost.AwaitHandlingFailureAsync{TTessage}"/>, and disposing the host then doesn't rethrow it. A
-/// failure no specification awaited, disposing the host still rethrows.
-///</summary>
 public class Given_a_testing_host_whose_receiving_endpoint_marks_failed_each_tommand_and_tevent_it_handles : UniversalTestBase
 {
    readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
    readonly ExactlyOnceEndpoint _sendingEndpoint;
-   bool _hostIsDisposed;
+   bool _isHostDisposed;
    IReadOnlyList<string> _hostDisposalMessages = [];
 
    public Given_a_testing_host_whose_receiving_endpoint_marks_failed_each_tommand_and_tevent_it_handles()
@@ -44,7 +38,7 @@ public class Given_a_testing_host_whose_receiving_endpoint_marks_failed_each_tom
 
    protected override async Task DisposeAsyncInternal()
    {
-      if(!_hostIsDisposed) await _host.DisposeAsync();
+      if(!_isHostDisposed) await _host.DisposeAsync();
    }
 
    protected TestingEndpointHost Host => _host;
@@ -59,7 +53,7 @@ public class Given_a_testing_host_whose_receiving_endpoint_marks_failed_each_tom
 
    protected async Task DisposeHostAsync()
    {
-      _hostIsDisposed = true;
+      _isHostDisposed = true;
       try
       {
          await _host.DisposeAsync();
@@ -223,16 +217,14 @@ public class Given_a_testing_host_whose_receiving_endpoint_marks_failed_each_tom
       public FailingHandlerTommand() {}
       public FailingHandlerTommand(int number) => Number = number;
 
-      // ReSharper disable once PropertyCanBeMadeInitOnly.Global serialization...
+      // ReSharper disable once PropertyCanBeMadeInitOnly.Global Used by the serializer.
       public int Number { get; set; }
    }
 
-   ///<summary>The tevents the specification publishes, each numbered.</summary>
    protected internal interface ISampleTevent : IExactlyOnceTevent
    {
       int Number { get; }
 
-      ///<summary>A tevent whose handler on the receiving endpoint fails.</summary>
       interface WithFailingHandler : ISampleTevent;
    }
 
@@ -242,7 +234,7 @@ public class Given_a_testing_host_whose_receiving_endpoint_marks_failed_each_tom
       public FailingHandlerTevent() {}
       public FailingHandlerTevent(int number) => Number = number;
 
-      // ReSharper disable PropertyCanBeMadeInitOnly.Global serialization...
+      // ReSharper disable PropertyCanBeMadeInitOnly.Global Used by the serializer.
       public TessageId Id { get; set; } = TessageId.New();
       public int Number { get; set; }
       // ReSharper restore PropertyCanBeMadeInitOnly.Global

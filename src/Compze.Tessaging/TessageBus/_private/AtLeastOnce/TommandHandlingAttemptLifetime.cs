@@ -5,8 +5,6 @@ using Compze.Threading;
 
 namespace Compze.Tessaging.TessageBus._private.AtLeastOnce;
 
-///<summary>Arbitrates a domain method's return, timeout and endpoint stop. Its time, by the <see cref="InboxClock"/>, starts on the<br/>
-/// invoking thread after dependencies have been resolved. Timing ends at the winning decision, even if cancellation cleanup runs longer.</summary>
 sealed class TommandHandlingAttemptLifetime : IAsyncDisposable
 {
    readonly InboxClock _clock;
@@ -36,7 +34,6 @@ sealed class TommandHandlingAttemptLifetime : IAsyncDisposable
    internal DateTime EndedUtc { get; private set; }
    internal TimeSpan Elapsed { get; private set; }
 
-   ///<summary>Called immediately before entering the consumer method.</summary>
    internal void StartInvocation() => _monitor.Locked(() =>
    {
       _stopping.ThrowIfCancellationRequested();
@@ -44,7 +41,6 @@ sealed class TommandHandlingAttemptLifetime : IAsyncDisposable
       _timeoutAlarm.Set(() => _timeout - InvocationDuration);
    });
 
-   ///<summary>Called as the bound method returns or throws, or when preparing to call it failed.</summary>
    internal void OnInvocationEnded() => _monitor.Locked(() =>
    {
       if(_ended.Task.IsCompleted) return;

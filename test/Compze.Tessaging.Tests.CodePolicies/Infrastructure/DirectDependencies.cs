@@ -4,21 +4,17 @@ using static Compze.Internals.Contracts.Contract;
 
 namespace Compze.Tessaging.Tests.CodePolicies.Infrastructure;
 
-///<summary>The dependency edges NuGet restored for the policy assembly's target frameworks. Its restore graph travels
-/// with the compiled tests, including into an NCrunch workspace. Project and package references appear under the same ids.</summary>
 static class DirectDependencies
 {
-   static readonly IReadOnlyDictionary<string, HashSet<string>> ByProjectOrPackage = ReadRestoreGraph();
+   static readonly IReadOnlyDictionary<string, HashSet<string>> DependenciesByProjectOrPackage = ReadRestoreGraph();
 
-   ///<summary>The names of every project and package in the graph: all that the policy assembly depends on, directly or not.</summary>
-   public static IEnumerable<string> All => ByProjectOrPackage.Keys;
+   public static IEnumerable<string> All => DependenciesByProjectOrPackage.Keys;
 
-   ///<summary>The names of the projects and packages that <paramref name="projectOrPackageName"/> references directly.</summary>
    public static IReadOnlySet<string> GetFor(string projectOrPackageName)
    {
-      State.Assert(ByProjectOrPackage.ContainsKey(projectOrPackageName),
+      State.Assert(DependenciesByProjectOrPackage.ContainsKey(projectOrPackageName),
                    () => $"The code policy restore graph doesn't list {projectOrPackageName}: make the test project depend on it, directly or not, so that the policies can judge it.");
-      return ByProjectOrPackage[projectOrPackageName];
+      return DependenciesByProjectOrPackage[projectOrPackageName];
    }
 
    static IReadOnlyDictionary<string, HashSet<string>> ReadRestoreGraph()

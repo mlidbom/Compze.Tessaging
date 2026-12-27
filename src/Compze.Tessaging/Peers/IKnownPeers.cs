@@ -2,12 +2,12 @@ using Compze.Tessaging.Peers._internal;
 
 namespace Compze.Tessaging.Peers;
 
-///<summary>The endpoint's known peers, read-only: every peer whose advertisement the endpoint has, connected<br/>
-/// or not (see <c>src/Compze.Tessaging/dev_docs/peers.md</c>). The wait predicate for "has this endpoint discovered that peer yet",<br/>
-/// and the read side any future peer-administration surface will build on. Every transport-speaking endpoint registers one,<br/>
-/// alongside its <see cref="IPeerRegistry"/>.</summary>
+///<summary>The endpoints that this endpoint knows: those it has discovered, connected or not. In the container of<br/>
+/// every endpoint.</summary>
+///<remarks>An exactly-once endpoint stores them in its database, and knows them again after a restart. A<br/>
+/// best-effort endpoint knows only those that it has discovered since it started.</remarks>
 public interface IKnownPeers
 {
-   ///<summary>The endpoint's known peers — each peer's identity and its last-known advertisement.</summary>
+   ///<summary>The endpoints that this endpoint knows.</summary>
    IReadOnlyList<KnownPeer> Peers { get; }
 }

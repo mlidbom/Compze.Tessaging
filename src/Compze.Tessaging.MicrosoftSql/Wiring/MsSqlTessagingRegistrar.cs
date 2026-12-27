@@ -16,13 +16,12 @@ using Compze.Internals.TypeIdentifiers.Interning.MicrosoftSql.Wiring;
 
 namespace Compze.Tessaging.MicrosoftSql.Wiring;
 
-///<summary>Registers the SQL Server backend for Tessaging.</summary>
+///<summary>Registers SQL Server storage for exactly-once endpoints.</summary>
 public static class MsSqlTessagingRegistrar
 {
-   ///<summary>Contributes the inbox, outbox, peer registry and endpoint catalog tables to the domain database's schema, and migrates the<br/>
-   /// inboxes and outboxes of its endpoints in a migration of the database's serialized data.<br/>
-   /// Declare the database first with <c>MsSqlDomainDatabaseRegistrar.MsSqlDomainDatabase</c>.<br/>
-   /// Registers the database's <see cref="ITypeIdInterner"/> unless one is already registered.</summary>
+   ///<summary>Stores an exactly-once endpoint's inbox, outbox and known endpoints in its domain database. First<br/>
+   /// declare the database with <c>MsSqlDomainDatabase</c>. It adds the tables to the database's schema. A<br/>
+   /// migration of the database's serialized data includes the tessages in them.</summary>
    public static IComponentRegistrar MsSqlTessagingSqlLayer(this IComponentRegistrar registrar) =>
       registrar.MsSqlTypeIdInterner()
                .MsSqlDatabaseProcessLocks()
@@ -36,7 +35,7 @@ public static class MsSqlTessagingRegistrar
          Singleton.ForSet<ITessagingSqlLayer.IDomainDatabaseFailures>().CreatedBy(() => new MsSqlDomainDatabaseFailures()),
          Singleton.For<ITessagingSqlLayer.IEndpointCatalogSqlLayer>()
                   .CreatedBy((IMsSqlConnectionPool endpointSqlConnection, MsSqlSqlLayerSchemaManager schemaManager, IDatabaseProcessLocks processLocks) => new MsSqlEndpointCatalogSqlLayer(endpointSqlConnection, schemaManager, processLocks)),
-         //sqlcmd connects with QUOTED_IDENTIFIER off, and then SQL Server rejects a deletion from a table with a filtered index.
+         //sqlcmd connects with QUOTED_IDENTIFIER off. SQL Server then rejects a deletion from a table that has a filtered index.
          Singleton.For<DeletionSqlDialect>().Instance(new DeletionSqlDialect(falseLiteral: "0", sessionSettings: ["SET QUOTED_IDENTIFIER ON;"])),
          Singleton.For<StoredTypes>()
                   .CreatedBy((ITypeIdInterner interner, ITypeIdInternerPersistence interned) => new StoredTypes(interner.TryGetTypeId, interner.FindLastKnownName, interner.GetOrInternId, interned.FindIdBySpelling)),

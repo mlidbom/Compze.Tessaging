@@ -4,7 +4,82 @@ All notable changes to Compze.Tessaging.MySql will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 0.121.3-alpha
+
+- No changes of its own: every release publishes all the packages of Compze.Tessaging's repository.
+
+## 0.121.2-alpha
+
+- **The package's description no longer says "For Compze internal use only".** Reference the package directly if your exactly-once endpoints store their data in
+  MySQL.
+- **The documentation comments and the README are rewritten,** and nearly every public type and member has a documentation comment now. No public type or member
+  changed.
+
+## 0.121.1-alpha
+
+- No changes of its own: every release publishes all the packages of Compze.Tessaging's repository.
+
+## 0.121.0-alpha
+
+- No changes of its own: every release publishes all the packages of Compze.Tessaging's repository.
+
+## 0.120.0-alpha
+
+- **Requires newer versions of the packages it is built on. Raise those that you reference yourself together with it:**
+  - Compze.Tessaging, at exactly this package's version, which requires Compze.DependencyInjection 0.76.0-alpha and Compze.UnitOfWork 0.84.0-alpha. With them, async
+    work passed to a synchronous unit of work or scope no longer compiles: see its changelog.
+  - Compze.Internals.TransactionsBX 0.82.0-alpha (was 0.81.0-alpha).
+
+## 0.119.1-alpha
+
+- No changes of its own: every release publishes all the packages of Compze.Tessaging's repository.
+
+## 0.119.0-alpha
+
+- No changes of its own: every release publishes all the packages of Compze.Tessaging's repository.
+
+## 0.118.0-alpha
+
+- No changes of its own: every release publishes all the packages of Compze.Tessaging's repository.
+
+## 0.117.2-alpha
+
+- **Requires newer versions of the packages it is built on. Raise those that you reference yourself together with it:**
+  - Compze.Internals.Sql.Common, Compze.Internals.Sql.MySql and Compze.Internals.Sql.SerializedData 0.86.1-alpha (was
+    0.86.0-alpha). Raise the Compze.Sql packages that you use, such as Compze.Sql.MySql and
+    Compze.Sql.MySql.Testing, to that version too: each requires exactly its own version of the Compze.Internals.Sql
+    packages.
+  - If you use the Compze.Sql testing packages, raise the Compze.DbPool packages that you pin to 0.46.1-alpha too (was
+    0.44.0-alpha). Your DbPool service needs no upgrade.
+
+## 0.117.1-alpha
+
+- No changes of its own: every release publishes all the packages of Compze.Tessaging's repository.
+
+## 0.117.0-alpha
+
+- **No longer brings in Compze.Contracts,** which came with Compze.Threading, Compze.DependencyInjection and
+  Compze.TypeIdentifiers. If your code uses Compze.Contracts and got it only through this package, it no longer compiles:
+  reference Compze.Contracts 0.8.0 yourself.
+- **The assertion exceptions that Compze.Threading and Compze.DependencyInjection throw change type.**
+  `StateAssertionFailedException` and `ArgumentAssertionFailedException` are those of `Compze.Internals.Contracts.Exceptions`
+  now, and were those of `Compze.Contracts.Exceptions`. They report a bug in the calling code, such as registering a
+  component after the container was built. A specification that names an old type fails, and a `catch` that names one catches
+  nothing, and both still compile while something else brings in Compze.Contracts. Name the .NET exception that it derives
+  from instead, which works before and after the upgrade: `InvalidOperationException` for the first, and `ArgumentException`
+  for the second.
+- **Requires newer versions of the packages it is built on. Raise those that you reference yourself together with it:**
+  - Compze.Tessaging, at exactly this package's version, which requires Compze.Threading 0.33.0 (was 0.32.1),
+    Compze.Threading.Interprocess 0.34.0-alpha (was 0.33.2-alpha) and Compze.DependencyInjection 0.75.0-alpha (was
+    0.74.0-alpha), among others. Its changelog lists them all, and says which to raise together.
+  - Compze.Internals.Sql.Common, Compze.Internals.Sql.MySql and Compze.Internals.Sql.SerializedData 0.86.0-alpha (was
+    0.85.0-alpha). Raise the Compze.Sql packages that you use, such as Compze.Sql.MySql and Compze.Sql.MySql.Testing, to that
+    version too: each requires exactly its own version of the Compze.Internals.Sql packages.
+  - Compze.Internals.TypeIdentifiers.Interning 0.76.0-alpha (was 0.75.0-alpha).
+  - Compze.Internals.TypeIdentifiers.Interning.MySql 0.74.0-alpha (was 0.73.1-alpha).
+  - Compze.Internals.TransactionsBX 0.81.0-alpha (was 0.80.0-alpha).
+
+## 0.116.1-alpha
 
 **Compze.Tessaging.MySql is now released from [mlidbom/Compze.Tessaging](https://github.com/mlidbom/Compze.Tessaging), with a version that it shares
 with the other packages released there.** Its package id, namespaces and code are those of 0.116.0-alpha. Raise it together with

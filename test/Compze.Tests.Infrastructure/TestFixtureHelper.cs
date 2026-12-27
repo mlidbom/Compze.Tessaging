@@ -9,9 +9,6 @@ using Serilog.Exceptions;
 
 namespace Compze.Tests.Infrastructure;
 
-/// <summary>
-/// Common test fixture setup/teardown logic
-/// </summary>
 public static class TestFixtureHelper
 {
    internal static void SetupSerilog(ILogEventEnricher? testEnricher, ILogEventSink? testOutputSink = null)
@@ -29,8 +26,8 @@ public static class TestFixtureHelper
 
       if(!CompzeEnvironment.IsGithubAction)
       {
-         //Every line to standard error: dotnet test discards a test process's standard output, and its standard error
-         //in the TRX file, which C-Test shows when the test process crashes.
+         //Every line is written to standard error. dotnet test discards the standard output of a test process, but stores its
+         //standard error in the TRX file, which C-Test shows when the test process crashes.
          loggerConfig = loggerConfig.WriteTo.Seq("http://192.168.0.11:5341", formatProvider: CultureInfo.InvariantCulture)
                                     .WriteTo.Console(formatProvider: CultureInfo.InvariantCulture, standardErrorFromLevel: LogEventLevel.Verbose);
       }

@@ -17,19 +17,12 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Specifications.TestingHost;
 
-///<summary>
-/// A <see cref="TestingEndpointHost"/> whose subscriber cannot deserialize the best-effort tevent its publisher publishes, which
-/// is a fatal failure of the subscriber's own: it stops on it. A specification that means an endpoint to stop on a fatal failure
-/// awaits the stop with <see cref="TestingEndpointHost.AwaitFatalStopAsync"/>, and disposing the host then doesn't throw it. A
-/// fatal stop no specification awaited, disposing the host throws, so that a test fails when an endpoint stops in a way it didn't
-/// expect.
-///</summary>
 public class Given_a_testing_host_whose_subscriber_cannot_deserialize_the_tevent_its_publisher_publishes : UniversalTestBase
 {
    readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
    readonly BestEffortEndpoint _publisher;
    readonly BestEffortEndpoint _subscriber;
-   bool _hostIsDisposed;
+   bool _isHostDisposed;
    string? _hostDisposalFailure;
 
    public Given_a_testing_host_whose_subscriber_cannot_deserialize_the_tevent_its_publisher_publishes()
@@ -46,18 +39,17 @@ public class Given_a_testing_host_whose_subscriber_cannot_deserialize_the_tevent
 
    protected override async Task DisposeAsyncInternal()
    {
-      if(!_hostIsDisposed) await _host.DisposeAsync();
+      if(!_isHostDisposed) await _host.DisposeAsync();
    }
 
    protected TestingEndpointHost Host => _host;
    protected BestEffortEndpoint PublisherEndpoint => _publisher;
    protected BestEffortEndpoint SubscriberEndpoint => _subscriber;
-   ///<summary>The whole text of what disposing the host threw, inner exceptions included: null when it threw nothing.</summary>
    protected string? HostDisposalFailure => _hostDisposalFailure;
 
    protected async Task DisposeHostAsync()
    {
-      _hostIsDisposed = true;
+      _isHostDisposed = true;
       try
       {
          await _host.DisposeAsync();
@@ -133,7 +125,7 @@ public class Given_a_testing_host_whose_subscriber_cannot_deserialize_the_tevent
          }
 
          [PCT] public void awaiting_it_throws_saying_the_publisher_did_not_stop_on_a_fatal_failure_of_its_own() =>
-            _fatalStopError.Message.Must().Contain(Publisher.Name).Contain("not on a fatal failure of its own");
+            _fatalStopError.Message.Must().Contain(Publisher.Name).Contain("not because of a fatal failure of its own");
       }
    }
 

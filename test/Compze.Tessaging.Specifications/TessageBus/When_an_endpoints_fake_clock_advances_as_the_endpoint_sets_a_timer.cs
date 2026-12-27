@@ -22,16 +22,12 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Specifications.TessageBus;
 
-///<summary>The clock of an endpoint is a <see cref="TimerRacingFakeTimeProvider"/>, which advances after the endpoint has read it and before the<br/>
-/// timer that the endpoint sets counts. What the endpoint waits for still comes when the clock reaches its time: a clock advanced by<br/>
-/// hand doesn't go on by itself, so what came late would never come.</summary>
 public class When_an_endpoints_fake_clock_advances_as_the_endpoint_sets_a_timer : UniversalTestBase
 {
    static readonly WaitTimeout HandlingTimeout = WaitTimeout.Seconds(30);
    static readonly DateTimeOffset Start = new(2031, 1, 1, 0, 0, 0, TimeSpan.Zero);
    static readonly TimeSpan OneTick = TimeSpan.FromTicks(1);
 
-   ///<summary>The endpoint's delay before the fourth handling attempt. It makes the second and the third at once.</summary>
    static readonly TimeSpan FirstTransactionalRetryDelay = TimeSpan.FromSeconds(1);
 
    static readonly TimeSpan SchedulingDelay = TimeSpan.FromSeconds(30);
@@ -46,7 +42,7 @@ public class When_an_endpoints_fake_clock_advances_as_the_endpoint_sets_a_timer 
    readonly IThreadGate _handlingAttemptStarted = IThreadGate.NewOpen(HandlingTimeout);
    readonly IThreadGate _handlingAttemptCancelled = IThreadGate.NewOpen(HandlingTimeout);
    bool _waitForCancellation;
-   int _failuresLeft;
+   int _remainingFailureCount;
    TestingEndpointHost _host = null!;
    ExactlyOnceEndpoint _endpoint = null!;
 
@@ -59,14 +55,14 @@ public class When_an_endpoints_fake_clock_advances_as_the_endpoint_sets_a_timer 
 
    protected override async Task DisposeAsyncInternal()
    {
-      _clock.Advance(TimeSpan.FromDays(1)); //Disposing the host would wait for what a failed fact left waiting for the clock.
+      _clock.Advance(TimeSpan.FromDays(1)); //If a fact fails, something may still wait for the clock, and disposing the host would wait for it.
       try { await _host.DisposeAsync(); }
       finally { await _root.DisposeAsync(); }
    }
 
    [PCT] public async Task a_scheduled_tevent_whose_time_the_clock_reaches_is_published()
    {
-      var advanced = _clock.AdvanceBeforeTimerCounts(SchedulingDelay, SchedulingDelay);
+      var advanced = _clock.AdvanceBeforeTimerStartsAsync(SchedulingDelay, SchedulingDelay);
       await ScheduleTeventAsync();
       await AwaitAsync(advanced);
       await AwaitPassedAsync(_teventHandled);
@@ -74,7 +70,7 @@ public class When_an_endpoints_fake_clock_advances_as_the_endpoint_sets_a_timer 
 
    [PCT] public async Task a_scheduled_tevent_whose_time_the_clock_passes_is_published()
    {
-      var advanced = _clock.AdvanceBeforeTimerCounts(SchedulingDelay, TimeSpan.FromDays(1));
+      var advanced = _clock.AdvanceBeforeTimerStartsAsync(SchedulingDelay, TimeSpan.FromDays(1));
       await ScheduleTeventAsync();
       await AwaitAsync(advanced);
       await AwaitPassedAsync(_teventHandled);
@@ -82,23 +78,23 @@ public class When_an_endpoints_fake_clock_advances_as_the_endpoint_sets_a_timer 
 
    [PCT] public async Task a_scheduled_tevent_that_the_clock_comes_closer_to_is_published_at_the_very_tick_it_is_due()
    {
-      var advanced = _clock.AdvanceBeforeTimerCounts(SchedulingDelay, TimeSpan.FromSeconds(15));
+      var advanced = _clock.AdvanceBeforeTimerStartsAsync(SchedulingDelay, TimeSpan.FromSeconds(15));
       await ScheduleTeventAsync();
       await AwaitAsync(advanced);
-      await AssertPublishedAtItsVeryTickAsync();
+      await AssertPublishedAtDueTickAsync();
    }
 
    [PCT] public async Task a_scheduled_tevent_that_the_clock_comes_a_tick_closer_to_is_published_at_the_very_tick_it_is_due()
    {
-      var advanced = _clock.AdvanceBeforeTimerCounts(SchedulingDelay, OneTick);
+      var advanced = _clock.AdvanceBeforeTimerStartsAsync(SchedulingDelay, OneTick);
       await ScheduleTeventAsync();
       await AwaitAsync(advanced);
-      await AssertPublishedAtItsVeryTickAsync();
+      await AssertPublishedAtDueTickAsync();
    }
 
    [PCT] public async Task a_scheduled_tevent_that_the_clock_comes_closer_to_each_time_the_timer_is_set_is_published_when_the_clock_reaches_its_time()
    {
-      var advanced = _clock.AdvanceBeforeTimerCounts(SchedulingDelay, [.. Enumerable.Repeat(TimeSpan.FromSeconds(5), 5)]);
+      var advanced = _clock.AdvanceBeforeTimerStartsAsync(SchedulingDelay, [.. Enumerable.Repeat(TimeSpan.FromSeconds(5), 5)]);
       await ScheduleTeventAsync();
       await AwaitAsync(advanced);
       _clock.SetUtcNow(Start + SchedulingDelay);
@@ -107,7 +103,7 @@ public class When_an_endpoints_fake_clock_advances_as_the_endpoint_sets_a_timer 
 
    [PCT] public async Task a_scheduled_tevent_whose_time_the_clock_reaches_once_the_timer_counts_is_published_once()
    {
-      var advanced = _clock.AdvanceOnceTimerCounts(SchedulingDelay, SchedulingDelay);
+      var advanced = _clock.AdvanceAfterTimerStartsAsync(SchedulingDelay, SchedulingDelay);
       await ScheduleTeventAsync();
       await AwaitAsync(advanced);
       await AwaitPassedAsync(_teventHandled);
@@ -118,7 +114,7 @@ public class When_an_endpoints_fake_clock_advances_as_the_endpoint_sets_a_timer 
    [PCT] public async Task a_handling_attempt_whose_timeout_the_clock_reaches_is_cancelled()
    {
       _waitForCancellation = true;
-      var advanced = _clock.AdvanceBeforeTimerCounts(HandlingAttemptTimeout, HandlingAttemptTimeout);
+      var advanced = _clock.AdvanceBeforeTimerStartsAsync(HandlingAttemptTimeout, HandlingAttemptTimeout);
       await SendAsync(new KeyedOutsideStep(1, key: null));
       await AwaitAsync(advanced);
       await AwaitPassedAsync(_handlingAttemptCancelled);
@@ -128,7 +124,7 @@ public class When_an_endpoints_fake_clock_advances_as_the_endpoint_sets_a_timer 
    [PCT] public async Task a_handling_attempt_whose_timeout_the_clock_comes_closer_to_is_cancelled_at_the_very_tick_of_its_timeout()
    {
       _waitForCancellation = true;
-      var advanced = _clock.AdvanceBeforeTimerCounts(HandlingAttemptTimeout, TimeSpan.FromSeconds(15));
+      var advanced = _clock.AdvanceBeforeTimerStartsAsync(HandlingAttemptTimeout, TimeSpan.FromSeconds(15));
       await SendAsync(new KeyedOutsideStep(1, key: null));
       await AwaitAsync(advanced);
       await AwaitPassedAsync(_handlingAttemptStarted);
@@ -141,8 +137,8 @@ public class When_an_endpoints_fake_clock_advances_as_the_endpoint_sets_a_timer 
 
    [PCT] public async Task a_retry_in_its_ordering_partition_whose_time_the_clock_reaches_is_made()
    {
-      _failuresLeft = 1;
-      var advanced = _clock.AdvanceBeforeTimerCounts(NonTransactionalRetryDelay, NonTransactionalRetryDelay);
+      _remainingFailureCount = 1;
+      var advanced = _clock.AdvanceBeforeTimerStartsAsync(NonTransactionalRetryDelay, NonTransactionalRetryDelay);
       await SendAsync(new KeyedOutsideStep(1, "key"));
       await AwaitAsync(advanced);
       await AwaitTommandHandledAsync();
@@ -150,8 +146,8 @@ public class When_an_endpoints_fake_clock_advances_as_the_endpoint_sets_a_timer 
 
    [PCT] public async Task a_retry_in_its_ordering_partition_that_the_clock_comes_closer_to_is_made_at_the_very_tick_it_is_due()
    {
-      _failuresLeft = 1;
-      var advanced = _clock.AdvanceBeforeTimerCounts(NonTransactionalRetryDelay, TimeSpan.FromSeconds(15));
+      _remainingFailureCount = 1;
+      var advanced = _clock.AdvanceBeforeTimerStartsAsync(NonTransactionalRetryDelay, TimeSpan.FromSeconds(15));
       await SendAsync(new KeyedOutsideStep(1, "key"));
       await AwaitAsync(advanced);
       _clock.SetUtcNow(Start + NonTransactionalRetryDelay);
@@ -160,8 +156,8 @@ public class When_an_endpoints_fake_clock_advances_as_the_endpoint_sets_a_timer 
 
    [PCT] public async Task a_transactional_retry_whose_time_the_clock_reaches_is_made()
    {
-      _failuresLeft = 3;
-      var advanced = _clock.AdvanceBeforeTimerCounts(FirstTransactionalRetryDelay, FirstTransactionalRetryDelay);
+      _remainingFailureCount = 3;
+      var advanced = _clock.AdvanceBeforeTimerStartsAsync(FirstTransactionalRetryDelay, FirstTransactionalRetryDelay);
       await SendAsync(new KeyedStep(1, key: null));
       await AwaitAsync(advanced);
       await AwaitTommandHandledAsync();
@@ -169,22 +165,21 @@ public class When_an_endpoints_fake_clock_advances_as_the_endpoint_sets_a_timer 
 
    [PCT] public async Task a_transactional_retry_that_the_clock_comes_closer_to_is_made_at_the_very_tick_it_is_due()
    {
-      _failuresLeft = 3;
-      var advanced = _clock.AdvanceBeforeTimerCounts(FirstTransactionalRetryDelay, TimeSpan.FromSeconds(0.4));
+      _remainingFailureCount = 3;
+      var advanced = _clock.AdvanceBeforeTimerStartsAsync(FirstTransactionalRetryDelay, TimeSpan.FromSeconds(0.4));
       await SendAsync(new KeyedStep(1, key: null));
       await AwaitAsync(advanced);
       _clock.SetUtcNow(Start + FirstTransactionalRetryDelay);
       await AwaitTommandHandledAsync();
    }
 
-   ///<summary>Publishes a tevent scheduled <see cref="SchedulingDelay"/> from <see cref="Start"/>.</summary>
    async Task ScheduleTeventAsync() => await _endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(unitOfWork =>
       unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAtAsync(new NumberedExactlyOnceTevent(1), Start + SchedulingDelay));
 
-   async Task AssertPublishedAtItsVeryTickAsync()
+   async Task AssertPublishedAtDueTickAsync()
    {
       _clock.SetUtcNow(Start + SchedulingDelay - OneTick);
-      await _host.AwaitNoTessagesInFlightAsync(); //Had the tevent been taken as due, its publication would be in flight.
+      await _host.AwaitNoTessagesInFlightAsync(); //If the tevent had been considered due, its publication would now be in flight.
       _teventHandled.Passed.Must().Be(0);
       _clock.SetUtcNow(Start + SchedulingDelay);
       await AwaitPassedAsync(_teventHandled);
@@ -195,8 +190,6 @@ public class When_an_endpoints_fake_clock_advances_as_the_endpoint_sets_a_timer 
 
    static async Task AwaitAsync(Task task) => await task.WaitAsync(HandlingTimeout.Value);
 
-   ///<summary>Awaits the handler, and then the end of its handling: the handling attempt still runs as the handler passes its gate, and would<br/>
-   /// exceed its timeout when the specification's disposal advances the clock by a day.</summary>
    async Task AwaitTommandHandledAsync()
    {
       await AwaitPassedAsync(_tommandHandled);
@@ -221,13 +214,12 @@ public class When_an_endpoints_fake_clock_advances_as_the_endpoint_sets_a_timer 
 
    async Task HandleAsync()
    {
-      if(Interlocked.Decrement(ref _failuresLeft) >= 0) throw new IntentionalFailureException();
+      if(Interlocked.Decrement(ref _remainingFailureCount) >= 0) throw new IntentionalFailureException();
       await _tommandHandled.AwaitPassThroughAsync(CancellationToken.None);
    }
 
    sealed class IntentionalFailureException() : Exception("Intentional failure of a handling attempt.");
 
-   ///<summary>Retries a failed handling attempt once, <see cref="NonTransactionalRetryDelay"/> after it, and gives up on one that timed out.</summary>
    sealed class RetryAfterWait : IRetryPolicy<KeyedOutsideStep>
    {
       public ITommandRetryDecision Decide(KeyedOutsideStep tommand, IFailedTommandHandlingAttempt failedAttempt) =>

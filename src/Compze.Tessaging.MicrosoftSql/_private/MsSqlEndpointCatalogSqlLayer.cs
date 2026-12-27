@@ -30,8 +30,8 @@ partial class MsSqlEndpointCatalogSqlLayer(IMsSqlConnectionPool connectionFactor
       await _connectionFactory.UseCommandAsync(
          async command => 1 == await command
                    .SetCommandText(
-                       //UPDLOCK+HOLDLOCK makes the existence check and the insert one serialized act, so a racing
-                       //registration cannot slip between them - the loser sees the row and inserts nothing.
+                       //UPDLOCK and HOLDLOCK make the existence check and the insert one serialized operation. Of two
+                       //registrations at the same time, the second one finds the row and inserts nothing.
                        $"""
 
                         INSERT INTO {Catalog.TableName}

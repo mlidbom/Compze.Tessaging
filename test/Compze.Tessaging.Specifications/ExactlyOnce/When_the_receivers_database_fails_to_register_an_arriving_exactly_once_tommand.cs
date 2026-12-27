@@ -1,7 +1,6 @@
 using System.Text.RegularExpressions;
 using Compze.Must;
 using Compze.SystemBX;
-using Compze.Tessaging.Endpoints;
 using Compze.Tests.Infrastructure.Sql;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
@@ -10,40 +9,38 @@ using Compze.Threading;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce;
 
-///<summary>An endpoint whose database fails to register an exactly-once tessage that arrives for it stops: a fatal failure<br/>
-/// (<see cref="IEndpoint.Stopped"/>). Its sender stores that tessage, and those it sent after it, in its outbox, and delivers<br/>
-/// them once the endpoint runs again.</summary>
 public class When_the_receivers_database_fails_to_register_an_arriving_exactly_once_tommand() : ExactlyOnceSenderAndReceiverSpecification(null)
 {
    static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(30);
 
-   TaskStatus _receiversStoppedTaskStatus;
+   TaskStatus _receiverStoppedTaskStatus;
    IReadOnlyList<string> _receiverFailureMessages = [];
    IReadOnlyList<int> _tommandsHandledBeforeRestart = [];
 
    protected override async Task InitializeAsyncInternal()
    {
       await StartHostAsync();
-      using(InjectedDatabaseCommandFailure.FailNextCommand(ReceiversDatabase, sql => Regex.IsMatch(sql, @"INSERT INTO \w+_InboxTessages\b")))
+      using(InjectedDatabaseCommandFailure.FailNextCommand(ReceiverDatabase, sql => Regex.IsMatch(sql, @"INSERT INTO \w+_InboxTessages\b")))
       {
-         //In one unit of work, so that the second is in the Sender's outbox before the first can stop the Receiver, and the
-         //host with it.
+         //Sent in one unit of work, so that the second tommand is in the Sender's outbox before the first can stop the Receiver,
+         //and thereby the host.
          await SendInUnitOfWorkAsync(1, 2);
          await AwaitReceiverStopOrConditionAsync(() => HandledTommandNumbers.Count == 2, TestTimeout);
       }
 
-      _receiversStoppedTaskStatus = Receiver.Stopped.Status;
+      _receiverStoppedTaskStatus = Receiver.Stopped.Status;
       _receiverFailureMessages = ReceiverFailureMessages;
       _tommandsHandledBeforeRestart = HandledTommandNumbers;
 
       await DisposeHostWithoutAwaitingTessagesInFlightAsync();
       await StartHostAsync();
       await HandledGate.AwaitPassedThroughCountEqualToAsync(2, timeout: WaitTimeout.Seconds(30));
-      //Disposed once no tessages are in flight, so that a tommand delivered again is seen if it is handled again.
+      //Disposes the host only when no tessages are in flight, so that a tommand that is delivered again and handled twice is
+      //detected.
       await DisposeHostAsync();
    }
 
-   [PCT] public void the_receivers_Stopped_task_faults() => _receiversStoppedTaskStatus.Must().Be(TaskStatus.Faulted);
+   [PCT] public void the_receivers_Stopped_task_faults() => _receiverStoppedTaskStatus.Must().Be(TaskStatus.Faulted);
 
    [PCT] public void the_fault_says_the_receiver_could_not_register_the_first_tommand() =>
       _receiverFailureMessages.Must().Satisfy(messages => messages.Any(it => it.ContainsOrdinal("could not register") && it.ContainsOrdinal(GetTommandId(1).ToString())));

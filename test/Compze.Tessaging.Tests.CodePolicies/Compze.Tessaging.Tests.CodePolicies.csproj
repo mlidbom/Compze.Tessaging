@@ -32,6 +32,7 @@
       <ProjectReference Include="..\..\src\Compze.Tessaging.MicrosoftSql\Compze.Tessaging.MicrosoftSql.csproj" />
       <ProjectReference Include="..\..\src\Compze.Tessaging.MySql\Compze.Tessaging.MySql.csproj" />
       <ProjectReference Include="..\..\src\Compze.Tessaging.PostgreSql\Compze.Tessaging.PostgreSql.csproj" />
+      <ProjectReference Include="..\..\website\Compze.Tessaging.Website\Compze.Tessaging.Website.csproj" />
    </ItemGroup>
    <ItemGroup>
       <PackageReference Include="Microsoft.NET.Test.Sdk" Version="$(MicrosoftNetTestSdkVersion)" />

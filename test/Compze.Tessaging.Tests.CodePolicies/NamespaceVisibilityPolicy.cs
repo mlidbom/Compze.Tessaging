@@ -7,11 +7,6 @@ using Compze.xUnitBDD;
 
 namespace Compze.Tessaging.Tests.CodePolicies;
 
-///<summary>Enforces that a library's namespaces show what of it is public:<br/>
-/// a namespace with an <c>_internal</c> or <c>_private</c> section holds no public types, every top-level internal type
-/// lives under such a section, and no namespace resurrects the legacy <c>Public</c> section.</summary>
-///<remarks>Each assertion requires the current violations to exactly equal the burn-down list in
-/// <c>KnownViolations</c>: fixing a violation forces deleting its entry, and a new violation fails the build.</remarks>
 public static partial class NamespaceVisibilityPolicy
 {
    [XF] public static void Public_types_never_live_in__internal_or__private_namespaces()
@@ -44,9 +39,6 @@ public static partial class NamespaceVisibilityPolicy
       violatingNamespaces.Must().SequenceEqual(KnownViolations.InternalTopLevelTypesOutsideInternalOrPrivateSections);
    }
 
-   ///<summary>Namespaces named Public were the old strategy's inverse marking — labeling the public face instead of hiding
-   /// the non-public one. Public is the default face of a project: what its root namespace shows is expected to be public,
-   /// so a section named <c>Public</c> says nothing and may not exist. This polices every Compze assembly, tests included.</summary>
    [XF] public static void No_namespace_contains_a_Public_section()
    {
       CompzeAssemblyLoader.EnsureAllCompzeAssembliesAreLoaded();
@@ -61,8 +53,6 @@ public static partial class NamespaceVisibilityPolicy
       violations.Must().SequenceEqual(Array.Empty<string>());
    }
 
-   ///<summary>True when any section of the namespace is <c>_internal</c> or <c>_private</c> — the sections marking
-   /// machinery no library consumer may touch.</summary>
    static bool HasNonPublicSection(string? @namespace) =>
       @namespace?.Split('.').Any(section => section is "_internal" or "_private") == true;
 }

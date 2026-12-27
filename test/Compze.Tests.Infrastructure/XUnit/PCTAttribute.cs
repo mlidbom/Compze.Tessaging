@@ -4,7 +4,7 @@ using Compze.xUnitMatrix;
 
 // ReSharper disable ExplicitCallerInfoArgument
 
-#pragma warning disable CA1813 //We create inheritable attributes. So shoot us.
+#pragma warning disable CA1813 //Deliberately not sealed, so that other attributes can inherit from it.
 
 namespace Compze.Tests.Infrastructure.XUnit;
 

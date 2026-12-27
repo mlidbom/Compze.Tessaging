@@ -19,11 +19,6 @@ using Compze.Threading.Testing;
 
 namespace Compze.Tessaging.IntegrationSpecifications.Discovery;
 
-///<summary>The cold-start half of waiting sends for exactly-once tommands: a send whose type's handler has never been discovered does not<br/>
-/// explode — it waits, within the endpoint's handler-availability timeout, for the first contact, and only then binds to its<br/>
-/// one specific receiver. The wait strictly precedes the bind, so the exactly-once in-order guarantee is untouched: the<br/>
-/// tommand still binds exactly once, before its row is saved, and rides the bound pair's single ordered, receiver-deduped<br/>
-/// delivery stream (see <c>src/Compze.Tessaging/dev_docs/peers.md</c>).</summary>
 public class Given_an_exactly_once_tommand_send_racing_discovery : UniversalTestBase
 {
    TestingEndpointHost _host = null!;
@@ -50,7 +45,8 @@ public class Given_an_exactly_once_tommand_send_racing_discovery : UniversalTest
 
    [PCT] public async Task A_send_before_the_handling_endpoint_was_ever_discovered_waits_binds_on_first_contact_and_is_delivered()
    {
-      //The send begins now: no discovered endpoint serves the type - the handling endpoint does not even exist yet.
+      //The send starts before any endpoint that handles the type has been discovered. The handling endpoint does not even exist
+      //yet.
       var sendTask = _senderEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new LateEndpointExactlyOnceTommand());
 
       await StartLateHandlerEndpointAsync();
@@ -64,13 +60,14 @@ public class Given_an_exactly_once_tommand_send_racing_discovery : UniversalTest
       //The sender discovered the two peers in separate host generations. Both known peers advertise the same type.
       await DiscoverHandlerInSeparateHostAsync(new RetiredPeerEndpointDeclaration(_retiredPeerThreadGate));
       await DiscoverHandlerInSeparateHostAsync(new LateHandlerEndpointDeclaration(_lateHandlerThreadGate));
-      //...and in this host generation neither of them is live: with no way to know which is current, the send waits instead of binding blind.
+      //In this host generation, neither of them is live. Nothing shows which one is current, so the send waits instead of binding
+      //to an arbitrary one.
       await RestartHostWithSenderOnlyAsync();
 
       var sendTask = _senderEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new LateEndpointExactlyOnceTommand());
 
-      //One of the known handlers connects: live is current by definition, so the send binds to it - the replacement
-      //ambiguity is resolved by the very fact of connecting, and the retired peer's stream never sees the tommand.
+      //One of the known handlers connects. A live endpoint is current by definition, so the send binds to it, and the retired
+      //peer's stream never gets the tommand.
       await StartLateHandlerEndpointAsync();
 
       await sendTask;
@@ -80,8 +77,8 @@ public class Given_an_exactly_once_tommand_send_racing_discovery : UniversalTest
 
    void CreateHostWithSender()
    {
-      //The root container shares the test's database pool across host generations: the sender endpoint retains its identity and
-      //thereby its database - and with it its stored peer advertisements - through every rebuild.
+      //The host generations share the test's database pool through the root container. So the sender endpoint retains its
+      //identity through every rebuild, and thereby its database and the peer advertisements stored in it.
       _rootContainer ??= TestEnv.DIContainer.CreateTestingContainerBuilder()
                                 ._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded())
                                 .Build();
@@ -89,8 +86,6 @@ public class Given_an_exactly_once_tommand_send_racing_discovery : UniversalTest
       _senderEndpoint = _host.RegisterEndpoint(new SenderEndpointDeclaration());
    }
 
-   ///<summary>One host generation in which the sender discovers <paramref name="handlerEndpoint"/> — an endpoint handling<br/>
-   /// <see cref="LateEndpointExactlyOnceTommand"/> — and stores its advertisement.</summary>
    async Task DiscoverHandlerInSeparateHostAsync(IExactlyOnceEndpointDeclaration handlerEndpoint)
    {
       await _host.DisposeAsync();
@@ -107,9 +102,6 @@ public class Given_an_exactly_once_tommand_send_racing_discovery : UniversalTest
       await _host.StartAsync();
    }
 
-   ///<summary>Composes and starts the endpoint handling <see cref="LateEndpointExactlyOnceTommand"/> — after<br/>
-   /// the host's phase barrier already ran, so the specification drives the late endpoint's own lifecycle phases: the same<br/>
-   /// phases, in the same order. The send waits for the announcement until the handler availability timeout.</summary>
    async Task StartLateHandlerEndpointAsync()
    {
       var lateHandlerEndpoint = _host.RegisterEndpoint(new LateHandlerEndpointDeclaration(_lateHandlerThreadGate));
@@ -124,8 +116,6 @@ public class Given_an_exactly_once_tommand_send_racing_discovery : UniversalTest
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationSpecificationTypeMappings();
    }
 
-   ///<summary>What the two tommand-handling endpoints share — everything but identity: the gated handler of<br/>
-   /// <see cref="LateEndpointExactlyOnceTommand"/>.</summary>
    abstract class TommandHandlingEndpointDeclaration<TIdentity> : ExactlyOnceEndpointDeclaration<TIdentity> where TIdentity : IEndpointIdentity
    {
       readonly IThreadGate _handlerGate;

@@ -1,8 +1,8 @@
+using Compze.Internals.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
 using Compze.Internals.SystemBX.ThreadingBX.TasksBX;
-using Compze.Tessaging._internal.Transport;
 using Compze.Threading.ResourceAccess;
 using Compze.Threading.Tasks;
 
@@ -12,18 +12,10 @@ namespace Compze.Tessaging._private.SystemBX.ThreadingBX;
 interface ITaskRunner
 {
    void Run(string taskName, Action action);
-   ///<summary>Runs <paramref name="asyncAction"/> as a tracked background task: started on a thread-pool thread, tracked until<br/>
-   /// the whole async work completes. What the task does is Compze's own machinery, which catches what it expects, so an<br/>
-   /// exception that escapes it is a fatal failure (<see cref="FatalFailures"/>).</summary>
-   ///<remarks>When supplied, <paramref name="afterReportingFailure"/> runs once the fatal failure has been reported.
-   /// Use it to release work the endpoint joins at stop, so the join cannot finish before it knows the cause.</remarks>
    void Run(string taskName, Func<Task> asyncAction, Action? afterReportingFailure = null) => _ = RunAsync(taskName, asyncAction, afterReportingFailure);
-   ///<summary>Starts the tracked work and completes after its outcome has been reported.</summary>
+   ///<summary>Reports an exception as a fatal failure, which stops the endpoint. The returned task then still completes successfully.</summary>
    Task RunAsync(string taskName, Func<Task> asyncAction, Action? afterReportingFailure = null);
-   ///<summary>Runs <paramref name="threadLoop"/> on a thread of its own, named <paramref name="threadName"/>, and returns a task that<br/>
-   /// completes when the thread ends, so the end can be awaited without holding a thread. The loop catches its own stop's<br/>
-   /// cancellation; any exception that ends it, other than the interruption the task runner's disposal causes, is a fatal<br/>
-   /// failure (<see cref="FatalFailures"/>), so the task always completes successfully.</summary>
+   ///<summary>Reports an exception as a fatal failure, which stops the endpoint. The returned task then still completes successfully.</summary>
    Task RunOnNamedThreadAsync(string threadName, ThreadStart threadLoop, ThreadPriority priority = ThreadPriority.Normal);
 }
 
@@ -41,8 +33,6 @@ static class TaskRunnerRegistrar
       readonly IThreadShared<List<Thread>> _threads = IThreadShared.New(new List<Thread>());
       readonly IAwaitableThreadShared<HashSet<Task>> _inProgressTasks = IAwaitableThreadShared.New(new HashSet<Task>());
 
-      ///<summary>A task runner of its own, outside any endpoint's container, such as a <see cref="StandaloneConnectionListener"/>'s.<br/>
-      /// Its creator disposes it.</summary>
       internal TaskRunnerCore(FatalFailures fatalFailures) => _fatalFailures = fatalFailures;
 
       public void Run(string taskName, Action action) => _ = RunAsync(taskName, () =>
@@ -59,7 +49,7 @@ static class TaskRunnerRegistrar
             {
                await asyncAction().caf();
             }
-#pragma warning disable CA1031 //The boundary where a background task's failure is surfaced: as a fatal failure, which stops the endpoint.
+#pragma warning disable CA1031 //Any failure of a background task is reported here as a fatal failure, which stops the endpoint.
             catch(Exception exception)
             {
 #pragma warning restore CA1031
@@ -69,12 +59,13 @@ static class TaskRunnerRegistrar
          });
 
          _inProgressTasks.Update(it => it.Add(task));
-         _ = task.ContinueWithAsync(_ => _inProgressTasks.Update(it => it.Remove(task))); //While surprising to me, completedTask and task are NOT the same object.
+         _ = task.ContinueWithAsync(_ => _inProgressTasks.Update(it => it.Remove(task))); //Removes the captured task, because the task that is passed to the continuation is not the same object.
          return task;
       }
 
       public Task RunOnNamedThreadAsync(string threadName, ThreadStart threadLoop, ThreadPriority priority = ThreadPriority.Normal)
       {
+         Argument.Assert(priority >= ThreadPriority.Normal, $"The thread {threadName} cannot have the priority {priority}. The priority must not be lower than normal: a stop waits for the thread to end, and a thread with a lower priority might not run for seconds while other threads use all processors.");
          //Continuations run asynchronously, so code awaiting the thread's end never runs on the ending thread itself.
          var threadEnded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
          var thread = new Thread(() =>
@@ -83,13 +74,14 @@ static class TaskRunnerRegistrar
                          {
                             threadLoop.Invoke();
                          }
-                         //The task runner's own disposal interrupts a thread still running. A loop ends on its own stop's cancellation
-                         //itself, as only it knows its stop's token: a cancellation that escapes it is not its stop's, and fatal.
+                         //The disposal of the task runner interrupts the threads that are still running. A loop must end by
+                         //itself when its own stop cancels its token, because only the loop knows that token. So a cancellation
+                         //that escapes from a loop wasn't caused by its stop, and is fatal.
                          catch(ThreadInterruptedException)
                          {
                             this.Log().Info($"Thread: {threadName} is terminating because the task runner's disposal interrupted it.");
                          }
-#pragma warning disable CA1031 //The boundary where a background loop's failure is surfaced: as a fatal failure, which stops the endpoint.
+#pragma warning disable CA1031 //Any failure of a background loop is reported here as a fatal failure, which stops the endpoint.
                          catch(Exception exception)
                          {
 #pragma warning restore CA1031

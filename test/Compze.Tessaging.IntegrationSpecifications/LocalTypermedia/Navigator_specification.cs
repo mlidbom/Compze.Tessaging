@@ -55,7 +55,7 @@ public class Navigator_specification : UniversalTestBase
    protected override async Task InitializeAsyncInternal()
    {
       await _host.StartAsync().caf();
-      _client = await MatrixTypermediaClient.ConnectToAsync(_endpoint.Address!, registrar => registrar.RequireIntegrationSpecificationTypeMappings()).caf();
+      _client = MatrixTypermediaClient.Build(_endpoint.Address!, registrar => registrar.RequireIntegrationSpecificationTypeMappings());
    }
 
    protected override async Task DisposeAsyncInternal()

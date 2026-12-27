@@ -4,9 +4,6 @@ using Compze.xUnitBDD;
 
 namespace Compze.Tessaging.Tests.CodePolicies;
 
-///<summary>A consumer restoring a neutral testing package must choose its own SQL, container and transport implementations.
-/// A DbPool provider package is one engine's: the DbPool service, which owns an instance of every engine, and its client, which the server
-/// providers share, are no providers.</summary>
 public static class TestingPackageDependenciesPolicy
 {
    [XF] public static void The_hosting_testing_packages_restore_no_concrete_providers() =>
@@ -18,7 +15,6 @@ public static class TestingPackageDependenciesPolicy
 
    static bool IsDbPoolProvider(string package) =>
       package.StartsWith(DbPoolPrefix, StringComparison.OrdinalIgnoreCase) && !NonProviderDbPoolPackages.Contains(package, StringComparer.OrdinalIgnoreCase);
-   ///<summary>The prefixes of the SQL packages, each followed by an engine, such as <c>PostgreSql</c>, or by <c>Common</c>, which is no engine's.</summary>
    static readonly string[] SqlPrefixes = ["Compze.Sql.", "Compze.Internals.Sql."];
    static readonly string[] HostingTestingPackages = ["Compze.Hosting.Testing", "Compze.Tessaging.Hosting.Testing"];
 

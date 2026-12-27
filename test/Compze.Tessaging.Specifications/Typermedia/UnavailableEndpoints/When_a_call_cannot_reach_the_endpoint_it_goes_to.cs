@@ -11,81 +11,90 @@ using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tessaging.Specifications.Typermedia.UnavailableEndpoints;
 
-///<summary>The Server's process can't be reached at the address at which the Caller has discovered it, and the Caller hasn't learned that from its<br/>
-/// registry: as in the first second after the process was killed.</summary>
 public abstract class When_a_call_cannot_reach_the_endpoint_it_goes_to : ReplacedServerSpecification
 {
-   ///<summary>Starts <paramref name="call"/> as the base does, and again as long as its outcome is unknown: the Caller sends a call in vain over the<br/>
-   /// connection it had until it has noticed that the connection has ended.</summary>
-   ///<remarks>Only a tommand's outcome is unknown then. A tuery is asked again, and if that fails too, its failure says that its connection was lost.<br/>
-   /// So where the failure matters, the call is a tommand.</remarks>
    private protected override async Task<Task<TResult>> StartWaitingCallAsync<TResult>(Func<IRemotableTypermediaNavigator, Task<TResult>> call)
    {
-      var outcome = await StartUntilConnectionIsKnownToHaveEndedAsync(call, AwaitRouteClosedAsync);
+      var outcome = await StartCallAfterConnectionLossDetectedAsync(call, AwaitCallWaitingForEndpointAsync);
       AssertStillWaiting(outcome);
       return outcome;
    }
 
-   ///<summary>Starts <paramref name="call"/>, and awaits <paramref name="progress"/> of it, again as long as the call's outcome is unknown.</summary>
-   async Task<Task<TResult>> StartUntilConnectionIsKnownToHaveEndedAsync<TResult>(Func<IRemotableTypermediaNavigator, Task<TResult>> call, Func<Task, Task> progress)
+   async Task<Task<TResult>> StartCallAfterConnectionLossDetectedAsync<TResult>(Func<IRemotableTypermediaNavigator, Task<TResult>> call, Func<Task, int, Task> awaitProgress)
    {
       while(true)
       {
+         var previousTimedWaitCount = Clock.StartedTimedWaitCount;
          var outcome = call(Navigator);
-         await progress(outcome);
+         await awaitProgress(outcome, previousTimedWaitCount);
          if(outcome.Exception?.InnerException is not TessageOutcomeUnknownException) return outcome;
       }
    }
 
-   static async Task AwaitEndAsync(Task call) => await call.WaitAsync(WaitTimeout).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+   static async Task AwaitEndAsync(Task call, int previousTimedWaitCount) => await call.WaitAsync(WaitTimeout).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
 
-   async Task AssertExecutedOnceByTheNextProcessAsync(Func<IRemotableTypermediaNavigator, Task<NumberResource>> call)
+   async Task AssertSuccessorExecutesOnceAsync(Func<IRemotableTypermediaNavigator, Task<NumberResource>> call)
    {
       var outcome = await StartWaitingCallAsync(call);
-      var next = await StartServerInstanceAsync();
-      await DiscoverNextProcessAsync(next);
+      var successor = await StartServerInstanceAsync();
+      await DiscoverSuccessorAsync(successor);
 
       await outcome.WaitAsync(WaitTimeout);
-      next.Executed.Must().SequenceEqual([nameof(NumberTuery)]);
+      successor.Executed.Must().SequenceEqual([nameof(NumberTuery)]);
       Server.Executed.Must().BeEmpty();
    }
 
    public class because_the_endpoint_has_stopped : When_a_call_cannot_reach_the_endpoint_it_goes_to
    {
+      EndpointAddress _serverAddress = null!;
+
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
+         _serverAddress = Server.Endpoint.Address!;
          await Server.Endpoint.StopAsync();
       }
 
-      [PCT] public Task the_endpoints_next_process_executes_an_asynchronous_call_once() => AssertExecutedOnceByTheNextProcessAsync(navigator => navigator.GetAsync(new NumberTuery()));
+      [PCTForEachCaller] public async Task a_call_of_a_type_that_no_discovered_endpoint_handles_then_fails_with_the_reason_for_the_endpoints_address()
+      {
+         await StartWaitingCallAsync(navigator => navigator.PostAsync(RecordNumberTommand.Create(1)));
+         var previousTimedWaitCount = Clock.StartedTimedWaitCount;
+         var unhandled = Navigator.GetAsync(new UnhandledTuery());
+         await AwaitCallWaitingForEndpointAsync(unhandled, previousTimedWaitCount);
+         Clock.Advance(HandlerTimeout);
+         var failure = await GetFailureAsync<NoHandlerForTypermediaTypeException>(unhandled);
+         failure.FailedConnections.Keys.Must().SequenceEqual([_serverAddress]);
+         failure.FailedConnections[_serverAddress].Must().BeAssignableTo<IOException>();
+      }
 
-      [PCT] public Task the_endpoints_next_process_executes_a_synchronous_call_once() => AssertExecutedOnceByTheNextProcessAsync(navigator => CallSynchronously(() => navigator.Get(new NumberTuery())));
+      [PCTForEachCaller] public Task the_endpoints_next_process_executes_an_asynchronous_call_once() => AssertSuccessorExecutesOnceAsync(navigator => navigator.GetAsync(new NumberTuery()));
 
-      async Task AssertFailsWhenTheTimeoutEndsAsync(Func<IRemotableTypermediaNavigator, Task<NumberResource>> call)
+      [PCTForEachCaller] public Task the_endpoints_next_process_executes_a_synchronous_call_once() => AssertSuccessorExecutesOnceAsync(navigator => CallSynchronously(() => navigator.Get(new NumberTuery())));
+
+      async Task AssertFailsOnTimeoutAsync(Func<IRemotableTypermediaNavigator, Task<NumberResource>> call)
       {
          var outcome = await StartWaitingCallAsync(call);
          await AdvanceToEndOfTimeoutAsync(outcome, remaining: HandlerTimeout);
-         (await GetFailureAsync<NoHandlerForTypermediaTypeException>(outcome)).Message.Must().Contain(ServerDeclaration.Id.ToString())
-                                                                              .Contain("known and currently down");
+         var failure = await GetFailureAsync<HandlerUnavailableException>(outcome);
+         failure.Message.Must().Contain(ServerDeclaration.Id.ToString()).Contain("known but currently unavailable").Contain("handler-availability timeout");
+         failure.InnerException.Must().BeAssignableTo<IOException>();
       }
 
-      [PCT] public Task and_no_next_process_starts_an_asynchronous_call_fails_when_the_timeout_ends_saying_that_the_endpoint_is_down() =>
-         AssertFailsWhenTheTimeoutEndsAsync(navigator => navigator.PostAsync(RecordNumberTommand.Create(1)));
+      [PCTForEachCaller] public Task and_no_next_process_starts_an_asynchronous_call_fails_when_the_timeout_ends_saying_that_the_endpoint_is_down() =>
+         AssertFailsOnTimeoutAsync(navigator => navigator.PostAsync(RecordNumberTommand.Create(1)));
 
-      [PCT] public Task and_no_next_process_starts_a_synchronous_call_fails_when_the_timeout_ends_saying_that_the_endpoint_is_down() =>
-         AssertFailsWhenTheTimeoutEndsAsync(navigator => CallSynchronously(() => navigator.Post(RecordNumberTommand.Create(1))));
+      [PCTForEachCaller] public Task and_no_next_process_starts_a_synchronous_call_fails_when_the_timeout_ends_saying_that_the_endpoint_is_down() =>
+         AssertFailsOnTimeoutAsync(navigator => CallSynchronously(() => navigator.Post(RecordNumberTommand.Create(1))));
 
-      [PCT] public async Task stopping_the_calling_endpoint_ends_the_calls_wait_saying_that_the_call_was_not_executed()
+      [PCTForEachCaller] public async Task stopping_the_caller_ends_the_calls_wait_saying_that_the_call_was_not_executed()
       {
          var outcome = await StartWaitingCallAsync(navigator => navigator.PostAsync(RecordNumberTommand.Create(1)));
-         var stopping = Caller.StopAsync();
-         (await GetFailureAsync<TessageNotExecutedException>(outcome)).Message.Must().Contain("Could not send to");
-         await stopping.WaitAsync(WaitTimeout);
+         var stopTask = Caller.StopAsync();
+         (await GetFailureAsync<HandlerUnavailableException>(outcome)).InnerException.Must().BeAssignableTo<IOException>();
+         await stopTask.WaitAsync(WaitTimeout);
       }
    }
 
-   ///<summary>The Caller discovers the Server through a relay, whose address stays the same whatever process it leads to, if any.</summary>
    public class at_an_address_that_leads_to_a_process_again_later : When_a_call_cannot_reach_the_endpoint_it_goes_to
    {
       private protected DeliveryRelay Relay { get; private set; } = null!;
@@ -96,7 +105,7 @@ public abstract class When_a_call_cannot_reach_the_endpoint_it_goes_to : Replace
          return Relay.Address;
       }
 
-      async Task AssertExecutedOnceByTheSameProcessAsync(Func<IRemotableTypermediaNavigator, Task<NumberResource>> call)
+      async Task AssertSameProcessExecutesOnceAsync(Func<IRemotableTypermediaNavigator, Task<NumberResource>> call)
       {
          Relay.Block().EndConnections();
          var outcome = await StartWaitingCallAsync(call);
@@ -106,39 +115,39 @@ public abstract class When_a_call_cannot_reach_the_endpoint_it_goes_to : Replace
          Server.Executed.Must().SequenceEqual([nameof(NumberTuery)]);
       }
 
-      [PCT] public Task the_same_process_executes_an_asynchronous_call_once_it_can_be_reached_again() =>
-         AssertExecutedOnceByTheSameProcessAsync(navigator => navigator.GetAsync(new NumberTuery()));
+      [PCTForEachCaller] public Task the_same_process_executes_an_asynchronous_call_once_it_can_be_reached_again() =>
+         AssertSameProcessExecutesOnceAsync(navigator => navigator.GetAsync(new NumberTuery()));
 
-      [PCT] public Task the_same_process_executes_a_synchronous_call_once_it_can_be_reached_again() =>
-         AssertExecutedOnceByTheSameProcessAsync(navigator => CallSynchronously(() => navigator.Get(new NumberTuery())));
+      [PCTForEachCaller] public Task the_same_process_executes_a_synchronous_call_once_it_can_be_reached_again() =>
+         AssertSameProcessExecutesOnceAsync(navigator => CallSynchronously(() => navigator.Get(new NumberTuery())));
 
-      [PCT] public async Task the_endpoints_next_process_executes_the_call_once()
+      [PCTForEachCaller] public async Task the_endpoints_next_process_executes_the_call_once()
       {
          Relay.Block().EndConnections();
          var outcome = await StartWaitingCallAsync(navigator => navigator.GetAsync(new NumberTuery()));
-         var next = await StartServerInstanceAsync();
-         Relay.Destination = next.Endpoint.Address!;
+         var successor = await StartServerInstanceAsync();
+         Relay.Destination = successor.Endpoint.Address!;
          Relay.Unblock();
 
          await ReconcileUntilCompletedAsync(outcome);
-         next.Executed.Must().SequenceEqual([nameof(NumberTuery)]);
+         successor.Executed.Must().SequenceEqual([nameof(NumberTuery)]);
          Server.Executed.Must().BeEmpty();
       }
 
-      [PCT] public async Task the_time_the_call_spends_failing_to_connect_counts_against_the_timeout()
+      [PCTForEachCaller] public async Task the_time_the_call_spends_failing_to_connect_counts_against_the_timeout()
       {
          var blockade = Relay.Block();
-         var outcome = await StartUntilConnectionIsKnownToHaveEndedAsync(navigator => navigator.PostAsync(RecordNumberTommand.Create(1)), it => Task.WhenAny(it, blockade.ConnectionHeld));
+         var outcome = await StartCallAfterConnectionLossDetectedAsync(navigator => navigator.PostAsync(RecordNumberTommand.Create(1)), (it, _) => Task.WhenAny(it, blockade.ConnectionHeld));
          Clock.Advance(TimeSpan.FromSeconds(40));
+         var previousTimedWaitCount = Clock.StartedTimedWaitCount;
          blockade.EndConnections();
-         await AwaitRouteClosedAsync(outcome);
+         await AwaitCallWaitingForEndpointAsync(outcome, previousTimedWaitCount);
 
          await AdvanceToEndOfTimeoutAsync(outcome, remaining: TimeSpan.FromSeconds(20));
-         await GetFailureAsync<NoHandlerForTypermediaTypeException>(outcome);
+         await GetFailureAsync<HandlerUnavailableException>(outcome);
       }
    }
 
-   ///<summary>The Server's next process speaks a version of the transport protocol that no Compze speaks yet, so it is simulated.</summary>
    public class and_the_endpoints_next_process_at_the_same_address_speaks_another_version_of_the_transport_protocol : at_an_address_that_leads_to_a_process_again_later
    {
       readonly SimulatedNextVersionEndpoint _next = SimulatedNextVersionEndpoint.CreateForMatrixTransport();
@@ -148,31 +157,33 @@ public abstract class When_a_call_cannot_reach_the_endpoint_it_goes_to : Replace
       static void SkipOverNamedPipes() =>
          Xunit.Assert.SkipWhen(FramedConnectionWire.UsesNamedPipes, "The name of a pipe says which version its server speaks, so a process that speaks another version never listens at the same address.");
 
-      [PCT] public async Task a_call_that_reaches_it_fails_at_once_saying_which_version_it_speaks()
+      [PCTForEachCaller] public async Task a_call_that_reaches_it_fails_at_once_saying_which_version_it_speaks()
       {
          SkipOverNamedPipes();
          Relay.Block().EndConnections();
          Relay.Destination = _next.Address;
          Relay.Unblock();
 
-         var outcome = await StartUntilConnectionIsKnownToHaveEndedAsync(navigator => navigator.PostAsync(RecordNumberTommand.Create(1)),
+         var outcome = await StartCallAfterConnectionLossDetectedAsync(navigator => navigator.PostAsync(RecordNumberTommand.Create(1)),
                                                                          AwaitEndAsync);
          var mismatch = (await GetFailureAsync<TessageNotExecutedException>(outcome)).InnerException.Must().BeAssignableTo<ProtocolVersionMismatchException>().Actual;
          mismatch.EndpointProtocolVersion.Must().Be((int)SimulatedNextVersionEndpoint.ProtocolVersion);
       }
 
-      [PCT] public async Task a_call_that_waits_for_the_next_process_fails_when_the_timeout_ends_naming_its_address_and_the_version_it_speaks()
+      [PCTForEachCaller] public async Task a_call_that_waits_for_the_next_process_fails_when_the_timeout_ends_naming_its_address_and_the_version_it_speaks()
       {
          SkipOverNamedPipes();
          Relay.Block().EndConnections();
          var outcome = await StartWaitingCallAsync(navigator => navigator.PostAsync(RecordNumberTommand.Create(1)));
          Relay.Destination = _next.Address;
          Relay.Unblock();
-         //By the second time the Caller has asked who listens there, it has recorded the first response.
+         //When the Caller has queried the address for the second time, it has recorded the first response.
          await ReconcileUntilAsync(() => _next.ConnectionCount >= 2);
 
          await AdvanceToEndOfTimeoutAsync(outcome, remaining: HandlerTimeout);
-         (await GetFailureAsync<NoHandlerForTypermediaTypeException>(outcome)).Message.Must().Contain($"The endpoint at {Relay.Address.Uri} speaks version {SimulatedNextVersionEndpoint.ProtocolVersion} of Compze's transport protocol");
+         var failure = await GetFailureAsync<HandlerUnavailableException>(outcome);
+         failure.Message.Must().Contain($"{Relay.Address.Uri}: The endpoint uses version {SimulatedNextVersionEndpoint.ProtocolVersion} of Compze's transport protocol");
+         failure.InnerException.Must().BeAssignableTo<ProtocolVersionMismatchException>().Actual.EndpointProtocolVersion.Must().Be((int)SimulatedNextVersionEndpoint.ProtocolVersion);
       }
    }
 }

@@ -22,12 +22,6 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.InternalSpecifications;
 
-///<summary>
-/// Queue-before-first-contact on the distributed tier (see <c>src/Compze.Tessaging/dev_docs/peers.md</c>): a publisher that
-/// requires a peer by <see cref="EndpointId"/> (<c>RequirePeers</c>) holds everything published before that peer's first
-/// advertisement, and the subset matching the peer's subscriptions delivers, in order, when the peer is first discovered — so startup
-/// ordering stops mattering and nothing a required peer should see is lost to the discovery race.
-///</summary>
 public class Given_a_distributed_tessaging_endpoint_requiring_a_peer_it_has_never_discovered : UniversalTestBase
 {
    static readonly WaitTimeout HandlerTimeout = WaitTimeout.Seconds(30);
@@ -54,7 +48,6 @@ public class Given_a_distributed_tessaging_endpoint_requiring_a_peer_it_has_neve
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingInternalSpecificationTypeMappings();
 
-      ///<summary>The requirement that opens the first-contact hold: everything published before this peer's first advertisement is held for it.</summary>
       protected override IReadOnlyList<EndpointId> RequiredPeers => [SubscriberEndpointDeclaration.Id];
    }
 
