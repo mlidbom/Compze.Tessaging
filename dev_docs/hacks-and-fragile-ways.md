@@ -33,6 +33,13 @@ the entry. So one search finds all of them: `grep -rn "hack:" src test Directory
   16,384. The analysis is on the topic [Why Windows says the ports ran
   out](cloyt:topic?id=234f21448098458793ffdcbd0790bdeb), and the fix on [Compze: retry a listener's bind that Windows'
   port tracker fails](cloyt:topic?id=11e2ab9ec1e248e89d998b015f8566a4).
+- **Outgoing connects have no such workaround, and need none:** Windows also selects a random port when a client
+  connects, and probably fails that in the same way. It was seen once, on 2026-12-29, in the client of the DbPool
+  service: a `Socket.Connect` failed with 10055 while 873 of 16,384 ports were in use. Our callers of
+  `TcpConnection.Connect` try again whatever the reason. A request is sent over a second connection
+  (`ClientConnection.CanReconnect`), and `AcrossMachines.NetworkEndpointRegistry` connects again after a second. One
+  case isn't covered: if the server's host name has several addresses, and the attempt at a later address is refused,
+  `TcpHostConnector.Connect` reports only that refusal, after which a request gets no second connection.
 - **What it depends on:** that the defect affects only the one random selection. The second bind selects another port.
 - **How it fails:** if there really are no available ports, the second bind fails too. The start then fails with its
   exception, as it would without the workaround. Each retry is logged at the information level.
