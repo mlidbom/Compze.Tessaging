@@ -1,5 +1,5 @@
-# Publishes a correction to this repository's pages on compze.net without a release: README.md says how. A release publishes its pages
-# itself, from publish.yml.
+# Publishes a correction to this repository's pages on compze.net without a release. Start it on a branch from the last release's tag
+# that contains the correction. A release publishes its pages itself, from publish.yml.
 name: Publish pages
 
 on:

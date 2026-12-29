@@ -21,7 +21,7 @@ Nothing here depends on Compze.Teventive or Compze.DocumentDb, which build on th
 
 ## Building and testing
 
-The development commands, the C-* commands, build, test and release the repository. In PowerShell 7, at the root of a checkout:
+The development commands, the C-* commands, build and test the repository. In PowerShell 7, at the root of a checkout:
 
 ```powershell
 . ./load-development-commands.ps1   # imports this checkout's C-* commands
@@ -48,21 +48,6 @@ to main. On another branch, start it by hand: `gh workflow run ci.yml --ref <bra
 
 `C-Compare-PublicApi` lists what a branch changes in the packages' public API.
 
-## Releasing
-
-1. Describe each change that a package's users notice under `## Unreleased` at the top of the package's CHANGELOG.md, as part of the
-   change.
-2. On a branch that contains all commits of main, run these commands. Then commit and push.
-   - `C-Prepare-Release` increases the version, and replaces the heading `## Unreleased` in each CHANGELOG.md with the new version.
-   - `C-SimulateRelease` creates all packages, makes the same checks as publishing, and shows the release notes.
-   - `C-Build-Website` checks the links in the website's pages. Nothing else checks them before the packages are published.
-3. `C-Verify-ReleaseCommit` waits for a CI run of the pushed commit to pass. Fast-forward main to that commit. If main has changed
-   meanwhile, merge it first. The merge needs no CI run of its own if it changes only `.aigents`.
-4. `C-Release -Commit <full SHA>` starts the workflow [Publish](.github/workflows/publish.yml), and waits until the shared feed,
-   nuget.compze.net, serves the packages and each has its GitHub release and tag.
-
-`C-Pack` packs a trial version, for a consumer to try a change before its release.
-
 ## The pages on compze.net
 
 The project Compze.Tessaging.Website, in `website`, contains this repository's part of compze.net: the pages on Tessaging and Typermedia. The C#
@@ -73,8 +58,6 @@ samples of a page are in a file beside it, which the project compiles. Its folde
 - **To check a change,** `C-Build-Website` builds the site with this checkout's pages, and fails on a broken link in them.
   `C-Build-Website -Serve` also shows it.
 - **A release publishes its pages.** So change a page in the commit that changes what it describes.
-- **To publish a correction between releases,** make it on a branch from the last release's tag, push the branch, and run
-  `gh workflow run publish-pages.yml --ref <branch>`. Merge it into main too. Otherwise, the next release overwrites the correction.
 
 ## Testing across machines
 
