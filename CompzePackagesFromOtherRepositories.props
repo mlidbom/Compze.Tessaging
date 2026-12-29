@@ -12,7 +12,7 @@
          The DbPool service that CI's tests reserve from has a version of its own, the tag of DbPool's action start-dbpool-service in
          .github/workflows/ci.yml. It may be ahead of the version here: pools can reserve from a newer service, unless DbPool's
          changelog says otherwise. -->
-    <CompzeDbPoolVersion>0.46.5-alpha</CompzeDbPoolVersion>
+    <CompzeDbPoolVersion>0.47.0-alpha</CompzeDbPoolVersion>
     <!-- mlidbom/Compze.Utilities: a version per release family, named after the family. -->
     <CompzeXUnitVersion>0.18.1-beta</CompzeXUnitVersion>
     <CompzeMustVersion>0.23.0</CompzeMustVersion>
