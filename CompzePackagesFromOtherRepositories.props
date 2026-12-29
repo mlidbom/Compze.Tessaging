@@ -4,14 +4,15 @@
        evaluates every property, those of the .targets files included, before any item, so the PackageReferences of the
        project files see them. -->
   <PropertyGroup>
-    <!-- mlidbom/Compze.DbPool: one version for all its packages. It must be the version that Compze.Infrastructure's
-         Compze.Sql.*.Testing packages, at CompzeInternalsSqlVersion below, bring with them: they bring DbPool's SQL layers, and
-         each of those requires exactly its own version of Compze.DbPool. Any other version here gives NU1608 [Detected package
-         version outside of dependency constraint] in every project that has them. So raise it only with CompzeInternalsSqlVersion.
+    <!-- mlidbom/Compze.DbPool: one version for all its packages, since each of its SQL layers requires exactly its own version of
+         Compze.DbPool. Compze.Infrastructure's Compze.Sql.*.Testing packages, at CompzeInternalsSqlVersion below, bring the SQL
+         layers with them, and set only a minimum version. So each project that references those packages also references the SQL
+         layers, at this version, which can then be raised without a new release of Compze.Infrastructure. A project that lacks
+         those references gets the older version that Compze.Sql.*.Testing was released with, and nothing warns.
          The DbPool service that CI's tests reserve from has a version of its own, the tag of DbPool's action start-dbpool-service in
          .github/workflows/ci.yml. It may be ahead of the version here: pools can reserve from a newer service, unless DbPool's
          changelog says otherwise. -->
-    <CompzeDbPoolVersion>0.46.1-alpha</CompzeDbPoolVersion>
+    <CompzeDbPoolVersion>0.46.5-alpha</CompzeDbPoolVersion>
     <!-- mlidbom/Compze.Utilities: a version per release family, named after the family. -->
     <CompzeXUnitVersion>0.18.1-beta</CompzeXUnitVersion>
     <CompzeMustVersion>0.23.0</CompzeMustVersion>
@@ -45,7 +46,7 @@
     <CompzeInternalsUnitOfWorkVersion>0.84.0-alpha</CompzeInternalsUnitOfWorkVersion>
     <!-- What Tessaging and Teventive both build on, released from there since 0.110.0-alpha: EntityId and Option, Compze's own
          small conveniences, and what the specifications measure time with. Each has a version of its own. -->
-    <CompzeAbstractionsVersion>0.112.0-alpha</CompzeAbstractionsVersion>
+    <CompzeAbstractionsVersion>0.113.0-alpha</CompzeAbstractionsVersion>
     <CompzeInternalsSystemBXVersion>0.112.0-alpha</CompzeInternalsSystemBXVersion>
     <CompzeInternalsTestingVersion>0.112.0-alpha</CompzeInternalsTestingVersion>
   </PropertyGroup>

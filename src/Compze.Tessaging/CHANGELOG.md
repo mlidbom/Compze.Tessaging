@@ -4,6 +4,14 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+- **Requires Compze.Abstractions 0.113.0-alpha (was 0.112.0-alpha), in which entities have value equality:** two instances of a class that
+  inherits `Entity<TEntity>` are equal when they are of the same type and have the same id. Before, an instance equaled only itself. If your code
+  compares entities, or has them in sets or as the keys of dictionaries, read
+  [its changelog](https://github.com/mlidbom/Compze.Infrastructure/blob/main/src/Compze.Abstractions/CHANGELOG.md) first. This package's own API and
+  behavior are unchanged.
+
 ## 0.121.3-alpha
 
 - **The texts of the exceptions and log messages are reworded,** in shorter sentences and standard technical English. The exception types, the log
