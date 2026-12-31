@@ -1,11 +1,9 @@
 # Releases every package, at the version in CompzeVersion.props, from the approved commit on main, which has passed CI. Run by
 # hand through C-Release. A version that a release has tagged already stops the run before upload. Once the shared feed serves
-# the release, each package gets a GitHub release with its own tag and notes.
+# the release, each package gets a GitHub release with its own tag and notes. nuget.org gets every package too, and nothing
+# waits for it.
 #
 # It also publishes the release's pages on compze.net. publish-pages.yml publishes a correction to them between releases.
-#
-# To the shared feed alone: nuget.org has locked the account since 2026-12-10. The publish.yml of mlidbom/Compze.Infrastructure
-# has the job that publishes there too, paused.
 name: Publish
 
 on:
@@ -87,7 +85,7 @@ jobs:
         run: python3 .github/scripts/check_the_release.py packed release
 
       # The packages alone, at the artifact's root, as the shared feed's workflows take them; the symbol packages and the
-      # release notes in an artifact of their own, for the GitHub releases.
+      # release notes in an artifact of their own, for nuget.org and the GitHub releases.
       - uses: actions/upload-artifact@v7
         with:
           name: release-${{ github.sha }}
@@ -102,7 +100,7 @@ jobs:
           if-no-files-found: error
           compression-level: 0
 
-  # The shared feed, nuget.compze.net, serves the release within minutes.
+  # The shared feed, nuget.compze.net, serves the release within minutes, before nuget.org has validated it.
   shared-feed:
     needs: pack
     uses: mlidbom/nuget-feed/.github/workflows/publish.yml@1cb9ce40f2f24cf4eadf667a9ab8e50b4852a2b6
@@ -111,7 +109,7 @@ jobs:
     secrets:
       feed-key: ${{ secrets.NUGET_FEED_KEY }}
 
-  # Once the shared feed serves the release, consumers can restore it: the GitHub releases say so then.
+  # Once the shared feed serves the release, consumers can restore it: the GitHub releases say so then, not after nuget.org.
   # If interrupted, rerun this job against the same checked artifacts to finish creating the release's tags.
   github-releases:
     needs: [pack, shared-feed]
@@ -144,6 +142,36 @@ jobs:
             mapfile -t files < <(jq -r '.files[]' <<< "$github_release")
             gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$(jq -r .title <<< "$github_release")" --notes-file "$(jq -r .notes <<< "$github_release")" --latest=false $prerelease
           done
+
+  # No job depends on this one, so that a release never waits for nuget.org.
+  nuget-org:
+    needs: pack
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write  # lets the nuget.org Trusted Publishing step request the GitHub OIDC token that nuget.org exchanges for a short-lived API key
+    steps:
+      # Into one folder, where dotnet nuget push finds each .nupkg's .snupkg beside it.
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.pack.outputs.artifact }}
+          path: release
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.pack.outputs.artifact }}-symbols-and-notes
+          path: release
+
+      # nuget.org Trusted Publishing: a policy on nuget.org (owner MagnusLidbom) trusts repository mlidbom/Compze.Tessaging,
+      # workflow file publish.yml. Renaming this file or the repository stops publishing until that policy is updated. The key
+      # expires after one hour, so this step stays immediately before the push.
+      - name: Get a short-lived nuget.org API key (Trusted Publishing)
+        id: nuget-login
+        uses: NuGet/login@v1
+        with:
+          user: MagnusLidbom
+
+      # Skipping duplicates lets a rerun of this job finish a release that a failure interrupted.
+      - name: Push to nuget.org
+        run: dotnet nuget push "release/*.nupkg" --api-key "${{ steps.nuget-login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
 
   # compze.net describes the release once consumers can restore it. The workflow is Compze.Website's, whose README.md says what it does.
   pages:
