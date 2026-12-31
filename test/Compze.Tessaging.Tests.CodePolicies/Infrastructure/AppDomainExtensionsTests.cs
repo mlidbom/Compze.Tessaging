@@ -6,28 +6,28 @@ namespace Compze.Tessaging.Tests.CodePolicies.Infrastructure;
 
 public static class AppDomainExtensionsTests
 {
-   public static class AllCompzeTypes
+   public static class AllCompzeLibraryTypes
    {
       [XF]
-      public static void ReturnsTypesFromEveryCompzeAssembly()
+      public static void ReturnsTypesFromEveryCompzeLibrary()
       {
          CompzeAssemblyLoader.EnsureAllCompzeAssembliesAreLoaded();
 
-         var allTypes = AppDomain.CurrentDomain.AllCompzeTypes();
-         var compzeAssemblies = AppDomain.CurrentDomain.AllCompzeAssemblies();
+         var allTypes = AppDomain.CurrentDomain.AllCompzeLibraryTypes();
+         var libraries = AppDomain.CurrentDomain.AllCompzeLibraryAssemblies();
 
-         compzeAssemblies.Must().NotBeEmpty();
+         libraries.Must().NotBeEmpty();
 
-         var assembliesWithTypes = allTypes
-                                  .GroupBy(type => type.Assembly)
-                                  .Select(group => group.Key)
-                                  .ToList();
+         var librariesWithTypes = allTypes
+                                 .GroupBy(type => type.Assembly)
+                                 .Select(group => group.Key)
+                                 .ToList();
 
-         var assembliesWithoutTypes = compzeAssemblies
-                                     .Where(assembly => !assembliesWithTypes.Contains(assembly))
-                                     .ToList();
+         var librariesWithoutTypes = libraries
+                                    .Where(library => !librariesWithTypes.Contains(library))
+                                    .ToList();
 
-         assembliesWithoutTypes.Must().BeEmpty();
+         librariesWithoutTypes.Must().BeEmpty();
       }
 
       [XF]
@@ -35,7 +35,7 @@ public static class AppDomainExtensionsTests
       {
          CompzeAssemblyLoader.EnsureAllCompzeAssembliesAreLoaded();
 
-         var allTypes = AppDomain.CurrentDomain.AllCompzeTypes();
+         var allTypes = AppDomain.CurrentDomain.AllCompzeLibraryTypes();
 
          var publicTypes = allTypes.Where(type => type.IsPublic || type.IsNestedPublic).ToList();
          var internalTypes = allTypes.Where(type => type is { IsPublic: false, IsNestedPublic: false, IsNestedPrivate: false, IsNestedFamily: false, IsNestedFamORAssem: false, IsNestedFamANDAssem: false }).ToList();
@@ -49,7 +49,7 @@ public static class AppDomainExtensionsTests
       {
          CompzeAssemblyLoader.EnsureAllCompzeAssembliesAreLoaded();
 
-         var allTypes = AppDomain.CurrentDomain.AllCompzeTypes();
+         var allTypes = AppDomain.CurrentDomain.AllCompzeLibraryTypes();
          var classes = allTypes.Where(type => type.IsClass).ToList();
 
          classes.Must().NotBeEmpty();
@@ -60,7 +60,7 @@ public static class AppDomainExtensionsTests
       {
          CompzeAssemblyLoader.EnsureAllCompzeAssembliesAreLoaded();
 
-         var allTypes = AppDomain.CurrentDomain.AllCompzeTypes();
+         var allTypes = AppDomain.CurrentDomain.AllCompzeLibraryTypes();
          var structs = allTypes.Where(type => type is { IsValueType: true, IsEnum: false }).ToList();
 
          structs.Must().NotBeEmpty();
@@ -71,7 +71,7 @@ public static class AppDomainExtensionsTests
       {
          CompzeAssemblyLoader.EnsureAllCompzeAssembliesAreLoaded();
 
-         var allTypes = AppDomain.CurrentDomain.AllCompzeTypes();
+         var allTypes = AppDomain.CurrentDomain.AllCompzeLibraryTypes();
          var interfaces = allTypes.Where(type => type.IsInterface).ToList();
 
          interfaces.Must().NotBeEmpty();

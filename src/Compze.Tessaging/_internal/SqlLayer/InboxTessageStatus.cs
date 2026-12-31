@@ -1,4 +1,4 @@
-namespace Compze.Tessaging._private.SqlLayer;
+namespace Compze.Tessaging._internal.SqlLayer;
 
 enum InboxTessageStatus
 {

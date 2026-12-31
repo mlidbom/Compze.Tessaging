@@ -12,12 +12,6 @@ static class AppDomainExtensions
                     .Where(IsCompzeAssembly)
          ];
 
-      public IReadOnlyList<Type> AllCompzeTypes() =>
-         [
-            .. @this.AllCompzeAssemblies()
-                    .SelectMany(assembly => assembly.GetTypes())
-         ];
-
       public IReadOnlyList<Assembly> AllCompzeLibraryAssemblies() =>
          [
             .. @this.GetAssemblies()

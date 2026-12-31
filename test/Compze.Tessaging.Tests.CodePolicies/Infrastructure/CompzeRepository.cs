@@ -1,6 +1,5 @@
 using System.Xml.Linq;
 using Compze.Internals.Contracts;
-using Compze.SystemBX;
 using static Compze.Internals.Contracts.Contract;
 
 namespace Compze.Tessaging.Tests.CodePolicies.Infrastructure;
@@ -35,9 +34,6 @@ static class CompzeRepository
    public static bool IsTestProject(string projectName) => ProjectPaths.Contains($"test/{projectName}/{projectName}.csproj");
 
    public static bool IsRepoProject(string projectName) => IsLibraryProject(projectName) || IsTestProject(projectName) || ProjectPaths.Contains($"website/{projectName}/{projectName}.csproj");
-
-   public static bool IsWhiteBoxTestProject(string projectName) =>
-      IsTestProject(projectName) && (projectName.EndsWithOrdinal("InternalSpecifications") || projectName.EndsWithOrdinal(".Internals"));
 
    static IEnumerable<string> GetProjectNamesInFolder(string folder) =>
       ProjectPaths.Select(path => path.Split('/'))

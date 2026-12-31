@@ -1,6 +1,5 @@
 using System.Data.Common;
 using System.Globalization;
-using Compze.Tessaging._private.SqlLayer;
 using Compze.Threading.ResourceAccess;
 using Compze.TypeIdentifiers;
 using Tessage = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.InboxTessageDatabaseSchemaStrings;

@@ -13,7 +13,6 @@ using Compze.TypeIdentifiers;
 using Compze.Internals.TypeIdentifiers.Interning;
 using TessageTable =  Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.InboxTessageDatabaseSchemaStrings;
 using Admissions = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.InboxDeliveryStreamAdmissionsSchemaStrings;
-using Compze.Tessaging._private.SqlLayer;
 
 namespace Compze.Tessaging.PostgreSql._private;
 

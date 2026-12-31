@@ -6,7 +6,6 @@ using MySqlConnector;
 using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging.TessageBus._internal.AtLeastOnce;
 using Runner = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.TommandRunnerOwnershipSchemaStrings;
-using Compze.Tessaging._private.SqlLayer;
 using TessageTable = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.InboxTessageDatabaseSchemaStrings;
 
 namespace Compze.Tessaging.MySql._private;
