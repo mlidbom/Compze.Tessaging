@@ -10,7 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   class that this package calls. With an earlier version of this package, everything restores and builds without a warning, and then the application throws a
   `TypeLoadException` when it runs.
 - **If your application uses Compze's SQL stores, raise those at the same time too,** to the release that requires the Sql packages 0.87.0-alpha. Their versions
-  up to 0.126.0-alpha call the old class, and throw the same exception. The stores are:
+  up to 0.127.0-alpha call the old class, and throw the same exception. The stores are:
   - Compze.Teventive.TeventStore.PostgreSql
   - Compze.Teventive.MemoryImageStateStore.PostgreSql
   - Compze.DocumentDb.PostgreSql
