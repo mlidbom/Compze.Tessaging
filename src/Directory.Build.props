@@ -30,8 +30,8 @@
     <PackageReference Include="Microsoft.VisualStudio.Threading.Analyzers" Version="18.12.1" PrivateAssets="all" IncludeAssets="runtime; build; native; contentfiles; analyzers; buildtransitive" />
   </ItemGroup>
   <!-- The analyzers that check that public types are outside _internal and _private namespaces, that internal types are in them,
-       that no csproj uses another's _private types, and that only test code named for internals is granted them. Their warnings are
-       errors: see .editorconfig. Private assets, so that no Compze package depends on them. -->
+       that no csproj uses another's _private types, and that only test code named for internals is granted them.
+       Private assets, so that no Compze package depends on them. -->
   <ItemGroup>
     <PackageReference Include="Compze.CodePolicies.Analyzers" Version="0.1.0-beta" PrivateAssets="all" />
   </ItemGroup>
