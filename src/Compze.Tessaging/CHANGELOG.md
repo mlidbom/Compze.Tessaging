@@ -11,6 +11,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   compares entities, or has them in sets or as the keys of dictionaries, read
   [its changelog](https://github.com/mlidbom/Compze.Infrastructure/blob/main/src/Compze.Abstractions/CHANGELOG.md) first. This package's own API and
   behavior are unchanged.
+- **Requires newer versions of the packages it is built on. Raise those that you reference yourself together with it:**
+  - Compze.UnitOfWork and Compze.Internals.UnitOfWork 0.85.0-alpha (was 0.84.0-alpha).
+  - Compze.Internals.TransactionsBX 0.83.0-alpha (was 0.82.0-alpha).
+  - Compze.Internals.Logging 0.79.0-alpha (was 0.78.0-alpha).
+
+  In Compze.Internals.TransactionsBX and Compze.Internals.Logging, some classes of extension members have new names. Your source needs no change, unless it
+  names one of them. But if an assembly of yours calls their members, it must be compiled again, or it throws a `TypeLoadException` when it runs. The renames are
+  in the changelogs of [Compze.Internals.TransactionsBX](https://github.com/mlidbom/Compze.Infrastructure/blob/main/src/Compze.Internals.TransactionsBX/CHANGELOG.md)
+  and [Compze.Internals.Logging](https://github.com/mlidbom/Compze.Infrastructure/blob/main/src/Compze.Internals.Logging/CHANGELOG.md).
 
 ## 0.121.3-alpha
 

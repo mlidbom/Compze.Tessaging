@@ -4,6 +4,27 @@ All notable changes to Compze.Tessaging.PostgreSql will be documented in this fi
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+- **Raise the Sql packages, such as Compze.Sql.PostgreSql and Compze.Internals.Sql.PostgreSql, to 0.87.0-alpha only together with this package.** They rename a
+  class that this package calls. With an earlier version of this package, everything restores and builds without a warning, and then the application throws a
+  `TypeLoadException` when it runs.
+- **If your application uses Compze's SQL stores, raise those at the same time too,** to the release that requires the Sql packages 0.87.0-alpha. Their versions
+  up to 0.126.0-alpha call the old class, and throw the same exception. The stores are:
+  - Compze.Teventive.TeventStore.PostgreSql
+  - Compze.Teventive.MemoryImageStateStore.PostgreSql
+  - Compze.DocumentDb.PostgreSql
+- **Requires newer versions of the packages it is built on. Raise those that you reference yourself together with it:**
+  - Compze.Tessaging, at exactly this package's version, which requires Compze.Abstractions 0.113.0-alpha. With it, entities have value equality: see the
+    changelog of Compze.Tessaging.
+  - Compze.Internals.Sql.Common, Compze.Internals.Sql.SerializedData and Compze.Internals.Sql.PostgreSql 0.87.0-alpha (was 0.86.1-alpha).
+  - Compze.Internals.TypeIdentifiers.Interning.PostgreSql 0.75.0-alpha (was 0.74.0-alpha).
+  - Compze.Internals.TransactionsBX 0.83.0-alpha (was 0.82.0-alpha).
+- **Your source needs no change, unless it names a renamed class.** But if an assembly of yours calls the members of one, it must be compiled again. The renames
+  are in the changelogs of [Compze.Internals.Sql.PostgreSql](https://github.com/mlidbom/Compze.Infrastructure/blob/main/src/Compze.Internals.Sql.PostgreSql/CHANGELOG.md)
+  and [Compze.Internals.TransactionsBX](https://github.com/mlidbom/Compze.Infrastructure/blob/main/src/Compze.Internals.TransactionsBX/CHANGELOG.md).
+- This package's own API and behavior are unchanged.
+
 ## 0.121.3-alpha
 
 - No changes of its own: every release publishes all the packages of Compze.Tessaging's repository.
