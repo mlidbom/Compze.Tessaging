@@ -4,7 +4,7 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 0.123.0-alpha
 
 - **Changed: a slow tuery no longer delays an endpoint that hands over to its successor.** The endpoint cancels the tueries from other endpoints and
   `TypermediaClient`s that are still running one second after its stop began. Their callers wait for the successor, and send the tueries to it. Before, the

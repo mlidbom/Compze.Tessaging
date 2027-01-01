@@ -4,6 +4,10 @@ All notable changes to Compze.Tessaging.MicrosoftSql will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.123.0-alpha
+
+- No changes of its own: every release publishes all the packages of Compze.Tessaging's repository.
+
 ## 0.122.0-alpha
 
 - **Raise the Sql packages, such as Compze.Sql.MicrosoftSql and Compze.Internals.Sql.MicrosoftSql, to 0.87.0-alpha only together with this package.** They rename a

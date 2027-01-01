@@ -4,6 +4,10 @@ All notable changes to Compze.Hosting will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.123.0-alpha
+
+- No changes of its own: every release publishes all the packages of Compze.Tessaging's repository.
+
 ## 0.122.0-alpha
 
 - **Requires Compze.Abstractions 0.113.0-alpha (was 0.112.0-alpha), in which entities have value equality:** two instances of a class that
