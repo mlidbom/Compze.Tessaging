@@ -4,6 +4,7 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Testing;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.BestEffort;
+using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Specifications.BestEffort;
 using Compze.Tessaging.Specifications.Typermedia.EndpointAddressed;
 using Compze.Tessaging.Typermedia;
@@ -11,9 +12,35 @@ using Compze.Tests.Infrastructure.Matrix;
 
 namespace Compze.Tessaging.Specifications.Typermedia.UnavailableEndpoints;
 
-sealed class ServerDeclaration(TimeProvider clock) : BestEffortEndpointDeclaration<ServerDeclaration>, IEndpointIdentity
+sealed class HeldExecution
+{
+   static readonly TimeSpan WaitTimeout = TimeSpan.FromSeconds(30);
+
+   readonly TaskCompletionSource _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+   readonly TaskCompletionSource _cancelled = new(TaskCreationOptions.RunContinuationsAsynchronously);
+   readonly TaskCompletionSource _release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+   ///<summary>What the handler throws as soon as its token is cancelled. If null, the handler ignores the cancellation.</summary>
+   internal Func<CancellationToken, Exception>? CreateCancellationException { get; set; }
+
+   internal Task Started => _started.Task.WaitAsync(WaitTimeout);
+   internal Task Cancelled => _cancelled.Task.WaitAsync(WaitTimeout);
+   internal bool IsCancelled => _cancelled.Task.IsCompleted;
+   internal void Release() => _release.TrySetResult();
+
+   internal async Task AwaitReleaseAsync(CancellationToken cancellationToken)
+   {
+      await using var cancellationRegistration = cancellationToken.Register(() => _cancelled.TrySetResult());
+      _started.TrySetResult();
+      await (CreateCancellationException == null ? _release.Task : Task.WhenAny(_release.Task, _cancelled.Task));
+      if(cancellationToken.IsCancellationRequested && CreateCancellationException is {} createException) throw createException(cancellationToken);
+   }
+}
+
+sealed class ServerDeclaration(TimeProvider clock, IEndpointAddressAnnouncer? announcer = null) : BestEffortEndpointDeclaration<ServerDeclaration>, IEndpointIdentity
 {
    readonly TimeProvider _clock = clock;
+   readonly IEndpointAddressAnnouncer? _announcer = announcer;
 
    public static string Name => "Server";
    public static EndpointId Id { get; } = new(Guid.Parse("2f1c7b0e-6d94-4a3b-8e57-c0a9d1f4e628"));
@@ -22,8 +49,11 @@ sealed class ServerDeclaration(TimeProvider clock) : BestEffortEndpointDeclarati
 
    internal IReadOnlyList<string> Executed => [.._executed];
 
-   internal TaskCompletionSource GreetingStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-   internal TaskCompletionSource GreetingRelease { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+   internal HeldExecution Greeting { get; } = new();
+
+   ///<summary>Holds the handlers of the tommands, and of <see cref="UnreliableTuery"/> and <see cref="LoopbackTuery"/>.<br/>
+   /// If null, these handlers end at once.</summary>
+   internal HeldExecution? OtherCall { get; set; }
 
    int _greetingExecutions;
    internal int GreetingExecutions => Volatile.Read(ref _greetingExecutions);
@@ -36,21 +66,52 @@ sealed class ServerDeclaration(TimeProvider clock) : BestEffortEndpointDeclarati
       registrar.Register(Singleton.For<TimeProvider>().Instance(_clock));
    }
 
+   protected override void Declare(BestEffortEndpointBuilder endpoint)
+   {
+      if(_announcer != null) endpoint.AnnounceAddressTo(_announcer);
+   }
+
    protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
       .ForTuery((LateEndpointTuery _) => new TueryResult())
       .ForTuery((NumberTuery _) => Record(nameof(NumberTuery), new NumberResource { Value = 1 }))
       .ForTuery((GetDocumentTuery tuery) => Record(nameof(GetDocumentTuery), new DocumentResource(Id, Name, tuery.Path)))
-      .ForTuery(async (GreetingTuery tuery) =>
+      .ForTuery<GreetingTuery, Greeting>(async (tuery, _, cancellationToken) =>
        {
           Interlocked.Increment(ref _greetingExecutions);
-          GreetingStarted.TrySetResult();
-          await GreetingRelease.Task;
+          await Greeting.AwaitReleaseAsync(cancellationToken);
           return new Greeting { Message = tuery.Name };
+       })
+      .ForTuery<UnreliableTuery, UnreliableResult>(async (_, _, cancellationToken) =>
+       {
+          await AwaitOtherCallReleaseAsync(cancellationToken);
+          return new UnreliableResult { SerializationFailure = new InvalidOperationException("The result cannot be serialized.") };
+       })
+      .ForTuery<LoopbackTuery, TueryResult>(async (_, _, cancellationToken) =>
+       {
+          await AwaitOtherCallReleaseAsync(cancellationToken);
+          return Record(nameof(LoopbackTuery), new TueryResult());
        });
 
    protected override void RegisterTypermediaTommandHandlers(ITypermediaTommandHandlerRegistrar handle) => handle
-      .ForTommand((RecordNumberTommand tommand) => Record(nameof(RecordNumberTommand), new NumberResource { Value = tommand.Number }))
-      .ForTommand((RecordNumberVoidTommand _) => { Record(nameof(RecordNumberVoidTommand), new NumberResource()); });
+      .ForTommand<RecordNumberTommand, NumberResource>(async (tommand, _, cancellationToken) =>
+       {
+          await AwaitOtherCallReleaseAsync(cancellationToken);
+          return Record(nameof(RecordNumberTommand), new NumberResource { Value = tommand.Number });
+       })
+      .ForTommand<RecordNumberVoidTommand>(async (_, _, cancellationToken) =>
+       {
+          await AwaitOtherCallReleaseAsync(cancellationToken);
+          Record(nameof(RecordNumberVoidTommand), new NumberResource());
+       });
+
+   protected override void RegisterNonTransactionalTypermediaTommandHandlers(INonTransactionalTypermediaTommandHandlerRegistrar handle) => handle
+      .ForTommand<ExternalActionTommand, ExternalActionResult>(async (tommand, _, cancellationToken) =>
+       {
+          await AwaitOtherCallReleaseAsync(cancellationToken);
+          return Record(nameof(ExternalActionTommand), new ExternalActionResult { Action = tommand.Action });
+       });
+
+   Task AwaitOtherCallReleaseAsync(CancellationToken cancellationToken) => OtherCall?.AwaitReleaseAsync(cancellationToken) ?? Task.CompletedTask;
 
    TResult Record<TResult>(string tessageType, TResult result)
    {
@@ -91,18 +152,21 @@ sealed class ServerInstance : IAsyncDisposable
    ExternalCall? _admittedCall;
    Task _stopTask = Task.CompletedTask;
 
-   ServerInstance(TimeProvider clock)
+   internal ServerInstance(TimeProvider clock, IEndpointRegistry? registry = null, IEndpointAddressAnnouncer? announcer = null)
    {
-      _declaration = new ServerDeclaration(clock);
-      Endpoint = _declaration.Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), new DiscoveryEnvironment());
+      _declaration = new ServerDeclaration(clock, announcer);
+      Endpoint = _declaration.Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), registry == null ? new DiscoveryEnvironment() : new DiscoveryEnvironment(registry));
    }
 
    internal BestEffortEndpoint Endpoint { get; }
    internal IReadOnlyList<string> Executed => _declaration.Executed;
    internal int GreetingExecutions => _declaration.GreetingExecutions;
-   internal Task GreetingStarted => _declaration.GreetingStarted.Task.WaitAsync(WaitTimeout);
-   internal void ReleaseGreeting() => _declaration.GreetingRelease.TrySetResult();
+   internal HeldExecution Greeting => _declaration.Greeting;
+   internal Task GreetingStarted => Greeting.Started;
+   internal void ReleaseGreeting() => Greeting.Release();
    internal void FailHandlersWith(Exception failure) => _declaration.HandlerFailure = failure;
+
+   internal HeldExecution HoldOtherCall() => _declaration.OtherCall = new HeldExecution { CreateCancellationException = it => new OperationCanceledException(it) };
 
    internal static async Task<ServerInstance> StartAsync(TimeProvider? clock = null)
    {
@@ -128,6 +192,7 @@ sealed class ServerInstance : IAsyncDisposable
    public async ValueTask DisposeAsync()
    {
       ReleaseGreeting();
+      _declaration.OtherCall?.Release();
       if(_admittedCall != null) await _admittedCall.DisposeAsync();
       await Endpoint.DisposeAsync();
    }

@@ -6,11 +6,15 @@ namespace Compze.Tessaging.Typermedia;
 
 ///<summary>Registers tuery handlers.</summary>
 ///<remarks>
-/// <para>A handler must only read. The handler of a remotable tuery can run twice for one call, even at the same<br/>
-/// time: the caller sends the tuery once more if it loses the connection before the result arrives.</para>
+/// <para>A handler must only read. The handler of a remotable tuery can run more than once for one call, even at<br/>
+/// the same time: the caller sends the tuery again if it loses the connection before the result arrives, or if the<br/>
+/// endpoint cancels the tuery because it hands over to its successor.</para>
 /// <para>For a strictly local tuery, a handler's token is the one that the caller passed to the navigator. For a<br/>
-/// remotable tuery, it is cancelled at the call's deadline, when the caller cancels or disconnects, and when the<br/>
-/// endpoint's stop is forced.</para>
+/// remotable tuery, it is cancelled at the call's deadline, when the caller cancels or disconnects, when the<br/>
+/// endpoint's stop is forced, and when the endpoint hands over to its successor<br/>
+/// (<see cref="Endpoints.IEndpoint.HandOverToSuccessorAsync"/>).</para>
+/// <para>A handler that can run for more than a second must observe its token. Otherwise, a handover waits until<br/>
+/// the handler has ended, or until the stop is forced after 30 seconds.</para>
 ///</remarks>
 public interface ITueryHandlerRegistrar
 {

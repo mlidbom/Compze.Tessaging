@@ -11,12 +11,17 @@ sealed class EndpointAddressAnnouncement
    readonly IReadOnlyList<IEndpointAddressAnnouncer> _announcers;
    EndpointAddress? _announcedAddress;
    TimeSpan? _successorAnnouncementTimeout;
+   bool _isRetracted;
+   readonly TaskCompletionSource _successorExpected = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
    internal EndpointAddressAnnouncement(EndpointId endpoint, IReadOnlyList<IEndpointAddressAnnouncer> announcers)
    {
       _endpoint = endpoint;
       _announcers = announcers;
    }
+
+   ///<summary>Completes when <see cref="ExpectSuccessor"/> is called, unless <see cref="Retract"/> has been called before.</summary>
+   internal Task SuccessorExpected => _successorExpected.Task;
 
    internal bool IsAnnounced => _monitor.Locked(() => _announcedAddress != null);
 
@@ -32,10 +37,16 @@ sealed class EndpointAddressAnnouncement
       if(_announcedAddress is {} address) AnnounceAddress(address);
    });
 
-   internal void ExpectSuccessor(TimeSpan successorAnnouncementTimeout) => _monitor.Locked(() => _successorAnnouncementTimeout = successorAnnouncementTimeout);
+   internal void ExpectSuccessor(TimeSpan successorAnnouncementTimeout) => _monitor.Locked(() =>
+   {
+      if(_isRetracted) return;
+      _successorAnnouncementTimeout = successorAnnouncementTimeout;
+      _successorExpected.TrySetResult();
+   });
 
    internal void Retract(Action<string> reportStopPhase) => _monitor.Locked(() =>
    {
+      _isRetracted = true;
       if(_announcedAddress is not {} address) return;
       _announcedAddress = null;
       foreach(var announcer in _announcers)

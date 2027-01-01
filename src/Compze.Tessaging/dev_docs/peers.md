@@ -196,10 +196,12 @@ may have changed, so it isn't polled. The most common reason for a wait is that 
 no route for a few seconds.
 
 **A call can also find a route to an endpoint that can't execute it any more.** If the call certainly wasn't executed,
-`_private.WaitingTypermediaSend` waits for another route, and sends it again. The
-`Transport.PeerExchangeFailedException` shows which case it is:
+or is a tuery that the endpoint cancelled, `_private.WaitingTypermediaSend` waits for another route, and sends it again.
+The `Transport.PeerExchangeFailedException` shows which case it is:
 
-- **The endpoint rejected the call because it is stopping** (`PeerExchangeFailedException.IsPeerStopping`).
+- **The endpoint rejected the call because it is stopping,** or cancelled a slow tuery because it hands over to its
+  successor (`PeerExchangeFailedException.IsPeerStopping`). See [slow tueries in a
+  handover](how-an-endpoint-stops-serving-its-callers.md#slow-tueries-in-a-handover).
   `ITypermediaRouter.CloseTypermediaRoute` closes the route permanently, because an endpoint that is stopping never
   continues.
 - **No process could be reached at the endpoint's address** (`PeerExchangeFailedException.IsPeerUnreachable`). This
@@ -224,7 +226,7 @@ the tuery.
 
 - **It is the endpoint's handler-availability timeout,** 30 seconds unless it is declared with
   `EndpointBuilder.SetHandlerAvailabilityTimeout`. All waits of one call share it. The time in which an endpoint has the
-  call before it rejects it doesn't count. The time in which connecting fails does count
+  call before it rejects or cancels it doesn't count. The time in which connecting fails does count
   (`HandlerAvailabilityTimeout.Countdown`).
 - **It is the same whether the handler's endpoint is known and down, or no endpoint that handles the type is known**
   (Magnus, 2026-07-17). Only the exception differs.

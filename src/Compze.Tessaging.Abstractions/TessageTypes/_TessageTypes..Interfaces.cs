@@ -118,8 +118,9 @@ public interface IRemotableTommand : ITommand, IRemotableTessage;
 /// <see cref="INonTransactionalTypermediaTommand{TResult}"/>.</summary>
 public interface IRemotableTommand<out TResult> : ITommand<TResult>, IRemotableTommand where TResult : class;
 ///<summary>A tuery that can be sent to other endpoints. It is executed by the endpoint that handles its type.</summary>
-///<remarks>Its handler must only read, since it can run twice for one call: if the connection is lost before the<br/>
-/// result arrives, the tuery is sent once more.</remarks>
+///<remarks>Its handler must only read, since it can run more than once for one call: the tuery is sent again if the<br/>
+/// connection is lost before the result arrives, or if the endpoint cancels the tuery because it hands over to its<br/>
+/// successor.</remarks>
 public interface IRemotableTuery<out TResult> : ITuery<TResult>, IRemotableTessage where TResult : class;
 
 ///<summary>An <see cref="IRemotableTuery{TResult}"/> that creates its own result, so it is not sent to an endpoint<br/>

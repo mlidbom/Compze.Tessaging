@@ -71,8 +71,10 @@ public interface IEndpoint : IAsyncDisposable
    /// <para>Disposing the endpoint also stops it. Call this method first if the container's components must be<br/>
    /// disposed on a specific thread, such as a UI thread. Calling it again waits for the same stop.</para>
    /// <para>The endpoint finishes the calls and tessages that it has received, and the tevents queued for its<br/>
-   /// observers. Calls that arrive later are rejected, and their callers wait for the endpoint's next process.<br/>
-   /// Some tessages stay in the inbox until the endpoint's next start: those that wait to be retried and those<br/>
+   /// observers. Calls that arrive later are rejected, and their callers wait for the endpoint's next process. If<br/>
+   /// another process has requested the endpoint (<see cref="ExactlyOnceEndpointBuilder.EnableProcessHandover"/>),<br/>
+   /// slow tueries are cancelled, as by <see cref="HandOverToSuccessorAsync"/>.</para>
+   /// <para>Some tessages stay in the inbox until the endpoint's next start: those that wait to be retried and those<br/>
    /// ordered behind them, those in an offline partition (<see cref="TessageBus.IOrderingPartitions"/>), and the<br/>
    /// tommands of nontransactional handlers, whose running handling attempts are cancelled at once.</para>
    /// <para>Before you call this method, stop the application's own work that uses the endpoint. The stop waits<br/>
@@ -102,9 +104,18 @@ public interface IEndpoint : IAsyncDisposable
    /// <see cref="StopAsync"/>. If the endpoint has already begun to stop and has retracted its address, this<br/>
    /// method only waits for that stop.</para>
    /// <para>Endpoints and <see cref="Typermedia.Client.TypermediaClient"/>s that call the endpoint wait for the<br/>
-   /// new instance however this one was stopped. An endpoint that declares<br/>
-   /// <see cref="ExactlyOnceEndpointBuilder.EnableProcessHandover"/> does the same by itself when it hands itself<br/>
-   /// over.</para>
+   /// new instance however this one was stopped.</para>
+   /// <para>Unlike <see cref="StopAsync"/>, this method does not wait for slow tueries. It cancels those from other<br/>
+   /// endpoints and <see cref="Typermedia.Client.TypermediaClient"/>s that are still running one second after the<br/>
+   /// stop began. Their callers then wait for the new instance, and send the tueries to it. The result of a handler<br/>
+   /// that finishes despite the cancellation is returned. So the handler of a slow tuery must observe its token:<br/>
+   /// otherwise, the stop waits until the handler has ended, or until the stop is forced. Tommands, and tueries<br/>
+   /// that the endpoint sent to itself, are finished as by <see cref="StopAsync"/>.</para>
+   /// <para>A tuery that was cancelled throws a <see cref="Typermedia.TessageNotExecutedException"/> if its caller<br/>
+   /// cannot reach the new instance before its handler-availability timeout or the call's deadline expires, or if<br/>
+   /// the calling endpoint is stopping too.</para>
+   /// <para>An endpoint that declares <see cref="ExactlyOnceEndpointBuilder.EnableProcessHandover"/> does all this<br/>
+   /// by itself when it hands itself over.</para>
    ///</remarks>
    ///<param name="successorAnnouncementTimeout">How long after this instance has retracted its address the new one<br/>
    /// may take to announce the endpoint. Must be positive.</param>

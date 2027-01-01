@@ -4,6 +4,26 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+- **Changed: a slow tuery no longer delays an endpoint that hands over to its successor.** The endpoint cancels the tueries from other endpoints and
+  `TypermediaClient`s that are still running one second after its stop began. Their callers wait for the successor, and send the tueries to it. Before, the
+  stop waited for each tuery to end, for up to 30 seconds. An endpoint hands over when the application calls `IEndpoint.HandOverToSuccessorAsync`, and when
+  another process requests an endpoint that declares `ExactlyOnceEndpointBuilder.EnableProcessHandover`.
+  - **What you need to do:** let each tuery handler that can run for more than a second observe its `CancellationToken`. It gets the token as a parameter, or
+    from `IRemoteTypermediaCall.CancellationToken`. If a handler ignores the token, the stop still waits for it, as before.
+  - **What the handler throws after the cancellation doesn't matter.** Whatever the exception is, the tuery is sent to the successor. If the handler returns a
+    result despite the cancellation, the caller gets this result.
+  - **Unchanged:** tommands of all kinds, tueries that end within the second, tueries that an endpoint sends to itself, and every stop without a successor.
+  - **A tuery that the endpoint cancels can now fail, although it got its result before,** with a `TessageNotExecutedException`, such as a
+    `HandlerUnavailableException`. Its handler may have run in part, and you can safely repeat the tuery. It can fail in these cases:
+    - No successor comes before the caller's handler-availability timeout expires, 30 seconds by default.
+    - The call's deadline expires before the tuery could be sent to the successor. If it expires while the successor executes the tuery, the tuery throws a
+      `TessageOutcomeUnknownException`.
+    - The calling endpoint is stopping too. The tuery then fails at once.
+    - The stop waits for the tuery's caller, as when the endpoint executes a tommand whose handler calls another endpoint, and that endpoint sends a tuery
+      back. The stop is then forced after 30 seconds.
+
 ## 0.122.0-alpha
 
 - **Requires Compze.Abstractions 0.113.0-alpha (was 0.112.0-alpha), in which entities have value equality:** two instances of a class that

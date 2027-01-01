@@ -20,10 +20,12 @@ sealed class VocabEndpoint : ExactlyOnceEndpointDeclaration<VocabEndpoint>, IEnd
    readonly Func<bool> _shouldFailAppend;
    readonly Func<IReadOnlyList<int>> _getClaimAppendNumbers;
    readonly IThreadGate _claimCallbackGate;
+   readonly IThreadGate _meaningTueryGate;
+   readonly Action _onMeaningTueryEnded;
    readonly Func<IRootResolver, CancellationToken, Task>? _handoverRequestCallback;
    readonly TimeProvider _clock;
 
-   internal VocabEndpoint(SharedVocab vocab, WaitTimeout? handoverTimeout, IThreadGate containerDisposalGate, IThreadGate appendAttemptGate, Func<bool> shouldFailAppend, Func<IReadOnlyList<int>> getClaimAppendNumbers, IThreadGate claimCallbackGate, Func<IRootResolver, CancellationToken, Task>? handoverRequestCallback, TimeProvider clock)
+   internal VocabEndpoint(SharedVocab vocab, WaitTimeout? handoverTimeout, IThreadGate containerDisposalGate, IThreadGate appendAttemptGate, Func<bool> shouldFailAppend, Func<IReadOnlyList<int>> getClaimAppendNumbers, IThreadGate claimCallbackGate, IThreadGate meaningTueryGate, Action onMeaningTueryEnded, Func<IRootResolver, CancellationToken, Task>? handoverRequestCallback, TimeProvider clock)
    {
       _vocab = vocab;
       _handoverTimeout = handoverTimeout;
@@ -32,6 +34,8 @@ sealed class VocabEndpoint : ExactlyOnceEndpointDeclaration<VocabEndpoint>, IEnd
       _shouldFailAppend = shouldFailAppend;
       _getClaimAppendNumbers = getClaimAppendNumbers;
       _claimCallbackGate = claimCallbackGate;
+      _meaningTueryGate = meaningTueryGate;
+      _onMeaningTueryEnded = onMeaningTueryEnded;
       _handoverRequestCallback = handoverRequestCallback;
       _clock = clock;
    }
@@ -54,7 +58,18 @@ sealed class VocabEndpoint : ExactlyOnceEndpointDeclaration<VocabEndpoint>, IEnd
       });
 
    protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) =>
-      handle.ForTuery((VocabMeaningTuery _) => new VocabMeaningResource(_vocab.Meaning));
+      handle.ForTuery<VocabMeaningTuery, VocabMeaningResource>(async (_, _, cancellationToken) =>
+      {
+         try
+         {
+            await _meaningTueryGate.AwaitPassThroughAsync(cancellationToken);
+            return new VocabMeaningResource(_vocab.Meaning);
+         }
+         finally
+         {
+            _onMeaningTueryEnded();
+         }
+      });
 
    protected override void Declare(ExactlyOnceEndpointBuilder endpoint)
    {

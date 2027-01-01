@@ -70,8 +70,9 @@ lists no address for the endpoint. This doesn't affect other endpoints: they wai
 that [looks up the endpoint](#calling-endpoints-from-a-process-that-hosts-none), and starts it if it isn't running, would find no
 address and start a second instance.
 
-- **To prevent this, stop the endpoint with `HandOverToSuccessorAsync`.** It stops the endpoint as `StopAsync` does, and marks in the
-  registry that a successor will start. The mark is removed when the successor announces the endpoint, or when the time that you pass has
+- **To prevent this, stop the endpoint with `HandOverToSuccessorAsync`.** It stops the endpoint as `StopAsync` does, except that it
+  [cancels slow tueries](readiness-and-waiting-sends.md#slow-tueries-in-a-handover), and marks in the registry that a successor will
+  start. The mark is removed when the successor announces the endpoint, or when the time that you pass has
   expired. It remains if the old process exits before that.
 - **An exactly-once endpoint that hands over between processes sets the mark automatically** when its successor requests the endpoint.
   The mark then expires after the `timeout` that the stopping endpoint passed to `EnableProcessHandover`. See

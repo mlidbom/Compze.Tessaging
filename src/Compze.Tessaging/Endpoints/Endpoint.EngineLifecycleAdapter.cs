@@ -13,6 +13,8 @@ public abstract partial class Endpoint
 {
    sealed class EngineLifecycleAdapter : IEndpointLifecycle
    {
+      static readonly TimeSpan SlowTueryThreshold = TimeSpan.FromSeconds(1);
+
       readonly Endpoint _endpoint;
       readonly IReadOnlyList<Type> _dynamicObserverSubscriptionTypes;
 
@@ -48,6 +50,28 @@ public abstract partial class Endpoint
                       $"This endpoint does not subscribe to {observer.SubscribedTeventType.FullName} for dynamic observers, so a dynamic observer of that type is rejected. An endpoint advertises its subscriptions to its peers only when it starts, so the observer would silently miss all tevents of the type that other endpoints publish. This applies even if only this endpoint publishes the type, because the endpoint cannot determine that. Subscribe to the type, or to a tevent type that it is compatible with, when you build the endpoint: endpoint.{nameof(EndpointBuilder.SubscribeForDynamicObservers)}<{observer.SubscribedTeventType.Name}>().");
 
       public async Task RunStopPhasesAsync(LocalTessagingEngine.StopOperation stop, Func<Action<IReadOnlyList<string>>, Task> runEngineStopPhasesAsync)
+      {
+         using var slowTueryHandoverEnd = new CancellationTokenSource();
+         var slowTueryHandover = HandOverSlowTueriesAsync(slowTueryHandoverEnd.Token);
+         try { await StopEndpointAsync(stop, runEngineStopPhasesAsync).caf(); }
+         finally
+         {
+            await slowTueryHandoverEnd.CancelAsync().caf();
+            await stop.RunPhaseAsync("ending the handover of slow tueries", () => slowTueryHandover).caf();
+         }
+      }
+
+      ///<summary>If the endpoint expects a successor, cancels the tueries of other endpoints and clients that are still running<br/>
+      /// <see cref="SlowTueryThreshold"/> after the stop began. Their callers then send them to the successor. So a slow tuery<br/>
+      /// doesn't delay the handover.</summary>
+      async Task HandOverSlowTueriesAsync(CancellationToken end)
+      {
+         await Task.WhenAll(Task.Delay(SlowTueryThreshold, _endpoint._requestHandlers.Clock, end),
+                            _endpoint._addressAnnouncement.SuccessorExpected.WaitAsync(end)).caf(ConfigureAwaitOptions.SuppressThrowing);
+         if(!end.IsCancellationRequested) await _endpoint._requestHandlers.CancelRemoteTueriesForHandoverAsync().caf();
+      }
+
+      async Task StopEndpointAsync(LocalTessagingEngine.StopOperation stop, Func<Action<IReadOnlyList<string>>, Task> runEngineStopPhasesAsync)
       {
          var endpoint = _endpoint;
          stop.ReportPhase("registering cancellation for admitted calls and inbox handlers");

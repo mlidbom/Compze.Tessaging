@@ -4,6 +4,13 @@ All notable changes to Compze.Tessaging.Abstractions will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+- **The handler of an `IRemotableTuery<TResult>` can now also run again when its endpoint hands over to a successor.** The endpoint cancels a slow tuery, and
+  the caller sends it to the successor. As before, a tuery's handler must only read. See
+  [the changelog of Compze.Tessaging](https://github.com/mlidbom/Compze.Tessaging/blob/main/src/Compze.Tessaging/CHANGELOG.md). This package's own API and
+  behavior are unchanged.
+
 ## 0.122.0-alpha
 
 - **Requires Compze.Abstractions 0.113.0-alpha (was 0.112.0-alpha), in which entities have value equality:** two instances of a class that

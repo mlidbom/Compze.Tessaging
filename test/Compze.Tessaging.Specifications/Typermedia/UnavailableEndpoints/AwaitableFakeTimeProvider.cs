@@ -3,7 +3,7 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace Compze.Tessaging.Specifications.Typermedia.UnavailableEndpoints;
 
-sealed class CallerClock : FakeTimeProvider
+sealed class AwaitableFakeTimeProvider : FakeTimeProvider
 {
    static readonly WaitTimeout TimedWaitTimeout = WaitTimeout.Seconds(30);
 
@@ -23,7 +23,7 @@ sealed class CallerClock : FakeTimeProvider
    internal async Task AwaitTimedWaitAsync(TimeSpan remaining)
    {
       if(!await _monitor.TryAwaitAsync(() => _timedWaits.Any(it => it.EndsAt == GetUtcNow() + remaining), waitTimeout: TimedWaitTimeout))
-         throw new TimeoutException($"No wait with {remaining} left began on the Caller's clock.");
+         throw new TimeoutException($"No wait with {remaining} left began on this clock.");
    }
 
    public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
@@ -42,9 +42,9 @@ sealed class CallerClock : FakeTimeProvider
 
    void OnEnded(TimedWait timedWait) => _monitor.Update(() => { _timedWaits.Remove(timedWait); });
 
-   sealed class TimedWait(CallerClock clock, DateTimeOffset endsAt, ITimer timer) : ITimer
+   sealed class TimedWait(AwaitableFakeTimeProvider clock, DateTimeOffset endsAt, ITimer timer) : ITimer
    {
-      readonly CallerClock _clock = clock;
+      readonly AwaitableFakeTimeProvider _clock = clock;
       readonly ITimer _timer = timer;
       internal DateTimeOffset EndsAt { get; } = endsAt;
 

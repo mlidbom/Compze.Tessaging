@@ -14,7 +14,7 @@ abstract class Caller : IAsyncDisposable
 {
    internal static readonly TimeSpan HandlerTimeout = TimeSpan.FromMinutes(1);
 
-   internal static Caller Create(CallerClock clock, ControlledEndpointDiscovery discovery) =>
+   internal static Caller Create(AwaitableFakeTimeProvider clock, ControlledEndpointDiscovery discovery) =>
       PCTForEachCallerAttribute.Caller == CallerKind.Endpoint ? new CallingEndpoint(clock, discovery) : new CallingClient(clock, discovery);
 
    internal abstract IRemotableTypermediaNavigator Navigator { get; }
@@ -32,7 +32,7 @@ abstract class Caller : IAsyncDisposable
 
 sealed class CallingEndpoint : Caller
 {
-   internal CallingEndpoint(CallerClock clock, ControlledEndpointDiscovery discovery)
+   internal CallingEndpoint(AwaitableFakeTimeProvider clock, ControlledEndpointDiscovery discovery)
    {
       Declaration = new CallerDeclaration(clock);
       Endpoint = Declaration.Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), new DiscoveryEnvironment(discovery));
@@ -52,11 +52,11 @@ sealed class CallingEndpoint : Caller
 
 sealed class CallingClient : Caller
 {
-   readonly CallerClock _clock;
+   readonly AwaitableFakeTimeProvider _clock;
    readonly TypermediaClient _client;
    readonly HashSet<EndpointAddress> _discovered = [];
 
-   internal CallingClient(CallerClock clock, ControlledEndpointDiscovery discovery)
+   internal CallingClient(AwaitableFakeTimeProvider clock, ControlledEndpointDiscovery discovery)
    {
       _clock = clock;
       _client = MatrixTypermediaClient.Build(discovery.Registry, registrar =>

@@ -6,6 +6,8 @@ An endpoint can stop while others call it, for example when a new process replac
   certainly wasn't executed. A call that wasn't executed is sent again, to the endpoint's next process: see [waiting
   sends](peers.md#waiting-sends). So posting a tommand never fails because of the moment during a stop at which it is
   posted.
+- **The exception:** in a handover, a slow tuery is cancelled, and its caller sends it to the successor. See [slow
+  tueries in a handover](#slow-tueries-in-a-handover).
 - **How this is ensured:** the server never closes a connection on which there may be unread data. It notifies the
   client that it is stopping, and the client closes the connection.
 
@@ -25,8 +27,9 @@ An endpoint can stop while others call it, for example when a new process replac
    wait in its queue, and all new ones, end as rejected by a stopping endpoint (`ClientConnection.TryEnqueue`). The
    client still sends cancellations for calls that are in flight. Otherwise, the stop would wait for work that nobody
    needs.
-3. **The server continues to read and to respond.** It finishes the requests that it had admitted, and sends their
-   responses. It reads the requests that were on their way, and rejects them.
+3. **The server continues to read and to respond.** It finishes the requests that it had admitted, except [slow tueries
+   in a handover](#slow-tueries-in-a-handover), and sends their responses. It reads the requests that were on their way,
+   and rejects them.
 4. **The client closes the connection** when it has the response to each of its requests. If it has none in flight, it
    closes the connection immediately.
 5. **When all admitted requests have been executed, the server stops listening.** It ends the connections that it hasn't
@@ -56,6 +59,49 @@ An endpoint can stop while others call it, for example when a new process replac
   connections.
 - **Why the server stops listening before it waits.** Discovery queries a stopping process again every second, on a new
   connection. These connections could extend the wait to the whole five seconds.
+
+## Slow tueries in a handover
+
+If a successor is expected, the stop cancels the tueries from other endpoints and clients that are still running one
+second after it began (`Endpoint.EngineLifecycleAdapter.HandOverSlowTueriesAsync`). It responds with
+`TransportOutcome.StoppingBeforeExecution`, as to a call that arrives after the stop began. So the caller waits for the
+successor, and sends the tuery to it. Magnus decided this on 2027-01-01. Before that, one slow tuery could delay a
+handover by up to 30 seconds.
+
+**When a successor is expected:** from the call of `EndpointAddressAnnouncement.ExpectSuccessor`, unless the address has
+already been retracted. The same call makes the registry mark the handover, so the two always agree. It has two callers:
+
+- `IEndpoint.HandOverToSuccessorAsync`, also if a stop without a successor has already begun
+- an endpoint that declares `ExactlyOnceEndpointBuilder.EnableProcessHandover`, when another process requests it. If the
+  application itself stops the endpoint after that, a successor is still expected.
+
+**The reasons:**
+
+- **Why only tueries.** They only read, so the successor can execute them from the start. All tommands finish.
+- **Why not the tueries that the endpoint sends to itself.** `TypermediaLoopback` never sends a call again. They finish.
+- **Why only after one second.** Most tueries take milliseconds, and return their result.
+- **Why the second doesn't wait for the address to be retracted.** The stop first waits for the work that the
+  application declared with `ExactlyOnceEndpointBuilder.OnHandoverRequested`. That work can wait for the slow tuery
+  itself, and then only the cancellation ends both.
+- **Why the result of a handler that finishes despite the cancellation is returned.** The caller still waits for the
+  response, and the successor doesn't have to execute the tuery again. After the other reasons to cancel a call, nobody
+  waits any longer, so its result is discarded (`RemoteCallLifetime.ThrowIfResultIsDiscarded`).
+- **Why every exception that the handler throws after the cancellation counts as cancelled.** A handler can wrap the
+  cancellation in an exception of its own. If the failure is real, the successor's handler fails too. The exception is
+  logged as information.
+- **Why a forced stop that comes later changes nothing.** The first reason to cancel a call applies
+  (`RemoteCallLifetime.End`). The forced stop closes the connection, so the caller sends the tuery once more.
+
+**A handler that ignores its token** blocks the stop until it has finished, or until the stop is forced after 30
+seconds.
+
+**The tueries that can fail because of this,** although they would get their result in a stop without a successor:
+
+- No successor comes in time.
+- The call's deadline is too short for the wait and for a second execution.
+- The caller is stopping too, so it doesn't wait for a successor.
+- The stop waits for the tuery's caller. For example, the endpoint executes a tommand whose handler calls another
+  endpoint, and that endpoint sends a tuery back. The stop is then forced after 30 seconds.
 
 ## When a caller still doesn't know whether a call was executed
 
@@ -122,5 +168,10 @@ again. The order is preserved, because only one is in flight at a time.
   `UnavailableEndpoints.When_a_call_or_its_reply_is_on_its_way_as_the_endpoint_finishes_its_stop`.
 - **An exactly-once delivery, or its acknowledgement, at the last moment:**
   `ExactlyOnce.When_a_receiver_stops_while_a_delivery_or_its_acknowledgement_is_on_its_way`.
+- **Slow tueries in a handover:** `UnavailableEndpoints.When_an_endpoint_hands_over_while_it_executes_a_tuery`,
+  `UnavailableEndpoints.When_an_endpoint_whose_registry_blocks_its_start_stops_and_is_then_told_to_hand_over` and
+  `ProcessHandover.Given_a_running_instance_of_an_endpoint_that_hands_over_and_is_executing_a_peers_slow_tuery`.
+- **Slow tueries in other stops:**
+  `UnavailableEndpoints.When_an_endpoint_stops_without_a_successor_while_it_executes_a_tuery`.
 - **Callers that post without a pause while the endpoint is replaced,** over named pipes and TCP:
   `Typermedia.When_an_endpoint_is_replaced_again_and_again_while_tommands_are_posted_without_a_pause`.

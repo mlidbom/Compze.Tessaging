@@ -23,7 +23,7 @@ public abstract class CallerSpecification : UniversalTestBase
    }
 
    private protected List<IAsyncDisposable> Disposables { get; } = [];
-   private protected CallerClock Clock { get; } = new();
+   private protected AwaitableFakeTimeProvider Clock { get; } = new();
    private protected ControlledEndpointDiscovery Discovery { get; }
    private protected Caller Caller { get; }
    private protected IRemotableTypermediaNavigator Navigator => Caller.Navigator;

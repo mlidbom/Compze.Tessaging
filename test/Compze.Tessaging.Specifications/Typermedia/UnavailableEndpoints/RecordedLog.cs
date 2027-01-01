@@ -23,8 +23,10 @@ sealed class RecordedLog : ILogBackend, IDisposable
       _backend.Write(line);
    }
 
-   internal IEnumerable<LogLine> GetLinesAboveDebugLevel(EndpointAddress address) =>
-      _lines.Where(it => it.Level is not (LogLevel.Debug or LogLevel.Trace) && $"{it.RenderedMessage()} {it.Exception}".Contains(address.Uri.ToString(), StringComparison.Ordinal));
+   internal IEnumerable<LogLine> GetLinesAboveDebugLevel(EndpointAddress address) => GetLinesAboveDebugLevel(address.Uri.ToString());
+
+   internal IEnumerable<LogLine> GetLinesAboveDebugLevel(string text) =>
+      _lines.Where(it => it.Level is not (LogLevel.Debug or LogLevel.Trace) && $"{it.RenderedMessage()} {it.Exception}".Contains(text, StringComparison.Ordinal));
 
    public void Dispose()
    {

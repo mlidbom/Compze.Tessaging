@@ -13,10 +13,12 @@ public abstract class ReplacedServerSpecification : CallerSpecification
 
    protected virtual Task<EndpointAddress> GetDiscoveredAddressAsync(BestEffortEndpoint server) => Task.FromResult(server.Address!);
 
+   private protected virtual Task<ServerInstance> StartServerAsync() => StartServerInstanceAsync(ServerClock);
+
    protected override async Task InitializeAsyncInternal()
    {
       await base.InitializeAsyncInternal();
-      Server = await StartServerInstanceAsync(ServerClock);
+      Server = await StartServerAsync();
       await DiscoverAsync(new ControlledEndpointDiscovery.Peer(Server.Endpoint, typeof(NumberTuery), await GetDiscoveredAddressAsync(Server.Endpoint)));
    }
 

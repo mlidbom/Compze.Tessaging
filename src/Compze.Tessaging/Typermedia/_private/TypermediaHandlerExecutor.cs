@@ -30,7 +30,7 @@ class TypermediaHandlerExecutor
       return _scopeFactory.ExecuteInIsolatedScope(scope =>
       {
          scope.Resolve<RemoteTypermediaCall>().Initialize(call);
-         return RunHandler(() => handler.Run(tuery, scope), call.Token);
+         return RunHandler(() => handler.Run(tuery, scope), call);
       });
    }
 
@@ -41,7 +41,7 @@ class TypermediaHandlerExecutor
       return await _scopeFactory.ExecuteInIsolatedScopeAsync(scope =>
       {
          scope.Resolve<RemoteTypermediaCall>().Initialize(call);
-         return RunHandlerAsync(() => handler.RunAsync(tuery, scope, call.Token), call.Token);
+         return RunHandlerAsync(() => handler.RunAsync(tuery, scope, call.Token), call);
       }).caf();
    }
 
@@ -119,14 +119,14 @@ class TypermediaHandlerExecutor
       _scopeFactory.ExecuteInIsolatedScope(scope =>
       {
          scope.Resolve<RemoteTypermediaCall>().Initialize(call);
-         return prepareResult(RunHandler(() => handler(scope), call.Token));
+         return prepareResult(RunHandler(() => handler(scope), call));
       });
 
    async Task<string> ExecuteNonTransactionalHandlerAsync<TResult>(Func<IScopeResolver, Task<TResult>> handler, Func<TResult, string> prepareResult, RemoteCallLifetime call) =>
       await _scopeFactory.ExecuteInIsolatedScopeAsync(async scope =>
       {
          scope.Resolve<RemoteTypermediaCall>().Initialize(call);
-         return prepareResult(await RunHandlerAsync(() => handler(scope), call.Token).caf());
+         return prepareResult(await RunHandlerAsync(() => handler(scope), call).caf());
       }).caf();
 
    const int MaxHandlingAttempts = 5;
@@ -141,7 +141,7 @@ class TypermediaHandlerExecutor
             return _scopeFactory.ExecuteUnitOfWork(unitOfWork =>
             {
                unitOfWork.Resolve<RemoteTypermediaCall>().Initialize(call);
-               var result = RunHandler(() => handler(unitOfWork), call.Token);
+               var result = RunHandler(() => handler(unitOfWork), call);
                var reply = prepareResult(result);
                call.Token.ThrowIfCancellationRequested();
                return reply;
@@ -164,7 +164,7 @@ class TypermediaHandlerExecutor
             return await _scopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork =>
             {
                unitOfWork.Resolve<RemoteTypermediaCall>().Initialize(call);
-               var result = await RunHandlerAsync(() => handler(unitOfWork), call.Token).caf();
+               var result = await RunHandlerAsync(() => handler(unitOfWork), call).caf();
                var reply = prepareResult(result);
                call.Token.ThrowIfCancellationRequested();
                return reply;
@@ -181,23 +181,23 @@ class TypermediaHandlerExecutor
       !call.Token.IsCancellationRequested && exception.IsRetryable && --remainingAttempts > 0;
 
 #pragma warning disable CA1031 // Carry the actual handler failure across unit-of-work disposal. A commit or rollback failure supersedes it.
-   TResult RunHandler<TResult>(Func<TResult> handler, CancellationToken token)
+   TResult RunHandler<TResult>(Func<TResult> handler, RemoteCallLifetime call)
    {
-      token.ThrowIfCancellationRequested();
+      call.Token.ThrowIfCancellationRequested();
       TResult result;
       try { result = handler(); }
-      catch(Exception failure) when(!token.IsCancellationRequested) { throw new TypermediaHandlerFailureException(failure, isRetryable: IsDeadlockVictim(failure)); }
-      token.ThrowIfCancellationRequested();
+      catch(Exception failure) when(!call.Token.IsCancellationRequested) { throw new TypermediaHandlerFailureException(failure, isRetryable: IsDeadlockVictim(failure)); }
+      call.ThrowIfResultIsDiscarded();
       return result;
    }
 
-   async Task<TResult> RunHandlerAsync<TResult>(Func<Task<TResult>> handler, CancellationToken token)
+   async Task<TResult> RunHandlerAsync<TResult>(Func<Task<TResult>> handler, RemoteCallLifetime call)
    {
-      token.ThrowIfCancellationRequested();
+      call.Token.ThrowIfCancellationRequested();
       TResult result;
       try { result = await handler().caf(); }
-      catch(Exception failure) when(!token.IsCancellationRequested) { throw new TypermediaHandlerFailureException(failure, isRetryable: IsDeadlockVictim(failure)); }
-      token.ThrowIfCancellationRequested();
+      catch(Exception failure) when(!call.Token.IsCancellationRequested) { throw new TypermediaHandlerFailureException(failure, isRetryable: IsDeadlockVictim(failure)); }
+      call.ThrowIfResultIsDiscarded();
       return result;
    }
 #pragma warning restore CA1031

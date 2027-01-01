@@ -23,8 +23,10 @@ namespace Compze.Tessaging.Typermedia;
 /// <see cref="TessageOutcomeUnknownException"/>, with a <see cref="TimeoutException"/> as its inner exception.<br/>
 /// Cancelling the token throws a <see cref="RemoteCallCanceledException"/>. A handler that throws causes a<br/>
 /// <see cref="TessageHandlerFailedException"/>.</para>
-/// <para>If the connection is lost before the result arrives, a tuery is sent once more. A tommand that may have<br/>
-/// been executed is never sent again: the call throws a <see cref="TessageOutcomeUnknownException"/>.</para>
+/// <para>If the connection is lost before the result arrives, a tuery is sent once more. If the endpoint that<br/>
+/// executes a tuery cancels it because it hands over to its successor, the tuery is sent to the successor. A<br/>
+/// tommand that may have been executed is never sent again: the call throws a<br/>
+/// <see cref="TessageOutcomeUnknownException"/>.</para>
 /// <para>A call inside a transaction throws, since what it does could not be part of the transaction.</para>
 /// <para>The synchronous methods block the calling thread, and need no thread-pool thread. If the calling endpoint<br/>
 /// handles the type itself, they run its handler on the calling thread, and throw an<br/>

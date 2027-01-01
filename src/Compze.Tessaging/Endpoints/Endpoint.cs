@@ -248,8 +248,7 @@ public abstract partial class Endpoint : IEndpoint
 
    Task RetractAddressAsync(Action<string> reportStopPhase)
    {
-      if(!_addressAnnouncement.IsAnnounced) return Task.CompletedTask;
-      this.Log().Info($"Endpoint '{_configuration.Name}' ({Id}) retracting address");
+      if(_addressAnnouncement.IsAnnounced) this.Log().Info($"Endpoint '{_configuration.Name}' ({Id}) retracting address");
       _addressAnnouncement.Retract(reportStopPhase);
       return Task.CompletedTask;
    }

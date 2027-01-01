@@ -141,7 +141,8 @@ One response is written at a time, in the order in which the executions finish.
   are outstanding on it are cancelled. This doesn't affect exactly-once tessages that the inbox is storing, or
   best-effort tevents that have been admitted.
 - **When the endpoint stops,** it stops admitting requests before it retracts its address. It rejects new requests, and
-  those that haven't started, with `TransportOutcome.StoppingBeforeExecution`. It writes one stop notice on each
+  those that haven't started, with `TransportOutcome.StoppingBeforeExecution`. It uses the same outcome for a slow tuery
+  that it cancels in a handover, although the tuery's handler may have run in part. It writes one stop notice on each
   connection. If a connection is accepted later, it writes the notice immediately after the acceptance. After the
   notice, the client writes only cancellations, and closes the connection when every request that it has written has its
   response. The server's reader continues until then. The stop waits for the admitted executions, and then for up to

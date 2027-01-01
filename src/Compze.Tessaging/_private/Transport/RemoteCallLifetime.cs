@@ -6,7 +6,7 @@ namespace Compze.Tessaging._private.Transport;
 
 sealed class RemoteCallLifetime : IDisposable, IAsyncDisposable
 {
-   enum CancellationReason { None, Caller, Deadline, Endpoint }
+   enum CancellationReason { None, Caller, Deadline, Endpoint, Handover }
    enum TokenCancellationMode { Inline, ThreadPool, DedicatedThread }
    readonly CancellationTokenSource _source = new();
    readonly CancellationToken _caller;
@@ -14,23 +14,29 @@ sealed class RemoteCallLifetime : IDisposable, IAsyncDisposable
    readonly IDisposable _deadlineTimer;
    readonly CancellationTokenRegistration _callerRegistration;
    readonly CancellationTokenRegistration _stopRegistration;
+   readonly CancellationTokenRegistration _handoverRegistration;
    int _cancellationReason;
    Task? _cancellationTask;
    Thread? _cancellationThread;
    internal CancellationToken Token => _source.Token;
    internal bool DeadlineExpired => (CancellationReason)Volatile.Read(ref _cancellationReason) == CancellationReason.Deadline;
+
+   ///<summary>Whether the endpoint cancelled the call because it hands over to its successor. The caller still waits for the<br/>
+   /// response, unlike after the other reasons to cancel a call.</summary>
+   internal bool IsCancelledByHandover => (CancellationReason)Volatile.Read(ref _cancellationReason) == CancellationReason.Handover;
+
    internal RemoteCallBudget Budget { get; }
 
    internal static RemoteCallLifetime CreateForCaller(RemoteCallBudget budget, CancellationToken caller) =>
-      new(budget, TokenCancellationMode.Inline, caller, stopping: default);
+      new(budget, TokenCancellationMode.Inline, caller, stopping: CancellationToken.None, handover: CancellationToken.None);
 
-   internal static RemoteCallLifetime CreateForExecution(RemoteCallBudget budget, CancellationToken abandoned, CancellationToken stopping) =>
-      new(budget, TokenCancellationMode.ThreadPool, abandoned, stopping);
+   internal static RemoteCallLifetime CreateForExecution(RemoteCallBudget budget, CancellationToken abandoned, CancellationToken stopping, CancellationToken handover) =>
+      new(budget, TokenCancellationMode.ThreadPool, abandoned, stopping, handover);
 
    internal static RemoteCallLifetime CreateForSynchronousExecution(RemoteCallBudget budget, CancellationToken abandoned, CancellationToken stopping) =>
-      new(budget, TokenCancellationMode.DedicatedThread, abandoned, stopping);
+      new(budget, TokenCancellationMode.DedicatedThread, abandoned, stopping, handover: CancellationToken.None);
 
-   RemoteCallLifetime(RemoteCallBudget budget, TokenCancellationMode tokenCancellationMode, CancellationToken caller, CancellationToken stopping)
+   RemoteCallLifetime(RemoteCallBudget budget, TokenCancellationMode tokenCancellationMode, CancellationToken caller, CancellationToken stopping, CancellationToken handover)
    {
       Budget = budget;
       _caller = caller;
@@ -39,6 +45,7 @@ sealed class RemoteCallLifetime : IDisposable, IAsyncDisposable
       _deadlineTimer = RemoteCallTimer.Schedule(budget, () => End(CancellationReason.Deadline));
       _callerRegistration = caller.Register(() => End(CancellationReason.Caller));
       _stopRegistration = stopping.Register(() => End(CancellationReason.Endpoint));
+      _handoverRegistration = handover.Register(() => End(CancellationReason.Handover));
    }
 
    void End(CancellationReason reason)
@@ -61,6 +68,11 @@ sealed class RemoteCallLifetime : IDisposable, IAsyncDisposable
       }
    }
 
+   internal void ThrowIfResultIsDiscarded()
+   {
+      if(!IsCancelledByHandover) Token.ThrowIfCancellationRequested();
+   }
+
    internal bool IsCallCancellation(OperationCanceledException cancellation) => cancellation.CancellationToken == Token && Token.IsCancellationRequested;
 
    internal Exception CreateCallerException(OperationCanceledException cancellation) =>
@@ -81,6 +93,7 @@ sealed class RemoteCallLifetime : IDisposable, IAsyncDisposable
       _deadlineTimer.Dispose();
       _callerRegistration.Dispose();
       _stopRegistration.Dispose();
+      _handoverRegistration.Dispose();
       Volatile.Read(ref _cancellationThread)?.Join();
       _source.Dispose();
    }
@@ -91,6 +104,7 @@ sealed class RemoteCallLifetime : IDisposable, IAsyncDisposable
       _deadlineTimer.Dispose();
       await _callerRegistration.DisposeAsync().caf();
       await _stopRegistration.DisposeAsync().caf();
+      await _handoverRegistration.DisposeAsync().caf();
       try { if(_cancellationTask != null) await _cancellationTask.caf(); }
       finally { _source.Dispose(); }
    }

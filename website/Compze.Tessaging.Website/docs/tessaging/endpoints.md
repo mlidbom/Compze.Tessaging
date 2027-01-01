@@ -227,7 +227,8 @@ The time limits of a stop use the endpoint's clock, the `TimeProvider` that is r
 registers a `FakeTimeProvider` ends them by advancing it.
 
 - **A normal stop loses no calls.** The endpoint executes the calls from other endpoints and clients that had arrived when its
-  stop began, and waits until each caller has received its responses. Every later call waits for the endpoint's next process. See
+  stop began, and waits until each caller has received its responses. Only when it stops for a successor does it cancel slow
+  tueries, as described below. Every later call waits for the endpoint's next process. See
   [Calls during a restart](readiness-and-waiting-sends.md#calls-during-a-restart). If a caller's process hangs, the stop can take
   up to five seconds longer, within the 30 seconds. The endpoint then closes the connection, and logs a warning.
 - **A forced stop can leave calls without a response.** It closes every connection immediately. The caller of a tommand that
@@ -245,8 +246,13 @@ registers a `FakeTimeProvider` ends them by advancing it.
   [dynamic observers](observing-tevents.md#dynamic-observers).
 - **Stopping for a successor.** Use `IEndpoint.HandOverToSuccessorAsync(successorAnnouncementTimeout)` instead of `StopAsync`
   when a new instance of the endpoint will announce itself within that time, such as when an application restarts to update
-  itself. A program that looks up the endpoint in the interprocess registry meanwhile waits for the successor. See
-  [Processes on one machine](on-one-machine.md#handing-an-endpoint-over-to-its-successor).
+  itself. This has two effects:
+  - A program that looks up the endpoint in the interprocess registry meanwhile waits for the successor. See
+    [Processes on one machine](on-one-machine.md#handing-an-endpoint-over-to-its-successor).
+  - A slow tuery doesn't delay the stop. The endpoint cancels the tueries from other endpoints and clients that are still
+    running after one second, and their callers send them to the successor. This works only if the handler of a slow tuery
+    observes its cancellation token. See [Slow tueries in a handover](readiness-and-waiting-sends.md#slow-tueries-in-a-handover),
+    which also says when such a tuery can fail.
 
 ### When a stop times out or fails
 
@@ -299,8 +305,9 @@ Declare `EnableProcessHandover(timeout)` on an exactly-once endpoint to let a ne
 process that runs it, such as when a new version of an application replaces the running one:
 
 1. The new process starts the endpoint. It requests the endpoint from the running process, and waits for at most `timeout`.
-2. The running endpoint runs its `OnHandoverRequested` work, described below. It stops as with `StopAsync`, disposes its
-   container, and releases its process lock. Its `Stopped` task then completes, and the application can end the process.
+2. The running endpoint runs its `OnHandoverRequested` work, described below. It stops as with `HandOverToSuccessorAsync`, which
+   [cancels slow tueries](readiness-and-waiting-sends.md#slow-tueries-in-a-handover), disposes its container, and releases its
+   process lock. Its `Stopped` task then completes, and the application can end the process.
 3. The new process claims the endpoint. Everything that the old container held, such as a
    [memory image state store](~/Compze/Teventive/Taggregates/_docs/the-memory-image-state-store.md), is now free. The new
    process handles the tessages that the old one had not handled, in their order.

@@ -118,7 +118,7 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    ///<summary>Lets a new process take over the endpoint from the process that runs it, such as when a new version<br/>
    /// of the application replaces the running one. Can be called only once. When the new process starts the<br/>
    /// endpoint, the running process runs the work declared with <see cref="OnHandoverRequested"/>, stops the<br/>
-   /// endpoint as <see cref="IEndpoint.StopAsync"/> does, disposes its container, and completes<br/>
+   /// endpoint as <see cref="IEndpoint.HandOverToSuccessorAsync"/> does, disposes its container, and completes<br/>
    /// <see cref="IEndpoint.Stopped"/>. The start in the new process then continues.</summary>
    ///<remarks>
    /// <para>Both processes must declare it. Without it, a process cannot request the endpoint, and does not<br/>

@@ -23,7 +23,7 @@ sealed class VocabEndpointInstance : IAsyncDisposable
    {
       _vocab = vocab;
       var registerHandoverCallback = handoverTimeout != null || registerCallbackWithoutHandover;
-      _declaration = new VocabEndpoint(vocab, handoverTimeout, ContainerDisposalGate, AppendAttemptGate, () => FailAllAppendAttempts, () => ClaimAppendNumbers, ClaimCallbackGate,
+      _declaration = new VocabEndpoint(vocab, handoverTimeout, ContainerDisposalGate, AppendAttemptGate, () => FailAllAppendAttempts, () => ClaimAppendNumbers, ClaimCallbackGate, MeaningTueryGate, () => MeaningTueryEnded.TrySetResult(),
                                      registerHandoverCallback ? RunHandoverRequestCallbackAsync : null, Clock);
       Endpoint = _declaration.Build(root.CreateCloneContainerBuilder(), new Environment(registry));
    }
@@ -47,6 +47,10 @@ sealed class VocabEndpointInstance : IAsyncDisposable
    internal IThreadGate AppendAttemptGate { get; } = IThreadGate.NewOpen(WaitTimeout.Seconds(30), "append handling attempts");
 
    internal IThreadGate ClaimCallbackGate { get; } = IThreadGate.NewOpen(WaitTimeout.Seconds(30), "vocab storage endpoint claim callback");
+
+   internal IThreadGate MeaningTueryGate { get; } = IThreadGate.NewOpen(WaitTimeout.Seconds(60), "handling of a tuery for the vocab's meaning");
+
+   internal TaskCompletionSource MeaningTueryEnded { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
    internal bool FailAllAppendAttempts { get; set; }
 

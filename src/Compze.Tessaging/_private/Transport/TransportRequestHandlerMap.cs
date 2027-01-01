@@ -46,9 +46,13 @@ sealed class TransportRequestHandlerMap : IDisposable
    readonly RequestAdmission _loopback = new();
    readonly CancellationTokenSource _admissionClosed = new();
    readonly CancellationTokenSource _stopCalls = new();
+   readonly CancellationTokenSource _handOverTueries = new();
    internal CancellationToken AdmissionClosed => _admissionClosed.Token;
    internal CancellationToken ForcedStop { get; }
    internal Task CancelAdmittedCallsAsync() => _stopCalls.CancelAsync();
+
+   ///<summary>Cancels the tueries of other endpoints and clients, whose callers then send them to this endpoint's successor.</summary>
+   internal Task CancelRemoteTueriesForHandoverAsync() => _handOverTueries.CancelAsync();
 
    internal void CloseRemoteAdmission()
    {
@@ -97,7 +101,7 @@ sealed class TransportRequestHandlerMap : IDisposable
       catch(Exception exception)
 #pragma warning restore CA1031
       {
-         return CreateFailureResponse(request, exception);
+         return CreateFailureResponse(request, exception, isCancelledByHandover: false);
       }
    }
 
@@ -113,8 +117,8 @@ sealed class TransportRequestHandlerMap : IDisposable
       try
       {
          var response = admission == _loopback
-                           ? await Task.Run(() => ExecuteAsync(request, abandoned), CancellationToken.None).caf()
-                           : await ExecuteAsync(request, abandoned).caf();
+                           ? await Task.Run(() => ExecuteAsync(request, abandoned, handover: CancellationToken.None), CancellationToken.None).caf()
+                           : await ExecuteAsync(request, abandoned, handover: GetHandoverToken(request.Kind)).caf();
          replyTask = reply(response);
       }
       finally { admission.OnExecutionFinished(); }
@@ -124,17 +128,20 @@ sealed class TransportRequestHandlerMap : IDisposable
       await replyTask.caf();
    }
 
-   async Task<TransportResponse> ExecuteAsync(TransportRequest request, CancellationToken abandoned)
+   CancellationToken GetHandoverToken(TransportRequestKind kind) => kind == TransportRequestKind.TypermediaTuery ? _handOverTueries.Token : CancellationToken.None;
+
+   async Task<TransportResponse> ExecuteAsync(TransportRequest request, CancellationToken abandoned, CancellationToken handover)
    {
       if(request.Budget is { Expired: true }) return TransportResponse.Expired;
       if(!_handlers.TryGetValue(request.Kind, out var handler))
          return TransportResponse.Failure(TransportOutcome.RejectedBeforeExecution, "UnsupportedRequestKind", $"This endpoint does not serve {request.Kind}.");
 
+      RemoteCallLifetime? lifetime = null;
       try
       {
          if(request.Budget is not {} budget) return TransportResponse.Success(await handler(request, null, ForcedStop).caf());
          if(abandoned.IsCancellationRequested) return TransportResponse.Failure(TransportOutcome.RejectedBeforeExecution, "Cancelled", "The call was cancelled before it was executed.");
-         var lifetime = RemoteCallLifetime.CreateForExecution(budget, abandoned, _stopCalls.Token);
+         lifetime = RemoteCallLifetime.CreateForExecution(budget, abandoned, _stopCalls.Token, handover);
          try { return TransportResponse.Success(await handler(request, lifetime, ForcedStop).caf()); }
          catch(OperationCanceledException) when(lifetime.DeadlineExpired)
          {
@@ -146,11 +153,11 @@ sealed class TransportRequestHandlerMap : IDisposable
       catch(Exception exception)
 #pragma warning restore CA1031
       {
-         return CreateFailureResponse(request, exception);
+         return CreateFailureResponse(request, exception, isCancelledByHandover: lifetime is { IsCancelledByHandover: true });
       }
    }
 
-   TransportResponse CreateFailureResponse(TransportRequest request, Exception exception)
+   TransportResponse CreateFailureResponse(TransportRequest request, Exception exception, bool isCancelledByHandover)
    {
       switch(exception)
       {
@@ -162,6 +169,10 @@ sealed class TransportRequestHandlerMap : IDisposable
             return TransportResponse.RejectedAwaitingPredecessor(rejection.GetType().FullName!, rejection.ToString(), rejection.LastAdmittedSequenceNumber);
          case TessageRejectedByInboxException rejection:
             return TransportResponse.Failure(TransportOutcome.RejectedBeforeExecution, rejection);
+         case var _ when isCancelledByHandover:
+            //todo:compze: Pass the exception as an argument of its own, as the warning below does, once Compze.Internals.Logging.ILogger.Info can take one.
+            this.Log().Info($"The endpoint hands over to its successor, and cancelled a {request.Kind} that was still running: {request.PayloadTypeIdString}. Its caller sends it to the successor. It ended with: {exception}");
+            return TransportResponse.Stopping;
          default:
             this.Log().Warning(exception, $"Exception serving {request.Kind}");
             return TransportResponse.Failure(TransportOutcome.OutcomeUnknown, exception);
@@ -180,5 +191,6 @@ sealed class TransportRequestHandlerMap : IDisposable
    {
       _admissionClosed.Dispose();
       _stopCalls.Dispose();
+      _handOverTueries.Dispose();
    }
 }
