@@ -23,6 +23,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
     - The calling endpoint is stopping too. The tuery then fails at once.
     - The stop waits for the tuery's caller, as when the endpoint executes a tommand whose handler calls another endpoint, and that endpoint sends a tuery
       back. The stop is then forced after 30 seconds.
+- **The `TimeoutException` of an endpoint's stop names the calls that the endpoint is still executing:** the type of each tuery, tommand or other tessage,
+  and for how long it has been executed. Before, it said only that the endpoint was still draining admitted remote executions.
+- **The warning `Exception serving …` contains the type of the tuery, tommand or other tessage,** not only its kind, such as `TypermediaTuery`. If the endpoint
+  doesn't map the type, the warning contains the type id, and the name that the sender has for the type.
 
 ## 0.122.0-alpha
 

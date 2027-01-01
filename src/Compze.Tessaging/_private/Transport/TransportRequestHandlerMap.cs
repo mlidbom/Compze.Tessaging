@@ -19,11 +19,15 @@ sealed class TransportRequestHandlerMap : IDisposable
                                 => new TransportRequestHandlerMap(endpointDiscoveryQueryExecutor, typeMap, contributions, clock)));
 
    internal TimeProvider Clock { get; }
+   readonly ITypeMap _typeMap;
    readonly IReadOnlyDictionary<TransportRequestKind, TransportRequestHandler> _handlers;
 
    TransportRequestHandlerMap(EndpointInformationQueryExecutor endpointDiscoveryQueryExecutor, ITypeMap typeMap, IEnumerable<ITransportRequestHandlerContribution> contributions, TimeProvider clock)
    {
       Clock = clock;
+      _typeMap = typeMap;
+      _remote = new RequestAdmission(clock);
+      _loopback = new RequestAdmission(clock);
       var handlers = new Dictionary<TransportRequestKind, TransportRequestHandler>
       {
          [TransportRequestKind.EndpointDiscoveryQuery] = CreateEndpointDiscoveryQueryHandler(endpointDiscoveryQueryExecutor, typeMap)
@@ -42,8 +46,8 @@ sealed class TransportRequestHandlerMap : IDisposable
       ForcedStop = _stopCalls.Token;
    }
 
-   readonly RequestAdmission _remote = new();
-   readonly RequestAdmission _loopback = new();
+   readonly RequestAdmission _remote;
+   readonly RequestAdmission _loopback;
    readonly CancellationTokenSource _admissionClosed = new();
    readonly CancellationTokenSource _stopCalls = new();
    readonly CancellationTokenSource _handOverTueries = new();
@@ -70,6 +74,16 @@ sealed class TransportRequestHandlerMap : IDisposable
       return _loopback.AwaitDrainedAsync();
    }
 
+   internal string DescribeExecutingRequests()
+   {
+      return Describe(_remote, "Requests of other endpoints and clients") + Describe(_loopback, "Requests that it sent to itself");
+
+      string Describe(RequestAdmission admission, string origin) =>
+         admission.Executing is { Count: > 0 } executing
+            ? $" {origin} that it is still executing: {string.Join("; ", executing.OrderByDescending(it => it.ElapsedTime).Select(it => it.Describe(_typeMap)))}."
+            : "";
+   }
+
    internal Task DispatchRemoteAsync(TransportRequest request, Func<TransportResponse, Task> reply, CancellationToken abandoned) =>
       DispatchAsync(_remote, request, reply, abandoned);
 
@@ -78,13 +92,14 @@ sealed class TransportRequestHandlerMap : IDisposable
 
    internal TransportResponse DispatchLoopback(TransportRequest request, SynchronousTransportRequestHandler execute, CancellationToken abandoned)
    {
-      if(!_loopback.TryAdmit()) return TransportResponse.Stopping;
-      try { return Execute(request, execute, abandoned); }
-      finally { _loopback.OnExecutionFinished(); }
+      if(_loopback.TryAdmit(request) is not {} execution) return TransportResponse.Stopping;
+      try { return Execute(execution, execute, abandoned); }
+      finally { _loopback.OnExecutionFinished(execution); }
    }
 
-   TransportResponse Execute(TransportRequest request, SynchronousTransportRequestHandler handler, CancellationToken abandoned)
+   TransportResponse Execute(ExecutingRequest execution, SynchronousTransportRequestHandler handler, CancellationToken abandoned)
    {
+      var request = execution.Request;
       if(request.Budget is { Expired: true }) return TransportResponse.Expired;
       try
       {
@@ -101,13 +116,13 @@ sealed class TransportRequestHandlerMap : IDisposable
       catch(Exception exception)
 #pragma warning restore CA1031
       {
-         return CreateFailureResponse(request, exception, isCancelledByHandover: false);
+         return CreateFailureResponse(execution, exception, isCancelledByHandover: false);
       }
    }
 
    async Task DispatchAsync(RequestAdmission admission, TransportRequest request, Func<TransportResponse, Task> reply, CancellationToken abandoned)
    {
-      if(!admission.TryAdmit())
+      if(admission.TryAdmit(request) is not {} execution)
       {
          await reply(TransportResponse.Stopping).caf();
          return;
@@ -117,11 +132,11 @@ sealed class TransportRequestHandlerMap : IDisposable
       try
       {
          var response = admission == _loopback
-                           ? await Task.Run(() => ExecuteAsync(request, abandoned, handover: CancellationToken.None), CancellationToken.None).caf()
-                           : await ExecuteAsync(request, abandoned, handover: GetHandoverToken(request.Kind)).caf();
+                           ? await Task.Run(() => ExecuteAsync(execution, abandoned, handover: CancellationToken.None), CancellationToken.None).caf()
+                           : await ExecuteAsync(execution, abandoned, handover: GetHandoverToken(request.Kind)).caf();
          replyTask = reply(response);
       }
-      finally { admission.OnExecutionFinished(); }
+      finally { admission.OnExecutionFinished(execution); }
 
       //The transport owns the write until it completes or the client disconnects. This wait comes after the execution has been
       //reported as finished, so a client that has stopped reading can't block the endpoint's draining.
@@ -130,8 +145,9 @@ sealed class TransportRequestHandlerMap : IDisposable
 
    CancellationToken GetHandoverToken(TransportRequestKind kind) => kind == TransportRequestKind.TypermediaTuery ? _handOverTueries.Token : CancellationToken.None;
 
-   async Task<TransportResponse> ExecuteAsync(TransportRequest request, CancellationToken abandoned, CancellationToken handover)
+   async Task<TransportResponse> ExecuteAsync(ExecutingRequest execution, CancellationToken abandoned, CancellationToken handover)
    {
+      var request = execution.Request;
       if(request.Budget is { Expired: true }) return TransportResponse.Expired;
       if(!_handlers.TryGetValue(request.Kind, out var handler))
          return TransportResponse.Failure(TransportOutcome.RejectedBeforeExecution, "UnsupportedRequestKind", $"This endpoint does not serve {request.Kind}.");
@@ -153,11 +169,11 @@ sealed class TransportRequestHandlerMap : IDisposable
       catch(Exception exception)
 #pragma warning restore CA1031
       {
-         return CreateFailureResponse(request, exception, isCancelledByHandover: lifetime is { IsCancelledByHandover: true });
+         return CreateFailureResponse(execution, exception, isCancelledByHandover: lifetime is { IsCancelledByHandover: true });
       }
    }
 
-   TransportResponse CreateFailureResponse(TransportRequest request, Exception exception, bool isCancelledByHandover)
+   TransportResponse CreateFailureResponse(ExecutingRequest execution, Exception exception, bool isCancelledByHandover)
    {
       switch(exception)
       {
@@ -171,10 +187,10 @@ sealed class TransportRequestHandlerMap : IDisposable
             return TransportResponse.Failure(TransportOutcome.RejectedBeforeExecution, rejection);
          case var _ when isCancelledByHandover:
             //todo:compze: Pass the exception as an argument of its own, as the warning below does, once Compze.Internals.Logging.ILogger.Info can take one.
-            this.Log().Info($"The endpoint hands over to its successor, and cancelled a {request.Kind} that was still running: {request.PayloadTypeIdString}. Its caller sends it to the successor. It ended with: {exception}");
+            this.Log().Info($"The endpoint hands over to its successor, and cancelled a request that it was still executing: {execution.Describe(_typeMap)}. Its caller sends it to the successor. It ended with: {exception}");
             return TransportResponse.Stopping;
          default:
-            this.Log().Warning(exception, $"Exception serving {request.Kind}");
+            this.Log().Warning(exception, $"Exception serving {execution.Request.Describe(_typeMap)}");
             return TransportResponse.Failure(TransportOutcome.OutcomeUnknown, exception);
       }
    }

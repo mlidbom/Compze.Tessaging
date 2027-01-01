@@ -148,13 +148,16 @@ public abstract class When_an_endpoint_hands_over_while_it_executes_a_tuery : Sl
       [Collection(nameof(LogRecordingSpecifications))]
       public class and_the_log_is_recorded : that_is_still_running_a_second_after_the_stop_began
       {
-         [PCT] public async Task what_the_handler_throws_is_logged_as_information()
+         [PCT] public async Task one_line_at_the_level_information_contains_what_the_handler_throws_the_tuerys_type_and_for_how_long_it_was_executed()
          {
             using var log = new RecordedLog();
             await StartTueryAsync(createCancellationException: _ => new InvalidOperationException(HandlerFailureMessage));
             var handover = await StartHandoverThatCancelsTueryAsync();
             await handover.WaitAsync(WaitTimeout);
-            log.GetLinesAboveDebugLevel(HandlerFailureMessage).Select(it => it.Level).Must().SequenceEqual([LogLevel.Info]);
+
+            var line = log.GetLinesAboveDebugLevel(HandlerFailureMessage).Single();
+            line.Level.Must().Be(LogLevel.Info);
+            line.RenderedMessage().Must().Contain($"TypermediaTuery {typeof(GreetingTuery).FullName}, for 1 s");
          }
       }
    }

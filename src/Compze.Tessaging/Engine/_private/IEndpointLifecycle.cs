@@ -16,6 +16,8 @@ interface IEndpointLifecycle
 
    void OnFinalJoinTimeout();
 
+   string DescribeExecutingRequests();
+
    string DescribeRetainedResources(IReadOnlyList<Exception> fatalFailures);
 
    void AssertDynamicObserverSubscriptionCovered(TeventObserverRegistration observer);

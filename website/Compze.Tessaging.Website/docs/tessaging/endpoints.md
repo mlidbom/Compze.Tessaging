@@ -257,9 +257,10 @@ registers a `FakeTimeProvider` ends them by advancing it.
 ### When a stop times out or fails
 
 - **`StopAsync` can time out.** If work still uses the endpoint's resources five seconds after the stop was forced,
-  `StopAsync` throws a `TimeoutException`. It names the current phase of the stop, and when each phase began. If the stop is
-  waiting for units of work that the application itself runs, the exception also identifies each one, by the first tessage that
-  it published or sent.
+  `StopAsync` throws a `TimeoutException`. It names the current phase of the stop, and when each phase began. It lists the
+  tueries, tommands and other tessages that the endpoint is still executing for other endpoints, clients and itself, each with
+  its type and for how long it has been executed. If the stop is waiting for units of work that the application itself runs, the
+  exception also identifies each one, by the first tessage that it published or sent.
 - **The stop then continues in the background,** and `IEndpoint.Stopped` stays pending until it has finished. Work that is still
   running retains its scopes. An exactly-once endpoint holds its process lock until all work that writes to its database has
   finished. If waiting for that work fails, the endpoint holds the lock until its process exits.

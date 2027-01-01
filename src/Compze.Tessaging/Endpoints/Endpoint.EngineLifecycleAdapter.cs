@@ -43,6 +43,8 @@ public abstract partial class Endpoint
          _endpoint._router.CloseTypermediaRoutes();
       }
 
+      public string DescribeExecutingRequests() => _endpoint._requestHandlers.DescribeExecutingRequests();
+
       public string DescribeRetainedResources(IReadOnlyList<Exception> fatalFailures) => _endpoint.DescribeProcessLock(fatalFailures);
 
       public void AssertDynamicObserverSubscriptionCovered(TeventObserverRegistration observer) =>
