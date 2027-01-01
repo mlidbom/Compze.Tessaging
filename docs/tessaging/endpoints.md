@@ -204,6 +204,9 @@ the other endpoints yet. To wait for them, await its [readiness](readiness-and-w
   failure. If one of a host's endpoints fails to start, the host's `StartAsync` stops those that did start. It then throws an
   `AggregateException` with the failures to start, followed by any failures to stop. So a host's start either starts all its
   endpoints, or leaves none running.
+- **Stopping an endpoint that is starting.** If you stop or dispose an endpoint before its start has completed, or if
+  [another process requests it](#handing-over-to-a-new-process), its `StartAsync` throws without waiting for the stop. So the
+  endpoint may still be stopping. To know when it has stopped, await its `Stopped` task.
 
 ### Stopping
 
