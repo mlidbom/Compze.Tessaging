@@ -1,15 +1,14 @@
 using Compze.Internals.Logging;
+using Compze.Internals.Logging.Testing;
 using Compze.Must;
 using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Specifications.BestEffort;
-using Xunit;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
 namespace Compze.Tessaging.Specifications.Typermedia.UnavailableEndpoints;
 
-[Collection(nameof(LogRecordingSpecifications))]
 public class When_an_endpoint_cannot_be_reached_for_a_time : ReplacedServerSpecification
 {
    DeliveryRelay _relay = null!;
@@ -32,18 +31,18 @@ public class When_an_endpoint_cannot_be_reached_for_a_time : ReplacedServerSpeci
 
    [PCTForEachCaller] public async Task an_endpoint_logs_it_and_a_client_logs_nothing_of_it_above_debug_level()
    {
-      using var log = new RecordedLog();
+      using var log = ILogRecorder.Start(LogLevel.Info);
       await CallUntilEndpointCanBeReachedAgainAsync();
 
-      log.GetLinesAboveDebugLevel(address: _relay.Address).Any().Must().Be(Caller is CallingEndpoint);
+      log.Lines.Must(it => it.Any(line => HasAddress(line, _relay.Address)) == (Caller is CallingEndpoint));
    }
 
    [PCTForEachCaller] public async Task the_log_line_of_a_failed_connection_has_the_exception_and_is_a_warning_of_an_endpoint_and_a_debug_message_of_a_client()
    {
-      using var log = new RecordedLog();
+      using var log = ILogRecorder.Start(LogLevel.Debug);
       await CallUntilEndpointCanBeReachedAgainAsync();
 
-      var line = log.GetLines($"Connecting to registered endpoint address {_relay.Address.Uri} failed").First();
+      var line = log.Lines.First(it => it.RenderedMessage.StartsWith($"Connecting to registered endpoint address {_relay.Address.Uri} failed", StringComparison.Ordinal));
       line.Level.Must().Be(Caller is CallingEndpoint ? LogLevel.Warning : LogLevel.Debug);
       line.Exception.Must().NotBeNull();
    }

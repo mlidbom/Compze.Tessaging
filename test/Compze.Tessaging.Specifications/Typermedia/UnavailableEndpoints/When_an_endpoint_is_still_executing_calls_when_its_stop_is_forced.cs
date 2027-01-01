@@ -1,9 +1,9 @@
 using Compze.DependencyInjection;
 using Compze.Internals.Logging;
+using Compze.Internals.Logging.Testing;
 using Compze.Must;
 using Compze.Tessaging.Typermedia;
 using Compze.Tests.Infrastructure.XUnit;
-using Xunit;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -59,20 +59,18 @@ public class When_an_endpoint_is_still_executing_calls_when_its_stop_is_forced :
       await ReleaseCallsAsync(tueryExecution);
    }
 
-   [Collection(nameof(LogRecordingSpecifications))]
    public class and_the_handler_of_a_tuery_then_throws : When_an_endpoint_is_still_executing_calls_when_its_stop_is_forced
    {
-      const string HandlerFailureMessage = "0F4B77C9 the handler threw after the stop had been forced";
-
       [PCT] public async Task the_warning_contains_the_tuerys_type()
       {
-         using var log = new RecordedLog();
-         await StartTueryAsync(createCancellationException: _ => new InvalidOperationException(HandlerFailureMessage));
+         var handlerFailure = new InvalidOperationException("The handler threw after the stop had been forced");
+         using var log = ILogRecorder.Start(LogLevel.Info);
+         await StartTueryAsync(createCancellationException: _ => handlerFailure);
          await Server.Endpoint.StopAsync(new CancellationToken(canceled: true)).WaitAsync(WaitTimeout);
 
-         var line = log.GetLinesAboveDebugLevel(HandlerFailureMessage).Single();
+         var line = log.Lines.Single(it => it.Exception == handlerFailure);
          line.Level.Must().Be(LogLevel.Warning);
-         line.RenderedMessage().Must().Contain($"TypermediaTuery {typeof(GreetingTuery).FullName}");
+         line.RenderedMessage.Must().Contain($"TypermediaTuery {typeof(GreetingTuery).FullName}");
       }
    }
 }

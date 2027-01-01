@@ -37,6 +37,9 @@
       <PackageReference Include="Compze.Internals.TransactionsBX" Version="$(CompzeInternalsTransactionsBXVersion)" />
    </ItemGroup>
    <ItemGroup>
+      <PackageReference Include="Compze.Internals.Logging.Testing" Version="$(CompzeInternalsLoggingVersion)" />
+   </ItemGroup>
+   <ItemGroup>
       <PackageReference Include="Compze.Abstractions" Version="$(CompzeAbstractionsVersion)" />
       <PackageReference Include="Compze.Internals.SystemBX" Version="$(CompzeInternalsSystemBXVersion)" />
    </ItemGroup>

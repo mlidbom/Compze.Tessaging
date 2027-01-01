@@ -1,9 +1,9 @@
 using Compze.DependencyInjection;
 using Compze.Internals.Logging;
+using Compze.Internals.Logging.Testing;
 using Compze.Must;
 using Compze.Tessaging.Typermedia;
 using Compze.Tests.Infrastructure.XUnit;
-using Xunit;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -11,8 +11,6 @@ namespace Compze.Tessaging.Specifications.Typermedia.UnavailableEndpoints;
 
 public abstract class When_an_endpoint_hands_over_while_it_executes_a_tuery : SlowTuerySpecification
 {
-   const string HandlerFailureMessage = "7D0B6E52 the handler wrapped the cancellation";
-
    public class that_ends_less_than_a_second_after_the_stop_began : When_an_endpoint_hands_over_while_it_executes_a_tuery
    {
       [PCTForEachCaller] public async Task the_caller_gets_its_result()
@@ -60,7 +58,7 @@ public abstract class When_an_endpoint_hands_over_while_it_executes_a_tuery : Sl
          await AssertSuccessorExecutesAsync(await StartTueryAsync(GetGreetingSynchronouslyAsync), StartHandoverThatCancelsTueryAsync);
 
       [PCTForEachCaller] public async Task the_stop_ends_and_the_successor_executes_a_tuery_whose_handler_wraps_the_cancellation_in_another_exception() =>
-         await AssertSuccessorExecutesAsync(await StartTueryAsync(createCancellationException: it => new InvalidOperationException(HandlerFailureMessage, new OperationCanceledException(it))),
+         await AssertSuccessorExecutesAsync(await StartTueryAsync(createCancellationException: it => new InvalidOperationException("The handler wrapped the cancellation", new OperationCanceledException(it))),
                                             StartHandoverThatCancelsTueryAsync);
 
       [PCTForEachCaller] public async Task the_caller_gets_the_result_if_the_handler_finishes_despite_the_cancellation()
@@ -145,21 +143,17 @@ public abstract class When_an_endpoint_hands_over_while_it_executes_a_tuery : Sl
       [PCTForEachCaller] public Task a_tuery_that_the_endpoint_sent_to_itself_and_that_runs_at_the_same_time_finishes() =>
          AssertServerExecutesAsync(nameof(LoopbackTuery), () => Server.Endpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>().GetAsync(new LoopbackTuery()));
 
-      [Collection(nameof(LogRecordingSpecifications))]
-      public class and_the_log_is_recorded : that_is_still_running_a_second_after_the_stop_began
+      [PCT] public async Task one_line_at_the_level_information_has_the_exception_that_the_handler_throws_and_contains_the_tuerys_type_and_for_how_long_it_was_executed()
       {
-         [PCT] public async Task one_line_at_the_level_information_has_the_exception_that_the_handler_throws_and_contains_the_tuerys_type_and_for_how_long_it_was_executed()
-         {
-            using var log = new RecordedLog();
-            await StartTueryAsync(createCancellationException: _ => new InvalidOperationException(HandlerFailureMessage));
-            var handover = await StartHandoverThatCancelsTueryAsync();
-            await handover.WaitAsync(WaitTimeout);
+         var handlerFailure = new InvalidOperationException("The handler failed once its token was cancelled");
+         using var log = ILogRecorder.Start(LogLevel.Info);
+         await StartTueryAsync(createCancellationException: _ => handlerFailure);
+         var handover = await StartHandoverThatCancelsTueryAsync();
+         await handover.WaitAsync(WaitTimeout);
 
-            var line = log.GetLinesAboveDebugLevel(HandlerFailureMessage).Single();
-            line.Level.Must().Be(LogLevel.Info);
-            line.Exception.Must().BeAssignableTo<InvalidOperationException>().Actual.Message.Must().Be(HandlerFailureMessage);
-            line.RenderedMessage().Must().Contain($"TypermediaTuery {typeof(GreetingTuery).FullName}, for 1 s");
-         }
+         var line = log.Lines.Single(it => it.Exception == handlerFailure);
+         line.Level.Must().Be(LogLevel.Info);
+         line.RenderedMessage.Must().Contain($"TypermediaTuery {typeof(GreetingTuery).FullName}, for 1 s");
       }
    }
 }
