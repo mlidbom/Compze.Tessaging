@@ -33,7 +33,7 @@
        that no csproj uses another's _private types, and that only test code named for internals is granted them.
        Private assets, so that no Compze package depends on them. -->
   <ItemGroup>
-    <PackageReference Include="Compze.CodePolicies.Analyzers" Version="0.1.0-beta" PrivateAssets="all" />
+    <PackageReference Include="Compze.CodePolicies.Analyzers" Version="0.1.1-beta" PrivateAssets="all" />
   </ItemGroup>
   <Import Project="msbuild\IncludeTestConfigurationFiles.props" Condition="'$(IsTestProject)' == 'true'" />
   <!-- Local builds don't write the source-root maps that Microsoft.CodeCoverage puts beside each test assembly,
