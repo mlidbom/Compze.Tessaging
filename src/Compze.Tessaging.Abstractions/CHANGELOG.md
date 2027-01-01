@@ -4,6 +4,10 @@ All notable changes to Compze.Tessaging.Abstractions will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.124.0-alpha
+
+- No changes of its own: every release publishes all the packages of Compze.Tessaging's repository.
+
 ## 0.123.0-alpha
 
 - **The handler of an `IRemotableTuery<TResult>` can now also run again when its endpoint hands over to a successor.** The endpoint cancels a slow tuery, and

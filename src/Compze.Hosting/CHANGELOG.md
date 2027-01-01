@@ -4,7 +4,7 @@ All notable changes to Compze.Hosting will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 0.124.0-alpha
 
 - **Requires Compze.Internals.Logging 0.81.0-alpha (was 0.79.0-alpha).** If you reference it yourself, raise it together with this package. If you
   have an implementation of your own of `ILogger`, it must add nine members, and one of `IActivityScope` must add one. If you use activities, the text

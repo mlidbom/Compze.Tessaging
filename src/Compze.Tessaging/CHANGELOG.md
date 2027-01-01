@@ -4,7 +4,7 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 0.124.0-alpha
 
 - **Fixed: `IEndpoint.StartAsync` could succeed although the endpoint had been told to stop before its start completed.** The endpoint then stopped right
   after the successful start. `StartAsync` now always throws if, before the start completed, the endpoint was stopped or disposed, the token passed to
