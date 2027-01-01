@@ -94,8 +94,10 @@ The publisher has a queue in memory for each known subscriber (`BestEffortDelive
 isn't tied to a connection. Tevents that are published while the peer is down are queued in the order of their commits,
 and delivered when it returns. When a delivery fails, the tevent that was in flight is dropped, with a logged warning,
 and the stream pauses. The tevents behind it stay in the queue, in order. Delivery resumes when the peer responds to a
-probe, which is a discovery query and contains no tevent, or when it connects again. So the publisher loses a queued
-tevent only if it was in flight when a delivery failed, or if the publisher's process ends.
+probe, which is a discovery query and contains no tevent, or when it connects again. If another process has got the
+peer's address, delivery doesn't resume, because the probe is meant only for the connected instance, and isn't sent to
+another. So the publisher loses a queued tevent only if it was in flight when a delivery failed, or if the publisher's
+process ends.
 
 - **At most 10,000 tevents are queued for a peer.** A publish that would exceed this throws an
   `Exceptions.BestEffortTeventQueueOverflowException`, which names the peer and the limit. The publisher must then slow
@@ -206,7 +208,9 @@ The `Transport.PeerExchangeFailedException` shows which case it is:
   continues.
 - **No process could be reached at the endpoint's address** (`PeerExchangeFailedException.IsPeerUnreachable`). This
   happens, for example, in the time of up to a second between the crash of a process and the reconciliation pass that
-  detects it. `ITypermediaRouter.SuspendTypermediaRoute` closes the route until the same process responds to a discovery
+  detects it. It also happens when another process than the connected one listens at the address: see [which instance a
+  connection has reached](the-wire-protocol.md#which-instance-a-connection-has-reached).
+  `ITypermediaRouter.SuspendTypermediaRoute` closes the route until the same process responds to a discovery
   query that was started after that.
 
 Both close the connection for calls, and not the address, because the endpoint's next process can listen at the same

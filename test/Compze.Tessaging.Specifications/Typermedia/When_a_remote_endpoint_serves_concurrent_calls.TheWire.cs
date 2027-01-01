@@ -74,16 +74,13 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
          await connection.Stream.WriteAsync(FramedConnectionWire.EncodeTueryFrame(id, typeId, nameof(GreetingTuery), JsonSerializer.Serialize(new GreetingTuery { Name = name })), token);
    }
 
-   async Task AcceptConnectionAndReplyToDiscoveryAsync(TestServerPeer peer, ushort window, CancellationToken token, Guid? instance = null)
+   async Task AcceptConnectionAndReplyToDiscoveryAsync(TestServerPeer peer, ushort window, CancellationToken token)
    {
       await peer.AcceptExchangesAsync(window, token);
-      await ReplyToDiscoveryAsync(peer, queryId: await peer.ReadRequestIdAsync(token), token, instance);
+      await ReplyToDiscoveryAsync(peer, queryId: await peer.ReadRequestIdAsync(token), token);
    }
 
-   readonly EndpointId _peerId = EndpointId.New();
-   readonly Guid _peerInstance = Guid.CreateVersion7();
-
-   async Task ReplyToDiscoveryAsync(TestServerPeer peer, ulong queryId, CancellationToken token, Guid? instance = null)
+   async Task ReplyToDiscoveryAsync(TestServerPeer peer, ulong queryId, CancellationToken token)
    {
       var handledType = _endpoint.ServiceLocator.Resolve<ITypeMap>().GetId(typeof(RegisterGreeterTommand)).CanonicalString;
       await peer.WriteFrameAsync(2, FramedConnectionWire.Success, queryId, writer =>
@@ -91,9 +88,9 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
          writer.Write((ushort)0);
          FramedConnectionWire.WriteString(writer, JsonSerializer.Serialize(new
          {
-            SubscriptionNotifications = new { InstanceId = instance ?? _peerInstance, PublishersOfInterest = Array.Empty<EndpointId>() },
+            SubscriptionNotifications = new { peer.InstanceId, PublishersOfInterest = Array.Empty<EndpointId>() },
             Name = "Peer",
-            Id = _peerId,
+            Id = peer.EndpointId,
             HandledTessageTypes = new[] { handledType }
          }));
       }, token);

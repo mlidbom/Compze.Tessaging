@@ -1,4 +1,5 @@
 using Compze.Threading.Tasks;
+using Compze.Tessaging.Endpoints._private;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging._private.SystemBX.ThreadingBX;
 
@@ -9,8 +10,8 @@ class FramedConnectionEndpointTransportServer : IEndpointTransportServer, IAsync
    readonly FramedConnectionServer _server;
    volatile EndpointAddress? _address;
 
-   internal FramedConnectionEndpointTransportServer(IConnectionListener listener, TransportRequestHandlerMap handlerMap, ITaskRunner taskRunner) =>
-      _server = new FramedConnectionServer(listener, handlerMap, taskRunner);
+   internal FramedConnectionEndpointTransportServer(EndpointInstance instance, IConnectionListener listener, TransportRequestHandlerMap handlerMap, ITaskRunner taskRunner) =>
+      _server = new FramedConnectionServer(instance, listener, handlerMap, taskRunner);
 
    public EndpointAddress? Address => _address;
 

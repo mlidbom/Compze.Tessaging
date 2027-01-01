@@ -19,7 +19,7 @@ sealed class BaselineTopology : IAsyncDisposable
 {
    internal static EndpointId PublisherId => Publisher.Id;
    internal static readonly TimeSpan WaitTimeout = TimeSpan.FromSeconds(30);
-   internal ControlledEndpointDiscovery PublisherDiscovery { get; } = new();
+   internal ControlledEndpointDiscovery PublisherDiscovery { get; }
    internal ControlledEndpointDiscovery SubscriberDiscovery { get; } = new();
    readonly Channel<int> _baselineReads = Channel.CreateUnbounded<int>();
    readonly Channel<int> _tevents = Channel.CreateUnbounded<int>();
@@ -41,8 +41,9 @@ sealed class BaselineTopology : IAsyncDisposable
    internal TaskCompletionSource FailedBaselineTuery { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
    internal void FailNextBaselineTuery() => Interlocked.Exchange(ref _failNextBaselineTuery, 1);
 
-   internal BaselineTopology(bool enableOfflineQueueing = false, bool registerOtherCallbacks = true, TimeProvider? publisherClock = null)
+   internal BaselineTopology(bool enableOfflineQueueing = false, bool registerOtherCallbacks = true, TimeProvider? publisherClock = null, ControlledEndpointDiscovery? publisherDiscovery = null)
    {
+      PublisherDiscovery = publisherDiscovery ?? new ControlledEndpointDiscovery();
       _enableOfflineQueueing = enableOfflineQueueing;
       _registerOtherCallbacks = registerOtherCallbacks;
       _publisherClock = publisherClock;

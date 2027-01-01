@@ -1,9 +1,6 @@
 using Compze.Must;
 using Compze.Tessaging.Specifications.BestEffort;
-using Compze.Tessaging.Specifications.Typermedia.EndpointAddressed;
 using Compze.Tessaging.Typermedia;
-using Compze.Tessaging.Typermedia.Client;
-using Compze.Tests.Infrastructure.XUnit;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -28,26 +25,46 @@ public abstract partial class When_the_connection_that_carries_a_call_is_lost_be
 
       [PCTForEachCaller] public Task the_endpoints_next_process_is_asked_a_synchronous_tuery_again() => AssertSuccessorRespondsAsync(navigator => CallSynchronously(() => navigator.Get(new NumberTuery())));
 
-      [PCTForEachCaller] public async Task a_next_process_that_already_listens_at_the_same_address_is_asked_at_once()
+      [PCTForEachCaller] public async Task a_next_process_that_already_listens_at_the_same_address_is_asked_once_discovery_has_identified_it()
       {
          var started = await StartCallAndHoldReplyAsync(navigator => navigator.GetAsync(new NumberTuery()));
          var successor = await StartServerInstanceAsync();
          _relay.Destination = successor.Endpoint.Address!;
          started.LoseConnection();
 
-         await started.Outcome.WaitAsync(WaitTimeout);
+         await ReconcileUntilCompletedAsync(started.Outcome);
          successor.Executed.Must().SequenceEqual([nameof(NumberTuery)]);
       }
 
-      [PCTForEachCaller] public async Task a_tuery_that_another_endpoint_at_the_same_address_rejects_when_it_is_asked_again_has_an_unknown_outcome_caused_by_the_rejection()
+      [PCTForEachCaller] public async Task another_endpoint_that_already_listens_at_the_same_address_is_not_asked_but_the_endpoints_next_process_is()
       {
-         var started = await StartCallAndHoldReplyAsync(navigator => navigator.GetAsync(new GetDocumentTuery(ServerDeclaration.Id, "a.md")));
+         var started = await StartCallAndHoldReplyAsync(navigator => navigator.GetAsync(new NumberTuery()));
          var otherServer = new OtherServerDeclaration();
          _relay.Destination = (await StartOtherServerAsync(otherServer)).Address!;
+         _relay.Interrupt(DeliveryRelay.Exchange.Advertisement, DeliveryRelay.ExchangePhase.Request); //Never released, so the Caller doesn't identify the other server.
+         var previousTimedWaitCount = Clock.StartedTimedWaitCount;
+         started.LoseConnection();
+         await AwaitCallWaitingForEndpointAsync(started.Outcome, previousTimedWaitCount);
+         AssertStillWaiting(started.Outcome);
+
+         var successor = await StartServerInstanceAsync();
+         await DiscoverSuccessorAsync(successor);
+         await started.Outcome.WaitAsync(WaitTimeout);
+         successor.Executed.Must().SequenceEqual([nameof(NumberTuery)]);
+         otherServer.Executed.Must().Be(0);
+      }
+
+      [PCTForEachCaller] public async Task a_tuery_has_an_unknown_outcome_if_the_next_process_at_the_same_address_speaks_another_version_of_the_transport_protocol()
+      {
+         SkipWhereAddressShowsProtocolVersion();
+         var started = await StartCallAndHoldReplyAsync(navigator => navigator.GetAsync(new NumberTuery()));
+         var next = SimulatedNextVersionEndpoint.CreateForMatrixTransport();
+         Disposables.Add(next);
+         _relay.Destination = next.Address;
          started.LoseConnection();
 
-         (await GetFailureAsync<TessageOutcomeUnknownException>(started.Outcome)).InnerException.Must().BeAssignableTo<TessageNotExecutedException>();
-         otherServer.Executed.Must().Be(0);
+         (await GetFailureAsync<TessageOutcomeUnknownException>(started.Outcome)).InnerException.Must().BeAssignableTo<TessageNotExecutedException>()
+                                                                               .Actual.InnerException.Must().BeAssignableTo<ProtocolVersionMismatchException>();
       }
 
       async Task AssertOutcomeUnknownOnTimeoutAsync(Func<IRemotableTypermediaNavigator, Task<NumberResource>> call)

@@ -2,16 +2,14 @@ using Compze.Must;
 using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Specifications.BestEffort;
-using Compze.Tessaging.Specifications.FramedConnections;
 using Compze.Tessaging.Typermedia;
 using Compze.Tessaging.Typermedia.Client;
-using Compze.Tests.Infrastructure.XUnit;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
 namespace Compze.Tessaging.Specifications.Typermedia.UnavailableEndpoints;
 
-public abstract class When_a_call_cannot_reach_the_endpoint_it_goes_to : ReplacedServerSpecification
+public abstract partial class When_a_call_cannot_reach_the_endpoint_it_goes_to : ReplacedServerSpecification
 {
    private protected override async Task<Task<TResult>> StartWaitingCallAsync<TResult>(Func<IRemotableTypermediaNavigator, Task<TResult>> call)
    {
@@ -154,15 +152,10 @@ public abstract class When_a_call_cannot_reach_the_endpoint_it_goes_to : Replace
 
       public and_the_endpoints_next_process_at_the_same_address_speaks_another_version_of_the_transport_protocol() => Disposables.Add(_next);
 
-      static void SkipOverNamedPipes() =>
-         Xunit.Assert.SkipWhen(FramedConnectionWire.UsesNamedPipes, "The name of a pipe says which version its server speaks, so a process that speaks another version never listens at the same address.");
-
       [PCTForEachCaller] public async Task a_call_that_reaches_it_fails_at_once_saying_which_version_it_speaks()
       {
-         SkipOverNamedPipes();
-         Relay.Block().EndConnections();
-         Relay.Destination = _next.Address;
-         Relay.Unblock();
+         SkipWhereAddressShowsProtocolVersion();
+         Relay.SwitchTo(_next.Address);
 
          var outcome = await StartCallAfterConnectionLossDetectedAsync(navigator => navigator.PostAsync(RecordNumberTommand.Create(1)),
                                                                          AwaitEndAsync);
@@ -172,7 +165,7 @@ public abstract class When_a_call_cannot_reach_the_endpoint_it_goes_to : Replace
 
       [PCTForEachCaller] public async Task a_call_that_waits_for_the_next_process_fails_when_the_timeout_ends_naming_its_address_and_the_version_it_speaks()
       {
-         SkipOverNamedPipes();
+         SkipWhereAddressShowsProtocolVersion();
          Relay.Block().EndConnections();
          var outcome = await StartWaitingCallAsync(navigator => navigator.PostAsync(RecordNumberTommand.Create(1)));
          Relay.Destination = _next.Address;

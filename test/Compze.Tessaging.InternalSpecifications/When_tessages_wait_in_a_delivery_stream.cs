@@ -12,7 +12,6 @@ using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging._private.TessagesInFlight;
 using Compze.Tessaging._private.Transport;
 using Compze.Tessaging._private.Transport.Advertisement;
-using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.TypeIdentifiers;
 using Compze.UnitOfWork;
@@ -79,12 +78,12 @@ public class When_tessages_wait_in_a_delivery_stream
       var allRecorded = NewSignal();
       var recordedCount = 0;
       var poster = sender.ServiceLocator.Resolve<ITransportMessagePoster>();
-      var recordingPoster = CallbackTransportMessagePoster.ForExactlyOnceTessages(async (batch, address, token) =>
+      var recordingPoster = CallbackTransportMessagePoster.ForExactlyOnceTessages(async (batch, destination, token) =>
       {
          var deliveredPositions = batch.Select(it => positions[it.Tessage.TessageId]).ToList();
          try
          {
-            await poster.PostAsync(batch, address, token);
+            await poster.PostAsync(batch, destination, token);
          }
          catch(PeerExchangeFailedException failure) when(failure.CallerException is DeliveryRejectedAwaitingPredecessorException)
          {

@@ -128,6 +128,24 @@ abstract class DeliveryRelay : IAsyncDisposable
       _blockade = null;
    }
 
+   ///<summary>Closes every connection, and forwards the connections opened from now on to <paramref name="destination"/>,<br/>
+   /// as if its process had got the address of the process that was the destination before.</summary>
+   internal void SwitchTo(EndpointAddress destination)
+   {
+      Block().EndConnections();
+      Destination = destination;
+      Unblock();
+   }
+
+   ///<summary>Like <see cref="SwitchTo"/>, and holds the next discovery query until the returned interruption is released. Until<br/>
+   /// then, no endpoint or client that knows the address identifies the process at <paramref name="destination"/>.</summary>
+   internal Interruption SwitchToUnidentified(EndpointAddress destination)
+   {
+      var discoveryQuery = Interrupt(Exchange.Advertisement, ExchangePhase.Request);
+      SwitchTo(destination);
+      return discoveryQuery;
+   }
+
    protected async Task<bool> AwaitEndOfBlockedConnectionAsync(CancellationToken stopping)
    {
       if(_blockade is not {} blockade) return false;

@@ -216,7 +216,7 @@ partial class TessagingConnection
          _step.StartStep(batch.Count == 1 ? "posting it to the receiver" : $"posting it to the receiver, with the {batch.Count - 1} tessages after it", pending.TessageId);
          try
          {
-            _connection._transportMessagePoster.PostAsync(PairWithPredecessors(batch, predecessorSequenceNumber), _connection.RemoteAddress, _connection._cancellationSource.Token).GetAwaiter().GetResult();
+            _connection._transportMessagePoster.PostAsync(PairWithPredecessors(batch, predecessorSequenceNumber), _connection.Destination, _connection._cancellationSource.Token).GetAwaiter().GetResult();
          }
          //The peer is unreachable, or responded with a failure, such as rejecting the tessage until its predecessor has arrived.
          //This endpoint can only try again until the peer has resolved it. If the peer already has the tessage, it ignores the
@@ -227,6 +227,7 @@ partial class TessagingConnection
             //is delivered after the next start.
             _connection._cancellationSource.Token.ThrowIfCancellationRequested();
             _hasFailedToReachPeer = exception.IsPeerUnreachable;
+            _connection.OnRequestFailed(exception);
             _deliveryFailures.Report(pending.TessageId, exception);
             _step.StartStep("recording that its delivery failed", pending.TessageId);
             _tessageStorage.RecordDeliveryFailureAsync(pending.TessageId, _connection.EndpointInformation.Id, exception, _connection._cancellationSource.Token).GetAwaiter().GetResult();

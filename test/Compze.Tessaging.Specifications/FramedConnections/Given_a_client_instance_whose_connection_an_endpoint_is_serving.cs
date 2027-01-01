@@ -76,7 +76,7 @@ public abstract class Given_a_client_instance_whose_connection_an_endpoint_is_se
       //The endpoint may or may not have accepted the connection whose number is between the other two, before the newest
       //connection superseded it.
       [PCT] public async Task the_endpoint_closes_the_connection_with_the_number_between_having_said_at_most_its_acceptance() =>
-         (await CountNewConnectionBytesUntilDisconnectAsync()).Must().Satisfy(it => it == 0 || it == FramedConnectionWire.Preface.Length + sizeof(ushort));
+         (await CountNewConnectionBytesUntilDisconnectAsync()).Must().Satisfy(it => it == 0 || it == FramedConnectionWire.Preface.Length + FramedConnectionWire.AcceptanceLength);
 
       [PCT] public async Task the_endpoint_closes_the_old_connection_without_another_word() => (await CountOriginalConnectionBytesUntilDisconnectAsync()).Must().Be(0);
    }

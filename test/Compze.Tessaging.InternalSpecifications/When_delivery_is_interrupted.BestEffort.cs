@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using Compze.DependencyInjection;
 using Compze.Must;
-using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.TessageBus._private;
 using Compze.Tessaging.TessageBus._private.BestEffortDelivery;
@@ -11,7 +10,6 @@ using Compze.Tessaging._private.Transport;
 using Compze.Tessaging._private.SystemBX.ThreadingBX;
 using Compze.Tessaging._private.TessagesInFlight;
 using Compze.Tessaging._private.Transport.Advertisement;
-using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
 using Compze.TypeIdentifiers;
@@ -84,7 +82,7 @@ public partial class When_delivery_is_interrupted
       var posted = new ConcurrentQueue<int>();
       var numbers = new ConcurrentDictionary<TessageId, int>();
       var transport = sender.ServiceLocator.Resolve<ITransportMessagePoster>();
-      var poster = CallbackTransportMessagePoster.ForBestEffortTevents(async (outgoing, address, token) =>
+      var poster = CallbackTransportMessagePoster.ForBestEffortTevents(async (outgoing, destination, token) =>
       {
          var number = numbers[outgoing.TessageId];
          posted.Enqueue(number);
@@ -92,9 +90,9 @@ public partial class When_delivery_is_interrupted
          {
             firstPostStarted.SetResult();
             await firstFailureTrigger.Task.WaitAsync(TestTimeout, token);
-            throw PeerExchangeFailedException.FromMissingReply(address, new IOException("The in-flight tevent lost its reply."));
+            throw PeerExchangeFailedException.FromMissingReply(destination.Address, new IOException("The in-flight tevent lost its reply."));
          }
-         await transport.PostAsync(outgoing, address, token);
+         await transport.PostAsync(outgoing, destination, token);
       });
       var discoveryTransport = new OutageSimulatingQueryTransport(sender.ServiceLocator.Resolve<IEndpointInformationQueryTransport>());
       await using var connection = await DeliveryStreamConnection.CreateAsync(sender, target.Address!, poster, discoveryTransport, queues, tracker: tracker);
@@ -157,7 +155,7 @@ public partial class When_delivery_is_interrupted
       internal int ProbeCount => Volatile.Read(ref _queryCount) - 1; //The first query establishes the connection.
       internal TaskCompletionSource RecoveryWaitStarted { get; } = NewSignal();
       internal TaskCompletionSource RecoveryTrigger { get; } = NewSignal();
-      public async Task<TResult> GetAsync<TResult>(ITuery<TResult> query, EndpointAddress address, CancellationToken cancellationToken = default) where TResult : class
+      public async Task<TResult> GetAsync<TResult>(ITuery<TResult> query, RequestDestination destination, CancellationToken cancellationToken = default) where TResult : class
       {
          var queryNumber = Interlocked.Increment(ref _queryCount);
          if(queryNumber == 2) throw PeerExchangeFailedException.FromSendPreparationFailure("The first discovery probe failed.");
@@ -166,10 +164,10 @@ public partial class When_delivery_is_interrupted
             RecoveryWaitStarted.SetResult();
             await RecoveryTrigger.Task.WaitAsync(TestTimeout, cancellationToken);
          }
-         return await _inner.GetAsync(query, address, cancellationToken);
+         return await _inner.GetAsync(query, destination, cancellationToken);
       }
 
-      public TResult Get<TResult>(ITuery<TResult> query, EndpointAddress address, CancellationToken cancellationToken = default) where TResult : class =>
+      public TResult Get<TResult>(ITuery<TResult> query, RequestDestination destination, CancellationToken cancellationToken = default) where TResult : class =>
          throw new NotSupportedException("An endpoint's discovery gets asynchronously: only a pure client's synchronous Connect gets synchronously.");
    }
 }

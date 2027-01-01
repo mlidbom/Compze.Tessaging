@@ -94,7 +94,7 @@ abstract class TypermediaRouter<TConnection> : ITypermediaRouter, IDiscoveredEnd
    }
 
    TConnection? FindConnectionToProcess(EndpointInformation process) =>
-      _connections.GetValueOrDefault(process.Id) is {} connection && connection.EndpointInformation.HasSameAdvertisedIdentityAs(process) ? connection : null;
+      _connections.GetValueOrDefault(process.Id) is {} connection && connection.EndpointInformation.Instance == process.Instance ? connection : null;
 
    private protected abstract Task ConnectAsync(EndpointDiscovery.QueryResult queryResult, TConnection? connectionAtAddress, CancellationToken cancellationToken);
 

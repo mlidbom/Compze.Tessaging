@@ -1,5 +1,4 @@
 using Compze.Must;
-using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging._private.Transport;
 using Compze.Tessaging._private.Transport.FramedConnections;
@@ -18,9 +17,11 @@ public class When_a_clients_timeout_for_opening_a_connection_elapses_just_as_the
    readonly ClientConnection _connection;
    Task<TransportResponse?> _exchange = null!;
 
+   static readonly EndpointAddress Address = new(new Uri("compze.tcp://127.0.0.1:1/"));
+
    public When_a_clients_timeout_for_opening_a_connection_elapses_just_as_the_negotiation_ends() =>
       _connection = new ClientConnection(new CloseAtNegotiationEndConnectionOpener(),
-                                         new EndpointAddress(new Uri("compze.tcp://127.0.0.1:1/")),
+                                         Address,
                                          new ExchangeFraming.ClientIntroduction(Guid.NewGuid(), connectionNumber: 1),
                                          onRetired: _ => _retired.TrySetResult(),
                                          ConnectionLog.ForClient,
@@ -28,7 +29,7 @@ public class When_a_clients_timeout_for_opening_a_connection_elapses_just_as_the
 
    protected override async Task InitializeAsyncInternal()
    {
-      _exchange = _connection.ExchangeAsync(new TransportRequest(TransportRequestKind.EndpointDiscoveryQuery, TessageId.New(), "type", "type", body: ""), CancellationToken.None);
+      _exchange = _connection.ExchangeAsync(new TransportRequest(TransportRequestKind.EndpointDiscoveryQuery, TessageId.New(), "type", "type", body: ""), RequestDestination.ForAnyInstanceAt(Address), CancellationToken.None);
       _connection.Start();
       await _retired.Task.WaitAsync(TestTimeout);
    }

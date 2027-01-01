@@ -17,14 +17,14 @@ class EndpointInformationQueryTransport : IEndpointInformationQueryTransport
       _typeMap = typeMap;
    }
 
-   public async Task<TResult> GetAsync<TResult>(ITuery<TResult> query, EndpointAddress address, CancellationToken cancellationToken = default) where TResult : class
+   public async Task<TResult> GetAsync<TResult>(ITuery<TResult> query, RequestDestination destination, CancellationToken cancellationToken = default) where TResult : class
    {
-      var responseJson = await _transportClient.SendAsync(CreateRequest(query), address, cancellationToken).caf();
-      return DeserializeAnswer<TResult>(responseJson, address);
+      var responseJson = await _transportClient.SendAsync(CreateRequest(query), destination, cancellationToken).caf();
+      return DeserializeAnswer<TResult>(responseJson, destination.Address);
    }
 
-   public TResult Get<TResult>(ITuery<TResult> query, EndpointAddress address, CancellationToken cancellationToken = default) where TResult : class =>
-      DeserializeAnswer<TResult>(_transportClient.Send(CreateRequest(query), address, cancellationToken), address);
+   public TResult Get<TResult>(ITuery<TResult> query, RequestDestination destination, CancellationToken cancellationToken = default) where TResult : class =>
+      DeserializeAnswer<TResult>(_transportClient.Send(CreateRequest(query), destination, cancellationToken), destination.Address);
 
    static TResult DeserializeAnswer<TResult>(string json, EndpointAddress address) where TResult : class
    {

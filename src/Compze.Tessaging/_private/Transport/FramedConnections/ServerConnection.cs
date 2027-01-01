@@ -1,6 +1,7 @@
 using Compze.Threading.Tasks;
 using Compze.Internals.Logging;
 using Compze.Tessaging._internal.Transport;
+using Compze.Tessaging.Endpoints._private;
 using Compze.Threading;
 
 namespace Compze.Tessaging._private.Transport.FramedConnections;
@@ -8,6 +9,7 @@ namespace Compze.Tessaging._private.Transport.FramedConnections;
 sealed class ServerConnection
 {
    readonly ServerConnectionStream _stream;
+   readonly EndpointInstance _instance;
    readonly ServerPeer _peer;
    readonly TransportRequestHandlerMap _handlers;
    readonly CancellationToken _remoteAdmissionClosed;
@@ -18,9 +20,10 @@ sealed class ServerConnection
    ulong _lastId;
    int _executing;
 
-   ServerConnection(ServerConnectionStream stream, ServerPeer peer, TransportRequestHandlerMap handlers, SemaphoreSlim writer)
+   ServerConnection(ServerConnectionStream stream, EndpointInstance instance, ServerPeer peer, TransportRequestHandlerMap handlers, SemaphoreSlim writer)
    {
       _stream = stream;
+      _instance = instance;
       _peer = peer;
       _handlers = handlers;
       _remoteAdmissionClosed = handlers.AdmissionClosed;
@@ -28,10 +31,10 @@ sealed class ServerConnection
       _writer = writer;
    }
 
-   internal static async Task ServeAsync(ServerConnectionStream stream, ServerPeer peer, ulong connectionNumber, TransportRequestHandlerMap handlers, CancellationToken stopAccepting, CancellationToken clientCloseWaitCancellation)
+   internal static async Task ServeAsync(ServerConnectionStream stream, EndpointInstance instance, ServerPeer peer, ulong connectionNumber, TransportRequestHandlerMap handlers, CancellationToken stopAccepting, CancellationToken clientCloseWaitCancellation)
    {
       using var writer = new SemaphoreSlim(1, 1);
-      var connection = new ServerConnection(stream, peer, handlers, writer);
+      var connection = new ServerConnection(stream, instance, peer, handlers, writer);
       if(peer.TrySupersedeWith(connection, connectionNumber))
          await connection.ReadRequestsAsync(stopAccepting, clientCloseWaitCancellation).caf();
       else
@@ -49,7 +52,7 @@ sealed class ServerConnection
          stopAccepting.ThrowIfCancellationRequested();
          //Only the end of the connection cancels the acceptance, not the server's stop. As soon as the client has received the
          //acceptance, it sends requests, so it must then also receive the stop notice.
-         await ExchangeFraming.AcceptAsync(_stream, clientCloseWaitCancellation).caf();
+         await ExchangeFraming.AcceptAsync(_stream, _instance, clientCloseWaitCancellation).caf();
          await using var stopNotice = _remoteAdmissionClosed.Register(() => StartWritingStopNotice(disconnected.Token)).caf();
          while(true)
          {

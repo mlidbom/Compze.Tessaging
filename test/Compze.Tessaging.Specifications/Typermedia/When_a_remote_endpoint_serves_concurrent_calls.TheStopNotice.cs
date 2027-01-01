@@ -42,7 +42,8 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
       (await second.WaitAsync(token)).Name.Must().Be("answered too");
       await peer.AwaitConnectionClosedByClientAsync(token); //The client closes the connection without having sent the other two calls.
 
-      await AcceptConnectionAndReplyToDiscoveryAsync(peer, window: 2, token, instance: Guid.CreateVersion7());
+      peer.BecomeNextProcess();
+      await AcceptConnectionAndReplyToDiscoveryAsync(peer, window: 2, token);
       for(var call = 0; call < 2; call++) await ReplyAsync(peer, await peer.ReadRequestIdAsync(token), "answered by the next process", token);
       (await waitingForCapacity.WaitAsync(token)).Name.Must().Be("answered by the next process");
       (await laterCall.WaitAsync(token)).Name.Must().Be("answered by the next process");

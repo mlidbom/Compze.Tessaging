@@ -1,3 +1,4 @@
+using Compze.Tessaging.Endpoints._private;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Typermedia;
 
@@ -13,12 +14,22 @@ sealed class PeerExchangeFailedException : Exception
 
    internal bool IsPeerUnreachable { get; private init; }
 
+   ///<summary>Whether nothing was sent because another instance than the one that the request is meant for listens at<br/>
+   /// the address. <see cref="IsPeerUnreachable"/> is then true too.</summary>
+   internal bool IsInstanceMismatch => Cause is EndpointInstanceMismatchException;
+
    internal bool IsConnectionLost { get; private init; }
 
    internal PeerExchangeFailedException(Exception callerException) : base(callerException.Message, callerException) => CallerException = callerException;
 
    internal static PeerExchangeFailedException FromUnreachablePeer(string details, Exception cause) =>
       new(new TessageNotExecutedException(details, cause)) { IsPeerUnreachable = true };
+
+   internal static PeerExchangeFailedException FromInstanceMismatch(EndpointAddress address, EndpointInstance expected, EndpointInstance reached)
+   {
+      var mismatch = new EndpointInstanceMismatchException(expected, reached);
+      return FromUnreachablePeer($"Could not send to {address}: {mismatch.Message}", mismatch);
+   }
 
    internal static PeerExchangeFailedException FromSendPreparationFailure(string details, Exception? cause = null) =>
       new(new TessageNotExecutedException(details, cause));

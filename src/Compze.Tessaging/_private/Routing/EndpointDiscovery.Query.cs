@@ -70,7 +70,7 @@ sealed partial class EndpointDiscovery
          using var call = RemoteCallLifetime.CreateForCaller(budget, stopping);
          try
          {
-            var information = transport.Get(new EndpointInformationQuery(), Address, call.Token);
+            var information = transport.Get(new EndpointInformationQuery(), RequestDestination.ForAnyInstanceAt(Address), call.Token);
             AssertRoutable(information, typeMap);
             _endpoint = information;
          }

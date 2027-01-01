@@ -32,7 +32,7 @@ sealed class TestClientConnection : IAsyncDisposable
    internal async Task ReadAcceptanceAsync(CancellationToken token)
    {
       var preface = FramedConnectionWire.Preface;
-      var acceptance = new byte[preface.Length + sizeof(ushort)];
+      var acceptance = new byte[preface.Length + FramedConnectionWire.AcceptanceLength];
       await Stream.ReadExactlyAsync(acceptance, token);
       acceptance.Take(preface.Length).Must().SequenceEqual(preface);
       BinaryPrimitives.ReadUInt16LittleEndian(acceptance.AsSpan(preface.Length)).Must().Be(FramedConnectionWire.Window);

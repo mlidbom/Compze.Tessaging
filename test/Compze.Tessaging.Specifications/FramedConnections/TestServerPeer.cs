@@ -1,9 +1,8 @@
-using System.Buffers.Binary;
 using System.IO.Pipes;
 using System.Net.Sockets;
+using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tests.Infrastructure.Net;
-using Compze.Tests.Infrastructure.Matrix;
 
 namespace Compze.Tessaging.Specifications.FramedConnections;
 
@@ -13,6 +12,12 @@ abstract class TestServerPeer : IAsyncDisposable
       FramedConnectionWire.UsesNamedPipes ? new NamedPipePeer() : new TcpPeer();
 
    internal abstract EndpointAddress Address { get; }
+
+   internal EndpointId EndpointId { get; } = EndpointId.New();
+   internal Guid InstanceId { get; private set; } = Guid.CreateVersion7();
+
+   ///<summary>From now on, the peer accepts connections as the next process of its endpoint.</summary>
+   internal void BecomeNextProcess() => InstanceId = Guid.CreateVersion7();
 
    protected abstract Task AcceptConnectionAsync(CancellationToken token);
 
@@ -37,11 +42,7 @@ abstract class TestServerPeer : IAsyncDisposable
    internal async Task AcceptExchangesAsync(ushort window, CancellationToken token)
    {
       await AcceptConnectionAndReadIntroductionAsync(token);
-      var preface = FramedConnectionWire.Preface;
-      var acceptance = new byte[preface.Length + sizeof(ushort)];
-      preface.CopyTo(acceptance, 0);
-      BinaryPrimitives.WriteUInt16LittleEndian(acceptance.AsSpan(preface.Length), window);
-      await Connection.WriteAsync(acceptance, token);
+      await Connection.WriteAsync((byte[])[..FramedConnectionWire.Preface, ..FramedConnectionWire.EncodeAcceptance(window, EndpointId, InstanceId)], token);
    }
 
    internal Task WriteStopNoticeAsync(CancellationToken token) => FramedConnectionWire.WriteStopNoticeAsync(Connection, token);

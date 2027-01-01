@@ -1,10 +1,8 @@
 using System.Threading.Channels;
 using Compze.Tessaging._private.SystemBX.ThreadingBX;
-using Compze.Internals.SystemBX.ThreadingBX.TasksBX;
-using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints._private;
-using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Peers;
+using Compze.Tessaging._private.Routing;
 using Compze.Tessaging._private.Transport.Advertisement;
 using Compze.Threading.Tasks;
 using Compze.TypeIdentifiers;
@@ -16,39 +14,37 @@ sealed class BestEffortAttachment
    readonly EndpointInstance _local;
    readonly SubscriptionNotificationRetry _retry;
    readonly SubscriptionNotificationHandlers _handlers;
+   readonly EndpointConnection _connection;
    readonly EndpointInformation _peer;
    readonly KnownPeer? _subscriptions;
-   readonly EndpointAddress _address;
    readonly IEndpointInformationQueryTransport _transport;
    readonly CancellationToken _stopping;
    readonly long _attachment;
    readonly Channel<bool>? _notices;
    long _lastRequestedNoticeNumber;
-   int _requiresRediscovery;
 
-   internal BestEffortAttachment(EndpointInstance local, SubscriptionNotificationHandlers handlers, EndpointInformation peer, ITypeMap typeMap, EndpointAddress address,
+   internal BestEffortAttachment(EndpointInstance local, SubscriptionNotificationHandlers handlers, EndpointConnection connection, ITypeMap typeMap,
                                  IEndpointInformationQueryTransport transport, long attachment, SubscriptionNotificationRetry retry, CancellationToken stopping)
    {
       _local = local;
       _retry = retry;
       _handlers = handlers;
-      _peer = peer;
-      _address = address;
+      _connection = connection;
+      _peer = connection.EndpointInformation;
       _transport = transport;
       _stopping = stopping;
       _attachment = attachment;
       if(attachment == 0) return;
-      _subscriptions = new KnownPeer(peer.Id, peer.HandledTessageTypes, typeMap);
+      _subscriptions = new KnownPeer(_peer.Id, _peer.HandledTessageTypes, typeMap);
       _notices = Channel.CreateBounded<bool>(1);
    }
 
    internal Task Stopped { get; private set; } = Task.CompletedTask;
-   internal bool ConsumeRediscoveryRequest() => Interlocked.Exchange(ref _requiresRediscovery, 0) != 0;
 
    internal bool ConfirmSubscriber(Guid instance)
    {
       if(instance == _peer.SubscriptionNotifications.InstanceId) return _notices != null;
-      Interlocked.Exchange(ref _requiresRediscovery, 1);
+      _connection.RequestRediscovery();
       return false;
    }
 
@@ -91,7 +87,7 @@ sealed class BestEffortAttachment
                _stopping.ThrowIfCancellationRequested();
                var noticeNumber = Volatile.Read(ref _lastRequestedNoticeNumber);
                var notice = new DeliveryStartedOrResumedNotice(_local.Endpoint, _local.Id, support.InstanceId, _attachment, noticeNumber);
-               if(await _retry.TryExchangeAsync(_transport, _address, notice, _stopping).caf())
+               if(await _retry.TryExchangeAsync(_transport, _connection, notice, _stopping).caf())
                {
                   acknowledgedNoticeNumber = noticeNumber;
                   failures = 0;
@@ -110,7 +106,7 @@ sealed class BestEffortAttachment
       {
          for(var failures = 0; !_handlers.HasConfirmationFrom(_peer.Id, support.InstanceId); failures++)
          {
-            if(await _retry.TryExchangeAsync(_transport, _address, request, _stopping).caf()) return;
+            if(await _retry.TryExchangeAsync(_transport, _connection, request, _stopping).caf()) return;
             await _retry.DelayAsync(failures, _stopping).caf();
          }
       }

@@ -34,7 +34,6 @@ partial class TessagingConnection
 
       readonly BestEffortAttachments _attachments;
       BestEffortAttachment? _attachment;
-      internal bool ConsumeRediscoveryRequest() => _attachment?.ConsumeRediscoveryRequest() == true;
 
       BestEffortDeliveryStream(TessagingConnection connection, BestEffortTeventQueues queues, BestEffortAttachments attachments)
       {
@@ -56,7 +55,7 @@ partial class TessagingConnection
          //attached the stream instead, the queue accepted tevents only once the new thread was running. Tevents published to an
          //unqueued peer before that were dropped, although the connection was live.
          _peerQueue.AttachDrainingStream();
-         _attachment = _attachments.Attach(_connection.EndpointInformation, _connection.RemoteAddress, _connection._endpointDiscoveryQueryTransport, _connection._taskRunner, _connection._cancellationSource.Token);
+         _attachment = _attachments.Attach(_connection, _connection._endpointDiscoveryQueryTransport, _connection._taskRunner, _connection._cancellationSource.Token);
          _sendLoop = _connection._taskRunner.RunOnNamedThreadAsync($"BestEffortDelivery-{_connection.EndpointInformation.Id.Value:N}", SendLoop);
       }
 
@@ -109,6 +108,7 @@ partial class TessagingConnection
                   //or the stream pauses.
                   _connection._cancellationSource.Token.ThrowIfCancellationRequested();
                   _hasFailedToReachPeer = exception.IsPeerUnreachable;
+                  _connection.OnRequestFailed(exception);
                   //todo: A tevent that the subscriber rejected because it is stopping (PeerExchangeFailedException.IsPeerStopping), or that never reached it, certainly
                   //   wasn't handled. It is dropped all the same, although a queued subscriber's next process could get it, in order. Keeping it at the head of the queue
                   //   changes what best-effort delivery guarantees, so it is Magnus's to decide.
@@ -131,7 +131,7 @@ partial class TessagingConnection
          try
          {
 #pragma warning disable VSTHRD002 // On the delivery stream's own named thread (RunOnNamedThreadAsync): the wait blocks no thread-pool thread.
-            _connection._transportMessagePoster.PostAsync(pending, _connection.RemoteAddress, cancellationToken: _connection._cancellationSource.Token).GetAwaiter().GetResult();
+            _connection._transportMessagePoster.PostAsync(pending, _connection.Destination, cancellationToken: _connection._cancellationSource.Token).GetAwaiter().GetResult();
 #pragma warning restore VSTHRD002
          }
          finally
@@ -165,7 +165,7 @@ partial class TessagingConnection
             try
             {
 #pragma warning disable VSTHRD002 // On the delivery stream's own named thread (RunOnNamedThreadAsync): the wait blocks no thread-pool thread.
-               _connection._endpointDiscoveryQueryTransport.GetAsync(new EndpointInformationQuery(), _connection.RemoteAddress, _connection._cancellationSource.Token).GetAwaiter().GetResult();
+               _connection._endpointDiscoveryQueryTransport.GetAsync(new EndpointInformationQuery(), _connection.Destination, _connection._cancellationSource.Token).GetAwaiter().GetResult();
 #pragma warning restore VSTHRD002
                _hasFailedToReachPeer = false;
                _attachment!.NotifyDeliveryStartedOrResumed();
@@ -179,6 +179,7 @@ partial class TessagingConnection
                //If the stop cancelled the probe, exit, and don't count the probe as failed.
                _connection._cancellationSource.Token.ThrowIfCancellationRequested();
                _hasFailedToReachPeer = probeException.IsPeerUnreachable;
+               _connection.OnRequestFailed(probeException);
                _consecutiveProbeFailures++;
                failedProbes.Report(probeException);
             }

@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Text;
 using Compze.Internals.Testing;
 using Compze.Must;
+using Compze.Tessaging.Endpoints;
 using Compze.Tests.Infrastructure.Matrix;
 
 namespace Compze.Tessaging.Specifications.FramedConnections;
@@ -24,7 +25,11 @@ static class FramedConnectionWire
 
    internal const ushort Window = 64;
 
-   internal const int IntroductionLength = 16 + sizeof(ulong);
+   const int GuidLength = 16;
+
+   internal const int IntroductionLength = GuidLength + sizeof(ulong);
+
+   internal const int AcceptanceLength = sizeof(ushort) + GuidLength + GuidLength;
 
    internal static byte[] Preface => CreatePreface(TestTransportProtocol.Version);
 
@@ -36,8 +41,17 @@ static class FramedConnectionWire
    {
       var introduction = new byte[IntroductionLength];
       clientInstance.TryWriteBytes(introduction, bigEndian: true, out _);
-      BinaryPrimitives.WriteUInt64LittleEndian(introduction.AsSpan(16), connectionNumber);
+      BinaryPrimitives.WriteUInt64LittleEndian(introduction.AsSpan(GuidLength), connectionNumber);
       return introduction;
+   }
+
+   internal static byte[] EncodeAcceptance(ushort window, EndpointId endpoint, Guid instanceId)
+   {
+      var acceptance = new byte[AcceptanceLength];
+      BinaryPrimitives.WriteUInt16LittleEndian(acceptance, window);
+      endpoint.Value.TryWriteBytes(acceptance.AsSpan(sizeof(ushort)), bigEndian: true, out _);
+      instanceId.TryWriteBytes(acceptance.AsSpan(sizeof(ushort) + GuidLength), bigEndian: true, out _);
+      return acceptance;
    }
 
    internal static byte[] EncodeFrame(byte kind, byte code, ulong exchangeId, Action<BinaryWriter> extensionsAndPayload)

@@ -11,6 +11,7 @@ public abstract class When_a_registered_process_gives_an_invalid_answer : Caller
 {
    const string Id = """ "Id":"5d0c2a7e-93b1-4f68-8a4d-e7b6015c3f92" """;
    const string NoTypes = """ "HandledTessageTypes":[] """;
+   const string RandomInstance = """ "SubscriptionNotifications":{"InstanceId":"6b1f0c3d-2a5e-4f78-9c41-8d7e5b2a0f96","PublishersOfInterest":[]} """;
    const string Instance = """ "SubscriptionNotifications":{"InstanceId":"01941f29-7c00-7b3a-9d5e-2f8c6a1b4e70","PublishersOfInterest":[]} """;
 
    readonly TestServerPeer _process = TestServerPeer.CreateForCurrentTransport();
@@ -104,6 +105,12 @@ public abstract class When_a_registered_process_gives_an_invalid_answer : Caller
    }
 
    public class without_the_endpoints_instance() : When_a_registered_process_gives_an_invalid_answer($$"""{"Name":"Process",{{Id}},{{NoTypes}}}""")
+   {
+      [PCTForEachCaller] public Task a_call_that_finds_no_handler_says_so() => AssertRecordedAsProcessFailureAsync();
+   }
+
+   public class with_an_instance_id_that_is_not_a_version_7_GUID()
+      : When_a_registered_process_gives_an_invalid_answer($$"""{"Name":"Process",{{Id}},{{NoTypes}},{{RandomInstance}}}""")
    {
       [PCTForEachCaller] public Task a_call_that_finds_no_handler_says_so() => AssertRecordedAsProcessFailureAsync();
    }

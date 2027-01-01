@@ -1,7 +1,5 @@
 using System.Net.Sockets;
 using Compze.DependencyInjection;
-using Compze.DependencyInjection.Abstractions;
-using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Hosting.Testing;
 using Compze.Tessaging._private.SystemBX.ThreadingBX;
@@ -10,7 +8,6 @@ using Compze.Tessaging._private.Transport.Advertisement;
 using Compze.Tessaging._private.Transport.FramedConnections;
 using Compze.Tessaging._private.Transport.Tcp;
 using Compze.Tests.Infrastructure.Clock;
-using Compze.Tests.Infrastructure.Matrix;
 using Compze.TypeIdentifiers;
 
 namespace Compze.Tessaging.InternalSpecifications.FramedConnections;
@@ -53,7 +50,7 @@ sealed class HostedTcpEndpoint<TConnection> : IAsyncDisposable where TConnection
    internal Task<TransportResponse?> QueryEndpointAsync(ClientConnection connection)
    {
       var query = new EndpointInformationQuery();
-      return connection.ExchangeAsync(new TransportRequest(TransportRequestKind.EndpointDiscoveryQuery, TessageId.New(), _typeMap.GetId(query.GetType()), EndpointInformationQuerySerializer.SerializeQuery(query)), CancellationToken.None);
+      return connection.ExchangeAsync(new TransportRequest(TransportRequestKind.EndpointDiscoveryQuery, TessageId.New(), _typeMap.GetId(query.GetType()), EndpointInformationQuerySerializer.SerializeQuery(query)), RequestDestination.ForAnyInstanceAt(Address), CancellationToken.None);
    }
 
    Stream ReplaceFirstConnection(Stream connection)

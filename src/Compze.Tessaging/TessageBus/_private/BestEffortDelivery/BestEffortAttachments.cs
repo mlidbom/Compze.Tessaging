@@ -1,6 +1,6 @@
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints._private;
-using Compze.Tessaging.Endpoints.Discovery;
+using Compze.Tessaging._private.Routing;
 using Compze.Tessaging._private.Transport.Advertisement;
 using Compze.Threading;
 using Compze.TypeIdentifiers;
@@ -19,12 +19,13 @@ sealed class BestEffortAttachments(EndpointInstance instance, SubscriptionNotifi
    long _number;
    internal long Number => Volatile.Read(ref _number);
 
-   internal BestEffortAttachment Attach(EndpointInformation peer, EndpointAddress address, IEndpointInformationQueryTransport transport, ITaskRunner tasks, CancellationToken stopping) =>
+   internal BestEffortAttachment Attach(EndpointConnection connection, IEndpointInformationQueryTransport transport, ITaskRunner tasks, CancellationToken stopping) =>
       _monitor.Locked(() =>
       {
+         var peer = connection.EndpointInformation;
          var isInterested = peer.SubscriptionNotifications.PublishersOfInterest.Contains(_instance.Endpoint);
          var number = isInterested ? _number + 1 : 0;
-         var attachment = new BestEffortAttachment(_instance, _handlers, peer, _typeMap, address, transport, number, _retry, stopping);
+         var attachment = new BestEffortAttachment(_instance, _handlers, connection, _typeMap, transport, number, _retry, stopping);
          _attached.Add(peer.Id, attachment);
          if(isInterested) Volatile.Write(ref _number, number);
          attachment.Start(tasks);

@@ -2,6 +2,7 @@ using System.Net.Sockets;
 using Compze.Internals.Contracts;
 using Compze.Internals.Logging;
 using Compze.Threading.Tasks;
+using Compze.Tessaging.Endpoints._private;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Threading;
 using Compze.Tessaging.Typermedia;
@@ -27,6 +28,7 @@ sealed class ClientConnection : IAsyncDisposable
    readonly Queue<ulong> _cancellations = [];
    Stream? _stream;
    int _window;
+   EndpointInstance? _reachedInstance;
    ulong _lastId;
    Exception? _closed;
    bool _closedByDisposal;
@@ -49,18 +51,18 @@ sealed class ClientConnection : IAsyncDisposable
       StartThread(RunReader, "reader");
    }
 
-   internal TransportResponse? ExchangeSynchronously(TransportRequest request, CancellationToken token)
+   internal TransportResponse? ExchangeSynchronously(TransportRequest request, RequestDestination destination, CancellationToken token)
    {
-      var exchange = new Exchange(ExchangeFraming.EncodeRequest(request), TransportRequest.IsTypermedia(request.Kind), isAsync: false);
+      var exchange = new Exchange(ExchangeFraming.EncodeRequest(request), destination, TransportRequest.IsTypermedia(request.Kind), isAsync: false);
       if(!TryEnqueue(exchange)) return null;
       try { _state.TryAwait(() => exchange.HasEnded, token); }
       catch(OperationCanceledException) when(token.IsCancellationRequested) { Abandon(exchange, token); }
       return _state.Read(exchange.GetOutcome);
    }
 
-   internal async Task<TransportResponse?> ExchangeAsync(TransportRequest request, CancellationToken token)
+   internal async Task<TransportResponse?> ExchangeAsync(TransportRequest request, RequestDestination destination, CancellationToken token)
    {
-      var exchange = new Exchange(ExchangeFraming.EncodeRequest(request), TransportRequest.IsTypermedia(request.Kind), isAsync: true);
+      var exchange = new Exchange(ExchangeFraming.EncodeRequest(request), destination, TransportRequest.IsTypermedia(request.Kind), isAsync: true);
       if(!TryEnqueue(exchange)) return null;
       using var cancellationRegistration = token.Register(() => Abandon(exchange, token));
       return await exchange.Completion.caf();
@@ -68,6 +70,7 @@ sealed class ClientConnection : IAsyncDisposable
 
    bool TryEnqueue(Exchange exchange) => _state.Update(() =>
    {
+      if(_reachedInstance != null && exchange.TryFailForInstanceMismatch(_reachedInstance)) return true;
       if(_isServerStopping)
       {
          exchange.Complete(TransportResponse.Stopping);
@@ -124,17 +127,28 @@ sealed class ClientConnection : IAsyncDisposable
       using var opening = CancellationTokenSource.CreateLinkedTokenSource(_closing.Token);
       using var openingTimer = DedicatedThreadTimer.Schedule(_openAndNegotiateTimeout, opening.Cancel);
       var stream = RunWithOpeningTimeout(opening, "the connection to be established", OpenStream);
-      var window = RunWithOpeningTimeout(opening, "the endpoint to respond to the negotiation", token => Negotiate(stream, token));
-      _state.Update(() => { _window = window; });
+      var acceptance = RunWithOpeningTimeout(opening, "the endpoint to respond to the negotiation", token => Negotiate(stream, token));
+      _state.Update(() =>
+      {
+         _window = Math.Min(acceptance.ServerWindow, ExchangeFraming.Window);
+         _reachedInstance = acceptance.Instance;
+         FailQueuedRequestsForOtherInstances(acceptance.Instance);
+      });
       return stream;
    }
 
-   int Negotiate(Stream stream, CancellationToken opening)
+   ExchangeFraming.Acceptance Negotiate(Stream stream, CancellationToken opening)
    {
-      int window;
-      using(opening.Register(stream.Dispose)) window = ExchangeFraming.NegotiateAsClient(stream, _introduction);
+      ExchangeFraming.Acceptance acceptance;
+      using(opening.Register(stream.Dispose)) acceptance = ExchangeFraming.NegotiateAsClient(stream, _introduction);
       opening.ThrowIfCancellationRequested(); //Cancellation may have closed the stream just as the negotiation ended.
-      return window;
+      return acceptance;
+   }
+
+   void FailQueuedRequestsForOtherInstances(EndpointInstance reached)
+   {
+      foreach(var exchange in _writeQueue.ToList())
+         if(exchange.TryFailForInstanceMismatch(reached)) _writeQueue.Remove(exchange.QueueNode!);
    }
 
    T RunWithOpeningTimeout<T>(CancellationTokenSource opening, string operationDescription, Func<CancellationToken, T> step)
@@ -258,8 +272,9 @@ sealed class ClientConnection : IAsyncDisposable
       stream?.Dispose();
    }
 
-   sealed class Exchange(ExchangeFraming.EncodedFrame frame, bool isTypermedia, bool isAsync)
+   sealed class Exchange(ExchangeFraming.EncodedFrame frame, RequestDestination destination, bool isTypermedia, bool isAsync)
    {
+      readonly RequestDestination _destination = destination;
       readonly TaskCompletionSource<TransportResponse?>? _completion = isAsync ? new(TaskCreationOptions.RunContinuationsAsynchronously) : null;
       TransportResponse? _reply;
       Exception? _failure;
@@ -286,6 +301,13 @@ sealed class ClientConnection : IAsyncDisposable
          HasEnded = true;
          _failure = failure;
          _completion?.TrySetException(failure);
+      }
+
+      internal bool TryFailForInstanceMismatch(EndpointInstance reached)
+      {
+         if(_destination.FindInstanceMismatch(reached) is not {} mismatch) return false;
+         Fail(mismatch);
+         return true;
       }
 
       internal TransportResponse? GetOutcome()

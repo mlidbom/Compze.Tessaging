@@ -20,30 +20,30 @@ class FramedConnectionEndpointTransportClient : IEndpointTransportClient, IAsync
       _log = log;
    }
 
-   public async Task<string> SendAsync(TransportRequest request, EndpointAddress address, CancellationToken cancellationToken = default)
+   public async Task<string> SendAsync(TransportRequest request, RequestDestination destination, CancellationToken cancellationToken = default)
    {
       cancellationToken.ThrowIfCancellationRequested();
-      var connection = GetConnection(address);
-      var response = await connection.ExchangeAsync(request, cancellationToken).caf();
-      if(response == null && FindReplacementConnection(connection, address, cancellationToken) is {} replacement)
+      var connection = GetConnection(destination.Address);
+      var response = await connection.ExchangeAsync(request, destination, cancellationToken).caf();
+      if(response == null && FindReplacementConnection(connection, destination.Address, cancellationToken) is {} replacement)
       {
          connection = replacement;
-         response = await replacement.ExchangeAsync(request, cancellationToken).caf();
+         response = await replacement.ExchangeAsync(request, destination, cancellationToken).caf();
       }
-      return GetResult(response, connection, request, address, cancellationToken);
+      return GetResult(response, connection, request, destination.Address, cancellationToken);
    }
 
-   public string Send(TransportRequest request, EndpointAddress address, CancellationToken cancellationToken = default)
+   public string Send(TransportRequest request, RequestDestination destination, CancellationToken cancellationToken = default)
    {
       cancellationToken.ThrowIfCancellationRequested();
-      var connection = GetConnection(address);
-      var response = connection.ExchangeSynchronously(request, cancellationToken);
-      if(response == null && FindReplacementConnection(connection, address, cancellationToken) is {} replacement)
+      var connection = GetConnection(destination.Address);
+      var response = connection.ExchangeSynchronously(request, destination, cancellationToken);
+      if(response == null && FindReplacementConnection(connection, destination.Address, cancellationToken) is {} replacement)
       {
          connection = replacement;
-         response = replacement.ExchangeSynchronously(request, cancellationToken);
+         response = replacement.ExchangeSynchronously(request, destination, cancellationToken);
       }
-      return GetResult(response, connection, request, address, cancellationToken);
+      return GetResult(response, connection, request, destination.Address, cancellationToken);
    }
 
    ClientConnection GetConnection(EndpointAddress address) => _monitor.Locked(() => GetOrCreateConnection(address));

@@ -11,7 +11,6 @@ using Compze.Tessaging.TessageBus._private.Outbox;
 using Compze.Tessaging._private.TessagesInFlight;
 using Compze.Tessaging._private.Transport;
 using Compze.Tessaging._private.Transport.Advertisement;
-using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.TypeIdentifiers;
 using Compze.UnitOfWork;
@@ -55,11 +54,11 @@ public partial class When_delivery_is_interrupted
       var exchanges = new ConcurrentQueue<string>();
       var poster = sender.ServiceLocator.Resolve<ITransportMessagePoster>();
       var discovery = sender.ServiceLocator.Resolve<IEndpointInformationQueryTransport>();
-      var firstPoster = CallbackTransportMessagePoster.ForExactlyOnceTessages(async (batch, address, token) =>
+      var firstPoster = CallbackTransportMessagePoster.ForExactlyOnceTessages(async (batch, destination, token) =>
       {
          exchanges.Enqueue(FormatBatch(batch));
          if(interruptionPoint == InterruptionPoint.BeforeReceipt) await InterruptReplyAsync(token);
-         await poster.PostAsync(batch, address, token);
+         await poster.PostAsync(batch, destination, token);
          if(interruptionPoint == InterruptionPoint.AfterReceipt) await InterruptReplyAsync(token);
       });
       var firstStorage = new OutboxStorage(storage)
@@ -93,10 +92,10 @@ public partial class When_delivery_is_interrupted
       if(interruptionPoint is InterruptionPoint.BeforeReceipt or InterruptionPoint.AfterReceipt) await AssertBacklogAsync((first.Id, 1), (second.Id, 2), (third.Id, 3));
       else await AssertBacklogAsync((third.Id, 3));
 
-      var replayPoster = CallbackTransportMessagePoster.ForExactlyOnceTessages(async (batch, address, token) =>
+      var replayPoster = CallbackTransportMessagePoster.ForExactlyOnceTessages(async (batch, destination, token) =>
       {
          exchanges.Enqueue(FormatBatch(batch));
-         await poster.PostAsync(batch, address, token);
+         await poster.PostAsync(batch, destination, token);
       });
       var recoveredStorage = new OutboxStorage(storage)
       {

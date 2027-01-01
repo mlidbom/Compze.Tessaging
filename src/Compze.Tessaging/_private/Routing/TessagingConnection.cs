@@ -11,8 +11,6 @@ namespace Compze.Tessaging._private.Routing;
 
 partial class TessagingConnection : EndpointConnection, IAsyncDisposable
 {
-   internal override bool RequiresRediscovery() => _bestEffortStream.ConsumeRediscoveryRequest() || base.RequiresRediscovery();
-
    internal override bool HasFailedToReachProcess => base.HasFailedToReachProcess || _bestEffortStream.HasFailedToReachPeer || _exactlyOnceStream?.HasFailedToReachPeer == true;
 
    readonly ITessagesInFlightTracker _tessagesInFlightTracker;

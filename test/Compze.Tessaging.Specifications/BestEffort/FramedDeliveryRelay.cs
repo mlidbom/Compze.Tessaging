@@ -111,7 +111,7 @@ sealed class FramedDeliveryRelay : DeliveryRelay
          await ForwardBytesAsync(client, server, FramedConnectionWire.Preface.Length + FramedConnectionWire.IntroductionLength, connectionCancellationToken);
          var serverPreface = await ForwardBytesAsync(server, client, FramedConnectionWire.Preface.Length, connectionCancellationToken);
          if(serverPreface[^1] != TestTransportProtocol.Version) return; //An endpoint with another protocol version sends nothing more.
-         await ForwardBytesAsync(server, client, sizeof(ushort), connectionCancellationToken);
+         await ForwardBytesAsync(server, client, FramedConnectionWire.AcceptanceLength, connectionCancellationToken);
 
          using var forwardingCancellation = CancellationTokenSource.CreateLinkedTokenSource(connectionCancellationToken);
          using var forwardedReplies = new SemaphoreSlim(0);

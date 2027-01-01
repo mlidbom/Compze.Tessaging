@@ -47,8 +47,8 @@ Each time the loop wakes, it makes a pass:
    an address that is no longer registered. If the process that responded is already connected, its connection stays as
    it is.
 4. It queries each registered address that has no connection, whose last query failed, or whose connection requires it.
-   A connection requires it when calls over it are suspended or closed, or when best-effort delivery has found another
-   instance of the endpoint there.
+   A connection requires it when calls over it are suspended or closed, or when another instance than the connected one
+   has been found there (`EndpointConnection.RequestRediscovery`).
 
 **A process that is listed at two addresses is connected at one of them,** as long as it can be reached there. A
 registry can list a process twice, for example by the name of its machine and by its IP address. The other address has
@@ -184,6 +184,25 @@ the response to a query that was started after the suspension resumes it,** beca
 whether the process can still be reached. This applies only to tueries and typermedia tommands. The delivery streams
 continue when calls are suspended.
 
+### When another process has an endpoint's address
+
+An address can lead to another process than before, for example because the operating system has given the TCP port of a
+crashed endpoint to another one. The registry may list the address the whole time, so discovery can't notice this by
+itself. The next request to the connected instance does: it isn't sent, and fails as if the process couldn't be reached.
+See [which instance a connection has reached](the-wire-protocol.md#which-instance-a-connection-has-reached).
+
+**The failure makes the next pass query the address again.** Exactly-once deliveries, best-effort deliveries, probes and
+requests about subscription notifications call `EndpointConnection.OnRequestFailed`, which requests this. Typermedia
+calls suspend the connection for calls, which has the same effect. What happens then depends on which endpoint responds:
+
+- **Another endpoint:** the connection to the previous one is dropped, and the other endpoint is connected. What is
+  stored or queued for the previous endpoint stays there, and is delivered when it is discovered at another address.
+- **Another instance of the same endpoint:** it is the endpoint's next process, and replaces the previous one as always.
+  Until discovery has identified it, it gets nothing.
+
+Without this, the endpoint's next process would get no exactly-once tessages if it listened at the same address as the
+previous one.
+
 ### Crashes, stops and hanging processes during discovery
 
 - **A crash before the advertisement has been stored:** either nothing has changed, or the tessages of the types that
@@ -208,6 +227,11 @@ continue when calls are suspended.
 - **A process that is listed at two addresses:** `ExactlyOnce.When_a_receiver_is_listed_at_two_addresses`,
   `UnavailableEndpoints.When_an_endpoint_is_listed_at_two_addresses`, and
   `When_best_effort_delivery_is_interrupted.delivery_goes_on_at_the_subscribers_other_address_once_it_cannot_be_reached_where_it_is_connected`.
+- **Another process at an endpoint's address:** `ExactlyOnce.When_another_process_gets_a_receivers_address`,
+  `BestEffort.When_another_process_gets_a_subscribers_address`, and
+  `UnavailableEndpoints.When_a_call_cannot_reach_the_endpoint_it_goes_to.because_another_endpoint_has_its_address`. The
+  next process of a receiver at the same address:
+  `ExactlyOnce.When_a_receiver_stops_while_a_delivery_or_its_acknowledgement_is_on_its_way`.
 - **Invalid responses:** `UnavailableEndpoints.When_a_registered_process_gives_an_invalid_answer`, and
   `ExactlyOnce.When_a_receivers_answer_to_discovery_lacks_what_the_receiver_handles`.
 - **An application's own registry:** `Typermedia.Given_an_applications_registry_that_throws_when_its_wait_is_cancelled`.

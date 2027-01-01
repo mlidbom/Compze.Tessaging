@@ -1,6 +1,7 @@
 using Compze.Internals.Contracts;
 using Compze.Internals.Logging;
 using Compze.Threading.Tasks;
+using Compze.Tessaging.Endpoints._private;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging._internal.Transport;
 using Compze.Tessaging._private.SystemBX.ThreadingBX;
@@ -12,6 +13,7 @@ sealed class FramedConnectionServer : IAsyncDisposable
 {
    static readonly TimeSpan ClientCloseTimeout = TimeSpan.FromSeconds(5);
 
+   readonly EndpointInstance _instance;
    readonly IConnectionListener _listener;
    readonly TransportRequestHandlerMap _handlers;
    readonly ITaskRunner _taskRunner;
@@ -22,8 +24,9 @@ sealed class FramedConnectionServer : IAsyncDisposable
    readonly HashSet<Task> _connections = [];
    bool _listening;
 
-   public FramedConnectionServer(IConnectionListener listener, TransportRequestHandlerMap handlers, ITaskRunner taskRunner)
+   public FramedConnectionServer(EndpointInstance instance, IConnectionListener listener, TransportRequestHandlerMap handlers, ITaskRunner taskRunner)
    {
+      _instance = instance;
       _listener = listener;
       _handlers = handlers;
       _taskRunner = taskRunner;
@@ -118,7 +121,7 @@ sealed class FramedConnectionServer : IAsyncDisposable
          });
          try
          {
-            await ServerConnection.ServeAsync(connection, peer, introduction.ConnectionNumber, _handlers, stopAccepting: token, _clientCloseWaitCancellation.Token).caf();
+            await ServerConnection.ServeAsync(connection, _instance, peer, introduction.ConnectionNumber, _handlers, stopAccepting: token, _clientCloseWaitCancellation.Token).caf();
          }
          finally
          {

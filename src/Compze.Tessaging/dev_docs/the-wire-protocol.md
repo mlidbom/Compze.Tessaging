@@ -2,7 +2,7 @@
 
 Only Compze uses this protocol. It isn't public, and we don't design it for other implementations.
 
-Compze's two transports, named pipes and TCP, use the same wire protocol, at version 8 (`ExchangeFraming.Version`). A
+Compze's two transports, named pipes and TCP, use the same wire protocol, at version 9 (`ExchangeFraming.Version`). A
 connection carries many calls at the same time. Each request has an exchange id. A client writes its next request as
 soon as the previous frame has been written, and the server reads it even while earlier handlers run. The handler that
 finishes first sends its response first. The classes that both transports use are in the namespace
@@ -14,14 +14,41 @@ finishes first sends its response first. The classes that both transports use ar
   client instance id, and the connection number (`ExchangeFraming.ClientIntroduction`). The client instance id is a
   GUID, as 16 bytes in RFC 4122 byte order. The connection number is a little-endian uint64. It is never zero, and it is
   higher for each connection that the client instance opens.
-- **Then the server accepts the connection:** it sends `CPZE`, its version byte, and the maximum number of outstanding
-  requests, as a positive little-endian uint16. This handshake completes before any request is sent. An invalid preface
-  closes the connection, and nothing is executed.
-- **The name of a named pipe** is `Compze.v8.` followed by a GUID. The version in the name comes from the same constant
+- **Then the server accepts the connection:** it sends `CPZE`, its version byte, and its acceptance
+  (`ExchangeFraming.Acceptance`). The acceptance contains the maximum number of outstanding requests, as a positive
+  little-endian uint16, and the `Endpoints._private.EndpointInstance` that accepted the connection: the endpoint's id
+  and the instance's id, each as 16 bytes in RFC 4122 byte order. This handshake completes before any request is sent.
+  An invalid preface closes the connection, and nothing is executed.
+- **The name of a named pipe** is `Compze.v9.` followed by a GUID. The version in the name comes from the same constant
   as the version byte.
 - **The client instance id** identifies one instance of the transport client, across all its connections. A
   `Client.TypermediaClient`, which has no `Endpoints.EndpointId`, has a client instance id too. The id isn't used for
   authorization.
+
+## Which instance a connection has reached
+
+**An address doesn't identify the process that listens there.** When an endpoint no longer listens at a TCP port, the
+operating system can give the port to another process. On Linux, this can happen immediately. A sender that still has the
+old address would then send its requests to the wrong endpoint, which would execute them if it handles their types. An
+exactly-once tessage would be recorded as received, and never reach its receiver.
+
+**So the sender checks which instance it has reached, before it sends anything.** Each request has a
+`Transport.RequestDestination`: an address, and the `EndpointInstance` that the request is meant for. The client compares
+this instance with the one in the acceptance. If they differ, it doesn't send the request.
+
+- **The request then fails as if nothing listened at the address,** with
+  `PeerExchangeFailedException.IsPeerUnreachable`. The caller's code for an unreachable endpoint handles this: the outbox
+  sends the tessages again later, and a typermedia call waits for the endpoint's next process. The message of the
+  exception names both instances.
+- **`PeerExchangeFailedException.IsInstanceMismatch` is true too.** It makes discovery query the address again. See [when
+  another process has an endpoint's address](how-endpoints-are-discovered.md#when-another-process-has-an-endpoints-address).
+- **Discovery's own query is meant for any instance** (`RequestDestination.ForAnyInstanceAt`), because it asks which
+  endpoint listens at the address. All other requests are meant for the instance that responded to this query, also the
+  probe of a paused best-effort stream and the requests about subscription notifications.
+- **The check is made for each request, and not for each connection,** because discovery uses the same connection as the
+  other requests to the address.
+- **The instances are compared, and not only the endpoint ids.** Two processes can run endpoints with the same id, such
+  as an endpoint and its next process. Only discovery decides that a process is an endpoint's next process.
 
 ## A frame
 
@@ -90,7 +117,8 @@ the opening for the others.
 
 1. **The request is queued.** It is serialized and added to the connection's queue. The caller's cancellation and
    deadline apply while it waits there. A request that is cancelled, or whose deadline expires, in the queue is removed
-   from it, so it was certainly never sent.
+   from it, so it was certainly never sent. So is a request that is meant for another instance than the one that the
+   connection has reached: immediately, or if the connection is still being opened, when the acceptance arrives.
 2. **The writer claims the request,** as soon as the number of requests in flight is below the maximum. In one short
    update under a lock, it removes the first request from the queue, assigns its id, and registers it as in flight. This
    happens before the first byte is written. From then on, the request may be executed, and a caller that cancels can't

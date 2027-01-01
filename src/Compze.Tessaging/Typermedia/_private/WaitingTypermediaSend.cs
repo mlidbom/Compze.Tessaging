@@ -1,8 +1,6 @@
 using Compze.Internals.Logging;
 using Compze.Tessaging._private.HandlerAvailability;
-using Compze.Tessaging._private.Routing;
 using Compze.Tessaging._private.Transport;
-using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Threading.Tasks;
 
 namespace Compze.Tessaging.Typermedia._private;
@@ -22,53 +20,53 @@ sealed class WaitingTypermediaSend
       _log = log;
    }
 
-   internal Task<TResult> SendTommandAsync<TResult>(Func<EndpointAddress, Task<TResult>> send) => SendUntilAcceptedAsync(send);
+   internal Task<TResult> SendTommandAsync<TResult>(Func<RequestDestination, Task<TResult>> send) => SendUntilAcceptedAsync(send);
 
-   internal TResult SendTommand<TResult>(Func<EndpointAddress, TResult> send) => SendUntilAccepted(send);
+   internal TResult SendTommand<TResult>(Func<RequestDestination, TResult> send) => SendUntilAccepted(send);
 
-   internal async Task<TResult> SendTueryAsync<TResult>(Func<EndpointAddress, Task<TResult>> send)
+   internal async Task<TResult> SendTueryAsync<TResult>(Func<RequestDestination, Task<TResult>> send)
    {
       try { return await SendUntilAcceptedAsync(send).caf(); }
       catch(PeerExchangeFailedException failure) when(failure.IsConnectionLost) { return await RetryAfterLostConnectionAsync(send, connectionLoss: failure).caf(); }
    }
 
-   internal TResult SendTuery<TResult>(Func<EndpointAddress, TResult> send)
+   internal TResult SendTuery<TResult>(Func<RequestDestination, TResult> send)
    {
       try { return SendUntilAccepted(send); }
       catch(PeerExchangeFailedException failure) when(failure.IsConnectionLost) { return RetryAfterLostConnection(send, connectionLoss: failure); }
    }
 
-   async Task<TResult> RetryAfterLostConnectionAsync<TResult>(Func<EndpointAddress, Task<TResult>> send, PeerExchangeFailedException connectionLoss)
+   async Task<TResult> RetryAfterLostConnectionAsync<TResult>(Func<RequestDestination, Task<TResult>> send, PeerExchangeFailedException connectionLoss)
    {
       PrepareRetry(connectionLoss);
       try { return await SendUntilAcceptedAsync(send).caf(); }
       catch(Exception failure) when(FindUnknownOutcomeException(connectionLoss, failure) is {} unknownOutcome) { throw unknownOutcome; }
    }
 
-   TResult RetryAfterLostConnection<TResult>(Func<EndpointAddress, TResult> send, PeerExchangeFailedException connectionLoss)
+   TResult RetryAfterLostConnection<TResult>(Func<RequestDestination, TResult> send, PeerExchangeFailedException connectionLoss)
    {
       PrepareRetry(connectionLoss);
       try { return SendUntilAccepted(send); }
       catch(Exception failure) when(FindUnknownOutcomeException(connectionLoss, failure) is {} unknownOutcome) { throw unknownOutcome; }
    }
 
-   async Task<TResult> SendUntilAcceptedAsync<TResult>(Func<EndpointAddress, Task<TResult>> send)
+   async Task<TResult> SendUntilAcceptedAsync<TResult>(Func<RequestDestination, Task<TResult>> send)
    {
       while(true)
       {
          var route = await _routeWait.AwaitRouteAsync(_call.Token).caf();
-         try { return await send(route.Address).caf(); }
+         try { return await send(route.Destination).caf(); }
          catch(PeerExchangeFailedException rejection) when(rejection.IsPeerStopping) { _routeWait.CloseRoute(route, rejection); }
          catch(PeerExchangeFailedException failure) when(failure.IsPeerUnreachable) { _routeWait.SuspendRoute(route, failure); }
       }
    }
 
-   TResult SendUntilAccepted<TResult>(Func<EndpointAddress, TResult> send)
+   TResult SendUntilAccepted<TResult>(Func<RequestDestination, TResult> send)
    {
       while(true)
       {
          var route = _routeWait.AwaitRoute(_call.Token);
-         try { return send(route.Address); }
+         try { return send(route.Destination); }
          catch(PeerExchangeFailedException rejection) when(rejection.IsPeerStopping) { _routeWait.CloseRoute(route, rejection); }
          catch(PeerExchangeFailedException failure) when(failure.IsPeerUnreachable) { _routeWait.SuspendRoute(route, failure); }
       }

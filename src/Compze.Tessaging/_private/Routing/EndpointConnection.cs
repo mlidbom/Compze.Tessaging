@@ -8,11 +8,14 @@ class EndpointConnection
 {
    public EndpointInformation EndpointInformation { get; }
 
-   internal EndpointAddress RemoteAddress { get; }
+   internal EndpointAddress RemoteAddress => Destination.Address;
+
+   ///<summary>The destination of every request that is meant for the connected instance of the endpoint.</summary>
+   internal RequestDestination Destination { get; }
 
    internal EndpointConnection(EndpointAddress remoteAddress, EndpointInformation endpointInformation)
    {
-      RemoteAddress = remoteAddress;
+      Destination = RequestDestination.ForInstance(endpointInformation.Instance, remoteAddress);
       EndpointInformation = endpointInformation;
    }
 
@@ -46,5 +49,16 @@ class EndpointConnection
 
    internal virtual bool HasFailedToReachProcess => _suspendedAfterQueryNumber != null;
 
-   internal virtual bool RequiresRediscovery() => !IsOpenForCalls;
+   internal bool RequiresRediscovery() => ConsumeRediscoveryRequest() || !IsOpenForCalls;
+
+   internal void RequestRediscovery() => Interlocked.Exchange(ref _isRediscoveryRequested, true);
+   bool ConsumeRediscoveryRequest() => Interlocked.Exchange(ref _isRediscoveryRequested, false);
+   bool _isRediscoveryRequested;
+
+   ///<summary>Must be called with each failure of a request to <see cref="Destination"/>, other than a typermedia call.<br/>
+   /// <see cref="SuspendCalls"/> does the same for those.</summary>
+   internal void OnRequestFailed(PeerExchangeFailedException failure)
+   {
+      if(failure.IsInstanceMismatch) RequestRediscovery();
+   }
 }

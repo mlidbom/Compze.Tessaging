@@ -3,7 +3,6 @@ using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Threading.Tasks;
 using Compze.Tessaging.Endpoints._private;
-using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging._internal.Transport;
 
 namespace Compze.Tessaging._private.Transport;
@@ -29,15 +28,15 @@ class TransportMessagePoster : ITransportMessagePoster
       _instance = instance;
    }
 
-   public async Task PostAsync(TransportTessage.Outgoing bestEffortTevent, EndpointAddress endPointAddress, CancellationToken cancellationToken)
+   public async Task PostAsync(TransportTessage.Outgoing bestEffortTevent, RequestDestination destination, CancellationToken cancellationToken)
    {
       Argument.Assert(bestEffortTevent.TessageTypeEnum == TransportTessageType.BestEffortTevent);
       await _transportClient.SendAsync(new TransportRequest(TransportRequestKind.BestEffortTevent, bestEffortTevent.TessageId, bestEffortTevent.Type, bestEffortTevent.Body, publisher: _instance),
-                                       endPointAddress, cancellationToken).caf();
+                                       destination, cancellationToken).caf();
    }
 
-   public async Task PostAsync(IReadOnlyList<(TransportTessage.Outgoing Tessage, long PredecessorSequenceNumber)> exactlyOnceTessages, EndpointAddress endPointAddress, CancellationToken cancellationToken) =>
-      await _transportClient.SendAsync(new TransportRequest([..exactlyOnceTessages.Select(it => CreateExactlyOnceTessage(it.Tessage, it.PredecessorSequenceNumber))]), endPointAddress, cancellationToken).caf();
+   public async Task PostAsync(IReadOnlyList<(TransportTessage.Outgoing Tessage, long PredecessorSequenceNumber)> exactlyOnceTessages, RequestDestination destination, CancellationToken cancellationToken) =>
+      await _transportClient.SendAsync(new TransportRequest([..exactlyOnceTessages.Select(it => CreateExactlyOnceTessage(it.Tessage, it.PredecessorSequenceNumber))]), destination, cancellationToken).caf();
 
    TransportRequest.ExactlyOnceTessage CreateExactlyOnceTessage(TransportTessage.Outgoing tessage, long predecessorSequenceNumber)
    {

@@ -12,7 +12,7 @@ namespace Compze.Tessaging._private.Transport.FramedConnections;
 
 static partial class ExchangeFraming
 {
-   internal const byte Version = 8;
+   internal const byte Version = 9;
    const byte RequestFrame = 1;
    const byte ResponseFrame = 2;
    const byte CancellationFrame = 3;
@@ -25,18 +25,15 @@ static partial class ExchangeFraming
    static readonly TimeSpan RejectedClientCloseTimeout = TimeSpan.FromSeconds(2);
    static Encoding Utf8 => TransportText.Utf8;
 
-   ///<returns>The maximum number of requests that may be in flight at once.</returns>
-   internal static int NegotiateAsClient(Stream stream, ClientIntroduction introduction)
+   internal static Acceptance NegotiateAsClient(Stream stream, ClientIntroduction introduction)
    {
       stream.Write(Preface);
       stream.Write(introduction.Encoded);
       var endpointProtocolVersion = ReadPeerProtocolVersion(stream);
       if(endpointProtocolVersion != Version) throw new ProtocolVersionMismatchException(localProtocolVersion: Version, endpointProtocolVersion: endpointProtocolVersion);
-      Span<byte> maximum = stackalloc byte[sizeof(ushort)];
-      stream.ReadExactly(maximum);
-      var window = BinaryPrimitives.ReadUInt16LittleEndian(maximum);
-      if(window == 0) throw new InvalidDataException("A peer advertised an empty window.");
-      return Math.Min(window, Window);
+      Span<byte> acceptance = stackalloc byte[Acceptance.EncodedLength];
+      stream.ReadExactly(acceptance);
+      return Acceptance.Decode(acceptance);
    }
 
    internal static async Task<ClientIntroduction> ReadClientIntroductionAsync(Stream stream, CancellationToken token)
@@ -46,13 +43,8 @@ static partial class ExchangeFraming
       return ClientIntroduction.Decode(introduction);
    }
 
-   internal static async Task AcceptAsync(Stream stream, CancellationToken token)
-   {
-      var acceptance = new byte[Preface.Length + sizeof(ushort)];
-      Preface.CopyTo(acceptance, 0);
-      BinaryPrimitives.WriteUInt16LittleEndian(acceptance.AsSpan(Preface.Length), Window);
-      await stream.WriteAsync(acceptance, token).caf();
-   }
+   internal static async Task AcceptAsync(Stream stream, EndpointInstance instance, CancellationToken token) =>
+      await stream.WriteAsync((byte[])[..Preface, ..new Acceptance(Window, instance).Encoded], token).caf();
 
    internal static async Task RejectIncompatibleClientAsync(Stream stream, CancellationToken token)
    {

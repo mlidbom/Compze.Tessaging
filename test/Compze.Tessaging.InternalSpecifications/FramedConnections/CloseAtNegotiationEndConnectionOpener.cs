@@ -1,3 +1,5 @@
+using Compze.Tessaging.Endpoints;
+using Compze.Tessaging.Endpoints._private;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging._private.Transport.FramedConnections;
 using Compze.Threading;
@@ -11,7 +13,7 @@ sealed class CloseAtNegotiationEndConnectionOpener : IConnectionOpener
    sealed class Connection : Stream
    {
       const byte Window = 64;
-      static readonly byte[] Acceptance = [(byte)'C', (byte)'P', (byte)'Z', (byte)'E', ExchangeFraming.Version, Window, 0];
+      static readonly byte[] Acceptance = [(byte)'C', (byte)'P', (byte)'Z', (byte)'E', ExchangeFraming.Version, ..new ExchangeFraming.Acceptance(Window, EndpointInstance.Create(EndpointId.New())).Encoded];
 
       readonly IAwaitableMonitor _state = IAwaitableMonitor.New();
       bool _isClosed;

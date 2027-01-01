@@ -2,6 +2,7 @@ using System.Net;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging.Endpoints;
+using Compze.Tessaging.Endpoints._private;
 using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tessaging._private.SystemBX.ThreadingBX;
 using Compze.Tessaging._private.Transport;
@@ -23,6 +24,6 @@ sealed class TcpServerDeclaration(Func<Stream, Stream> replaceConnection, TimePr
                .Register(Singleton.For<TimeProvider>().Instance(_clock))
                .Register(TransportRequestHandlerMap.RegisterWith)
                .Register(Singleton.For<IEndpointTransportServer>()
-                                  .CreatedBy((TransportRequestHandlerMap handlers, ITaskRunner taskRunner) =>
-                                                new FramedConnectionEndpointTransportServer(new ConnectionReplacingListener(new TcpConnectionListener(IPAddress.Loopback, taskRunner), _replaceConnection), handlers, taskRunner)));
+                                  .CreatedBy((EndpointInstance instance, TransportRequestHandlerMap handlers, ITaskRunner taskRunner) =>
+                                                new FramedConnectionEndpointTransportServer(instance, new ConnectionReplacingListener(new TcpConnectionListener(IPAddress.Loopback, taskRunner), _replaceConnection), handlers, taskRunner)));
 }

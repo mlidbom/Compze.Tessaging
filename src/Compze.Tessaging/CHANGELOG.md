@@ -4,6 +4,20 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+- **Upgrade all of an application's processes together: this version changes what they send each other.** The transport's protocol is at version 9, so a process
+  with this version and one with an earlier version can't call each other. A call between them fails, usually when the handler-availability timeout expires, after
+  30 seconds by default. Exactly-once tessages wait in the outbox. A pipe's name now begins with `Compze.v9.`. What is stored is unchanged, and so is the public
+  API.
+- **Fixed: with the TCP transport, a tessage could go to the wrong endpoint.** When an endpoint stops listening, the operating system can give its port to another
+  endpoint. On Linux, this can happen immediately. An endpoint or a `TypermediaClient` that still had the old address then sent its tessages there. If the other
+  endpoint handled their types, it handled tevents, tommands and tueries that were meant for the first endpoint. The sender could then record an exactly-once
+  tessage as received, although the first endpoint never got it. Now the sender verifies which endpoint, and which process of it, it has reached before it sends
+  anything. If it's another one, the sender sends nothing, as if nothing listened at the address: exactly-once tessages wait in the outbox, a typermedia call
+  waits for the endpoint's next process, and the endpoint's queued best-effort tevents stay queued, except the one whose delivery failed. The exception names both
+  endpoints.
+
 ## 0.124.1-alpha
 
 - **The documentation of `IEndpoint.StartAsync` now says what happens when something else stops the endpoint before the start has completed,** such as a call

@@ -20,14 +20,12 @@ class EndpointInformation
       Name = name;
       Id = id;
       HandledTessageTypes = handledTessageTypes;
+      Instance = new EndpointInstance(id, subscriptionNotifications.InstanceId);
    }
 
    public SubscriptionNotificationSupport SubscriptionNotifications { get; }
 
-   internal bool HasSameAdvertisedIdentityAs(EndpointInformation serving) =>
-      Id == serving.Id && SubscriptionNotifications.InstanceId == serving.SubscriptionNotifications.InstanceId;
-
-   internal EndpointInstance Instance => new(Id, SubscriptionNotifications.InstanceId);
+   internal EndpointInstance Instance { get; }
    public string Name { get; private set; }
    public EndpointId Id { get; private set;}
    public HashSet<string> HandledTessageTypes { get; private set;}

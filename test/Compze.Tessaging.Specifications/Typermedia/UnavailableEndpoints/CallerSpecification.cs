@@ -4,6 +4,7 @@ using Compze.Must;
 using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Specifications.BestEffort;
+using Compze.Tessaging.Specifications.FramedConnections;
 using Compze.Tessaging.Typermedia;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
@@ -54,7 +55,7 @@ public abstract class CallerSpecification : UniversalTestBase
       return instance;
    }
 
-   private protected async Task<BestEffortEndpoint> StartOtherServerAsync(OtherServerDeclaration declaration)
+   private protected async Task<BestEffortEndpoint> StartOtherServerAsync(IBestEffortEndpointDeclaration declaration)
    {
       var endpoint = declaration.Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), new DiscoveryEnvironment());
       Disposables.Add(endpoint);
@@ -94,6 +95,9 @@ public abstract class CallerSpecification : UniversalTestBase
    ///<summary>Whether <paramref name="line"/> has the <paramref name="address"/>, in its text or in its exception: some lines have it only in the exception.</summary>
    private protected static bool HasAddress(IRecordedLogLine line, EndpointAddress address) =>
       $"{line.RenderedMessage} {line.Exception}".Contains($"{address.Uri}", StringComparison.Ordinal);
+
+   private protected static void SkipWhereAddressShowsProtocolVersion() =>
+      Xunit.Assert.SkipWhen(FramedConnectionWire.UsesNamedPipes, "The name of a pipe says which version its server speaks, so a process that speaks another version never listens at the same address.");
 
    private protected static Task<TResult> CallSynchronously<TResult>(Func<TResult> call) => Task.Run(call);
 
