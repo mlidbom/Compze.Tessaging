@@ -12,6 +12,8 @@ using Compze.Tessaging.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tessaging.IntegrationSpecifications.SameMachine;
+using Compze.Threading;
+using Compze.Threading.Testing;
 using static Compze.Must.MustActions;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
@@ -120,6 +122,40 @@ public class When_the_token_of_a_start_is_cancelled : EndpointStartSpecification
 
          [PCT] public void the_successor_runs_because_the_disposal_released_the_process_lock() => _successor.IsRunning.Must().BeTrue();
       }
+   }
+
+   public class and_an_exactly_once_endpoints_start_ends_before_the_cancellation_interrupts_it : When_the_token_of_a_start_is_cancelled
+   {
+      readonly IThreadGate _cancellationGate = IThreadGate.NewClosed(WaitTimeout.Seconds(30), "the callback that runs before the one that interrupts the start");
+      ExactlyOnceEndpoint _endpoint = null!;
+      TaskStatus _startupStatus;
+
+      protected override async Task InitializeAsyncInternal()
+      {
+         var declaration = new HeldStartDeclaration(TimeProvider.System);
+         _endpoint = CreateEndpoint(declaration, AnnouncerEnvironment);
+         var startTask = _endpoint.StartAsync(_startupCancellation.Token);
+         await declaration.AwaitStartHeldAsync();
+         await using var blockingCallback = _startupCancellation.Token.Register(() => _cancellationGate.AwaitPassThrough()); //A source runs the callback that was registered last first.
+         var cancellation = _startupCancellation.CancelAsync();
+         try
+         {
+            await _cancellationGate.AwaitQueueLengthEqualToAsync(1);
+            await declaration.AwaitStartWorkEndedWithoutInterruptionAsync();
+         }
+         finally
+         {
+            declaration.ReleaseStart();
+            _cancellationGate.Open();
+         }
+
+         await cancellation;
+         _startupStatus = await GetStartupStatusAsync(startTask);
+      }
+
+      [PCT] public void the_start_ends_cancelled() => _startupStatus.Must().Be(TaskStatus.Canceled);
+
+      [PCT] public void its_Stopped_task_has_run_to_completion() => _endpoint.Stopped.Status.Must().Be(TaskStatus.RanToCompletion);
    }
 
    public class after_an_exactly_once_endpoints_start_completed : When_the_token_of_a_start_is_cancelled

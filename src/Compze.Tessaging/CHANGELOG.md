@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## Unreleased
 
+- **Fixed: `IEndpoint.StartAsync` could succeed although the endpoint had been told to stop before its start completed.** The endpoint then stopped right
+  after the successful start. `StartAsync` now always throws if, before the start completed, the endpoint was stopped or disposed, the token passed to
+  `StartAsync` was cancelled, or a fatal failure stopped the endpoint. It throws the same exceptions as before in these cases: an
+  `OperationCanceledException`, or for a fatal failure, an exception that contains that failure.
+  - **If the token was cancelled just before the start completed, the endpoint kept running before.** It now stops, as the documentation says.
 - **The exception of a log message at the level information or debug is now logged as an exception, no longer as a part of the text.** So a log backend such
   as Serilog can filter and group by it. The levels are unchanged. If a log monitor or a test of yours looks for the exception in the text, change it. This
   applies to these messages:

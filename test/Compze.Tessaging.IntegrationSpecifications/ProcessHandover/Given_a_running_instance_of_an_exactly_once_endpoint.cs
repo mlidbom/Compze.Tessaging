@@ -11,6 +11,7 @@ using Compze.Must;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Endpoints.Exceptions;
 using Compze.Tests.Infrastructure;
+using Compze.Tests.Infrastructure.Clock;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.Sql;
 using Compze.Tests.Infrastructure.XUnit;

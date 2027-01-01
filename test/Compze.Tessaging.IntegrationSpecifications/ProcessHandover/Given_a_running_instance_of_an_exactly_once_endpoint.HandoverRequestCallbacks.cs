@@ -3,6 +3,7 @@ using Compze.Internals.TransactionsBX;
 using Compze.Must;
 using Compze.Tessaging.Endpoints.Exceptions;
 using Compze.Tests.Infrastructure;
+using Compze.Tests.Infrastructure.Clock;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
 using Compze.Threading.Testing;

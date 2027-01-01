@@ -1,6 +1,7 @@
 using Compze.Must;
 using Compze.Tessaging._private.Transport.FramedConnections;
 using Compze.Tests.Infrastructure;
+using Compze.Tests.Infrastructure.Clock;
 using Compze.Tests.Infrastructure.XUnit;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles

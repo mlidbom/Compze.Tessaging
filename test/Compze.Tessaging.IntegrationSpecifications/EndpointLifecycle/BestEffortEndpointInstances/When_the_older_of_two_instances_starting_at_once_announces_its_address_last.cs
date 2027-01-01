@@ -35,8 +35,8 @@ public class When_the_older_of_two_instances_starting_at_once_announces_its_addr
 
       await _newerInstance.StartAsync();
       _newerInstanceAddress = _newerInstance.Address!;
-      //If the older instance discovers the newer one during its start, the start fails and the instance stops. If it discovers it
-      //later, it stops because of a fatal failure.
+      //If the older instance discovers the newer one during the initial discovery of its start, the start fails and the instance stops.
+      //If it discovers it later, it stops because of a fatal failure. If the start hasn't completed by then, it fails too.
       _olderInstanceStartup = _olderInstance.StartAsync();
       await _olderInstanceStartup.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
       await _olderInstance.Stopped.WaitAsync(StartupTimeout).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
@@ -56,7 +56,7 @@ public class When_the_older_of_two_instances_starting_at_once_announces_its_addr
    }
 
    IReadOnlyList<string> OlderInstanceFailureMessages =>
-      _olderInstanceStartup.Exception is {} startFailure ? [..startFailure.Flatten().InnerExceptions.Select(it => it.Message)] : GetStopFailureMessages(_olderInstance);
+      _olderInstance.Stopped.IsFaulted ? GetStopFailureMessages(_olderInstance) : [.._olderInstanceStartup.Exception?.Flatten().InnerExceptions.Select(it => it.Message) ?? []];
 
    [PCT] public void the_older_instance_is_not_running() => _olderInstance.IsRunning.Must().BeFalse();
 

@@ -175,15 +175,18 @@ public abstract partial class Endpoint : IEndpoint
          await StartListeningAsync(startupCancellation.Token).caf();
          await AnnounceAddressAsync(startupCancellation.Token).caf();
          await StartSendingAsync(startupCancellation.Token).caf();
-         CompleteStartupUnlessHandingOver();
+         CompleteStartupUnlessInterrupted(cancellationToken);
          return null;
       }
       finally { _lifecycleGate.Release(); }
    }
 
-   void CompleteStartupUnlessHandingOver() => _startupCompletionLock.Locked(() =>
+   //The token that the start's steps observe can be cancelled later than the stop is requested, or the caller's token cancelled, because
+   //CancellationTokenSource.CancelAsync runs its callbacks on the thread pool. So the last step may end before that.
+   void CompleteStartupUnlessInterrupted(CancellationToken cancellationToken) => _startupCompletionLock.Locked(() =>
    {
-      if(_engine.HasHandoverStarted) throw new OperationCanceledException($"The start of endpoint '{_configuration.Name}' ({Id}) was interrupted as it completed: another process requested the endpoint.");
+      cancellationToken.ThrowIfCancellationRequested();
+      if(_engine.HasStopStarted) throw new OperationCanceledException($"The start of endpoint '{_configuration.Name}' ({Id}) was interrupted as it completed, because the endpoint has begun to stop.");
       _startCompleted = true;
    });
 
