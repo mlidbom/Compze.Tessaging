@@ -8,7 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 - **The documentation of `IEndpoint.StartAsync` now says what happens when something else stops the endpoint before the start has completed,** such as a call
   of `IEndpoint.StopAsync`. `StartAsync` then throws without waiting for the stop, so the endpoint may still be stopping. `IEndpoint.Stopped` completes when
-  the endpoint has stopped. Before, the documentation could be read as if the endpoint had always stopped when `StartAsync` throws. The code is unchanged.
+  the endpoint has stopped. Before, the documentation could be read as if the endpoint had always stopped when `StartAsync` throws.
+- **Fixed: `IEndpoint.StartAsync` could throw the wrong exception if the endpoint was stopped or disposed right after the call, before the start had begun
+  its work on another thread.** Instead of the `OperationCanceledException` that its documentation promises, it waited for the stop and then threw an
+  `InvalidOperationException`, "has stopped. A stopped endpoint cannot be started again", or for a disposal, sometimes an `ObjectDisposedException`. It now
+  throws the `OperationCanceledException` without waiting for the stop, as it already did when the start had begun its work. A call on an endpoint that is
+  already running, or that had already been stopped or disposed, throws the same exceptions as before.
 
 ## 0.124.0-alpha
 

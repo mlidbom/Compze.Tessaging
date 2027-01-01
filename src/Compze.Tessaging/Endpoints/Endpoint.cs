@@ -104,12 +104,13 @@ public abstract partial class Endpoint : IEndpoint
    {
       State.Assert(Transaction.Current == null,
                    $"Endpoint '{_configuration.Name}' ({Id}) cannot be started inside a transaction, because a rollback could not undo the start. Nothing has been started. Start it outside the transaction.");
+      var hadStopStartedBeforeCall = _engine.HasStopStarted;
       Task? stopping;
       try
       {
          //What the start leaves running must run outside any TransactionScope of the caller, because it outlives the scope. That
          //includes a scope that suppresses the transaction.
-         stopping = await Task.RunOutsideTransactionScopeAsync(() => RunStartupUnlessStoppingAsync(cancellationToken)).caf();
+         stopping = await Task.RunOutsideTransactionScopeAsync(() => RunStartupUnlessStoppingAsync(hadStopStartedBeforeCall, cancellationToken)).caf();
       }
       catch(OperationCanceledException cancellation) when(cancellationToken.IsCancellationRequested)
       {
@@ -163,11 +164,12 @@ public abstract partial class Endpoint : IEndpoint
       }
    }
 
-   async Task<Task?> RunStartupUnlessStoppingAsync(CancellationToken cancellationToken)
+   async Task<Task?> RunStartupUnlessStoppingAsync(bool hadStopStartedBeforeCall, CancellationToken cancellationToken)
    {
       await _lifecycleGate.WaitAsync(cancellationToken).caf();
       try
       {
+         if(HasStopInterruptedStart()) throw new OperationCanceledException($"The start of endpoint '{_configuration.Name}' ({Id}) was interrupted before its work began, because the endpoint has begun to stop.");
          ThrowIfDisposed();
          if(_engine.CurrentStopAttempt is {} stopping) return stopping;
 
@@ -179,6 +181,9 @@ public abstract partial class Endpoint : IEndpoint
          return null;
       }
       finally { _lifecycleGate.Release(); }
+
+      //If another start has completed, there is nothing to interrupt: the endpoint cannot be started again, whether it is running or stopping.
+      bool HasStopInterruptedStart() => _engine.HasStopStarted && !hadStopStartedBeforeCall && !_startCompleted;
    }
 
    //The token that the start's steps observe can be cancelled later than the stop is requested, or the caller's token cancelled, because
