@@ -4,7 +4,7 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 0.125.0-alpha
 
 - **Upgrade all of an application's processes together: this version changes what they send each other.** The transport's protocol is at version 9, so a process
   with this version and one with an earlier version can't call each other. A call between them fails, usually when the handler-availability timeout expires, after
