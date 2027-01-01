@@ -4,7 +4,7 @@ All notable changes to Compze.Tessaging.MicrosoftSql will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 0.122.0-alpha
 
 - **Raise the Sql packages, such as Compze.Sql.MicrosoftSql and Compze.Internals.Sql.MicrosoftSql, to 0.87.0-alpha only together with this package.** They rename a
   class that this package calls. With an earlier version of this package, everything restores and builds without a warning, and then the application throws a

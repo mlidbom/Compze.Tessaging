@@ -4,7 +4,7 @@ All notable changes to Compze.Tessaging.Abstractions will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 0.122.0-alpha
 
 - **Requires Compze.Abstractions 0.113.0-alpha (was 0.112.0-alpha), in which entities have value equality:** two instances of a class that
   inherits `Entity<TEntity>` are equal when they are of the same type and have the same id. Before, an instance equaled only itself. If your code
