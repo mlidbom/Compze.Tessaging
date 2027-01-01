@@ -4,6 +4,10 @@ All notable changes to Compze.Hosting will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.124.1-alpha
+
+- No changes of its own: every release publishes all the packages of Compze.Tessaging's repository.
+
 ## 0.124.0-alpha
 
 - **Requires Compze.Internals.Logging 0.82.0-alpha (was 0.79.0-alpha).** If you reference it yourself, raise it together with this package. If you
