@@ -13,24 +13,24 @@ public class When_an_endpoint_is_still_executing_calls_when_its_stop_is_forced :
 {
    static readonly TimeSpan FinalJoinTimeout = TimeSpan.FromSeconds(5);
 
-   async Task<string> GetStopTimeoutMessageAsync()
+   async Task<string> GetStopTimeoutMessageAsync(ServerInstance server)
    {
-      var stopTask = Server.Endpoint.StopAsync(new CancellationToken(canceled: true));
+      var stopTask = server.Endpoint.StopAsync(new CancellationToken(canceled: true));
       await StopClock.AwaitTimedWaitAsync(FinalJoinTimeout);
       StopClock.Advance(FinalJoinTimeout);
       return (await GetFailureAsync<TimeoutException>(stopTask)).Message;
    }
 
-   async Task ReleaseCallsAsync(HeldExecution otherCall)
+   static async Task ReleaseCallsAsync(ServerInstance server, HeldExecution otherCall)
    {
-      Server.ReleaseGreeting();
+      server.ReleaseGreeting();
       otherCall.Release();
-      await Server.Endpoint.Stopped.WaitAsync(WaitTimeout).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+      await server.Endpoint.Stopped.WaitAsync(WaitTimeout).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
    }
 
-   HeldExecution HoldOtherCallThatIgnoresCancellation()
+   static HeldExecution HoldOtherCallThatIgnoresCancellation(ServerInstance server)
    {
-      var execution = Server.HoldOtherCall();
+      var execution = server.HoldOtherCall();
       execution.CreateCancellationException = null;
       return execution;
    }
@@ -39,24 +39,27 @@ public class When_an_endpoint_is_still_executing_calls_when_its_stop_is_forced :
    {
       await StartTueryThatIgnoresCancellationAsync();
       StopClock.Advance(TimeSpan.FromSeconds(10));
-      var tommandExecution = HoldOtherCallThatIgnoresCancellation();
+      var tommandExecution = HoldOtherCallThatIgnoresCancellation(Server);
       _ = Navigator.PostAsync(RecordNumberTommand.Create(1));
       await tommandExecution.Started;
       StopClock.Advance(TimeSpan.FromSeconds(2.5));
 
-      (await GetStopTimeoutMessageAsync()).Must().Contain($"Requests of other endpoints and clients that it is still executing: TypermediaTuery {typeof(GreetingTuery).FullName}, for 17.5 s; "
+      (await GetStopTimeoutMessageAsync(Server)).Must().Contain($"Requests of other endpoints and clients that it is still executing: TypermediaTuery {typeof(GreetingTuery).FullName}, for 17.5 s; "
                                                         + $"TypermediaTommandWithResult {typeof(RecordNumberTommand).FullName}, for 7.5 s.");
-      await ReleaseCallsAsync(tommandExecution);
+      await ReleaseCallsAsync(Server, tommandExecution);
    }
 
    [PCT] public async Task the_TimeoutException_names_the_type_of_a_call_that_the_endpoint_sent_to_itself_and_says_for_how_long_it_has_been_executed()
    {
-      var tueryExecution = HoldOtherCallThatIgnoresCancellation();
-      _ = Server.Endpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>().GetAsync(new LoopbackTuery());
+      //No other endpoint or client has discovered this instance, so none is connected to it. Its stop would also wait for connected ones to close their connections, and that
+      //wait is as long as the final join, on the same clock. The fact could then advance the clock for that wait, before the final join had begun.
+      var server = await StartServerInstanceAsync(StopClock);
+      var tueryExecution = HoldOtherCallThatIgnoresCancellation(server);
+      _ = server.Endpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>().GetAsync(new LoopbackTuery());
       await tueryExecution.Started;
 
-      (await GetStopTimeoutMessageAsync()).Must().Contain($"Requests that it sent to itself that it is still executing: TypermediaTuery {typeof(LoopbackTuery).FullName}, for 5 s.");
-      await ReleaseCallsAsync(tueryExecution);
+      (await GetStopTimeoutMessageAsync(server)).Must().Contain($"Requests that it sent to itself that it is still executing: TypermediaTuery {typeof(LoopbackTuery).FullName}, for 5 s.");
+      await ReleaseCallsAsync(server, tueryExecution);
    }
 
    public class and_the_handler_of_a_tuery_then_throws : When_an_endpoint_is_still_executing_calls_when_its_stop_is_forced
