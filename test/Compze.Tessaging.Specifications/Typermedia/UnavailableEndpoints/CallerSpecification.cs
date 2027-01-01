@@ -1,6 +1,8 @@
+using Compze.Internals.Logging.Testing;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Tessaging.Endpoints.BestEffort;
+using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Specifications.BestEffort;
 using Compze.Tessaging.Typermedia;
 using Compze.Tests.Infrastructure;
@@ -88,6 +90,10 @@ public abstract class CallerSpecification : UniversalTestBase
       AssertStillWaiting(call);
       Clock.Advance(TimeSpan.FromSeconds(1));
    }
+
+   ///<summary>Whether <paramref name="line"/> has the <paramref name="address"/>, in its text or in its exception: some lines have it only in the exception.</summary>
+   private protected static bool HasAddress(IRecordedLogLine line, EndpointAddress address) =>
+      $"{line.RenderedMessage} {line.Exception}".Contains($"{address.Uri}", StringComparison.Ordinal);
 
    private protected static Task<TResult> CallSynchronously<TResult>(Func<TResult> call) => Task.Run(call);
 
