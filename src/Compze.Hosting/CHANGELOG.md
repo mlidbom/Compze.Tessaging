@@ -6,8 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## Unreleased
 
-- **Requires Compze.Internals.Logging 0.80.0-alpha (was 0.79.0-alpha).** If you reference it yourself, raise it together with this package. If you
-  have an implementation of `ILogger` of your own, it must add nine members. They are in
+- **Requires Compze.Internals.Logging 0.81.0-alpha (was 0.79.0-alpha).** If you reference it yourself, raise it together with this package. If you
+  have an implementation of your own of `ILogger`, it must add nine members, and one of `IActivityScope` must add one. If you use activities, the text
+  of the log line of a failed one has changed. The details are in
   [its changelog](https://github.com/mlidbom/Compze.Infrastructure/blob/main/src/Compze.Internals.Logging/CHANGELOG.md).
 
 ## 0.123.0-alpha
