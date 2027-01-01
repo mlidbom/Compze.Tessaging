@@ -31,14 +31,18 @@ public interface IEndpoint : IAsyncDisposable
    /// endpoint may not have discovered the endpoints it communicates with when the start completes. Use<br/>
    /// <see cref="AwaitReadinessAsync"/> to wait for them.</summary>
    ///<remarks>
-   /// <para>If the start fails or is cancelled, the endpoint stops before this method throws, and cannot be<br/>
-   /// started again: build a new one from its declaration. But a start that fails before it has claimed the<br/>
-   /// endpoint, such as with an <see cref="EndpointAlreadyRunningInAnotherProcessException"/>, changes nothing,<br/>
-   /// and you can call this method again.</para>
+   /// <para>If the start fails, or <paramref name="cancellationToken"/> is cancelled, the endpoint stops before<br/>
+   /// this method throws. But a start that fails before it has claimed the endpoint, such as with an<br/>
+   /// <see cref="EndpointAlreadyRunningInAnotherProcessException"/>, changes nothing, and you can call this method<br/>
+   /// again.</para>
+   /// <para>If something else stops the endpoint before the start has completed, this method throws without<br/>
+   /// waiting for that stop, so the endpoint may still be stopping. This applies when <see cref="StopAsync"/> or<br/>
+   /// <see cref="HandOverToSuccessorAsync"/> is called, when the endpoint is disposed, and when another process<br/>
+   /// requests it. <see cref="Stopped"/> completes when the endpoint has stopped.</para>
+   /// <para>An endpoint that has stopped cannot be started again: build a new one from its declaration.</para>
    /// <para>An exactly-once endpoint that declares <see cref="ExactlyOnceEndpointBuilder.EnableProcessHandover"/><br/>
    /// requests the endpoint from the process that runs it, and waits for it. If another process requests the<br/>
-   /// endpoint before the start has completed, the endpoint hands itself over to that process, and this method<br/>
-   /// throws.</para>
+   /// endpoint before the start has completed, the endpoint hands itself over to that process.</para>
    ///</remarks>
    ///<param name="cancellationToken">Cancels the start, and stops the endpoint as a call of<br/>
    /// <see cref="StopAsync"/> with a cancelled token does.</param>

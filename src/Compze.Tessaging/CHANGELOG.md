@@ -4,6 +4,12 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+- **The documentation of `IEndpoint.StartAsync` now says what happens when something else stops the endpoint before the start has completed,** such as a call
+  of `IEndpoint.StopAsync`. `StartAsync` then throws without waiting for the stop, so the endpoint may still be stopping. `IEndpoint.Stopped` completes when
+  the endpoint has stopped. Before, the documentation could be read as if the endpoint had always stopped when `StartAsync` throws. The code is unchanged.
+
 ## 0.124.0-alpha
 
 - **Fixed: `IEndpoint.StartAsync` could succeed although the endpoint had been told to stop before its start completed.** The endpoint then stopped right
