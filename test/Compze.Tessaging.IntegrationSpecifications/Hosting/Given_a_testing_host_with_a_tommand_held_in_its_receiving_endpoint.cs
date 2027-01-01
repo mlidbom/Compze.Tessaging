@@ -53,7 +53,7 @@ public abstract class Given_a_testing_host_with_a_tommand_held_in_its_receiving_
          await Host.AwaitNoTessagesInFlightAsync();
       }
 
-      [PCT] public void the_exception_identifies_the_endpoint_still_handling_the_tommand() => _timeoutException.Message.Must().Contain(RemoteEndpointDeclaration.Id.ToString());
+      [PCT] public void the_exception_identifies_the_endpoint_still_handling_the_tommand() => _timeoutException.Message.Must().Contain(EndpointIds.Remote.ToString());
       [PCT] public void the_same_endpoints_handle_that_tommand_and_another_one_in_two_later_waits() => HandlerGate.Passed.Must().Be(2);
    }
 }

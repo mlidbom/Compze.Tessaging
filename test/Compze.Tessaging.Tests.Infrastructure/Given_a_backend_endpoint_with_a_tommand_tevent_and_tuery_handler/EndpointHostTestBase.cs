@@ -6,11 +6,9 @@ using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Tessaging.Hosting.Testing;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.SystemBX.LinqBX;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tests.Infrastructure;
-using Compze.Underscore;
 using Compze.Threading;
 using Compze.Threading.Testing;
 using Compze.Tessaging.Typermedia;
@@ -26,6 +24,8 @@ namespace Compze.Tessaging.Tests.Infrastructure.Given_a_backend_endpoint_with_a_
 public abstract partial class EndpointHostTestBase : UniversalTestBase
 {
    static readonly WaitTimeout _timeout = WaitTimeout.Seconds(30);
+
+   protected SpecificationEndpointIds EndpointIds { get; } = new();
 
    protected TestingEndpointHost Host { get; private set; } = null!;
    public IThreadGate BackendExactlyOnceTommandHandlerThreadGate { get; }
@@ -97,11 +97,11 @@ public abstract partial class EndpointHostTestBase : UniversalTestBase
    {
       _rootContainer ??= CreateRootBuilder().Build();
       Host = MatrixEndpointHost.Create(_rootContainer);
-      BackendEndpoint = Host.RegisterEndpoint(new BackendEndpointDeclaration(this));
+      BackendEndpoint = Host.RegisterEndpoint(EndpointIds.Declare(() => new BackendEndpointDeclaration(this)));
    }
 
    void RegisterRemoteEndpoint(bool registerTommandHandler = true, bool subscribeToTevents = true) =>
-      RemoteEndpoint = Host.RegisterEndpoint(new RemoteEndpointDeclaration(this, registerTommandHandler, subscribeToTevents));
+      RemoteEndpoint = Host.RegisterEndpoint(EndpointIds.Declare(() => new RemoteEndpointDeclaration(this, registerTommandHandler, subscribeToTevents)));
 
    protected async Task StartHostAsync()
    {
@@ -135,7 +135,7 @@ public abstract partial class EndpointHostTestBase : UniversalTestBase
    {
       CreateHostAndRegisterBackendEndpoint();
       RemoteEndpoint = null!; //There is no Remote endpoint in this host either. The successor replaces it, with a new identity of its own.
-      Host.RegisterEndpoint(new RemoteSuccessorEndpointDeclaration(this));
+      Host.RegisterEndpoint(EndpointIds.Declare(() => new RemoteSuccessorEndpointDeclaration(this)));
       await StartHostAndConnectClientAsync();
    }
 

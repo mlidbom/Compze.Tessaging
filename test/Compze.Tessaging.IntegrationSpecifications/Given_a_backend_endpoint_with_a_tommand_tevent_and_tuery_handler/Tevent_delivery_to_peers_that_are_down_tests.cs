@@ -18,7 +18,7 @@ public class Tevent_delivery_to_peers_that_are_down_tests : EndpointHostTestBase
       await StartBackendOnlyHostAsync();
 
       //The Backend's peer registry loaded Remote and its subscriptions from the Backend's database.
-      BackendKnownPeers.Peers.Select(peer => peer.Id).Must().Contain(RemoteEndpointDeclaration.Id);
+      BackendKnownPeers.Peers.Select(peer => peer.Id).Must().Contain(EndpointIds.Remote);
 
       //Publishes IPaymentTevent.Received exactly-once while Remote, which subscribes to it, is down.
       await Navigator.PostAsync(ReceivePaymentTommand.Create());

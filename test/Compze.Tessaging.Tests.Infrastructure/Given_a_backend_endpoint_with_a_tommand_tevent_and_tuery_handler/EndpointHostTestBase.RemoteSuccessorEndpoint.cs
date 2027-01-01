@@ -10,7 +10,7 @@ public abstract partial class EndpointHostTestBase
    protected class RemoteSuccessorEndpointDeclaration : ExactlyOnceEndpointDeclaration<RemoteSuccessorEndpointDeclaration>, IEndpointIdentity
    {
       public static string Name => "RemoteSuccessor";
-      public static EndpointId Id => new(Guid.Parse("46ECC3A4-5657-4A0A-9C78-9FEEA5A1010D"));
+      public static EndpointId Id => SpecificationEndpointIds.Declaring.RemoteSuccessor;
 
       readonly EndpointHostTestBase _fixture;
       internal RemoteSuccessorEndpointDeclaration(EndpointHostTestBase fixture) => _fixture = fixture;

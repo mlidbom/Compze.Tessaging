@@ -10,7 +10,7 @@ public abstract partial class EndpointHostTestBase
    protected class RemoteEndpointDeclaration : ExactlyOnceEndpointDeclaration<RemoteEndpointDeclaration>, IEndpointIdentity
    {
       public static string Name => "Remote";
-      public static EndpointId Id => new(Guid.Parse("E72924D3-5279-44B5-B20D-D682E537672B"));
+      public static EndpointId Id => SpecificationEndpointIds.Declaring.Remote;
 
       readonly EndpointHostTestBase _fixture;
       readonly bool _registerTommandHandler;

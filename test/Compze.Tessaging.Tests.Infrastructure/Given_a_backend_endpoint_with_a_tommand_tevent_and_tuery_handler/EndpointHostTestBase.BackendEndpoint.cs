@@ -11,7 +11,7 @@ public abstract partial class EndpointHostTestBase
    protected class BackendEndpointDeclaration : ExactlyOnceEndpointDeclaration<BackendEndpointDeclaration>, IEndpointIdentity
    {
       public static string Name => "Backend";
-      public static EndpointId Id => new(Guid.Parse("DDD0A67C-D2A2-4197-9AF8-38B6AEDF8FA6"));
+      public static EndpointId Id => SpecificationEndpointIds.Declaring.Backend;
 
       readonly EndpointHostTestBase _fixture;
       internal BackendEndpointDeclaration(EndpointHostTestBase fixture) => _fixture = fixture;
