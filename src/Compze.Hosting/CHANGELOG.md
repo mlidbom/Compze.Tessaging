@@ -4,6 +4,12 @@ All notable changes to Compze.Hosting will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+- **Requires Compze.Internals.Logging 0.80.0-alpha (was 0.79.0-alpha).** If you reference it yourself, raise it together with this package. If you
+  have an implementation of `ILogger` of your own, it must add nine members. They are in
+  [its changelog](https://github.com/mlidbom/Compze.Infrastructure/blob/main/src/Compze.Internals.Logging/CHANGELOG.md).
+
 ## 0.123.0-alpha
 
 - No changes of its own: every release publishes all the packages of Compze.Tessaging's repository.

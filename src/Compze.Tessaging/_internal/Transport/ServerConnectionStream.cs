@@ -29,7 +29,7 @@ sealed class ServerConnectionStream : Stream
 
    OperationCanceledException CreateCancellation(Exception failure, CancellationToken cancellationToken)
    {
-      this.Log().Debug($"A cancelled read or write on a connection failed with {failure.GetType().Name}: {failure.Message}");
+      this.Log().Debug(failure, "A cancelled read or write on a connection failed.");
       return new OperationCanceledException("The server had cancelled the read or the write.", failure, cancellationToken);
    }
 

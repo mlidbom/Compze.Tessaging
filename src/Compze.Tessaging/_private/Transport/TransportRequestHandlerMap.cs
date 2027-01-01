@@ -186,8 +186,7 @@ sealed class TransportRequestHandlerMap : IDisposable
          case TessageRejectedByInboxException rejection:
             return TransportResponse.Failure(TransportOutcome.RejectedBeforeExecution, rejection);
          case var _ when isCancelledByHandover:
-            //todo:compze: Pass the exception as an argument of its own, as the warning below does, once Compze.Internals.Logging.ILogger.Info can take one.
-            this.Log().Info($"The endpoint hands over to its successor, and cancelled a request that it was still executing: {execution.Describe(_typeMap)}. Its caller sends it to the successor. It ended with: {exception}");
+            this.Log().Info(exception, $"The endpoint hands over to its successor, and cancelled a request that it was still executing: {execution.Describe(_typeMap)}. Its caller sends it to the successor.");
             return TransportResponse.Stopping;
          default:
             this.Log().Warning(exception, $"Exception serving {execution.Request.Describe(_typeMap)}");
