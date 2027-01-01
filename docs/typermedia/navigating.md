@@ -69,7 +69,10 @@ or add more steps.
   show different dates. The caller still enforces the original deadline. If a test registers a test clock for the caller, create the deadline
   with the same clock, such as `RemoteCallDeadline.Seconds(30, clock)`. Without a clock, the deadline uses system time.
 - **A handler can respond to cancellation.** If a handler has a `CancellationToken` as a parameter, after its scope or unit of work, it gets the
-  call's token. The token is cancelled when the caller gives up, when the deadline expires, and when a stop is forced. A handler can also resolve
+  call's token. The token is cancelled when the caller gives up, when the deadline expires, and when a stop is forced. The token of a tuery that
+  another endpoint or a client sent is also cancelled when the server
+  [hands over to its successor](~/docs/tessaging/readiness-and-waiting-sends.md#slow-tueries-in-a-handover) and the handler is still running one
+  second after the stop began. So the handler of a slow tuery must observe its token, or it delays the handover. A handler can also resolve
   `IRemoteTypermediaCall` from its scope or unit of work. This has the same token, and the call's `Deadline`, which the handler can pass
   unchanged to further calls, where remote navigation is permitted.
 - **Cancellation by the caller follows .NET's conventions.** `RemoteCallCanceledException` derives from `OperationCanceledException`, and
@@ -87,7 +90,8 @@ or add more steps.
 - **A call that wasn't executed is sent again.** This applies if the server rejects the call because it is stopping, or if the server's process
   can't be reached any more. The call waits for the server's next process in the same way.
 - **A server that stops normally loses no calls,** such as when a new version of its process replaces it. It executes the calls that had arrived
-  when its stop began, and sends their responses. Every later call waits for its next process. See
+  when its stop began, and sends their responses. Every later call waits for its next process. If the server hands over to its successor, a
+  [slow tuery](~/docs/tessaging/readiness-and-waiting-sends.md#slow-tueries-in-a-handover) is cancelled, and sent to the successor. See
   [Calls during a restart](~/docs/tessaging/readiness-and-waiting-sends.md#calls-during-a-restart).
 - **A [forced stop](~/docs/tessaging/readiness-and-waiting-sends.md#when-the-endpoint-stops-normally) can end a call while its handler is still
   running.** A stop is forced, for example, if a handler is still running after 30 seconds. The call of a tommand can then fail with a
@@ -96,7 +100,7 @@ or add more steps.
   killed, if its stop is forced, or if the network fails, before the result has arrived. The tuery is sent to the same process if that still
   exists, and otherwise to the server's next process. In a navigation of several steps, only this tuery is repeated. If the connection is lost a
   second time, or if no next process comes in time, the call fails with a `TessageOutcomeUnknownException`.
-- **So a tuery's handler can run twice for one call, and must only read.** The first run may still be in progress when the second begins. If a
+- **So a tuery's handler can run more than once for one call, and must only read.** One run may still be in progress when the next begins. If a
   handler changes something, use a tommand.
 - **Two Compze versions may be unable to communicate.** Processes that use different versions of the transport protocol don't connect to each
   other. A navigation that only such a receiver could serve waits for a server, and then fails with a `NoHandlerForTypermediaTypeException`. Its
@@ -114,8 +118,9 @@ or add more steps.
 
 ### Failures
 
-- **You can safely repeat a call that fails with a `TessageNotExecutedException`.** The request was never sent, or was rejected before it was
-  executed. For example, no server came in time, or the receiver can't resolve the type of the tessage or deserialize its body.
+- **You can safely repeat a call that fails with a `TessageNotExecutedException`.** The request was never sent, was rejected before it was
+  executed, or is a tuery that was cancelled when the server handed over to its successor. For example, no server came in time, or the receiver
+  can't resolve the type of the tessage or deserialize its body.
 - **If a handler fails, the caller gets a `TessageHandlerFailedException`.** Its `Message` is a long text for diagnosis, with the address, the kind
   of call, and the handler's exception with its stack trace. To show or log parts of it, use `OriginalExceptionType`, the full .NET name of the
   exception's type, and `OriginalExceptionMessage`, the exception's message. If the handler's result can't be serialized, these describe the

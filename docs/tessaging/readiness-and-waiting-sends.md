@@ -53,7 +53,8 @@ replaces it.
 
 **An endpoint that stops normally loses no calls,** whenever they are sent:
 
-- **A call that had arrived when the stop began** is executed, and gets its response.
+- **A call that had arrived when the stop began** is executed, and gets its response. The only exception is a slow tuery when the endpoint
+  hands over to a successor, which then [executes the tuery instead](#slow-tueries-in-a-handover).
 - **Every later call** is rejected before it is executed. It then waits for the endpoint's next process, and is sent to that process when
   it is connected.
 
@@ -62,6 +63,37 @@ So a normal stop never causes a `TessageOutcomeUnknownException`, which means th
 An endpoint stops normally when the application stops or disposes it, and when it hands over to its next process, unless the stop is
 *forced*. A stop is forced when work, such as a handler, is still running after 30 seconds, when the token passed to `StopAsync` is
 cancelled, and when the endpoint has a fatal failure. See [Endpoints](endpoints.md#the-lifecycle).
+
+### Slow tueries in a handover
+
+An endpoint *hands over* when it stops and a successor is expected. This is the case when the application calls
+`IEndpoint.HandOverToSuccessorAsync`, and when another process has requested an endpoint that declares
+[`EnableProcessHandover`](endpoints.md#handing-over-to-a-new-process).
+
+So that a slow tuery doesn't delay the handover, the endpoint cancels the tueries from other endpoints and clients that are still running
+one second after the stop began:
+
+- **The handler's cancellation token is cancelled.** When the handler then throws an exception, whatever its type, the caller waits for the
+  successor and sends the tuery to it. The successor executes the tuery from the start.
+- **If the handler returns a result despite the cancellation,** the caller gets this result.
+- **If the handler ignores its token,** the stop waits until the handler has finished, or until the stop is forced after 30 seconds. So for a
+  fast handover, a tuery handler that can run for more than a second must
+  [observe its token](~/docs/typermedia/navigating.md#deadline-and-cancellation).
+
+Everything else finishes as when the endpoint stops without a successor: all tommands, the tueries that end within the second, and the
+tueries that the endpoint sends to itself.
+
+A tuery that the endpoint cancels can fail, although it would have got its result in a stop without a successor:
+
+- **No successor comes in time.** The tuery fails when the caller's handler-availability timeout expires.
+- **The call's deadline is too short** for the wait and for an execution from the start.
+- **The calling endpoint is stopping too.** It doesn't wait for a successor, so the tuery fails immediately.
+- **The stop waits for the tuery's caller.** For example, the endpoint executes a tommand whose handler calls another endpoint, and that
+  endpoint sends a tuery back. The tuery then waits for the successor, and the successor for the end of the stop, which is forced after 30
+  seconds.
+
+If the tuery fails while it waits for the successor, it throws a `TessageNotExecutedException`, as described
+[below](#when-no-handler-comes-in-time). You can safely repeat it, although its handler may have run in part, because the handler only reads.
 
 ### When the process crashes, the stop is forced or the connection is lost
 
@@ -74,7 +106,7 @@ What happens to a call then depends on whether it may have been executed:
   depends on its kind:
   - **A tuery is sent once more,** because it only reads. If the endpoint's process is gone, the tuery waits for the next one. If no process
     comes in time, or if the connection is lost a second time, the call fails with a `TessageOutcomeUnknownException`. So the handler can run
-    twice for one call, and [must only read](~/docs/typermedia/navigating.md#what-a-navigation-guarantees).
+    more than once for one call, and [must only read](~/docs/typermedia/navigating.md#what-a-navigation-guarantees).
   - **A typermedia tommand is never sent again.** It fails immediately with a `TessageOutcomeUnknownException`.
 
 ### How long a call waits
@@ -94,7 +126,8 @@ handler:
 | `NoHandlerForTypermediaTypeException` | **No endpoint that the caller has discovered handles the type.** Most likely, the endpoint isn't deployed, or doesn't announce itself in the registry that the caller uses. The handler can also be at a registered address that the caller couldn't connect to. `FailedConnections` lists these addresses, each with the exception that explains why. |
 | `MultipleHandlersForTypermediaTypeException` | **Several connected endpoints handle the type,** and the call isn't addressed to one of them. |
 
-All three derive from `TessageNotExecutedException`: the call wasn't executed, and you can safely repeat it. A call that may have been
+All three derive from `TessageNotExecutedException`: the call wasn't executed, or it is a tuery that was
+[cancelled in a handover](#slow-tueries-in-a-handover). In both cases, you can safely repeat it. A call that may have been
 executed throws a `TessageOutcomeUnknownException` instead, as described [above](#calls-during-a-restart).
 
 **To handle a server that is down, catch the first two.** A caller can't know what an endpoint handles if it has never discovered that
