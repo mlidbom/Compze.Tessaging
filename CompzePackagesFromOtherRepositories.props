@@ -19,7 +19,7 @@
     <CompzeInternalsContractsVersion>0.9.0</CompzeInternalsContractsVersion>
     <CompzeUnitVersion>0.8.0</CompzeUnitVersion>
     <CompzeUnderscoreVersion>0.8.0</CompzeUnderscoreVersion>
-    <CompzeSystemBXVersion>0.8.0-beta</CompzeSystemBXVersion>
+    <CompzeSystemBXVersion>0.9.0-beta</CompzeSystemBXVersion>
     <!-- Interprocess requires the exact Threading version whose internals it uses.
          Testing uses Threading's public API and sets a minimum version. -->
     <CompzeThreadingVersion>0.33.0</CompzeThreadingVersion>
