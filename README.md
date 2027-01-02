@@ -62,7 +62,7 @@ samples of a page are in a file beside it, which the project compiles. Its folde
 ## Testing across machines
 
 The specifications run on one machine. [The across-machines lab](dev_docs/across-machines-lab.md) tests the communication between
-endpoints on a virtual machine and on its host.
+endpoints on a virtual machine and on the development machine.
 
 ## License
 

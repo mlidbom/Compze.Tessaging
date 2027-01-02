@@ -51,8 +51,8 @@ specifications in a process on a Hyper-V host, against endpoints in a guest.
 - **It needs two separate registries,** one for each of its channels: the observation channel, and the channel of the real-Windows
   driver. Two registry names on one registry server provide this. The process with the specifications can host the server.
 - **What is left** is an environment for the two channels, which uses a `NetworkEndpointRegistry` and the TCP transport, and a way
-  to give the server's address to the processes in the guest. On the switch `Lab NAT`, the host's address is the same on every
-  host, also after a restart. How Deskmancer's own Hyper-V runs will assign addresses is not known.
+  to give the server's address to the processes in the guest. Deskmancer's guests have been ordinary computers on the home network
+  since 2027-01-02, with fixed addresses.
 - **Its specifications must declare a longer handler-availability timeout.** The default of 30 seconds is probably shorter than a
   sign-in in the guest.
 

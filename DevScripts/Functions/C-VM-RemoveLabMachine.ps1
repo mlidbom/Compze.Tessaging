@@ -10,8 +10,7 @@ function C-VM-RemoveLabMachine {
     Prompts for confirmation before removal. Pass -Confirm:$false to skip the prompt.
 
     .PARAMETER OnThisMachine
-    Remove the lab machine on this machine's Hyper-V, even when the lab's folder names a Hyper-V host to run it on
-    (Get-ConfiguredHyperVHost).
+    Remove the lab machine on this machine's Hyper-V, even when the lab's folder names another machine's (Get-LabMachine).
 
     .EXAMPLE
     C-VM-RemoveLabMachine -Confirm:$false
@@ -23,17 +22,18 @@ function C-VM-RemoveLabMachine {
     )
 
     $ErrorActionPreference = 'Stop'
-    $machine = Get-LabMachine
-    $hyperVHost = if (-not $OnThisMachine) { Get-ConfiguredHyperVHost }
-    $whichMachine = if ($hyperVHost) { "$($machine.Name) on $($hyperVHost.ComputerName)" } else { $machine.Name }
+    $machine = Get-LabMachine -OnThisMachine:$OnThisMachine
+    $whichMachine = if ($machine.HyperVHost) { "$($machine.Name) on $($machine.HyperVHost.ComputerName)" } else { $machine.Name }
     if (-not $PSCmdlet.ShouldProcess($whichMachine, 'Remove the virtual machine, its checkpoints and its disk')) { return }
-    if ($hyperVHost) { return Invoke-LabCommandOnHyperVHost -HyperVHost $hyperVHost -Command $PSCmdlet }
 
-    $virtualMachine = Get-VM -Name $machine.Name -ErrorAction SilentlyContinue
-    if ($virtualMachine) {
-        if ($virtualMachine.State -ne 'Off') { Stop-VM -VM $virtualMachine -TurnOff -Force }
-        Remove-VM -VM $virtualMachine -Force
+    Invoke-OnHyperVHost -Machine $machine -ArgumentList $machine.Name, $machine.MachineFolder -ScriptBlock {
+        param($name, $machineFolder)
+        $virtualMachine = Get-VM | Where-Object Name -eq $name
+        if ($virtualMachine) {
+            if ($virtualMachine.State -ne 'Off') { Stop-VM -VM $virtualMachine -TurnOff -Force }
+            Remove-VM -VM $virtualMachine -Force
+        }
+        if (Test-Path $machineFolder) { Remove-Item $machineFolder -Recurse -Force }
     }
-    if (Test-Path $machine.MachineFolder) { Remove-Item $machine.MachineFolder -Recurse -Force }
     $global:LASTEXITCODE = 0
 }

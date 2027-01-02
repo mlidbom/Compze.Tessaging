@@ -1,23 +1,22 @@
 function C-VM-TestLabNetwork {
     <#
     .SYNOPSIS
-    Tests connectivity between the host and the guest and from both to the internet, and reports the results
+    Tests connectivity between this machine and the guest and from both to the internet, and reports the results
 
     .DESCRIPTION
     Reports success and duration or the reason for failure for each check.
 
-      The host connects to the guest    Over TCP, to a port the guest listens at for this. A conversation with the lab
-                                        endpoint needs it. The guest's firewall lets it in through the rule
-                                        C-VM-CreateLabMachine adds.
-      The guest connects to the host    Over TCP, to a port the host listens at for this. A registry server on the host
-                                        needs it. The host's firewall lets it in through a rule of the host's own,
-                                        which lets in whatever comes from the lab network's subnet, and which the
-                                        network was set up with (Get-LabMachine). Without it the connection attempt gets no response.
-      The guest pings the host          The same rule of the host's firewall lets it in.
-      The host downloads the file       From the internet, for the guest's download to be compared with.
-      The guest downloads the file      The same file, right after. Where the guest fails and the host succeeds, the
-                                        guest has lost its way out through the virtual switch. Where both fail, the
-                                        internet, or the file's site, is what cannot be reached.
+      This machine connects to the guest    Over TCP, to a port that the guest's Windows picked and already listens at,
+                                            as the lab endpoint does. The guest's firewall lets it in through the rule
+                                            C-VM-CreateLabMachine adds.
+      The guest connects to this machine    Over TCP, to a port this command listens at for this. A registry server on
+                                            this machine needs it. This machine's firewall lets it in through its rule for
+                                            the program that listens: PowerShell here, and dotnet for the registry server.
+                                            Without such a rule the connection attempt gets no response.
+      This machine downloads the file       From the internet, for the guest's download to be compared with.
+      The guest downloads the file          The same file, right after. Where the guest fails and this machine succeeds,
+                                            the guest has lost its way out through the virtual switch. Where both fail,
+                                            the internet, or the file's site, is what cannot be reached.
 
     The guest must be up (C-VM-StartLabMachineFromBaseline). Neither machine stores the downloaded file.
 
@@ -25,19 +24,17 @@ function C-VM-TestLabNetwork {
     The address of the file both sides download.
 
     .PARAMETER OnThisMachine
-    Use the lab machine on this machine's Hyper-V, even when the lab's folder names a Hyper-V host to run it on
-    (Get-ConfiguredHyperVHost). The command tests that host's network.
+    Use the lab machine on this machine's Hyper-V, even when the lab's folder names another machine's (Get-LabMachine).
 
     .EXAMPLE
     C-VM-TestLabNetwork
 
-    Tried                          Worked How
-    -----                          ------ ---
-    The host connects to the guest   True connected in 2 ms
-    The guest connects to the host   True connected in 15 ms
-    The guest pings the host         True responded
-    The host downloads the file      True 76676 bytes in 0.7 s
-    The guest downloads the file     True 76676 bytes in 0.6 s
+    Tried                              Worked How
+    -----                              ------ ---
+    This machine connects to the guest   True connected to 192.168.0.57 in 2 ms
+    The guest connects to this machine   True connected to 192.168.0.3 in 15 ms
+    This machine downloads the file      True 76676 bytes in 0.7 s
+    The guest downloads the file         True 76676 bytes in 0.6 s
     #>
     [CmdletBinding()]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '')]
@@ -47,11 +44,12 @@ function C-VM-TestLabNetwork {
     )
 
     $ErrorActionPreference = 'Stop'
-    $hyperVHost = if (-not $OnThisMachine) { Get-ConfiguredHyperVHost }
-    if ($hyperVHost) { return Invoke-LabCommandOnHyperVHost -HyperVHost $hyperVHost -Command $PSCmdlet }
-    $machine = Get-LabMachine
-    $guestAddress = $machine.GuestAddress
-    $hostAddress = Get-LabHostAddress
+    $machine = Get-LabMachine -OnThisMachine:$OnThisMachine
+    $guestAddress = Get-LabGuestAddress -Machine $machine
+    if (-not $guestAddress) {
+        Write-CommandFailure -Command $PSCmdlet -Message "The guest of '$($machine.Name)' has no address on the home network. Is it up? C-VM-StartLabMachineFromBaseline starts it."
+        return
+    }
 
     function Write-WhatWasTried([string]$tried, $outcome) { [pscustomobject]@{ Tried = $tried; Worked = [bool]$outcome.Worked; How = [string]$outcome.How } }
 
@@ -61,8 +59,8 @@ function C-VM-TestLabNetwork {
         $watch = [Diagnostics.Stopwatch]::StartNew()
         $client = [Net.Sockets.TcpClient]::new()
         try {
-            if ($client.ConnectAsync($address, $port).Wait(5000)) { [pscustomobject]@{ Worked = $true; How = "connected in $($watch.ElapsedMilliseconds) ms" } }
-            else { [pscustomobject]@{ Worked = $false; How = 'no response in 5 s' } }
+            if ($client.ConnectAsync($address, $port).Wait(5000)) { [pscustomobject]@{ Worked = $true; How = "connected to $address in $($watch.ElapsedMilliseconds) ms" } }
+            else { [pscustomobject]@{ Worked = $false; How = "no response from $address in 5 s" } }
         } catch {
             [pscustomobject]@{ Worked = $false; How = $_.Exception.GetBaseException().Message }
         } finally {
@@ -80,51 +78,31 @@ function C-VM-TestLabNetwork {
         else { [pscustomobject]@{ Worked = $true; How = "$bytes bytes in $took" } }
     }
 
-    # The guest listens at a port its Windows picks, says which, and waits for the host's connect. It runs as a job, so
-    # that the host can connect while the guest waits.
-    function Test-HostConnectsToGuest {
-        $guestListening = Invoke-Command -VMName $machine.Name -Credential (Import-LabGuestCredential) -AsJob -ArgumentList $guestAddress -ScriptBlock {
-            param($address)
-            $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Parse($address), 0)
-            $listener.Start()
-            try {
-                $listener.LocalEndpoint.Port
-                [void]$listener.AcceptTcpClientAsync().Wait(15000)
-            } finally {
-                $listener.Stop()
-            }
+    # Windows itself always listens at some ports that it picked as it started, for remote procedure calls. No firewall
+    # rule names them, so a connection to one shows that the lab endpoint's port is reached too.
+    function Test-ThisMachineConnectsToGuest {
+        $port = Invoke-InLabGuest -Machine $machine {
+            $firstPortWindowsPicks = (Get-NetTCPSetting -SettingName Internet).DynamicPortRangeStartPort
+            Get-NetTCPConnection -State Listen -LocalAddress 0.0.0.0 | Where-Object LocalPort -ge $firstPortWindowsPicks | Select-Object -First 1 -ExpandProperty LocalPort
         }
-        try {
-            $deadline = (Get-Date).AddSeconds(30)
-            while (-not ($port = Receive-Job $guestListening)) {
-                if ((Get-Date) -gt $deadline) { throw 'The guest did not start listening within 30 s.' }
-                Start-Sleep -Milliseconds 100
-            }
-            & $connect $guestAddress $port
-        } finally {
-            Remove-Job $guestListening -Force
-        }
+        if (-not $port) { throw 'The guest listens at no port that its Windows picked.' }
+        & $connect $guestAddress $port
     }
 
-    function Test-GuestConnectsToHost {
-        $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Parse($hostAddress), 0)
+    function Test-GuestConnectsToThisMachine {
+        $ownAddress = Get-AddressTheLabGuestReachesThisMachineAt -GuestAddress $guestAddress
+        $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Parse($ownAddress), 0)
         $listener.Start()
         try {
-            Invoke-InLabGuest -ScriptBlock $connect -ArgumentList $hostAddress, $listener.LocalEndpoint.Port
+            Invoke-InLabGuest -Machine $machine -ScriptBlock $connect -ArgumentList $ownAddress, $listener.LocalEndpoint.Port
         } finally {
             $listener.Stop()
         }
     }
 
-    function Test-GuestPingsHost {
-        $answered = Invoke-InLabGuest -ArgumentList $hostAddress -ScriptBlock { param($address) Test-Connection $address -Count 1 -Quiet }
-        [pscustomobject]@{ Worked = $answered; How = if ($answered) { 'responded' } else { 'no response' } }
-    }
-
-    Write-WhatWasTried 'The host connects to the guest' (Test-HostConnectsToGuest)
-    Write-WhatWasTried 'The guest connects to the host' (Test-GuestConnectsToHost)
-    Write-WhatWasTried 'The guest pings the host' (Test-GuestPingsHost)
-    Write-WhatWasTried 'The host downloads the file' (& $download $FileToDownload)
-    Write-WhatWasTried 'The guest downloads the file' (Invoke-InLabGuest -ScriptBlock $download -ArgumentList $FileToDownload)
+    Write-WhatWasTried 'This machine connects to the guest' (Test-ThisMachineConnectsToGuest)
+    Write-WhatWasTried 'The guest connects to this machine' (Test-GuestConnectsToThisMachine)
+    Write-WhatWasTried 'This machine downloads the file' (& $download $FileToDownload)
+    Write-WhatWasTried 'The guest downloads the file' (Invoke-InLabGuest -Machine $machine -ScriptBlock $download -ArgumentList $FileToDownload)
     $global:LASTEXITCODE = 0
 }

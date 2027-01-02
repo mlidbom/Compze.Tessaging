@@ -1,46 +1,44 @@
 function Copy-FolderIntoLabGuest {
     <#
     .SYNOPSIS
-    Makes a folder in the lab machine's guest a copy of a folder on the host
+    Makes a folder in the lab machine's guest match a folder on this machine, copying only the files that differ
 
     .DESCRIPTION
-    Zips the host's folder, copies the one file over PowerShell Direct, and expands it in the guest: copying many small
-    files one by one over PowerShell Direct is slow. What the guest's folder held before is removed first, so nothing
-    an earlier copy left there is taken for this one's.
+    robocopy does it, over the guest's C$ share. Files in the guest's folder that this machine's folder doesn't have are
+    deleted.
+
+    .PARAMETER Machine
+    The lab machine, as Get-LabMachine returns it.
 
     .PARAMETER Folder
-    The folder on the host.
+    The folder on this machine.
 
     .PARAMETER GuestFolder
-    The folder in the guest that becomes its copy.
+    The folder on the guest's C: that is made to match it.
     #>
     param(
+        [Parameter(Mandatory)]
+        $Machine,
+
         [Parameter(Mandatory)]
         [string]$Folder,
 
         [Parameter(Mandatory)]
+        [ValidatePattern('^C:\\')]
         [string]$GuestFolder
     )
 
-    Add-Type -AssemblyName System.IO.Compression.FileSystem
-    $machine = Get-LabMachine
-    $zip =Join-Path ([IO.Path]::GetTempPath()) "Compze\folder-for-the-lab-guest-$([Guid]::NewGuid().ToString('N')).zip"
-    New-Item -ItemType Directory -Path (Split-Path $zip -Parent) -Force | Out-Null
-    $session = New-PSSession -VMName $machine.Name -Credential (Import-LabGuestCredential)
+    $guestCredential = Import-LabGuestCredential -Machine $Machine
+    $accountOfTheGuest = [pscredential]::new("$($Machine.Name)\$($guestCredential.UserName)", $guestCredential.Password)
+    $guestDisk = '\\{0}\C$' -f (Get-LabGuestAddress -Machine $Machine)
+    # The drive is never used by name: while it exists, this user's programs are signed in to the share, robocopy among them.
+    New-PSDrive -Name LabGuestDisk -PSProvider FileSystem -Root $guestDisk -Credential $accountOfTheGuest -ErrorAction Stop | Out-Null
     try {
-        [IO.Compression.ZipFile]::CreateFromDirectory($Folder, $zip, [IO.Compression.CompressionLevel]::Fastest, $false)
-        $guestZip = Invoke-Command -Session $session -ScriptBlock { Join-Path $env:TEMP "folder-from-the-host-$([Guid]::NewGuid().ToString('N')).zip" }
-        Copy-Item -ToSession $session -Path $zip -Destination $guestZip
-        Invoke-Command -Session $session -ErrorAction Stop -ArgumentList $guestZip, $GuestFolder -ScriptBlock {
-            param($zipFromTheHost, $folder)
-            $ErrorActionPreference = 'Stop'
-            Add-Type -AssemblyName System.IO.Compression.FileSystem
-            if (Test-Path $folder) { [IO.Directory]::Delete($folder, $true) }
-            [IO.Compression.ZipFile]::ExtractToDirectory($zipFromTheHost, $folder)
-            [IO.File]::Delete($zipFromTheHost)
-        }
+        $destination = Join-Path $guestDisk $GuestFolder.Substring(3)
+        $output = & robocopy $Folder $destination /MIR /XJ /MT:16 /R:2 /W:2 /NP /NJH /NJS /NFL /NDL
+        if ($LASTEXITCODE -ge 8) { throw "robocopy could not make $destination match $Folder (exit $LASTEXITCODE):`n$($output -join "`n")" }
+        $global:LASTEXITCODE = 0 # robocopy's 1 to 7 mean that it copied or deleted files, and must not read as a failure
     } finally {
-        Remove-PSSession $session
-        if (Test-Path $zip) { Remove-Item $zip -Force }
+        Remove-PSDrive LabGuestDisk
     }
 }
